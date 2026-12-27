@@ -100,8 +100,9 @@ public final class SettingsStore {
         }
         do {
             if let written {
-                try AIConfig.writing(config, from: written, keys: AIConfig.changedKeys(written, config), at: configURL, wholly: wholly,
-                                     renamed: renamed, readFrom: readFrom)
+                try AIConfig.writing(
+                    config, from: written, keys: AIConfig.changedKeys(written, config), at: configURL, wholly: wholly,
+                    renamed: renamed, readFrom: readFrom)
             } else {
                 try config.write(to: configURL)
             }
@@ -144,8 +145,10 @@ public final class SettingsStore {
     }
 
     @discardableResult
-    private func editing<Value: Equatable>(_ path: WritableKeyPath<Config, Value>, locked: Bool,
-                                           _ edit: (inout Value) -> Void) -> Value {
+    private func editing<Value: Equatable>(
+        _ path: WritableKeyPath<Config, Value>, locked: Bool,
+        _ edit: (inout Value) -> Void
+    ) -> Value {
         if locked { AIConfig.fileLock.lock() }
         defer { if locked { AIConfig.fileLock.unlock() } }
         refresh()
@@ -308,8 +311,10 @@ public final class SettingsStore {
         save()
     }
 
-    public func setProviderField(_ provider: Provider, _ key: WritableKeyPath<ProviderSettings, String?>, to value: String,
-                                 empty: String? = nil) {
+    public func setProviderField(
+        _ provider: Provider, _ key: WritableKeyPath<ProviderSettings, String?>, to value: String,
+        empty: String? = nil
+    ) {
         var settings = providerSettings(provider)
         let trimmed = Self.typed(value)
         let new = trimmed.isEmpty ? empty : trimmed
@@ -339,11 +344,13 @@ public final class SettingsStore {
     }
 
     static var couldntSaveKey: String {
-        Platform.current.terms.device == .mac ? tr("无法保存到钥匙串：", "Couldn't save to the keychain: ")
+        Platform.current.terms.device == .mac
+            ? tr("无法保存到钥匙串：", "Couldn't save to the keychain: ")
             : tr("无法保存到凭据管理器：", "Couldn't save to the Credential Manager: ")
     }
     static var couldntRemoveKey: String {
-        Platform.current.terms.device == .mac ? tr("无法从钥匙串里移除：", "Couldn't remove it from the keychain: ")
+        Platform.current.terms.device == .mac
+            ? tr("无法从钥匙串里移除：", "Couldn't remove it from the keychain: ")
             : tr("无法从凭据管理器里移除：", "Couldn't remove it from the Credential Manager: ")
     }
 
@@ -415,8 +422,9 @@ public final class SettingsStore {
         guard !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
         defer { notify(.keys) }
         do {
-            try APIKeys.save(value, account: ExtensionBundle.Preference.keychainAccount(bundle: bundle.name, name: preference.name),
-                             label: "AllInOneIME: \(bundle.title) – \(preference.title)")
+            try APIKeys.save(
+                value, account: ExtensionBundle.Preference.keychainAccount(bundle: bundle.name, name: preference.name),
+                label: "AllInOneIME: \(bundle.title) – \(preference.title)")
             return nil
         } catch {
             return (Platform.current.terms.device == .mac ? tr("没有存进钥匙串：", "Couldn't save it in the keychain: ") : Self.couldntSaveKey)
@@ -431,7 +439,8 @@ public final class SettingsStore {
             try APIKeys.remove(account: ExtensionBundle.Preference.keychainAccount(bundle: bundle.name, name: preference.name))
             return nil
         } catch {
-            return (Platform.current.terms.device == .mac
+            return
+                (Platform.current.terms.device == .mac
                 ? tr("没能从钥匙串里移除：", "Couldn't remove it from the keychain: ", key: "extensionKey.removeFailed") : Self.couldntRemoveKey)
                 + error.localizedDescription
         }

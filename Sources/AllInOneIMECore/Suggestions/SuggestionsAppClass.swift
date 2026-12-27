@@ -22,11 +22,12 @@ public enum SuggestionsAppClass: Equatable, Sendable {
     static let launchers = ["com.raycast.macos", "com.runningwithcrayons.alfred", "com.apple.spotlight", "at.obdev.launchbar"]
     static let launcherPrograms: Set<String> = ["powertoys.powerlauncher.exe", "flow.launcher.exe", "wox.exe"]
 
-    static let chatApps = AppClass.chatApps.map { $0 } + [
-        "com.google.chrome", "com.microsoft.edgemac", "com.brave.browser", "company.thebrowser.browser", "com.vivaldi.vivaldi",
-        "com.operasoftware.opera", "im.riot.app", "mattermost.desktop", "org.zulip.zulip-electron", "chat.rocket",
-        "com.alibaba.dingtalkmac", "com.skype.skype",
-    ]
+    static let chatApps =
+        AppClass.chatApps.map { $0 } + [
+            "com.google.chrome", "com.microsoft.edgemac", "com.brave.browser", "company.thebrowser.browser", "com.vivaldi.vivaldi",
+            "com.operasoftware.opera", "im.riot.app", "mattermost.desktop", "org.zulip.zulip-electron", "chat.rocket",
+            "com.alibaba.dingtalkmac", "com.skype.skype",
+        ]
     static let chatPrograms = AppClass.chatPrograms.union([
         "chrome.exe", "msedge.exe", "brave.exe", "arc.exe", "vivaldi.exe", "opera.exe",
     ])

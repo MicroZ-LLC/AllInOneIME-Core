@@ -5,8 +5,10 @@ public struct ProcessClaudeSessionLauncher: ClaudeSessionLauncher {
     public var executable: @Sendable () -> URL?
     public var environment: @Sendable () -> [String: String]
 
-    public init(processes: (any ProcessLauncher)? = nil, executable: @escaping @Sendable () -> URL?,
-                environment: @escaping @Sendable () -> [String: String]) {
+    public init(
+        processes: (any ProcessLauncher)? = nil, executable: @escaping @Sendable () -> URL?,
+        environment: @escaping @Sendable () -> [String: String]
+    ) {
         self.processes = processes
         self.executable = executable
         self.environment = environment
@@ -23,8 +25,10 @@ public struct ProcessClaudeSessionLauncher: ClaudeSessionLauncher {
         return copy
     }
 
-    public func start(_ arguments: [String], in directory: URL, output: @escaping @Sendable (Data) -> Void,
-                      exited: @escaping @Sendable (Int32, String) -> Void) throws -> any ClaudeSessionProcess {
+    public func start(
+        _ arguments: [String], in directory: URL, output: @escaping @Sendable (Data) -> Void,
+        exited: @escaping @Sendable (Int32, String) -> Void
+    ) throws -> any ClaudeSessionProcess {
         let processes = processes ?? Platform.current.processes
         guard processes.canLaunch, let executable = executable() else { throw ClaudeSessionError.notInstalled }
         let input = Pipe(), out = Pipe(), errors = Pipe()
@@ -41,31 +45,39 @@ public struct ProcessClaudeSessionLauncher: ClaudeSessionLauncher {
         }
         let launched: any LaunchedProcess
         do {
-            launched = try processes.launch(LaunchSpec(executable: executable, arguments: arguments, environment: environment(),
-                                                       directory: directory, standardInput: .pipe(input),
-                                                       standardOutput: .pipe(out), standardError: .pipe(errors),
-                                                       onExit: { end.processEnded(status: $0.terminationStatus) }))
+            launched = try processes.launch(
+                LaunchSpec(
+                    executable: executable, arguments: arguments, environment: environment(),
+                    directory: directory, standardInput: .pipe(input),
+                    standardOutput: .pipe(out), standardError: .pipe(errors),
+                    onExit: { end.processEnded(status: $0.terminationStatus) }))
         } catch {
             throw ClaudeSessionError.cannotLaunch(Self.launchFailure(executable, error))
         }
         let buffer = Locked(initialState: Data())
         readers.withLock { readers in
-            readers.append(StoppablePipeReader(errors.fileHandleForReading, read: { chunk in
-                errorTail.withLock { $0 = ($0 + chunk).suffix(600) }
-            }, ended: { errorsRead.signal() }))
-            readers.append(StoppablePipeReader(out.fileHandleForReading, read: { chunk in
-                guard !end.givenUp else { return }
-                let lines = buffer.withLock { buffer -> [Data] in
-                    buffer.append(chunk)
-                    var lines: [Data] = []
-                    while let newline = buffer.firstIndex(of: 0x0A) {
-                        lines.append(Data(buffer[buffer.startIndex..<newline]))
-                        buffer.removeSubrange(buffer.startIndex...newline)
-                    }
-                    return lines
-                }
-                for line in lines where !line.isEmpty && !end.givenUp { output(line) }
-            }, ended: { end.outputEnded() }))
+            readers.append(
+                StoppablePipeReader(
+                    errors.fileHandleForReading,
+                    read: { chunk in
+                        errorTail.withLock { $0 = ($0 + chunk).suffix(600) }
+                    }, ended: { errorsRead.signal() }))
+            readers.append(
+                StoppablePipeReader(
+                    out.fileHandleForReading,
+                    read: { chunk in
+                        guard !end.givenUp else { return }
+                        let lines = buffer.withLock { buffer -> [Data] in
+                            buffer.append(chunk)
+                            var lines: [Data] = []
+                            while let newline = buffer.firstIndex(of: 0x0A) {
+                                lines.append(Data(buffer[buffer.startIndex..<newline]))
+                                buffer.removeSubrange(buffer.startIndex...newline)
+                            }
+                            return lines
+                        }
+                        for line in lines where !line.isEmpty && !end.givenUp { output(line) }
+                    }, ended: { end.outputEnded() }))
         }
         return PipedClaudeProcess(process: launched, input: writer, end: end)
     }

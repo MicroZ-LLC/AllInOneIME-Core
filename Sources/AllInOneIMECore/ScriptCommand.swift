@@ -70,8 +70,10 @@ public struct ScriptCommand: Hashable, Sendable {
         public var percentEncoded: Bool
         public var choices: [Choice]
 
-        public init(kind: Kind = .text, placeholder: String = "", optional: Bool = false, percentEncoded: Bool = false,
-                    choices: [Choice] = []) {
+        public init(
+            kind: Kind = .text, placeholder: String = "", optional: Bool = false, percentEncoded: Bool = false,
+            choices: [Choice] = []
+        ) {
             self.kind = kind
             self.placeholder = placeholder
             self.optional = optional
@@ -151,12 +153,14 @@ public struct ScriptCommand: Hashable, Sendable {
     public var launch: [String]
     public var completion: Result<CompletionSource, CompletionRefusal>?
 
-    public init(id: String? = nil, source: Source = .script, file: URL, name: String, alias: String? = nil, title: String? = nil,
-                description: String? = nil, group: String? = nil, keywords: [String] = [], icon: Icon? = nil,
-                input: Input = .required, arguments: [Argument] = [Argument()], output: Output = .insert,
-                background: Bool = false, status: Status? = nil, confirm: Bool = false, timeout: Double? = nil,
-                queryDelay: Double = Self.defaultQueryDelay, directory: URL? = nil, extensionDirectory: URL? = nil,
-                launch: [String]? = nil, completion: Result<CompletionSource, CompletionRefusal>? = nil) {
+    public init(
+        id: String? = nil, source: Source = .script, file: URL, name: String, alias: String? = nil, title: String? = nil,
+        description: String? = nil, group: String? = nil, keywords: [String] = [], icon: Icon? = nil,
+        input: Input = .required, arguments: [Argument] = [Argument()], output: Output = .insert,
+        background: Bool = false, status: Status? = nil, confirm: Bool = false, timeout: Double? = nil,
+        queryDelay: Double = Self.defaultQueryDelay, directory: URL? = nil, extensionDirectory: URL? = nil,
+        launch: [String]? = nil, completion: Result<CompletionSource, CompletionRefusal>? = nil
+    ) {
         self.id = id ?? file.path
         self.source = source
         self.file = file
@@ -230,7 +234,8 @@ extension ScriptCommand {
                 guard let at = line.range(of: "@\(front.rawValue).") else { continue }
                 let before = line[..<at.lowerBound]
                 guard before.contains(where: { "#/-;%'*".contains($0) }),
-                      before.allSatisfy({ $0.isWhitespace || "#/-;%'*".contains($0) }) else { continue }
+                    before.allSatisfy({ $0.isWhitespace || "#/-;%'*".contains($0) })
+                else { continue }
                 let rest = line[at.upperBound...]
                 let key = rest.prefix { $0.isLetter || $0.isNumber }
                 let value = rest.dropFirst(key.count).trimmingCharacters(in: .whitespaces)
@@ -247,8 +252,12 @@ extension ScriptCommand {
         for key in ["schemaVersion", "title", "mode"] where raycast[key] == nil { return .failure(.missing(key)) }
         guard raycast["schemaVersion"] == "1" else { return .failure(.badValue(key: "schemaVersion", value: raycast["schemaVersion"]!)) }
         if let platform = raycast["platform"]?.lowercased(), !platform.contains("mac") { return .failure(.notForMac) }
-        var keys = raycast.filter { ["schemaVersion", "title", "description", "icon", "currentDirectoryPath",
-                                     "argument1", "argument2", "argument3"].contains($0.key) }
+        var keys = raycast.filter {
+            [
+                "schemaVersion", "title", "description", "icon", "currentDirectoryPath",
+                "argument1", "argument2", "argument3",
+            ].contains($0.key)
+        }
         switch raycast["mode"]! {
         case "fullOutput": keys["output"] = "show"
         case "compact", "silent": keys["output"] = "silent"
@@ -270,8 +279,10 @@ extension ScriptCommand {
         read(metadata(in: text), firstLine: firstLine(of: text), file: file, executable: executable)
     }
 
-    static func read(_ metadata: (front: FrontEnd, keys: [String: String])?, firstLine: String,
-                     file: URL, executable: Bool) -> Result<ScriptCommand, Problem>? {
+    static func read(
+        _ metadata: (front: FrontEnd, keys: [String: String])?, firstLine: String,
+        file: URL, executable: Bool
+    ) -> Result<ScriptCommand, Problem>? {
         guard let (front, found) = metadata else { return nil }
         var keys = found
         if front == .raycast {
@@ -304,8 +315,10 @@ extension ScriptCommand {
         #endif
     }
 
-    public static func make(_ keys: [String: String], source: Source, file: URL, launch: [String], id: String? = nil,
-                            extensionDirectory: URL? = nil) -> Result<ScriptCommand, Problem> {
+    public static func make(
+        _ keys: [String: String], source: Source, file: URL, launch: [String], id: String? = nil,
+        extensionDirectory: URL? = nil
+    ) -> Result<ScriptCommand, Problem> {
         func bad(_ key: String) -> Problem { .badValue(key: key, value: keys[key] ?? "") }
         func bool(_ key: String) -> Bool? {
             guard let value = keys[key]?.lowercased() else { return false }
@@ -338,7 +351,11 @@ extension ScriptCommand {
             arguments.append(argument)
         }
         if arguments.isEmpty { arguments = [Argument()] }
-        if declared == .optional { arguments = arguments.map { var a = $0; a.optional = true; return a } }
+        if declared == .optional {
+            arguments = arguments.map {
+                var a = $0; a.optional = true; return a
+            }
+        }
         if declared == .required, arguments.allSatisfy(\.optional) { arguments[0].optional = false }
         let input = declared ?? (arguments.allSatisfy(\.optional) ? .optional : .required)
 
@@ -359,7 +376,8 @@ extension ScriptCommand {
         if case .bundle = source { fromBundle = true } else { fromBundle = false }
         func anywhere(_ value: String) -> URL {
             let expanded = (value as NSString).expandingTildeInPath
-            return (CorePaths.isAbsolute(expanded) ? URL(fileURLWithPath: expanded) : folder.appendingPathComponent(expanded)).standardizedFileURL
+            return (CorePaths.isAbsolute(expanded) ? URL(fileURLWithPath: expanded) : folder.appendingPathComponent(expanded))
+                .standardizedFileURL
         }
         func path(_ value: String) -> URL? { fromBundle ? CorePaths.file(value, in: folder)?.standardizedFileURL : anywhere(value) }
         var status: Status?
@@ -375,7 +393,9 @@ extension ScriptCommand {
                 guard var argv = CustomCommand.arguments(fromCommandLine: value), let program = argv.first else {
                     return .failure(bad("status"))
                 }
-                if program.contains(where: CorePaths.isSeparator) || FileManager.default.fileExists(atPath: folder.appendingPathComponent(program).path) {
+                if program.contains(where: CorePaths.isSeparator)
+                    || FileManager.default.fileExists(atPath: folder.appendingPathComponent(program).path)
+                {
                     guard let url = path(program) else { return .failure(bad("status")) }
                     argv[0] = url.path
                 }
@@ -408,29 +428,35 @@ extension ScriptCommand {
         }
         let title = keys["title"] ?? name
         let completion = keys["completion"].map { CompletionDeclaration.extensionSource($0, name: name, title: title) }
-        return .success(ScriptCommand(
-            id: id, source: source, file: file, name: name, alias: alias, title: title,
-            description: keys["description"], group: keys["group"],
-            keywords: keys["keywords"].map { $0.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } } ?? [],
-            icon: icon, input: input, arguments: arguments, output: output, background: background, status: status,
-            confirm: confirm, timeout: timeout, queryDelay: queryDelay, directory: directory,
-            extensionDirectory: extensionDirectory, launch: launch, completion: completion))
+        return .success(
+            ScriptCommand(
+                id: id, source: source, file: file, name: name, alias: alias, title: title,
+                description: keys["description"], group: keys["group"],
+                keywords: keys["keywords"].map {
+                    $0.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+                } ?? [],
+                icon: icon, input: input, arguments: arguments, output: output, background: background, status: status,
+                confirm: confirm, timeout: timeout, queryDelay: queryDelay, directory: directory,
+                extensionDirectory: extensionDirectory, launch: launch, completion: completion))
     }
 
     static func duration(_ text: String) -> TimeInterval? {
         let text = text.trimmingCharacters(in: .whitespaces).lowercased()
         let units: [Character: Double] = ["s": 1, "m": 60, "h": 3600, "d": 86400]
-        if let unit = text.last, let factor = units[unit], let value = Double(text.dropLast()), value > 0 { return min(value * factor, .longestOutsideTime) }
+        if let unit = text.last, let factor = units[unit], let value = Double(text.dropLast()), value > 0 {
+            return min(value * factor, .longestOutsideTime)
+        }
         return Double(text).flatMap { $0 > 0 ? min($0, .longestOutsideTime) : nil }
     }
 
     static func argument(_ json: String) -> Argument? {
         guard let object = (try? OutsideJSON.object(with: Data(json.utf8))) as? [String: Any] else { return nil }
         guard let kind = Argument.Kind(rawValue: object["type"] as? String ?? "text") else { return nil }
-        var argument = Argument(kind: (object["secure"] as? Bool) == true ? .password : kind,
-                                placeholder: object["placeholder"] as? String ?? "",
-                                optional: object["optional"] as? Bool ?? false,
-                                percentEncoded: object["percentEncoded"] as? Bool ?? false)
+        var argument = Argument(
+            kind: (object["secure"] as? Bool) == true ? .password : kind,
+            placeholder: object["placeholder"] as? String ?? "",
+            optional: object["optional"] as? Bool ?? false,
+            percentEncoded: object["percentEncoded"] as? Bool ?? false)
         if kind == .dropdown {
             let data = object["data"] as? [[String: Any]] ?? []
             argument.choices = data.compactMap { item in
@@ -496,8 +522,10 @@ public struct ScriptContext: Equatable, Sendable {
         self.query = query
     }
 
-    public func environment(for command: ScriptCommand, base: [String: String], preferences: [String: String] = [:],
-                            status: Bool = false, action: Bool = false) -> [String: String] {
+    public func environment(
+        for command: ScriptCommand, base: [String: String], preferences: [String: String] = [:],
+        status: Bool = false, action: Bool = false
+    ) -> [String: String] {
         var env = base
         env["ALLINONEIME_PROTOCOL"] = String(ScriptCommand.protocolVersion)
         env["ALLINONEIME_VERSION"] = AppVersion.string

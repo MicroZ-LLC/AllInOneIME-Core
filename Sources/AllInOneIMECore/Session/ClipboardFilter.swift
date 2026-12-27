@@ -66,14 +66,18 @@ enum ClipboardFilter {
         switch row {
         case let .text(text, _):
             let text = folded(text), pinyin = pinyin(text)
-            return Key(text: text, spelled: pinyin?.spelled, initials: pinyin?.initials,
-                       spelledU: pinyin.flatMap { $0.spelledU == $0.spelled ? nil : $0.spelledU })
+            return Key(
+                text: text, spelled: pinyin?.spelled, initials: pinyin?.initials,
+                spelledU: pinyin.flatMap { $0.spelledU == $0.spelled ? nil : $0.spelledU })
         case let .keptImage(image, _):
-            let words = InputSession.clipboardRowText(row, now: .distantPast, passesPasteKey: true, in: InterfaceWords(language: language)).text
-            return Key(text: ["image", "图片", words, "\(image.width)×\(image.height)", "\(image.width)x\(image.height)"]
-                .joined(separator: " ").lowercased())
+            let words = InputSession.clipboardRowText(row, now: .distantPast, passesPasteKey: true, in: InterfaceWords(language: language))
+                .text
+            return Key(
+                text: ["image", "图片", words, "\(image.width)×\(image.height)", "\(image.width)x\(image.height)"]
+                    .joined(separator: " ").lowercased())
         case .image:
-            let words = InputSession.clipboardRowText(row, now: .distantPast, passesPasteKey: true, in: InterfaceWords(language: language)).text
+            let words = InputSession.clipboardRowText(row, now: .distantPast, passesPasteKey: true, in: InterfaceWords(language: language))
+                .text
             return Key(text: ["image", "图片", words].joined(separator: " ").lowercased())
         case .permission:
             return nil
@@ -115,7 +119,8 @@ enum ClipboardFilter {
 
     private static func syllable(_ scalar: Unicode.Scalar) -> String? {
         if let known = syllables.withLock({ $0[scalar] }) { return known.isEmpty ? nil : known }
-        let latin = String(scalar).applyingTransform(.mandarinToLatin, reverse: false)?.decomposedStringWithCanonicalMapping
+        let latin =
+            String(scalar).applyingTransform(.mandarinToLatin, reverse: false)?.decomposedStringWithCanonicalMapping
             .replacingOccurrences(of: "u\u{308}", with: "v", options: .literal)
             .applyingTransform(.stripDiacritics, reverse: false)?.lowercased().filter { $0.isASCII && $0.isLetter } ?? ""
         syllables.withLock { $0[scalar] = latin }

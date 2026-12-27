@@ -3,9 +3,12 @@ import Foundation
 enum AnswerTags {
     private static let log = CoreLog(subsystem: "com.allinoneime.inputmethod.AllInOneIME", category: "ime")
 
-    static func askingAgainOnce(request: [String],
-                                _ attempt: @escaping @Sendable (_ again: Bool) -> AsyncThrowingStream<ConversionUpdate, Error>)
-        -> AsyncThrowingStream<ConversionUpdate, Error> {
+    static func askingAgainOnce(
+        request: [String],
+        _ attempt: @escaping @Sendable (_ again: Bool) -> AsyncThrowingStream<ConversionUpdate, Error>
+    )
+        -> AsyncThrowingStream<ConversionUpdate, Error>
+    {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
@@ -99,16 +102,17 @@ enum AnswerTags {
         }
         let asked = request.joined(separator: "\n").lowercased()
         let markup = markupWords.contains { asked.contains($0) }
-        return !elements.isEmpty && elements.allSatisfy { element in
-            if !final, element.content == nil, !element.closed { return true }
-            let name = element.name.lowercased(), bare = String(name.split(separator: ":").last ?? Substring(name))
-            if names(name, in: asked) { return false }
-            if markupNames.contains(bare), markup || (final && elements.count == 1) { return false }
-            if controlNames.contains(bare) { return true }
-            if answerNames.contains(bare) { return false }
-            if !element.closed, final { return false }
-            return isValue(element.content)
-        }
+        return !elements.isEmpty
+            && elements.allSatisfy { element in
+                if !final, element.content == nil, !element.closed { return true }
+                let name = element.name.lowercased(), bare = String(name.split(separator: ":").last ?? Substring(name))
+                if names(name, in: asked) { return false }
+                if markupNames.contains(bare), markup || (final && elements.count == 1) { return false }
+                if controlNames.contains(bare) { return true }
+                if answerNames.contains(bare) { return false }
+                if !element.closed, final { return false }
+                return isValue(element.content)
+            }
     }
 
     static func names(_ tag: String, in asked: String) -> Bool {
@@ -133,7 +137,8 @@ enum AnswerTags {
 
     static func closing(_ name: String, in content: String, final: Bool) -> Range<String.Index>? {
         let escaped = NSRegularExpression.escapedPattern(for: name)
-        guard let tag = try? NSRegularExpression(pattern: #"<\s*(/?)\s*\#(escaped)(?![\w:.-])(?:[^<>]*?(/?)>)?"#, options: .caseInsensitive) else { return nil }
+        guard let tag = try? NSRegularExpression(pattern: #"<\s*(/?)\s*\#(escaped)(?![\w:.-])(?:[^<>]*?(/?)>)?"#, options: .caseInsensitive)
+        else { return nil }
         var depth = 1, first: Range<String.Index>?
         for match in tag.matches(in: content, range: NSRange(content.startIndex..., in: content)) {
             guard let range = Range(match.range, in: content) else { continue }
@@ -171,11 +176,14 @@ enum AnswerTags {
                 continue
             }
             let content = afterName[afterName.index(after: close)...]
-            guard let end = closing(name, in: String(content), final: final).map({ range in
-                let whole = String(content)
-                return content.index(content.startIndex, offsetBy: whole.distance(from: whole.startIndex, to: range.lowerBound))
-                    ..< content.index(content.startIndex, offsetBy: whole.distance(from: whole.startIndex, to: range.upperBound))
-            }) else {
+            guard
+                let end = closing(name, in: String(content), final: final).map({ range in
+                    let whole = String(content)
+                    return content.index(
+                        content.startIndex, offsetBy: whole.distance(from: whole.startIndex, to: range.lowerBound))..<content.index(
+                            content.startIndex, offsetBy: whole.distance(from: whole.startIndex, to: range.upperBound))
+                })
+            else {
                 return .unended(elements + [Element(name: name, content: String(content), closed: false)])
             }
             let inside = String(content[..<end.lowerBound])

@@ -13,8 +13,9 @@ extension AIConfig {
 
     public static func awsProfiles(environment: [String: String] = AWSCredentialContext.live.environment()) -> [AWSProfile] {
         let files = AWSFileLocations(environment: environment)
-        return awsProfiles(config: try? String(contentsOf: files.config, encoding: .utf8),
-                           credentials: try? String(contentsOf: files.credentials, encoding: .utf8))
+        return awsProfiles(
+            config: try? String(contentsOf: files.config, encoding: .utf8),
+            credentials: try? String(contentsOf: files.credentials, encoding: .utf8))
     }
 
     public static func awsProfiles(config: String?, credentials: String?) -> [AWSProfile] {
@@ -43,7 +44,8 @@ extension AIConfig {
                     continue
                 }
                 guard let section, raw.first?.isWhitespace != true, !line.hasPrefix("#"), !line.hasPrefix(";"),
-                      let equals = line.firstIndex(of: "=") else { continue }
+                    let equals = line.firstIndex(of: "=")
+                else { continue }
                 guard line[..<equals].trimmingCharacters(in: .whitespaces).lowercased() == "region" else { continue }
                 let value = line[line.index(after: equals)...].trimmingCharacters(in: .whitespaces)
                 if !value.isEmpty, isConfig || (regions[section] ?? nil) == nil { regions[section] = .some(value) }

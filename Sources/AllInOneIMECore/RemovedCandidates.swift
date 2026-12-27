@@ -12,7 +12,7 @@ public enum RemovedCandidates {
         text.unicodeScalars.contains { scalar in
             switch scalar.properties.generalCategory {
             case .uppercaseLetter, .lowercaseLetter, .titlecaseLetter, .modifierLetter, .otherLetter,
-                 .decimalNumber, .letterNumber, .otherNumber, .unassigned, .privateUse:
+                .decimalNumber, .letterNumber, .otherNumber, .unassigned, .privateUse:
                 return true
             default:
                 return false
@@ -35,10 +35,11 @@ public enum RemovedCandidates {
     }
 
     public static func keys(_ list: [String]) -> Set<String> {
-        Set(list.compactMap { text in
-            guard text.first?.isASCII == true, EnglishWords.word(text) != nil else { return nil }
-            return EnglishWords.key(text)
-        })
+        Set(
+            list.compactMap { text in
+                guard text.first?.isASCII == true, EnglishWords.word(text) != nil else { return nil }
+                return EnglishWords.key(text)
+            })
     }
 
     public static func remove(_ text: String, from config: inout Config) {

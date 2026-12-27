@@ -15,24 +15,29 @@ extension InputSession {
         let rows = window.map { index in
             let row = clipboardShownRow(clipboard.rows[index])
             let (text, comment) = Self.clipboardRowText(row, now: now, passesPasteKey: passes, in: t)
-            var shown = PanelModel.Row(label: selected.contains(index) ? "✓" : "", text: text, comment: comment, kind: .candidate,
-                                       icon: Self.clipboardRowIcon(row), pickable: row != .permission, choice: index,
-                                       fullText: row.fullText)
-            shown.previewsOriginal = clipboard.rows[index].fullText.map {
-                ClipboardTextPreview.goesBeyondRow($0, rowLength: Self.clipboardRowLength)
-            } ?? false
+            var shown = PanelModel.Row(
+                label: selected.contains(index) ? "✓" : "", text: text, comment: comment, kind: .candidate,
+                icon: Self.clipboardRowIcon(row), pickable: row != .permission, choice: index,
+                fullText: row.fullText)
+            shown.previewsOriginal =
+                clipboard.rows[index].fullText.map {
+                    ClipboardTextPreview.goesBeyondRow($0, rowLength: Self.clipboardRowLength)
+                } ?? false
             return shown
         }
         let footer = Self.footer(clipboardFooter(rows: all, selecting: !selected.isEmpty, in: t), with: clipboardCleanHint(window, in: t))
         var detail = t.tr("剪贴板", "Clipboard")
         if !selected.isEmpty { detail += t.tr(" · 已选 \(selected.count) 条", " · \(selected.count) selected") }
         if filtered, clipboard.found == clipboard.filter {
-            detail += all == 0 ? t.tr(" · 没有匹配", " · no match")
+            detail +=
+                all == 0
+                ? t.tr(" · 没有匹配", " · no match")
                 : all == 1 ? t.tr(" · 1 条匹配", " · 1 match") : t.tr(" · \(all) 条匹配", " · \(all) matches")
         }
         if let position = ListPage.position(window, count: all) { detail += " · " + position }
         let highlighted = window.contains(clipboard.chosen) ? clipboard.chosen - window.lowerBound : nil
-        let input = filtered ? PanelModel.Input(prompt: t.tr("筛选 › ", "filter › "), text: clipboard.filter, caret: clipboard.filter.count) : nil
+        let input =
+            filtered ? PanelModel.Input(prompt: t.tr("筛选 › ", "filter › "), text: clipboard.filter, caret: clipboard.filter.count) : nil
         var model = PanelModel(rows: rows, highlighted: highlighted, input: input, footer: footer, detail: notice ?? detail)
         model.said = clipboard.cleanSaid
         model.keepsWidth = clipboardKeepsWidth(window)
@@ -68,30 +73,46 @@ extension InputSession {
 
     static let clipboardRowLength = 80
 
-    static func clipboardRowText(_ row: ClipboardHistoryField.Row, now: Date, passesPasteKey: Bool,
-                                 in t: InterfaceWords) -> (text: String, comment: String) {
+    static func clipboardRowText(
+        _ row: ClipboardHistoryField.Row, now: Date, passesPasteKey: Bool,
+        in t: InterfaceWords
+    ) -> (text: String, comment: String) {
         let terms = Platform.current.terms
         switch row {
         case let .keptImage(image, copiedAt):
             let when = RelativeTime.ago(copiedAt, now: now, language: t.language, style: .short)
             let comment = byteSize(image.bytes, language: t.language) + " · " + when
-            return (t.tr("图片 \(image.width) × \(image.height)", "Image \(image.width) × \(image.height)"),
-                    passesPasteKey ? comment : comment + t.tr(" · \(terms.enter) 放到剪贴板", " · \(terms.enter) puts it on the clipboard"))
+            return (
+                t.tr("图片 \(image.width) × \(image.height)", "Image \(image.width) × \(image.height)"),
+                passesPasteKey ? comment : comment + t.tr(" · \(terms.enter) 放到剪贴板", " · \(terms.enter) puts it on the clipboard")
+            )
         case .image:
-            return (t.tr("剪贴板里的图片", "Image on the clipboard"),
-                    passesPasteKey ? "" : t.tr("已在剪贴板上", "on the clipboard already"))
+            return (
+                t.tr("剪贴板里的图片", "Image on the clipboard"),
+                passesPasteKey ? "" : t.tr("已在剪贴板上", "on the clipboard already")
+            )
         case .permission:
-            return (t.tr("要记下历史，请允许「从其他App粘贴」", "To keep a history, allow Paste from Other Apps"),
-                    t.tr("\(terms.enter) 打开「隐私与安全性」", "\(terms.enter) opens Privacy & Security"))
+            return (
+                t.tr("要记下历史，请允许「从其他App粘贴」", "To keep a history, allow Paste from Other Apps"),
+                t.tr("\(terms.enter) 打开「隐私与安全性」", "\(terms.enter) opens Privacy & Security")
+            )
         case let .text(text, copiedAt):
-            let lines = text.trimmingCharacters(in: .whitespacesAndNewlines).split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
-            let first = String(lines.first ?? "").map { $0.isWhitespace || $0.unicodeScalars.contains { $0.properties.generalCategory == .control } ? " " : String($0) }
-                .joined().trimmingCharacters(in: .whitespaces)
+            let lines = text.trimmingCharacters(in: .whitespacesAndNewlines).split(
+                omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+            let first = String(lines.first ?? "").map {
+                $0.isWhitespace || $0.unicodeScalars.contains { $0.properties.generalCategory == .control } ? " " : String($0)
+            }
+            .joined().trimmingCharacters(in: .whitespaces)
             let shown = first.count > clipboardRowLength ? String(first.prefix(clipboardRowLength)) + "…" : first
             let more = lines.count - 1
-            let size = more == 1 ? t.tr("+1 行", "+1 line") : more > 1 ? t.tr("+\(more) 行", "+\(more) lines")
-                : text.count == 1 ? t.tr("1 字", "1 char") : t.tr("\(text.count) 字", "\(text.count) chars")
-            let when = copiedAt.map { RelativeTime.ago($0, now: now, language: t.language, style: .short) }
+            let size =
+                more == 1
+                ? t.tr("+1 行", "+1 line")
+                : more > 1
+                    ? t.tr("+\(more) 行", "+\(more) lines")
+                    : text.count == 1 ? t.tr("1 字", "1 char") : t.tr("\(text.count) 字", "\(text.count) chars")
+            let when =
+                copiedAt.map { RelativeTime.ago($0, now: now, language: t.language, style: .short) }
                 ?? t.tr("剪贴板里的", "on the clipboard")
             return (shown, size + " · " + when)
         }

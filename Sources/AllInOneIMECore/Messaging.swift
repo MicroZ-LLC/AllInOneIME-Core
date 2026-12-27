@@ -48,8 +48,9 @@ public struct Contact: Equatable, Sendable {
 
     static func pinyin(of name: String) -> (String, String) {
         guard name.containsHan,
-              let latin = name.applyingTransform(.mandarinToLatin, reverse: false)?
-                  .applyingTransform(.stripDiacritics, reverse: false)?.lowercased() else { return ("", "") }
+            let latin = name.applyingTransform(.mandarinToLatin, reverse: false)?
+                .applyingTransform(.stripDiacritics, reverse: false)?.lowercased()
+        else { return ("", "") }
         let syllables = latin.split(whereSeparator: { !$0.isLetter && !$0.isNumber })
         return (syllables.joined(), String(syllables.compactMap(\.first)))
     }
@@ -107,7 +108,10 @@ public enum RecipientSearch {
         let words = name.split(separator: " ").map(String.init) + contact.otherNames.map { $0.lowercased() }
         if words.contains(where: { $0.hasPrefix(q) }) { return 3 }
         if name.contains(q) || contact.otherNames.contains(where: { $0.lowercased().contains(q) })
-            || q.count >= 2 && contact.pinyin.contains(q) { return 4 }
+            || q.count >= 2 && contact.pinyin.contains(q)
+        {
+            return 4
+        }
         return nil
     }
 
@@ -133,7 +137,8 @@ public enum RecipientSearch {
     public static func typedHandle(_ query: String) -> String? {
         let text = query.trimmingCharacters(in: .whitespaces)
         if !text.contains(" "), let at = text.firstIndex(of: "@"), at != text.startIndex,
-           text[text.index(after: at)...].contains("."), !text.hasSuffix("."), text.filter({ $0 == "@" }).count == 1 {
+            text[text.index(after: at)...].contains("."), !text.hasSuffix("."), text.filter({ $0 == "@" }).count == 1
+        {
             return text
         }
         if looksLikePhone(text), digits(text).count >= 5 { return text }
@@ -156,8 +161,10 @@ public enum RecipientSearch {
 extension CommandPipeline {
     public static func unchanged(_ text: String) -> AsyncThrowingStream<ConversionUpdate, Error> {
         AsyncThrowingStream { continuation in
-            continuation.yield(ConversionUpdate(result: ConversionResult(versions: [CandidateLine(text)]), rawText: text,
-                                                isFinal: true, elapsed: 0, firstTokenLatency: nil, fromCache: false))
+            continuation.yield(
+                ConversionUpdate(
+                    result: ConversionResult(versions: [CandidateLine(text)]), rawText: text,
+                    isFinal: true, elapsed: 0, firstTokenLatency: nil, fromCache: false))
             continuation.finish()
         }
     }

@@ -21,10 +21,12 @@ public struct PlatformTerms: Hashable, Sendable {
         self.appExtensions = appExtensions
     }
 
-    public static let mac = PlatformTerms(keyStyle: .symbols, roles: .mac, device: .mac, terminal: .terminalApp,
-                                          appExtensions: ["app"])
-    public static let windows = PlatformTerms(keyStyle: .names, roles: .windows, device: .pc, terminal: .window,
-                                              appExtensions: ["lnk", "exe"])
+    public static let mac = PlatformTerms(
+        keyStyle: .symbols, roles: .mac, device: .mac, terminal: .terminalApp,
+        appExtensions: ["app"])
+    public static let windows = PlatformTerms(
+        keyStyle: .names, roles: .windows, device: .pc, terminal: .window,
+        appExtensions: ["lnk", "exe"])
 
     public func name(_ modifier: Key.ModifierKind) -> String {
         switch (keyStyle, modifier) {

@@ -7,7 +7,8 @@ extension SearchResult {
         let lower = text.lowercased()
         let explicit = lower.hasPrefix("http://") || lower.hasPrefix("https://") || lower.hasPrefix("www.")
         if !explicit, let url = URL(string: "http://" + text), url.user == nil,
-           let host = url.host?.lowercased(), host == "localhost" || isIPv4(host) {
+            let host = url.host?.lowercased(), host == "localhost" || isIPv4(host)
+        {
             return SearchResult(name: name(of: url, host: host), path: url.absoluteString)
         }
         guard let url = webAddress(text), let host = url.host?.lowercased() else { return nil }
@@ -21,7 +22,8 @@ extension SearchResult {
         var s = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if !s.contains("://") { s = "https://" + s }
         guard let url = URL(string: s), let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme),
-              let host = url.host?.lowercased(), host.contains(".") || host == "localhost" else { return nil }
+            let host = url.host?.lowercased(), host.contains(".") || host == "localhost"
+        else { return nil }
         return url
     }
 
@@ -31,9 +33,11 @@ extension SearchResult {
 
     static func isIPv4(_ host: String) -> Bool {
         let parts = host.split(separator: ".", omittingEmptySubsequences: false)
-        return parts.count == 4 && parts.allSatisfy { part in
-            (1...3).contains(part.count) && part.allSatisfy(\.isASCII) && part.allSatisfy(\.isNumber) && Int(part).map { $0 <= 255 } == true
-        }
+        return parts.count == 4
+            && parts.allSatisfy { part in
+                (1...3).contains(part.count) && part.allSatisfy(\.isASCII) && part.allSatisfy(\.isNumber)
+                    && Int(part).map { $0 <= 255 } == true
+            }
     }
 
     static let commonDomains: Set<String> = [

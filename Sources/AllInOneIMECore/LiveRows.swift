@@ -31,8 +31,10 @@ public struct LiveRows<Row> {
     }
 
     @discardableResult
-    public mutating func receive(_ answer: [Row], for query: String, current: String?, isFinal: Bool = true,
-                                 fits: (Row) -> Bool) -> Bool {
+    public mutating func receive(
+        _ answer: [Row], for query: String, current: String?, isFinal: Bool = true,
+        fits: (Row) -> Bool
+    ) -> Bool {
         guard isFinal || !answer.isEmpty else { return false }
         if isFinal { remember(answer, for: query) }
         guard let current else { return false }

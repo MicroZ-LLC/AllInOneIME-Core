@@ -17,8 +17,10 @@ extension Autocomplete {
             let name = Provider.hosted.displayName
             var lines = [words.tr("每次停顿会把光标附近的文字发给 \(name)", "Each pause sends the text near the caret to \(name)")]
             if sendsMessages(config) {
-                lines.append(words.tr("在读得到消息的聊天 App（如 Slack、WhatsApp）里，最近的几条消息也一起发，包括别人发的",
-                                      "In chat apps it can read, such as Slack and WhatsApp, the last messages go too, other people's included"))
+                lines.append(
+                    words.tr(
+                        "在读得到消息的聊天 App（如 Slack、WhatsApp）里，最近的几条消息也一起发，包括别人发的",
+                        "In chat apps it can read, such as Slack and WhatsApp, the last messages go too, other people's included"))
             }
             if config.redaction.enabled { lines.append(words.tr("隐藏词会先去掉", "Hidden words are removed first")) }
             return lines
@@ -43,8 +45,9 @@ extension AIConfig {
         guard case let .bool(on) = value else { return Row(key: path, label: label, status: .refused(text.notValid)) }
         guard on ? !config.autocompleteAgreed : config.autocomplete else { return nil }
         let destination = on ? Autocomplete.Words(language: text.language).destination(config) : nil
-        return Row(key: path, label: label, old: text.onOff(!on),
-                   new: text.onOff(on) + (destination.map { text.tr("。", ". ") + $0 } ?? ""), status: .change, edit: .autocomplete(on))
+        return Row(
+            key: path, label: label, old: text.onOff(!on),
+            new: text.onOff(on) + (destination.map { text.tr("。", ". ") + $0 } ?? ""), status: .change, edit: .autocomplete(on))
     }
 
     static func agree(to edit: Edit, in config: inout Config) {

@@ -42,14 +42,18 @@ public enum ShapeCode: String, CaseIterable, Sendable {
     static let radicalFilter = "lua_filter@*search@radical_pinyin"
 
     public func patch(schema: String, sharedData: URL, characters: ChineseCharacters) -> String? {
-        guard ["lua/\(Self.luaFilter).lua", tablePath].allSatisfy({
-            FileManager.default.fileExists(atPath: sharedData.appendingPathComponent($0).path)
-        }) else { return nil }
-        let heading = "  # Shape codes (\(name(in: "en"))): Settings → Input → Chinese → Typing. In the place of rime-ice's filter on \"`\"."
-        return ([heading] + filterPatch(Self.filters(ofSchema: schema), characters: characters) + [
-            "  \(Self.folder)/dictionary: \(table)",
-            "  \(Self.folder)/learn_trigger: \"\(Self.trigger)\"",
-        ]).joined(separator: "\n") + "\n"
+        guard
+            ["lua/\(Self.luaFilter).lua", tablePath].allSatisfy({
+                FileManager.default.fileExists(atPath: sharedData.appendingPathComponent($0).path)
+            })
+        else { return nil }
+        let heading =
+            "  # Shape codes (\(name(in: "en"))): Settings → Input → Chinese → Typing. In the place of rime-ice's filter on \"`\"."
+        return
+            ([heading] + filterPatch(Self.filters(ofSchema: schema), characters: characters) + [
+                "  \(Self.folder)/dictionary: \(table)",
+                "  \(Self.folder)/learn_trigger: \"\(Self.trigger)\"",
+            ]).joined(separator: "\n") + "\n"
     }
 
     public func patch(schema: String, sharedData: URL) -> String? {
@@ -60,8 +64,9 @@ public enum ShapeCode: String, CaseIterable, Sendable {
         let radical = filters.firstIndex(of: Self.radicalFilter)
         let filter = "lua_filter@*\(Self.luaFilter)"
         guard characters.isTraditional, self == .wubi86 || self == .flypy,
-              let conversion = filters.firstIndex(of: "simplifier@traditionalize"),
-              radical.map({ conversion < $0 }) ?? true else {
+            let conversion = filters.firstIndex(of: "simplifier@traditionalize"),
+            radical.map({ conversion < $0 }) ?? true
+        else {
             return ["  engine/filters/@\(radical.map(String.init) ?? "next"): \(filter)"]
         }
         guard let radical else { return ["  \"engine/filters/@before \(conversion)\": \(filter)"] }

@@ -21,8 +21,10 @@ public struct RecentProblems: Equatable, Sendable {
 
     public static let window: TimeInterval = 24 * 60 * 60
     public static let limit = 50, listed = 5, framesKept = 3
-    public static let ownImages: Set<String> = ["AllInOneIME", "AllInOneIMECore", "AllInOneIMEMac", "AllInOneIMEText",
-                                                "AllInOneIMEWire", "AllInOneIMERime"]
+    public static let ownImages: Set<String> = [
+        "AllInOneIME", "AllInOneIMECore", "AllInOneIMEMac", "AllInOneIMEText",
+        "AllInOneIMEWire", "AllInOneIMERime",
+    ]
 
     public static let shared = Locked(initialState: RecentProblems())
 
@@ -78,8 +80,9 @@ public struct RecentProblems: Equatable, Sendable {
     }
 
     static func isIdentifier(_ text: String, limit: Int) -> Bool {
-        !text.isEmpty && text.count <= limit && text.unicodeScalars.allSatisfy {
-            $0.isASCII && (CharacterSet.alphanumerics.contains($0) || "_$.:".unicodeScalars.contains($0))
-        }
+        !text.isEmpty && text.count <= limit
+            && text.unicodeScalars.allSatisfy {
+                $0.isASCII && (CharacterSet.alphanumerics.contains($0) || "_$.:".unicodeScalars.contains($0))
+            }
     }
 }

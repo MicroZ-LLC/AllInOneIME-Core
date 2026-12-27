@@ -8,8 +8,10 @@ extension AICommand {
 
     static func examples(_ mode: WritingMode, plan: WritingPlan, config: Config, language: String) -> [Example] {
         let improve = mode == .translate ? [] : improveStyles(config, language: language)
-        let translateOwn = mode != .improve && config.preset(.translate, language: promptLanguage).prompt
-            != PresetCommand.translate.defaultPrompt(language: promptLanguage)
+        let translateOwn =
+            mode != .improve
+            && config.preset(.translate, language: promptLanguage).prompt
+                != PresetCommand.translate.defaultPrompt(language: promptLanguage)
         guard let improve, !translateOwn else { return [] }
         let apple = config.provider == .apple
         let mixed = (plan.input.isChinese || plan.input == .english) && !apple
@@ -17,9 +19,11 @@ extension AICommand {
         return Prompt.examples.indices.compactMap { index in
             let typed = typedChinese.written(Prompt.examples[index].input)
             let written = config.language(of: typed)
-            let examplePlan = WritingPlan.make(mode, input: written == .chinese ? typedChinese : config.typedLanguage(written), config: config)
+            let examplePlan = WritingPlan.make(
+                mode, input: written == .chinese ? typedChinese : config.typedLanguage(written), config: config)
             guard mixed || examplePlan.lineTags == plan.lineTags && (!apple || examplePlan.input == plan.input),
-                  let answer = exampleAnswer(index, mode: mode, plan: examplePlan, improve: improve, language: language) else { return nil }
+                let answer = exampleAnswer(index, mode: mode, plan: examplePlan, improve: improve, language: language)
+            else { return nil }
             return Example(input: typed, answer: answer)
         }
     }
@@ -34,8 +38,10 @@ extension AICommand {
         return RewriteStyle.resolve(config.rewriteStyles).map { ($0.name(in: language), $0) }
     }
 
-    static func exampleAnswer(_ index: Int, mode: WritingMode, plan: WritingPlan, improve: [(label: String, style: RewriteStyle)],
-                              language: String) -> String? {
+    static func exampleAnswer(
+        _ index: Int, mode: WritingMode, plan: WritingPlan, improve: [(label: String, style: RewriteStyle)],
+        language: String
+    ) -> String? {
         let example = Prompt.examples[index], t = InterfaceWords(language: language)
         var versions: [(label: String, text: String)] = []
         if mode != .improve {

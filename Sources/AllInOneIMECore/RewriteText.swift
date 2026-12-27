@@ -27,9 +27,11 @@ struct RewriteText {
         let text = String(masked)
         let places = offsets(in: text)
         return regex.matches(in: text, range: NSRange(location: 0, length: text.utf16.count)).map { match in
-            Match(range: places.characters(match.range), groups: (0..<match.numberOfRanges).map { group in
-                Range(match.range(at: group), in: text).map { String(text[$0]) }
-            })
+            Match(
+                range: places.characters(match.range),
+                groups: (0..<match.numberOfRanges).map { group in
+                    Range(match.range(at: group), in: text).map { String(text[$0]) }
+                })
         }
     }
 

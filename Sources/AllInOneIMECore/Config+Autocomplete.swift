@@ -19,8 +19,10 @@ extension Config {
     }
 
     static func decodeAutocomplete(_ c: KeyedDecodingContainer<CodingKeys>, default d: Config) -> (Bool, String?) {
-        ((try? c.decodeIfPresent(Bool.self, forKey: .autocomplete)).flatMap { $0 } ?? d.autocomplete,
-         (try? c.decodeIfPresent(String.self, forKey: .cloudAutocompleteMac)).flatMap { $0 })
+        (
+            (try? c.decodeIfPresent(Bool.self, forKey: .autocomplete)).flatMap { $0 } ?? d.autocomplete,
+            (try? c.decodeIfPresent(String.self, forKey: .cloudAutocompleteMac)).flatMap { $0 }
+        )
     }
 
     func encodeAutocomplete(into c: inout KeyedEncodingContainer<CodingKeys>) throws {

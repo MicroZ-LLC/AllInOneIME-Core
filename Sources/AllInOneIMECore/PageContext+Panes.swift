@@ -41,8 +41,11 @@ extension PageContext {
             let items = list.children.indices.filter { counts[$0] > 0 }
             let item = { isItem(list.children[$0], viewport, itemRoles) || isNavigationItem(list.children[$0], viewport) }
             if items.count >= listItemsAtLeast, items.allSatisfy({ counts[$0] < listItemAtMost }),
-               items.filter(item).count * 2 > items.count,
-               items.reduce(0, { $0 + counts[$1] }) * 2 >= total { return true }
+                items.filter(item).count * 2 > items.count,
+                items.reduce(0, { $0 + counts[$1] }) * 2 >= total
+            {
+                return true
+            }
             return list.children.contains(where: run)
         }
         return total > 0 && run(node)
@@ -68,10 +71,11 @@ extension PageContext {
 
     static func composerThread(in node: PageNode, way: ArraySlice<Int>, _ viewport: CGRect?) -> Int? {
         guard let at = way.first, (1...2).contains(way.count),
-              let index = node.children[..<at].lastIndex(where: { visibleCount($0, viewport) > 0 }) else { return nil }
+            let index = node.children[..<at].lastIndex(where: { visibleCount($0, viewport) > 0 })
+        else { return nil }
         let list = node.children[index]
         guard visibleCount(list, viewport) >= threadBefore, !isLandmarkPane(list), !isTable(list),
-              isNavigationList(list, viewport), !listItems(list, viewport).allSatisfy({ isBareLink($0, viewport) })
+            isNavigationList(list, viewport), !listItems(list, viewport).allSatisfy({ isBareLink($0, viewport) })
         else { return nil }
         return index
     }
@@ -120,7 +124,8 @@ extension PageContext {
 
     static func visibleCount(_ node: PageNode, _ viewport: CGRect?, panes: Bool = true) -> Int {
         guard onScreen(node, viewport), !node.isControl, !controlBarRoles.contains(node.role),
-              panes || !(paneSubroles.contains(node.subrole ?? "") || tableRoles.contains(node.role)) else { return 0 }
+            panes || !(paneSubroles.contains(node.subrole ?? "") || tableRoles.contains(node.role))
+        else { return 0 }
         if node.role == "AXStaticText", let count = node.value?.trimmingCharacters(in: .whitespacesAndNewlines).count, count > 0 {
             return count
         }

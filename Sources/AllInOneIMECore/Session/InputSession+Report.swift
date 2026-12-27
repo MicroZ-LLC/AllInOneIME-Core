@@ -63,9 +63,10 @@ extension InputSession {
         if case .translating = composer.phase {
             asking = composer.activeCommand.map { $0.usesAI || ($0.kind == .report && composer.report.progress != .sending) } ?? true
         }
-        return TraceState(drafting: !composer.draft.isEmpty, composing: composer.isComposing, command: composer.draftCommand,
-                          candidates: composer.isLevelTwo ? 0 : composer.engineState.candidates.count,
-                          highlighted: composer.engineState.highlighted, levelTwo: composer.isLevelTwo, asking: asking)
+        return TraceState(
+            drafting: !composer.draft.isEmpty, composing: composer.isComposing, command: composer.draftCommand,
+            candidates: composer.isLevelTwo ? 0 : composer.engineState.candidates.count,
+            highlighted: composer.engineState.highlighted, levelTwo: composer.isLevelTwo, asking: asking)
     }
 
     func traced(_ event: SessionEvent, _ before: TraceState, _ outputs: [SessionOutput]) -> [SessionOutput] {

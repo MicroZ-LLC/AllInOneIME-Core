@@ -17,7 +17,8 @@ extension InputSession {
     func suggestionsNothingPutIn(_ row: SuggestionRow) -> String {
         guard row.replaces else { return "all of it was typed already" }
         guard suggestionsReplace, let selected = suggesting.selected else {
-            return terminal ? "a terminal tells nothing of where its text is, and no template follows the token"
+            return terminal
+                ? "a terminal tells nothing of where its text is, and no template follows the token"
                 : "the field told no selection with the key, and no template follows the token"
         }
         let length = suggesting.token.utf16.count

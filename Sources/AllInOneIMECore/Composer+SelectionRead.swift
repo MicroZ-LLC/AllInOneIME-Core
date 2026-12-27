@@ -227,7 +227,10 @@ extension Composer {
         let effects = forField([.updateMarkedText, .showPanel])
         switch parked {
         case let .key(event)?:
-            return effects + doParked(on: row, chosen: chosen, doesRow: parkedKeyDoesRow(event), run: event.key != .tab) { handleKeyDown(event).effects }
+            return effects
+                + doParked(on: row, chosen: chosen, doesRow: parkedKeyDoesRow(event), run: event.key != .tab) {
+                    handleKeyDown(event).effects
+                }
         case .actionKeyTap?:
             return effects + doParked(on: row, chosen: chosen, doesRow: true) { forField(actionKeyPressed() ?? []) }
         case let .row(action)?:

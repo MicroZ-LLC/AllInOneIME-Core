@@ -36,8 +36,9 @@ extension InputSession {
         let commit = englishWords?.mixed.takeCommit()
         guard mixedSpacingApplies else { return autoLanguage.mixed.moved() }
         let before = autoLanguage.caretText.before
-        let seen = autoLanguage.mixed.put(inserted, picked: commit?.picked ?? false, spaceAdded: commit?.spaced ?? false,
-                                          before: before)
+        let seen = autoLanguage.mixed.put(
+            inserted, picked: commit?.picked ?? false, spaceAdded: commit?.spaced ?? false,
+            before: before)
         guard before != nil, let seen, let change = services.learned.mixedSpacing(seen) else { return }
         perform([.notice(MixedSpacingMessages(language: UIText.language).told(change))])
     }

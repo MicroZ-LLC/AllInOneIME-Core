@@ -66,20 +66,25 @@ public final class EnglishWordsEngine: PinyinEngine {
     }
 
     private func withWords(_ snap: EngineSnapshot, raw: String) -> [Entry] {
-        let rime = removed.isEmpty ? snap.candidates.indices.map(Entry.base)
+        let rime =
+            removed.isEmpty
+            ? snap.candidates.indices.map(Entry.base)
             : snap.candidates.indices.filter { !removed.contains(snap.candidates[$0].text) }.map(Entry.base)
         guard snap.isComposing, !snap.isAsciiMode, snap.pageNumber == 0, !index.isEmpty, scheme.isPinyin else { return rime }
         guard !raw.isEmpty, raw.allSatisfy({ $0.isASCII && $0.isLetter }),
-              nothingPicked(snap, raw: raw), !snap.caretInside,
-              snap.candidates.enumerated().allSatisfy({ $0.element.label == String(($0.offset + 1) % 10) }),
-              snap.candidates.count + Self.maxPerPage <= 10 else { return rime }
+            nothingPicked(snap, raw: raw), !snap.caretInside,
+            snap.candidates.enumerated().allSatisfy({ $0.element.label == String(($0.offset + 1) % 10) }),
+            snap.candidates.count + Self.maxPerPage <= 10
+        else { return rime }
         let typed = raw.lowercased()
         let words = matches(typed)
         guard !words.isEmpty else { return rime }
         let shown = Set(snap.candidates.map { $0.text.lowercased() })
         var found: [(key: String, word: String)] = []
-        for match in words where !shown.contains(match.word.lowercased()) && !dictionary.contains(match.key)
-            && !removedKeys.contains(match.key) {
+        for match in words
+        where !shown.contains(match.word.lowercased()) && !dictionary.contains(match.key)
+            && !removedKeys.contains(match.key)
+        {
             found.append(match)
             if found.count == Self.maxPerPage { break }
         }
@@ -126,7 +131,9 @@ public final class EnglishWordsEngine: PinyinEngine {
     }
 
     private func laidOutKey(_ snap: EngineSnapshot, raw: String) -> String {
-        let preedit = scheme.isShuangpin ? String(snap.preedit.unicodeScalars.filter { $0.properties.isIdeographic })
+        let preedit =
+            scheme.isShuangpin
+            ? String(snap.preedit.unicodeScalars.filter { $0.properties.isIdeographic })
             : snap.preedit.filter { $0 != " " }
         return "\(raw)\u{0}\(snap.pageNumber)\u{0}\(preedit)\u{0}\(snap.caretInside)"
     }
@@ -204,7 +211,8 @@ public final class EnglishWordsEngine: PinyinEngine {
         if scheme.typesWith(keycode, mask: mask) { return nil }
         let (snap, entries) = current()
         if let at = highlighted(snap, entries), case let .base(i) = entries[at],
-           Self.putsInWhole(snap.candidates[i].text, before: keycode, mask: mask, scheme: scheme) {
+            Self.putsInWhole(snap.candidates[i].text, before: keycode, mask: mask, scheme: scheme)
+        {
             highlightBase(i)
             let text = base.commitComposition() ?? ""
             return pick(text, then: keycode, mask: mask)
@@ -369,8 +377,9 @@ public final class EnglishWordsEngine: PinyinEngine {
         skipEmptyPages(from: page)
         let near = Array(shown[(index + 1)...]) + shown[..<index].reversed()
         let now = base.snapshot().pageNumber
-        highlight(at == index ? near : [shown[at]] + near, row: at == index && now == snap.pageNumber ? index : nil,
-                  orLast: now < snap.pageNumber)
+        highlight(
+            at == index ? near : [shown[at]] + near, row: at == index && now == snap.pageNumber ? index : nil,
+            orLast: now < snap.pageNumber)
         return true
     }
 
@@ -392,8 +401,9 @@ public final class EnglishWordsEngine: PinyinEngine {
         laidOutFor = laidOutKey(snap, raw: raw)
         cursor = entries.first.map(Self.isWord) == true ? 0 : nil
         let shown = entries.map { Self.text(of: $0, in: snap) }
-        guard let place = row.flatMap({ shown.indices.contains($0) ? $0 : nil })
-            ?? texts.lazy.compactMap({ shown.firstIndex(of: $0) }).first ?? (last ? shown.indices.last : nil)
+        guard
+            let place = row.flatMap({ shown.indices.contains($0) ? $0 : nil })
+                ?? texts.lazy.compactMap({ shown.firstIndex(of: $0) }).first ?? (last ? shown.indices.last : nil)
         else { return }
         switch entries[place] {
         case .word:

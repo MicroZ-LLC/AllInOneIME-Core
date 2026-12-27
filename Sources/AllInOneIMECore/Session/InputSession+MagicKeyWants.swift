@@ -13,7 +13,8 @@ extension InputSession {
         }
         if passwordField(for: context) == nil { wants.insert(.passwordField) }
         if !staysHere, mayRead, !byCharacter || characterOpensHere(context: context, key: key, wants: wants),
-           usesSelection(in: (context.field ?? field).app, config: config) {
+            usesSelection(in: (context.field ?? field).app, config: config)
+        {
             wants.formUnion([.selection, .selectedRange])
         }
         return wants

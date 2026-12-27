@@ -31,13 +31,16 @@ extension Autocomplete {
             var said = line.prefix { $0 != " " }
             while said.last.map({ ".,;:!?…)\"'”’".contains($0) }) == true { said.removeLast() }
             let run = lastRun(of: before)
-            let goesOn = run.contains { "/@_\\=".contains($0) } || run.dropLast(typed.count).contains(".")
+            let goesOn =
+                run.contains { "/@_\\=".contains($0) } || run.dropLast(typed.count).contains(".")
                 || said.contains(where: \.isNumber) && said.contains(where: \.isLetter) && said.contains { ".@".contains($0) }
                 || RedactionWords.tech.contains(end + said.lowercased().prefix { $0.isLetter || $0.isNumber })
             return !goesOn && (end.count > 1 && isWord(end) || abbreviations.contains(end))
         }
         if isAName(typed, before: before, next: start) { return true }
-        if everydayWords.contains(end), everydayWords.contains(next) || end == "a" && next.count > 1 && isWord(next) { return !compounds.contains(end + next) }
+        if everydayWords.contains(end), everydayWords.contains(next) || end == "a" && next.count > 1 && isWord(next) {
+            return !compounds.contains(end + next)
+        }
         return !isWord(end + next) && isWord(end)
     }
 
@@ -50,12 +53,14 @@ extension Autocomplete {
     }
 
     private static func endsWithLetters(_ text: Substring) -> Bool {
-        let letters = String(text.reversed().prefix { $0.isLetter || $0 == "." }.reversed()).split(separator: ".", omittingEmptySubsequences: false)
+        let letters = String(text.reversed().prefix { $0.isLetter || $0 == "." }.reversed()).split(
+            separator: ".", omittingEmptySubsequences: false)
         return letters.count > 1 && letters.allSatisfy { $0.count == 1 }
     }
 
     private static func isAName(_ typed: String, before: String, next: String) -> Bool {
-        guard !typed.isEmpty, typed != "I", typed.allSatisfy(\.isUppercase), next.first?.isLowercase == true, isWord(next.lowercased()) else { return false }
+        guard !typed.isEmpty, typed != "I", typed.allSatisfy(\.isUppercase), next.first?.isLowercase == true, isWord(next.lowercased())
+        else { return false }
         return typed.count > 1 || before.dropLast(typed.count + 1).last?.isLetter == true
     }
 
@@ -99,26 +104,28 @@ extension Autocomplete {
 
     static let unitsAfterNumbers: Set<String> = ["a", "am"]
 
-    static let everydayWords: Set<String> = Set((
-        "a i am an and any are as at be been before but by can come could did do does down for from get go going good got had has have he "
-        + "her here him his how if in is it its just know late let like look make many may me men more much my need new next no not now of "
-        + "off oh ok hi on one or our out over see send she should so some still take tell than that the their them then there these they "
-        + "think this time to today too try two up us very want was way we well were what when where which while who why will with work "
-        + "would yes you your back after all about again also always because each every ever early first last left long old only other "
-        + "same soon such ten test read talk call pay day days week year end start stop help home set put pick sign log check follow turn "
-        + "find break hang clean wake give show hold bring run move stand use able around away case far"
-    ).split(separator: " ").map(String.init))
+    static let everydayWords: Set<String> = Set(
+        ("a i am an and any are as at be been before but by can come could did do does down for from get go going good got had has have he "
+            + "her here him his how if in is it its just know late let like look make many may me men more much my need new next no not now of "
+            + "off oh ok hi on one or our out over see send she should so some still take tell than that the their them then there these they "
+            + "think this time to today too try two up us very want was way we well were what when where which while who why will with work "
+            + "would yes you your back after all about again also always because each every ever early first last left long old only other "
+            + "same soon such ten test read talk call pay day days week year end start stop help home set put pick sign log check follow turn "
+            + "find break hang clean wake give show hold bring run move stand use able around away case far").split(separator: " ").map(
+                String.init))
 
     static let compounds: Set<String> = [
-        "aboard", "about", "abroad", "across", "again", "ago", "ahead", "alone", "around", "asleep", "await", "award", "aware", "another", "anyhow", "anyone", "anyway", "anywhere", "asset", "become", "behave", "belong", "cannot", "door", "everyone", "everywhere",
-        "forever", "forget", "forgive", "forgot", "gotten", "however", "income", "input", "intake", "into", "maybe", "noon", "nowhere", "often", "outcome", "outlook", "output", "overall",
-        "overcome", "overlook", "some", "somehow", "someone", "someway", "somewhat", "somewhere", "theme", "today", "upset", "weekday", "weekend",
+        "aboard", "about", "abroad", "across", "again", "ago", "ahead", "alone", "around", "asleep", "await", "award", "aware", "another",
+        "anyhow", "anyone", "anyway", "anywhere", "asset", "become", "behave", "belong", "cannot", "door", "everyone", "everywhere",
+        "forever", "forget", "forgive", "forgot", "gotten", "however", "income", "input", "intake", "into", "maybe", "noon", "nowhere",
+        "often", "outcome", "outlook", "output", "overall",
+        "overcome", "overlook", "some", "somehow", "someone", "someway", "somewhat", "somewhere", "theme", "today", "upset", "weekday",
+        "weekend",
         "whatever", "whenever", "whereas", "wherever", "whichever", "whoever", "withhold", "within", "without", "workday",
     ]
 
-    static let moreWords: Set<String> = Set((
-        "became began box boxes clipboard demo dialog download downloaded downloads earlier euro euros facebook feet gmail google heard held "
-        + "inbox instagram internet iphone laptop laptops mom netflix newest offline okay oldest paid screenshot screenshots shortcut "
-        + "shortcuts slack timeline using wechat whatsapp women workflow youtube"
-    ).split(separator: " ").map(String.init))
+    static let moreWords: Set<String> = Set(
+        ("became began box boxes clipboard demo dialog download downloaded downloads earlier euro euros facebook feet gmail google heard held "
+            + "inbox instagram internet iphone laptop laptops mom netflix newest offline okay oldest paid screenshot screenshots shortcut "
+            + "shortcuts slack timeline using wechat whatsapp women workflow youtube").split(separator: " ").map(String.init))
 }

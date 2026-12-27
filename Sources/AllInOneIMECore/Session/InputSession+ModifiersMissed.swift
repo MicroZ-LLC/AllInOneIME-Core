@@ -9,7 +9,9 @@ extension InputSession {
         }
         ensureLevelOne()
         let settings = services.loadSettings(), switchKey = settings.switchKey, shown = clipboard.shown
-        (composer.shiftTapSwitches, composer.shapeCode, composer.voiceKeys.heldOff) = (switchKey == .shift, shown ? nil : settings.typedShapeCode, shown)
+        (composer.shiftTapSwitches, composer.shapeCode, composer.voiceKeys.heldOff) = (
+            switchKey == .shift, shown ? nil : settings.typedShapeCode, shown
+        )
         suggestionsModifiers(change)
         let late = change.late, pointerUsed = services.pointerUsedWithin
         let keyPressed = services.keyPressedWithin, moved = services.pointerMovedWithin

@@ -87,7 +87,7 @@ public final class ClipboardStore: @unchecked Sendable {
     @discardableResult
     public func record(_ text: String, at date: Date, limit: Int) -> Bool {
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              ClipboardHistoryItem.keeps(text)
+            ClipboardHistoryItem.keeps(text)
         else { return false }
         return insert(ClipboardHistoryItem(text: text, copiedAt: date), limit: limit)
     }
@@ -98,7 +98,8 @@ public final class ClipboardStore: @unchecked Sendable {
         let id = Self.id(image)
         return writes.sync {
             guard save(image, id: id) else { return false }
-            let kept = ClipboardHistoryImage(id: id, width: image.width, height: image.height, bytes: image.png.count, thumbnail: thumbnail(id))
+            let kept = ClipboardHistoryImage(
+                id: id, width: image.width, height: image.height, bytes: image.png.count, thumbnail: thumbnail(id))
             return insert(ClipboardHistoryItem(image: kept, copiedAt: date), limit: limit, generation: generation)
         }
     }
@@ -175,8 +176,10 @@ public final class ClipboardStore: @unchecked Sendable {
     private func item(_ read: File.Item) -> ClipboardHistoryItem? {
         guard let image = read.image else { return ClipboardHistoryItem(text: read.text, copiedAt: read.copiedAt) }
         guard Self.isID(image.id), FileManager.default.fileExists(atPath: imageURL(image.id).path) else { return nil }
-        return ClipboardHistoryItem(image: ClipboardHistoryImage(id: image.id, width: image.width, height: image.height, bytes: image.bytes,
-                                                                 thumbnail: thumbnail(image.id)), copiedAt: read.copiedAt)
+        return ClipboardHistoryItem(
+            image: ClipboardHistoryImage(
+                id: image.id, width: image.width, height: image.height, bytes: image.bytes,
+                thumbnail: thumbnail(image.id)), copiedAt: read.copiedAt)
     }
 
     private static func isID(_ id: String) -> Bool {
@@ -209,11 +212,13 @@ public final class ClipboardStore: @unchecked Sendable {
             guard readWhatWasUnread() else { return }
             let (items, noteShown) = state.withLock { ($0.items, $0.noteShown) }
             guard !items.isEmpty || noteShown else { return }
-            let file = File(items: items.map { item in
-                File.Item(text: item.text,
-                          image: item.image.map { File.Image(id: $0.id, width: $0.width, height: $0.height, bytes: $0.bytes) },
-                          copiedAt: item.copiedAt)
-            }, noteShown: noteShown)
+            let file = File(
+                items: items.map { item in
+                    File.Item(
+                        text: item.text,
+                        image: item.image.map { File.Image(id: $0.id, width: $0.width, height: $0.height, bytes: $0.bytes) },
+                        copiedAt: item.copiedAt)
+                }, noteShown: noteShown)
             let encoder = JSONEncoder()
             encoder.dateEncodingStrategy = .secondsSince1970
             do {

@@ -19,8 +19,10 @@ public struct EnglishModeWords: Sendable {
 
     public init() {}
 
-    public mutating func typed(_ key: KeyEvent, english: Bool, at time: TimeInterval,
-                               pointerUsedSince: (TimeInterval) -> Bool) -> [String] {
+    public mutating func typed(
+        _ key: KeyEvent, english: Bool, at time: TimeInterval,
+        pointerUsedSince: (TimeInterval) -> Bool
+    ) -> [String] {
         defer { last = time }
         guard key.modifiers.isDisjoint(with: [.command, .control]) else { return moved() }
         switch key.key {
@@ -42,8 +44,10 @@ public struct EnglishModeWords: Sendable {
         }
     }
 
-    public mutating func inputMethodTook(inserting text: String?, at time: TimeInterval,
-                                         pointerUsedSince: (TimeInterval) -> Bool) -> [String] {
+    public mutating func inputMethodTook(
+        inserting text: String?, at time: TimeInterval,
+        pointerUsedSince: (TimeInterval) -> Bool
+    ) -> [String] {
         defer { last = time }
         let stood = stand(pointerUsedSince)
         if let end = text?.last {
@@ -65,8 +69,10 @@ public struct EnglishModeWords: Sendable {
         return stood
     }
 
-    private mutating func add(_ character: Character, english: Bool, at time: TimeInterval,
-                              _ pointerUsedSince: (TimeInterval) -> Bool) {
+    private mutating func add(
+        _ character: Character, english: Bool, at time: TimeInterval,
+        _ pointerUsedSince: (TimeInterval) -> Bool
+    ) {
         let letter = english && character.isASCII && character.isLetter
         switch phase {
         case .start:

@@ -66,8 +66,9 @@ public enum UIText {
 
     public static var shipped: [String] { state.withLock { $0.shipped } }
 
-    public static let systemLanguage = InterfaceLanguage.pick(preferred: Locale.preferredLanguages,
-                                                               shipped: InterfaceLanguage.shipped(in: .main))
+    public static let systemLanguage = InterfaceLanguage.pick(
+        preferred: Locale.preferredLanguages,
+        shipped: InterfaceLanguage.shipped(in: .main))
 
     public static var language: String { scopedLanguage ?? scopedInterface?.language ?? state.withLock { $0.language } }
 

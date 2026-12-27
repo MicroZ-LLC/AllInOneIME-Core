@@ -64,8 +64,10 @@ extension Key: Codable {
     }
 
     private static let byName: [String: Key] = {
-        var keys: [Key] = [.character, .enter, .keypadEnter, .tab, .space, .backspace, .forwardDelete, .escape,
-                           .home, .end, .pageUp, .pageDown, .insert, .capsLock, .function, .other]
+        var keys: [Key] = [
+            .character, .enter, .keypadEnter, .tab, .space, .backspace, .forwardDelete, .escape,
+            .home, .end, .pageUp, .pageDown, .insert, .capsLock, .function, .other,
+        ]
         keys += [Arrow.left, .right, .up, .down].map(Key.arrow)
         for kind in ModifierKind.allCases { keys += [Side.left, .right].map { .modifier(kind, $0) } }
         return Dictionary(uniqueKeysWithValues: keys.map { ($0.name, $0) })
@@ -127,8 +129,10 @@ public struct Modifiers: OptionSet, Sendable, Hashable {
     public static let rightCommand = Modifiers(rawValue: 1 << 13)
     public static let altGraph = Modifiers(rawValue: 1 << 14)
 
-    public static let sides: Modifiers = [.leftShift, .rightShift, .leftControl, .rightControl,
-                                          .leftOption, .rightOption, .leftCommand, .rightCommand]
+    public static let sides: Modifiers = [
+        .leftShift, .rightShift, .leftControl, .rightControl,
+        .leftOption, .rightOption, .leftCommand, .rightCommand,
+    ]
 
     public static func kind(_ kind: Key.ModifierKind) -> Modifiers {
         switch kind {
@@ -202,9 +206,11 @@ public struct ModifierRoles: Hashable, Sendable {
     public var actionTap: Key.ModifierKind
     public var shapeCodeTap: ModifierKey
 
-    public init(primary: Key.ModifierKind, word: Key.ModifierKind, lineEdge: Key.ModifierKind?,
-                pasteAnywhere: Key.ModifierKind?, voiceHold: Key, voiceToggle: Key.ModifierKind? = nil,
-                actionTap: Key.ModifierKind, shapeCodeTap: ModifierKey) {
+    public init(
+        primary: Key.ModifierKind, word: Key.ModifierKind, lineEdge: Key.ModifierKind?,
+        pasteAnywhere: Key.ModifierKind?, voiceHold: Key, voiceToggle: Key.ModifierKind? = nil,
+        actionTap: Key.ModifierKind, shapeCodeTap: ModifierKey
+    ) {
         self.primary = primary
         self.word = word
         self.lineEdge = lineEdge
@@ -215,13 +221,15 @@ public struct ModifierRoles: Hashable, Sendable {
         self.shapeCodeTap = shapeCodeTap
     }
 
-    public static let mac = ModifierRoles(primary: .command, word: .option, lineEdge: .command, pasteAnywhere: .control,
-                                          voiceHold: .function, voiceToggle: .control, actionTap: .option,
-                                          shapeCodeTap: ModifierKey(.option, .right))
+    public static let mac = ModifierRoles(
+        primary: .command, word: .option, lineEdge: .command, pasteAnywhere: .control,
+        voiceHold: .function, voiceToggle: .control, actionTap: .option,
+        shapeCodeTap: ModifierKey(.option, .right))
 
-    public static let windows = ModifierRoles(primary: .control, word: .control, lineEdge: nil, pasteAnywhere: nil,
-                                              voiceHold: .modifier(.control, .right), actionTap: .control,
-                                              shapeCodeTap: ModifierKey(.control, .right))
+    public static let windows = ModifierRoles(
+        primary: .control, word: .control, lineEdge: nil, pasteAnywhere: nil,
+        voiceHold: .modifier(.control, .right), actionTap: .control,
+        shapeCodeTap: ModifierKey(.control, .right))
 
     public func swappingPrimary(_ modifiers: Modifiers) -> Modifiers {
         let primary = Modifiers.kind(self.primary)

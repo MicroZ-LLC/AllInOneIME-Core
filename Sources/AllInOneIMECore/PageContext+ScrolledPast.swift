@@ -1,8 +1,10 @@
 import Foundation
 
 extension PageContext {
-    static func scopeReadWhole(in page: PageNode, viewport: CGRect?,
-                               readWhole: (_ hops: Int) -> PageNode?) -> (scope: Scope, whole: PageNode?)? {
+    static func scopeReadWhole(
+        in page: PageNode, viewport: CGRect?,
+        readWhole: (_ hops: Int) -> PageNode?
+    ) -> (scope: Scope, whole: PageNode?)? {
         guard let climb = climb(in: page, viewport: viewport), let inView = climb.scope() else { return nil }
         if inView.thread {
             return (inView, takesWhole(inView, viewport: viewport) ? readWhole(inView.way.count) : nil)
@@ -17,10 +19,12 @@ extension PageContext {
 
     static func isThread(_ whole: PageNode, as scope: Scope, viewport: CGRect?) -> Bool {
         guard whole.role == scope.node.role, let climb = climb(in: whole, viewport: nil), climb.way.count == scope.way.count,
-              let read = climb.scope(), read.thread, read.main == nil, read.level == 0 else { return false }
-        return !climb.isLoose(below: 0) && climb.nodes[0].children[..<climb.way[0]].allSatisfy {
-            onScreen($0, viewport) || besideCount($0, nil) == 0 || climb.isAboveBox($0)
-        }
+            let read = climb.scope(), read.thread, read.main == nil, read.level == 0
+        else { return false }
+        return !climb.isLoose(below: 0)
+            && climb.nodes[0].children[..<climb.way[0]].allSatisfy {
+                onScreen($0, viewport) || besideCount($0, nil) == 0 || climb.isAboveBox($0)
+            }
     }
 
     static func isUnread(_ node: PageNode) -> Bool { node.role.isEmpty }

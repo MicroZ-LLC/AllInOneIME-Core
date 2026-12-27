@@ -32,8 +32,10 @@ public enum MCPToolList {
     public static let session = URLSession(configuration: .ephemeral, delegate: SameHostRedirects(), delegateQueue: nil)
     static let protocolVersion = "2025-06-18"
 
-    public static func list(_ server: MCPServer, processes: any ProcessLauncher = Platform.current.processes,
-                            session: URLSession = MCPToolList.session, timeout: Duration = MCPToolList.timeout) async throws -> [MCPTool] {
+    public static func list(
+        _ server: MCPServer, processes: any ProcessLauncher = Platform.current.processes,
+        session: URLSession = MCPToolList.session, timeout: Duration = MCPToolList.timeout
+    ) async throws -> [MCPTool] {
         switch server.transport {
         case let .stdio(command, args, env):
             return try await stdio(command: command, args: args, env: env, processes: processes, timeout: timeout)
@@ -51,14 +53,20 @@ public enum MCPToolList {
     static let initialized = Data(#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#.utf8)
 
     static var initializeParams: [String: Any] {
-        ["protocolVersion": protocolVersion, "capabilities": [String: Any](),
-         "clientInfo": ["name": "allinoneime", "version": "1"]]
+        [
+            "protocolVersion": protocolVersion, "capabilities": [String: Any](),
+            "clientInfo": ["name": "allinoneime", "version": "1"],
+        ]
     }
 
-    private static func stdio(command: String, args: [String], env: [String: String], processes: any ProcessLauncher,
-                              timeout: Duration) async throws -> [MCPTool] {
+    private static func stdio(
+        command: String, args: [String], env: [String: String], processes: any ProcessLauncher,
+        timeout: Duration
+    ) async throws -> [MCPTool] {
         let environment = processes.environment.merging(processes.loginEnvironment) { $1 }.merging(env) { $1 }
-        let executable = command.contains("/") ? URL(fileURLWithPath: (command as NSString).expandingTildeInPath)
+        let executable =
+            command.contains("/")
+            ? URL(fileURLWithPath: (command as NSString).expandingTildeInPath)
             : CommandRunner.resolve(command, path: environment["PATH"])
         guard let executable, FileManager.default.isExecutableFile(atPath: executable.path) else {
             throw MCPToolListError.notFound(command)
@@ -66,9 +74,11 @@ public enum MCPToolList {
         let input = Pipe(), output = Pipe()
         let process: any LaunchedProcess
         do {
-            process = try processes.launch(LaunchSpec(executable: executable, arguments: args, environment: environment,
-                                                      standardInput: .pipe(input), standardOutput: .pipe(output),
-                                                      standardError: .null))
+            process = try processes.launch(
+                LaunchSpec(
+                    executable: executable, arguments: args, environment: environment,
+                    standardInput: .pipe(input), standardOutput: .pipe(output),
+                    standardError: .null))
         } catch {
             throw MCPToolListError.failed
         }
@@ -91,7 +101,8 @@ public enum MCPToolList {
         var next = 2, awaited = 1
         for await line in answers {
             guard let message = (try? OutsideJSON.object(with: line)) as? [String: Any], message["method"] == nil,
-                  let id = message["id"] as? Int, id == awaited else { continue }
+                let id = message["id"] as? Int, id == awaited
+            else { continue }
             if message["error"] != nil { throw MCPToolListError.failed }
             let result = message["result"] as? [String: Any] ?? [:]
             if id == 1 {
@@ -119,9 +130,11 @@ public enum MCPToolList {
                 request.setValue(protocolVersion, forHTTPHeaderField: "MCP-Protocol-Version")
                 for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
                 if let sessionID { request.setValue(sessionID, forHTTPHeaderField: "Mcp-Session-Id") }
-                let (bytes, response) = try await HTTPStream.bytes(for: request, session: session, redirect: { next in
-                    next.url.map { SameHostRedirects.allows(from: url, to: $0) } == true ? next : nil
-                })
+                let (bytes, response) = try await HTTPStream.bytes(
+                    for: request, session: session,
+                    redirect: { next in
+                        next.url.map { SameHostRedirects.allows(from: url, to: $0) } == true ? next : nil
+                    })
                 let status = (response as? HTTPURLResponse)?.statusCode ?? 0
                 if status == 401 || status == 403 { throw MCPToolListError.signInNeeded }
                 guard (200..<300).contains(status) else { throw MCPToolListError.failed }
@@ -135,7 +148,8 @@ public enum MCPToolList {
             var tools: [MCPTool] = [], cursor: String?, id = 2
             repeat {
                 guard let answer = try await post(request(id, "tools/list", cursor.map { ["cursor": $0] } ?? [:]), answering: id),
-                      let result = answer["result"] as? [String: Any] else { throw MCPToolListError.failed }
+                    let result = answer["result"] as? [String: Any]
+                else { throw MCPToolListError.failed }
                 tools += (result["tools"] as? [Any] ?? []).compactMap(MCPTool.init)
                 cursor = (result["nextCursor"] as? String).flatMap { $0.isEmpty ? nil : $0 }
                 id += 1
@@ -238,17 +252,20 @@ final class MCPLineReader: @unchecked Sendable {
 }
 
 final class SameHostRedirects: NSObject, URLSessionTaskDelegate, Sendable {
-    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
-                    newRequest request: URLRequest) async -> URLRequest? {
+    func urlSession(
+        _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest
+    ) async -> URLRequest? {
         guard let orig = task.originalRequest?.url, let next = request.url, Self.allows(from: orig, to: next) else { return nil }
         return request
     }
 
     static func allows(from orig: URL, to next: URL) -> Bool {
         guard let origScheme = orig.scheme?.lowercased(), let nextScheme = next.scheme?.lowercased(),
-              origScheme == nextScheme,
-              let origHost = orig.host?.lowercased(), let nextHost = next.host?.lowercased(),
-              origHost == nextHost else { return false }
+            origScheme == nextScheme,
+            let origHost = orig.host?.lowercased(), let nextHost = next.host?.lowercased(),
+            origHost == nextHost
+        else { return false }
         return effectivePort(orig, scheme: origScheme) == effectivePort(next, scheme: nextScheme)
     }
 

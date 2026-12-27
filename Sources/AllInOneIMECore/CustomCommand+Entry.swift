@@ -17,7 +17,8 @@ extension CustomCommand {
 
         static func name(_ json: AIConfig.JSONValue) -> String? {
             guard case let .object(fields) = json, case let .string(type)? = fields["type"], CommandType(rawValue: type) == nil,
-                  case let .string(name)? = fields["name"] else { return nil }
+                case let .string(name)? = fields["name"]
+            else { return nil }
             return name
         }
     }

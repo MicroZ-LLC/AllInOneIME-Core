@@ -34,8 +34,10 @@ public enum HTTPProviders {
         }
     }
 
-    public static func makeRequest(_ body: ConverseRequest, provider: Provider, settings: ProviderSettings,
-                                   key: String, maxTokens: Int, timeout: TimeInterval, hostedPath: HostedService.Path = .chat) throws -> URLRequest {
+    public static func makeRequest(
+        _ body: ConverseRequest, provider: Provider, settings: ProviderSettings,
+        key: String, maxTokens: Int, timeout: TimeInterval, hostedPath: HostedService.Path = .chat
+    ) throws -> URLRequest {
         let model = settings.model ?? ""
         if model.isEmpty, provider != .hosted { throw ProviderError.missingModel(provider) }
         let base = (settings.baseURL ?? "").trimmingCharacters(in: CharacterSet(charactersIn: "/ "))
@@ -104,7 +106,8 @@ public enum HTTPProviders {
         }
         if provider != .gemini, provider != .hosted, let t = settings.temperature { json["temperature"] = t }
         guard let url = URL(string: base + path), let scheme = url.scheme?.lowercased(), ["https", "http"].contains(scheme),
-              let host = url.host else {
+            let host = url.host
+        else {
             throw ProviderError.invalidBaseURL(settings.baseURL ?? "")
         }
         guard scheme == "https" || isLocal(host) else { throw ProviderError.insecureBaseURL(settings.baseURL ?? "") }
@@ -145,8 +148,10 @@ public enum HTTPProviders {
                 return .textDelta(text)
             }
             if let usage = object["usageMetadata"] as? [String: Any] {
-                events.append(.metadata(latencyMs: nil, inputTokens: usage["promptTokenCount"] as? Int,
-                                        outputTokens: usage["candidatesTokenCount"] as? Int))
+                events.append(
+                    .metadata(
+                        latencyMs: nil, inputTokens: usage["promptTokenCount"] as? Int,
+                        outputTokens: usage["candidatesTokenCount"] as? Int))
             }
             if let reason = candidate["finishReason"] as? String {
                 if ["SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII"].contains(reason) { throw ProviderError.refused(provider) }
@@ -155,7 +160,8 @@ public enum HTTPProviders {
             return events
         case .openai:
             let usage = (object["usage"] as? [String: Any]).map {
-                BedrockStreamEvent.metadata(latencyMs: nil, inputTokens: $0["prompt_tokens"] as? Int, outputTokens: $0["completion_tokens"] as? Int)
+                BedrockStreamEvent.metadata(
+                    latencyMs: nil, inputTokens: $0["prompt_tokens"] as? Int, outputTokens: $0["completion_tokens"] as? Int)
             }
             guard let choice = (object["choices"] as? [[String: Any]])?.first else { return usage.map { [$0] } ?? [] }
             var events: [BedrockStreamEvent] = []
@@ -184,10 +190,12 @@ public enum HTTPProviders {
         if provider == .hosted, status == 502, let type = error.flatMap(errorType), hostedRefusals.contains(type) {
             return .refused(.hosted)
         }
-        let message = error?["message"] as? String ?? object?["message"] as? String
+        let message =
+            error?["message"] as? String ?? object?["message"] as? String
             ?? String(decoding: body.prefix(BedrockClient.rawBytes), as: UTF8.self)
-        return .http(provider: provider, status: status, type: error.flatMap(errorType).map { BedrockClient.capped($0, 100) },
-                     message: BedrockClient.capped(message))
+        return .http(
+            provider: provider, status: status, type: error.flatMap(errorType).map { BedrockClient.capped($0, 100) },
+            message: BedrockClient.capped(message))
     }
 
     static let hostedRefusals: Set<String> = ["OpenAIcontent_filter", "OpenAIBlocked", "GeminiBlocked"]
@@ -200,8 +208,10 @@ public enum HTTPProviders {
 enum SSEStream {
     static let afterStop: TimeInterval = 1
 
-    static func events(_ request: URLRequest, provider: Provider, session: URLSession, warmth: ConnectionWarmth? = nil,
-                       throwingUnanswered: Bool = false, masking: Bool = true) -> AsyncThrowingStream<BedrockStreamEvent, Error> {
+    static func events(
+        _ request: URLRequest, provider: Provider, session: URLSession, warmth: ConnectionWarmth? = nil,
+        throwingUnanswered: Bool = false, masking: Bool = true
+    ) -> AsyncThrowingStream<BedrockStreamEvent, Error> {
         let secret = masking ? HTTPProviders.secret(of: request) : nil
         return taskStream(hiding: masking ? CredentialMask(secret) : nil, cappingLater: true) { continuation in
             let (bytes, response) = try await HTTPStream.bytes(for: request, session: session, redirect: { _ in nil })
@@ -214,13 +224,15 @@ enum SSEStream {
                     body.append(byte)
                     if body.count >= 64 * 1024 { break }
                 }
-                throw HTTPProviders.httpError(provider: provider, status: http.statusCode,
-                                              body: HTTPProviders.hiding(secret, in: body))
+                throw HTTPProviders.httpError(
+                    provider: provider, status: http.statusCode,
+                    body: HTTPProviders.hiding(secret, in: body))
             }
             warmth?.answered(request.url)
             var check = StreamCheck(provider: provider, secret: secret, json: http.mimeType == "application/json")
-            try await read(bytes, provider: provider, secret: secret, check: &check,
-                           throwingUnanswered: throwingUnanswered, into: continuation)
+            try await read(
+                bytes, provider: provider, secret: secret, check: &check,
+                throwingUnanswered: throwingUnanswered, into: continuation)
             if throwingUnanswered, check.unanswered { throw UnansweredStream() }
         }
     }
@@ -229,9 +241,11 @@ enum SSEStream {
         ended && (error as? URLError)?.code == .cancelled
     }
 
-    private static func read(_ bytes: HTTPStream.Body, provider: Provider, secret: String?, check: inout StreamCheck,
-                             throwingUnanswered: Bool,
-                             into continuation: AsyncThrowingStream<BedrockStreamEvent, Error>.Continuation) async throws {
+    private static func read(
+        _ bytes: HTTPStream.Body, provider: Provider, secret: String?, check: inout StreamCheck,
+        throwingUnanswered: Bool,
+        into continuation: AsyncThrowingStream<BedrockStreamEvent, Error>.Continuation
+    ) async throws {
         let stopped = StreamEnd(bytes)
         defer { stopped.disarm() }
         var lines = bytes.lines.makeAsyncIterator()

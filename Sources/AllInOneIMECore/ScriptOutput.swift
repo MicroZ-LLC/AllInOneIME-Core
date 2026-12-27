@@ -7,10 +7,13 @@ public enum ScriptOutput: Hashable, Sendable {
 
     public static func parse(_ text: String) -> ScriptOutput {
         guard text.drop(while: \.isWhitespace).hasPrefix("{"), let data = text.data(using: .utf8),
-              let object = (try? OutsideJSON.object(with: data)) as? [String: Any] else { return .text(text) }
+            let object = (try? OutsideJSON.object(with: data)) as? [String: Any]
+        else { return .text(text) }
         if let items = object["items"] as? [[String: Any]] {
-            return .list(ScriptList(items: items.compactMap(ScriptItem.init(json:)).prefix(ScriptList.maxItems).map { $0 },
-                                    rerun: (object["rerun"] as? NSNumber)?.doubleValue))
+            return .list(
+                ScriptList(
+                    items: items.compactMap(ScriptItem.init(json:)).prefix(ScriptList.maxItems).map { $0 },
+                    rerun: (object["rerun"] as? NSNumber)?.doubleValue))
         }
         if let summary = object["summary"].map({ "\($0)" }) {
             return .summary(summary, detail: object["detail"].map { "\($0)" })
@@ -84,8 +87,10 @@ public struct ScriptItem: Hashable, Sendable {
     public var copy: String?
     public var autocomplete: String?
 
-    public init(title: String, subtitle: String? = nil, arg: String? = nil, action: Action? = nil, valid: Bool = true,
-                copy: String? = nil, autocomplete: String? = nil) {
+    public init(
+        title: String, subtitle: String? = nil, arg: String? = nil, action: Action? = nil, valid: Bool = true,
+        copy: String? = nil, autocomplete: String? = nil
+    ) {
         self.title = title
         self.subtitle = subtitle
         self.arg = arg
@@ -99,16 +104,18 @@ public struct ScriptItem: Hashable, Sendable {
         guard let title = json["title"].map({ "\($0)" }), !title.isEmpty else { return nil }
         let arg = (json["arg"] as? [Any])?.first.map { "\($0)" } ?? json["arg"].map { "\($0)" }
         let text = json["text"] as? [String: Any]
-        self.init(title: title, subtitle: json["subtitle"].map { "\($0)" }, arg: arg,
-                  action: (json["action"] as? String).flatMap(Action.init(rawValue:)),
-                  valid: (json["valid"] as? Bool) ?? true, copy: text?["copy"].map { "\($0)" },
-                  autocomplete: json["autocomplete"].map { "\($0)" })
+        self.init(
+            title: title, subtitle: json["subtitle"].map { "\($0)" }, arg: arg,
+            action: (json["action"] as? String).flatMap(Action.init(rawValue:)),
+            valid: (json["valid"] as? Bool) ?? true, copy: text?["copy"].map { "\($0)" },
+            autocomplete: json["autocomplete"].map { "\($0)" })
     }
 
     static func defaultAction(for arg: String?) -> Action {
         guard let arg else { return .insert }
         let lower = arg.lowercased()
-        let opens = lower.hasPrefix("http://") || lower.hasPrefix("https://") || lower.hasPrefix("file://")
+        let opens =
+            lower.hasPrefix("http://") || lower.hasPrefix("https://") || lower.hasPrefix("file://")
             || (CorePaths.isAbsolute(arg) && !namesShare(arg)) || arg.hasPrefix("~/")
         return opens ? .open : .insert
     }
@@ -151,8 +158,10 @@ public struct ScriptItem: Hashable, Sendable {
             "py", "pyw", "rb", "pl", "php", "lua", "tcl", "js", "jar", "applescript", "scpt", "workflow", "action",
         ]
         #if os(Windows)
-        kinds.formUnion(["exe", "com", "bat", "cmd", "scr", "cpl", "msc", "pif", "lnk", "url", "appref-ms", "ps1", "psm1",
-                         "vbs", "vbe", "jse", "wsf", "wsh", "hta", "msi", "msp", "reg", "inf"])
+        kinds.formUnion([
+            "exe", "com", "bat", "cmd", "scr", "cpl", "msc", "pif", "lnk", "url", "appref-ms", "ps1", "psm1",
+            "vbs", "vbe", "jse", "wsf", "wsh", "hta", "msi", "msp", "reg", "inf",
+        ])
         #endif
         return kinds
     }()

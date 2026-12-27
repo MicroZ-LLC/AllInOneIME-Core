@@ -16,12 +16,15 @@ public final class ScreenEvents {
             (workspace, NSWorkspace.activeSpaceDidChangeNotification),
         ]
         observers = events.map { center, name in
-            (center, center.addObserver(forName: name, object: nil, queue: .main) { _ in
-                MainActor.assumeIsolated {
-                    if Self.returns.contains(name) { returned?(name) }
-                    handler()
+            (
+                center,
+                center.addObserver(forName: name, object: nil, queue: .main) { _ in
+                    MainActor.assumeIsolated {
+                        if Self.returns.contains(name) { returned?(name) }
+                        handler()
+                    }
                 }
-            })
+            )
         }
     }
 

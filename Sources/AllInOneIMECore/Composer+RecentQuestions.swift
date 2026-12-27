@@ -3,7 +3,8 @@ import Foundation
 extension Composer {
     public var questionQuery: String? {
         guard remembersQuestions, !isLevelTwo, voice == .off, !engineState.isComposing, selection == nil,
-              draftCommand == .question else { return nil }
+            draftCommand == .question
+        else { return nil }
         return sentText
     }
 
@@ -22,7 +23,10 @@ extension Composer {
     func handleQuestionKey(_ event: KeyEvent) -> Response? {
         let plain = event.modifiers.subtracting(.capsLock).isEmpty
         if event.key == .arrow(.up) || event.key == .arrow(.down), plain,
-           let moved = moveQuestionRows(up: event.key == .arrow(.up)) { return .consumed(moved) }
+            let moved = moveQuestionRows(up: event.key == .arrow(.up))
+        {
+            return .consumed(moved)
+        }
         if event.key == .tab, plain, !questionAskRows.isEmpty { return .consumed(actionKeyPressed() ?? []) }
         let found = questionMatches
         guard !found.isEmpty, event.modifiers.subtracting(.capsLock).isEmpty else { return nil }
@@ -39,7 +43,8 @@ extension Composer {
             break
         }
         if questionDigitsPick, let text = event.printableText, text.count == 1, let c = text.first, c.isASCII,
-           let n = c.wholeNumberValue, n >= 1, found.indices.contains(n - 1) {
+            let n = c.wholeNumberValue, n >= 1, found.indices.contains(n - 1)
+        {
             return .consumed(showSavedAnswer(at: n - 1))
         }
         return nil

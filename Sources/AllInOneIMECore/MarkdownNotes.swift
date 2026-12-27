@@ -39,15 +39,16 @@ public struct MarkdownFolderDestination: NoteDestination {
             let file = folder.appendingPathComponent(name, isDirectory: false)
             do {
                 try Self.place(hidden, at: file)
-            } catch where Self.isTaken(error) {
+            } catch  where Self.isTaken(error) {
                 existing.insert(name)
                 continue
             } catch {
                 throw failed(error, leaving: hidden)
             }
             let answer = roots.lookUp(folder, fresh: true)
-            return SavedNoteRef(id: file.absoluteString, title: NotesFormat.title(of: draft.text),
-                                destinationName: Self.name(of: folder, answer))
+            return SavedNoteRef(
+                id: file.absoluteString, title: NotesFormat.title(of: draft.text),
+                destinationName: Self.name(of: folder, answer))
         }
         try? FileManager.default.removeItem(at: hidden)
         throw CocoaError(.fileWriteFileExists)
@@ -62,7 +63,7 @@ public struct MarkdownFolderDestination: NoteDestination {
         do {
             try Platform.current.files.swap(hidden, into: file, exists: false)
             return
-        } catch where isTaken(error) {
+        } catch  where isTaken(error) {
             throw error
         } catch {
             try placeByLink(hidden, at: file)
@@ -100,13 +101,14 @@ public struct MarkdownFolderDestination: NoteDestination {
     public static func fileName(for draft: NoteDraft, existing: Set<String>) -> String {
         var base = sanitized(NotesFormat.title(of: draft.text))
         if base.isEmpty { base = timeName(draft) }
-        let taken = Set(existing.flatMap { name -> [String] in
-            var names = [folded(name)]
-            if name.hasPrefix("."), name.hasSuffix(".icloud"), name.count > ".icloud".count + 1 {
-                names.append(folded(String(name.dropFirst().dropLast(".icloud".count))))
-            }
-            return names
-        })
+        let taken = Set(
+            existing.flatMap { name -> [String] in
+                var names = [folded(name)]
+                if name.hasPrefix("."), name.hasSuffix(".icloud"), name.count > ".icloud".count + 1 {
+                    names.append(folded(String(name.dropFirst().dropLast(".icloud".count))))
+                }
+                return names
+            })
         var number = 1
         while true {
             let suffix = (number == 1 ? "" : " \(number)") + ".md"
@@ -153,7 +155,8 @@ public struct MarkdownFolderDestination: NoteDestination {
         let resolved = file.resolvingSymlinksInPath().standardizedFileURL
         let inside = folder.resolvingSymlinksInPath().standardizedFileURL.path
         guard resolved.pathExtension.lowercased() == "md", resolved.path.hasPrefix(inside.hasSuffix("/") ? inside : inside + "/"),
-              (try? resolved.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true else { return nil }
+            (try? resolved.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true
+        else { return nil }
         return resolved
     }
 

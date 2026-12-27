@@ -125,8 +125,10 @@ extension AIConfig.FileJSON: Encodable {
 }
 
 extension AIConfig {
-    public static func patchingFile(at url: URL, readFrom expected: SystemFileOps.LinkTarget? = nil,
-                                    _ change: (inout [String: JSONValue]) throws -> Void) throws {
+    public static func patchingFile(
+        at url: URL, readFrom expected: SystemFileOps.LinkTarget? = nil,
+        _ change: (inout [String: JSONValue]) throws -> Void
+    ) throws {
         fileLock.lock(); defer { fileLock.unlock() }
         let (data, source) = try SystemFileOps.readFollowingLinks(url, as: expected)
         let numbers = JSONFileText.text(of: data).flatMap { JSONFileText.numbers(in: $0) } ?? [:]
@@ -138,7 +140,9 @@ extension AIConfig {
         try change(&file)
         let changed = Set(before.keys).union(file.keys).filter { before[$0] != file[$0] }
         guard !changed.isEmpty else { return }
-        let values = changed.reduce(into: [String: FileJSON]()) { out, key in out[key] = file[key].map { FileJSON.written($0, over: exact[key]) } }
+        let values = changed.reduce(into: [String: FileJSON]()) { out, key in
+            out[key] = file[key].map { FileJSON.written($0, over: exact[key]) }
+        }
         guard let original = JSONFileText.text(of: data), let text = JSONFileText.patched(original, writing: values, keys: changed) else {
             throw ConfigError.malformed(path: url.path, detail: "can't be changed in place")
         }

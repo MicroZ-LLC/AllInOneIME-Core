@@ -16,7 +16,8 @@ extension FrontPointer {
             guard !Self.isContent(lower) else { return nil }
             var all = FrontPointer.units(lower)
             if !final, let last = lower.last(where: { !$0.isWhitespace }), last.isLetter || last.isNumber, !isUnspaced(last),
-               all.last?.kind == .word {
+                all.last?.kind == .word
+            {
                 all[all.count - 1].open = true
             }
             var kept: [Unit] = [], index = 0
@@ -31,7 +32,9 @@ extension FrontPointer {
             }
             while let last = kept.last {
                 if (documentPlaces + keptBeforeDe).contains(where: { match($0, at: kept.count - $0.units.count, in: kept) }) { break }
-                let count: Int? = last.kind == .mark ? 1
+                let count: Int? =
+                    last.kind == .mark
+                    ? 1
                     : trailing.first { match($0, at: kept.count - $0.units.count, in: kept) }?.units.count
                 guard let count else { break }
                 if count == 1, separable.contains(last.text) { closedBySeparable = true }
@@ -61,7 +64,8 @@ extension FrontPointer {
         static func isAddress(_ token: Substring) -> Bool {
             if token.hasPrefix("www.") { return true }
             if let at = token.firstIndex(of: "@"), at > token.startIndex,
-               let dot = token[at...].firstIndex(of: "."), token.index(after: dot) < token.endIndex, token.index(after: at) < dot {
+                let dot = token[at...].firstIndex(of: "."), token.index(after: dot) < token.endIndex, token.index(after: at) < dot
+            {
                 return true
             }
             let host = token.prefix { $0 != "/" }
@@ -71,8 +75,10 @@ extension FrontPointer {
                 && name.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || "-.".contains($0)) }
         }
 
-        static let webDomains: Set<String> = ["com", "org", "net", "io", "dev", "app", "ai", "co", "cn", "jp", "kr", "de", "fr",
-                                              "es", "br", "uk", "edu", "gov", "me", "tv"]
+        static let webDomains: Set<String> = [
+            "com", "org", "net", "io", "dev", "app", "ai", "co", "cn", "jp", "kr", "de", "fr",
+            "es", "br", "uk", "edu", "gov", "me", "tv",
+        ]
 
         func pointers(converts: Bool) -> [Range<Int>] {
             if converts { return converted().map { [$0.pointer] } ?? [] }
@@ -134,8 +140,10 @@ extension FrontPointer {
         func locates(_ start: Int, _ end: Int) -> Bool {
             if nextToAmount(start, end) { return false }
             let noun = { (index: Int) in frontNouns.contains { match($0, at: index, in: self.units, open: true) } }
-            if start == 0, end == units.count || noun(end) || locationFollowers.contains(where: { match($0, at: end, in: units) })
-                || closesSoftened(start, end) {
+            if start == 0,
+                end == units.count || noun(end) || locationFollowers.contains(where: { match($0, at: end, in: units) })
+                    || closesSoftened(start, end)
+            {
                 return true
             }
             if noun(end) || nounLinks.contains(where: { match($0, at: end, in: units) && noun(end + $0.units.count) }) { return true }
@@ -297,7 +305,8 @@ extension FrontPointer {
         }
 
         func joined(_ range: Range<Int>) -> Range<Int> {
-            let lower = range.lowerBound > 0 && chineseObjectMarks.contains(units[range.lowerBound - 1].text)
+            let lower =
+                range.lowerBound > 0 && chineseObjectMarks.contains(units[range.lowerBound - 1].text)
                 ? range.lowerBound - 1 : range.lowerBound
             let joiner = joiners.first { match($0, at: range.upperBound, in: units) }
             return lower..<range.upperBound + (joiner?.units.count ?? 0)

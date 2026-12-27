@@ -54,11 +54,13 @@ public struct ClipboardHistoryServices {
     public var clipboardIsNewest: () -> Bool
     var takesHeldKeys: (([KeyEvent]) -> Void)?
 
-    public init(state: @escaping () -> ClipboardHistoryState = { .unavailable }, items: @escaping () -> [ClipboardHistoryItem] = { [] },
-                canPassPasteKey: @escaping () -> Bool = { false }, firstShowing: @escaping () -> Bool = { false },
-                openPermission: @escaping () -> Void = {}, now: @escaping () -> Date = { Platform.current.clock.now },
-                imageData: @escaping (String) -> Data? = { _ in nil }, imageFile: @escaping (String) -> URL? = { _ in nil },
-                clipboardIsNewest: @escaping () -> Bool = { false }) {
+    public init(
+        state: @escaping () -> ClipboardHistoryState = { .unavailable }, items: @escaping () -> [ClipboardHistoryItem] = { [] },
+        canPassPasteKey: @escaping () -> Bool = { false }, firstShowing: @escaping () -> Bool = { false },
+        openPermission: @escaping () -> Void = {}, now: @escaping () -> Date = { Platform.current.clock.now },
+        imageData: @escaping (String) -> Data? = { _ in nil }, imageFile: @escaping (String) -> URL? = { _ in nil },
+        clipboardIsNewest: @escaping () -> Bool = { false }
+    ) {
         self.state = state
         self.items = items
         self.canPassPasteKey = canPassPasteKey

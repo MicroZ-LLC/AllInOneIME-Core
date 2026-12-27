@@ -58,8 +58,10 @@ public struct CommandShelf: Equatable, Sendable {
 
     public var tiles: [Tile] { sections.flatMap(\.tiles) }
 
-    public static func build(tab: Tab, query: String, plugins: PluginShelf, unloaded: [Named], addons: [NamedAddon] = [],
-                             builtins: [Named], own: [Named]) -> CommandShelf {
+    public static func build(
+        tab: Tab, query: String, plugins: PluginShelf, unloaded: [Named], addons: [NamedAddon] = [],
+        builtins: [Named], own: [Named]
+    ) -> CommandShelf {
         let terms = terms(query)
         let shownAddons = addons.filter { matches($0.words, terms) }
         let installed = byName(plugins.installed, shownAddons.filter(\.installed))
@@ -68,13 +70,17 @@ public struct CommandShelf: Equatable, Sendable {
         if terms.isEmpty {
             switch tab {
             case .plugins:
-                all = [Section(heading: .installed, tiles: installed + unloaded.map(\.tile)), Section(heading: .available, tiles: available)]
+                all = [
+                    Section(heading: .installed, tiles: installed + unloaded.map(\.tile)), Section(heading: .available, tiles: available),
+                ]
             case .builtin: all = [Section(heading: .builtin, tiles: builtins.map(\.tile))]
             case .mine: all = own.isEmpty ? [] : [Section(heading: .mine, tiles: [.add] + own.map(\.tile))]
             }
         } else {
-            all = [Section(heading: .plugins, tiles: installed + found(unloaded, terms) + available),
-                   Section(heading: .builtin, tiles: found(builtins, terms)), Section(heading: .mine, tiles: found(own, terms))]
+            all = [
+                Section(heading: .plugins, tiles: installed + found(unloaded, terms) + available),
+                Section(heading: .builtin, tiles: found(builtins, terms)), Section(heading: .mine, tiles: found(own, terms)),
+            ]
         }
         return CommandShelf(sections: all.filter { !$0.tiles.isEmpty })
     }

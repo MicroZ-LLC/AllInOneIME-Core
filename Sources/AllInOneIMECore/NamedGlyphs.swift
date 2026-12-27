@@ -89,9 +89,12 @@ public struct NamedGlyphs: Sendable {
         var rows = own.map { found($0, strong: true) }
         guard let entry else { return rows }
         var seen = Set(own)
-        let begun = Self.withoutWordGaps.contains(languages[section].name) ? [] : entry.also.compactMap { glyph in
-            names[glyph]?[section].map { (glyph: glyph, name: " " + $0.lowercased() + " ") }
-        }.filter { $0.name.contains(" " + term) }
+        let begun =
+            Self.withoutWordGaps.contains(languages[section].name)
+            ? []
+            : entry.also.compactMap { glyph in
+                names[glyph]?[section].map { (glyph: glyph, name: " " + $0.lowercased() + " ") }
+            }.filter { $0.name.contains(" " + term) }
         let isNamed = !own.isEmpty || !entry.named.isEmpty || begun.contains { $0.name.contains(" " + term + " ") }
         rows += (entry.named + begun.map(\.glyph)).filter { seen.insert($0).inserted }.map { found($0, strong: isNamed) }
         guard begun.isEmpty, own.count == 1 || Set(entry.named + entry.also).count <= Self.widest else { return rows }

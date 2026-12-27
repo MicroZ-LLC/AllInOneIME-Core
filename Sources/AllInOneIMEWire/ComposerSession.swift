@@ -34,9 +34,11 @@ public final class ComposerSession: @unchecked Sendable {
     private var alive = true
     private var keyInForeground: Bool?
 
-    public init(sid: UInt32, field: WireField, peer: WirePeer, composer: Composer, host: WireHost, allowsForeground: Bool,
-                enqueue: @escaping @Sendable (@escaping @Sendable () -> Void) -> Void,
-                log: @escaping @Sendable (String) -> Void = { _ in }) {
+    public init(
+        sid: UInt32, field: WireField, peer: WirePeer, composer: Composer, host: WireHost, allowsForeground: Bool,
+        enqueue: @escaping @Sendable (@escaping @Sendable () -> Void) -> Void,
+        log: @escaping @Sendable (String) -> Void = { _ in }
+    ) {
         self.sid = sid
         self.peer = peer
         self.composer = composer
@@ -47,7 +49,9 @@ public final class ComposerSession: @unchecked Sendable {
         self.field = field
         composer.modifierRoles = .windows
         composer.readSelection = { [unowned self] in
-            guard !self.textStaysHere, let context = self.context, !context.selText.isEmpty, self.host.usesSelection(self) else { return nil }
+            guard !self.textStaysHere, let context = self.context, !context.selText.isEmpty, self.host.usesSelection(self) else {
+                return nil
+            }
             return Composer.Selection(text: context.selText, range: context.selection)
         }
         composer.characterBeforeCaret = { [weak self] in
@@ -283,8 +287,8 @@ public final class ComposerSession: @unchecked Sendable {
         host.perform(.notice(notice), in: self)
         switch effect {
         case let .startCommand(_, _, id), let .search(_, id), let .listAgents(id), let .previewReminder(_, id),
-             let .startRun(_, _, id), let .startScript(_, _, _, id, _), let .reask(_, _, id), let .startPlan(_, _, id),
-             let .startRefine(_, id):
+            let .startRun(_, _, id), let .startScript(_, _, _, id, _), let .reask(_, _, id), let .startPlan(_, _, id),
+            let .startRefine(_, id):
             return map(composer.fail(notice, id: id), from: origin)
         case let .readClipboard(id):
             return map(composer.pasted(nil, id: id), from: origin)
@@ -306,14 +310,14 @@ public final class ComposerSession: @unchecked Sendable {
         case let .startRefine(refinement, _):
             return isConversationRound(refinement)
         case .startCommand, .search, .open, .openLink, .runInTerminal, .continueInClaudeCode, .continueInAgent, .continueInCodex,
-             .continueClaudeSession, .launchInTerminal, .startBackgroundAgent, .listAgents, .openSettings, .openSettingsAt, .saveNote,
-             .previewReminder, .addReminder, .startRun, .startScript, .startBackgroundScript, .sendMessage,
-             .rememberQuestion, .reask, .startPlan, .copy, .copyWeekStatsImage, .readClipboard, .readFrontContext,
-             .recognizeText, .startVoice, .armVoice, .report:
+            .continueClaudeSession, .launchInTerminal, .startBackgroundAgent, .listAgents, .openSettings, .openSettingsAt, .saveNote,
+            .previewReminder, .addReminder, .startRun, .startScript, .startBackgroundScript, .sendMessage,
+            .rememberQuestion, .reask, .startPlan, .copy, .copyWeekStatsImage, .readClipboard, .readFrontContext,
+            .recognizeText, .startVoice, .armVoice, .report:
             return true
         case .updateMarkedText, .commit, .commitAfterKey, .replaceSelection, .typeOut, .startConversion,
-             .detachScript, .refreshList, .commandUsed, .candidateRemoved, .frontPause, .cancelConversion, .showPanel,
-             .hidePanel, .notice, .inputLanguageChanged, .stopVoice, .cancelVoice, .startTranslateMode, .moveCaret:
+            .detachScript, .refreshList, .commandUsed, .candidateRemoved, .frontPause, .cancelConversion, .showPanel,
+            .hidePanel, .notice, .inputLanguageChanged, .stopVoice, .cancelVoice, .startTranslateMode, .moveCaret:
             return false
         }
     }
@@ -328,7 +332,7 @@ public final class ComposerSession: @unchecked Sendable {
     static func takesForeground(_ effect: Composer.Effect) -> Bool {
         switch effect {
         case .open, .openLink, .runInTerminal, .continueInClaudeCode, .continueInAgent, .continueInCodex, .continueClaudeSession,
-             .launchInTerminal, .openSettings, .openSettingsAt:
+            .launchInTerminal, .openSettings, .openSettingsAt:
             return true
         default:
             return false
@@ -374,8 +378,9 @@ public final class ComposerSession: @unchecked Sendable {
         var isDeadKey: Bool
 
         func event(modifiers: Modifiers) -> KeyEvent {
-            var event = KeyEvent(key: key, usage: usage, characters: text, charactersIgnoringModifiers: textIgnoringModifiers,
-                                 modifiers: modifiers, isRepeat: isRepeat)
+            var event = KeyEvent(
+                key: key, usage: usage, characters: text, charactersIgnoringModifiers: textIgnoringModifiers,
+                modifiers: modifiers, isRepeat: isRepeat)
             event.isDeadKey = isDeadKey
             return event
         }
@@ -394,7 +399,8 @@ public final class ComposerSession: @unchecked Sendable {
             usage = wire.usage ?? 0
             key = wire.key ?? .other
         }
-        return ReadKey(key: key, usage: usage, text: wire.text, textIgnoringModifiers: wire.textIgnoringModifiers ?? wire.text,
-                       modifiers: modifiers, isRepeat: wire.isRepeat, isDeadKey: wire.isDeadKey)
+        return ReadKey(
+            key: key, usage: usage, text: wire.text, textIgnoringModifiers: wire.textIgnoringModifiers ?? wire.text,
+            modifiers: modifiers, isRepeat: wire.isRepeat, isDeadKey: wire.isDeadKey)
     }
 }

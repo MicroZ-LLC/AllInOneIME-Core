@@ -161,6 +161,125 @@ list "500 Sources/Dropped.swift" "460 Sources/Other.swift"
 commit "A file grows, its number raised"
 expect fail "caught: a number raised" Sources/Other.swift
 
+# MARK: - A commit that only lays all code out anew
+
+# The formatter here is a stand-in for `swift format`: it breaks the first ten constants of each file in two lines.
+mkdir "$work/bin"
+cat > "$work/bin/swift" <<'EOF'
+#!/bin/sh
+for folder; do :; done
+find "$folder" -name '*.swift' -type f | while IFS= read -r file; do
+    awk '/^let [a-z]+([1-9]|10) = / { sub(/ = /, " =\n    ") } { print }' "$file" > "$file.new" && mv "$file.new" "$file"
+done
+EOF
+chmod +x "$work/bin/swift"
+PATH="$work/bin:$PATH"
+# violation RULE [FILE]: a SwiftLint baseline with one violation of RULE, in FILE.
+violation() {
+    printf '[{"text": "let other1 =", "violation": {"ruleIdentifier": "%s", "location": {"file": "%s"}}}]\n' \
+        "$1" "${2:-Sources/Other.swift}" > .swiftlint.baseline.json
+}
+# lay_out: .swift-format, all code laid out by it, and the numbers raised to the new sizes.
+lay_out() {
+    echo '{}' > .swift-format
+    swift format Sources
+    list "510 Sources/Dropped.swift" "460 Sources/Other.swift"
+}
+
+# commit_layout SUBJECT: a commit whose message says that it only lays the code out.
+commit_layout() { commit "$1
+
+Layout-only: yes"; }
+
+start
+lay_out
+violation function_body_length
+commit_layout "Lay out all code anew"
+expect pass "allowed: numbers and lengths raised by the change that only lays the code out anew"
+
+base=$(git rev-parse HEAD)
+code extra 5 >> Sources/Other.swift
+list "510 Sources/Dropped.swift" "465 Sources/Other.swift"
+commit "A file grows, its number raised, after that change"
+expect fail "caught: a number raised after the change that lays the code out" Sources/Other.swift
+
+start
+lay_out
+list "500 Sources/Dropped.swift" "450 Sources/Other.swift"
+commit_layout "Lay out all code anew, the list left as it was"
+expect fail "caught: a file past its number in the change that lays the code out" Sources/Other.swift
+
+start
+lay_out
+list "510 Sources/Dropped.swift" "490 Sources/Other.swift"
+commit_layout "Lay out all code anew, a number above its file's size"
+expect fail "caught: a number above its file's size in the change that lays the code out" "files shrank"
+
+start
+lay_out
+violation force_unwrapping
+commit_layout "Lay out all code anew, with another rule's violation"
+expect fail "caught: another rule's violation in the change that lays the code out" force_unwrapping
+
+start
+violation force_unwrapping Sources/Small.swift
+commit "A violation"
+base=$(git rev-parse HEAD)
+lay_out
+violation force_unwrapping
+commit_layout "Lay out all code anew, with a violation in another one's place"
+expect fail "caught: a violation in another one's place in the change that lays the code out" Sources/Other.swift
+
+start
+lay_out
+sed 's/small20 = 20/small20 = 21/' Sources/Small.swift > "$work/changed" && cp "$work/changed" Sources/Small.swift
+commit_layout "Lay out all code anew, and change some"
+expect fail "caught: a number raised in a change that lays the code out and changes some" Sources/Other.swift
+
+start
+lay_out
+code newcomer 20 > Sources/Newcomer.swift
+commit_layout "Lay out all code anew, and add a file"
+expect fail "caught: a number raised in a change that lays the code out and adds a file" Sources/Other.swift
+
+start
+lay_out
+commit "Lay out all code anew, and not say so"
+expect fail "caught: numbers raised by a layout that its commit's message doesn't name" Sources/Other.swift
+
+# The base's own numbers, then a layout, then more work: a release branch on its way into mainline.
+start
+code more 3 >> Sources/Small.swift
+commit "Work before the layout"
+lay_out
+commit_layout "Lay out all code anew"
+code dropped 9 > Sources/Dropped.swift
+list "460 Sources/Other.swift"
+commit "Work after the layout"
+expect pass "allowed: a layout among other commits, no number raised by those"
+
+code extra 5 >> Sources/Other.swift
+list "465 Sources/Other.swift"
+commit "A file grows after the layout"
+expect fail "caught: a number raised after the layout, the base before it" Sources/Other.swift
+
+start
+code extra 5 >> Sources/Other.swift
+list "500 Sources/Dropped.swift" "455 Sources/Other.swift"
+commit "A file grows before the layout"
+lay_out
+list "510 Sources/Dropped.swift" "465 Sources/Other.swift"
+commit_layout "Lay out all code anew"
+expect fail "caught: a number raised before the layout, in the same change" "Sources/Other.swift: 455, was 450"
+
+start
+echo '{}' > .swift-format
+commit "A layout of an older formatter"
+base=$(git rev-parse HEAD)
+lay_out
+commit_layout "Lay out all code anew, as the new formatter does"
+expect pass "allowed: a second layout, the base with .swift-format already"
+
 # MARK: - In the working tree: a file moved, not staged yet ("unstaged:")
 
 # `make lint LINT_BASE=REF` reads the sizes and the list from the working tree, as they are before anything is staged

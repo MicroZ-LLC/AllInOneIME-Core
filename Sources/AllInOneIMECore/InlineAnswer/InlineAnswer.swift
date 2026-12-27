@@ -85,8 +85,9 @@ public enum InlineAnswer {
             for match in finder.matches(line, setting) where match.length > longest?.length ?? 0 {
                 let wording = Wording(line: whole, answering: match.length, interfaceLanguage: setting.interfaceLanguage)
                 guard let text = match.text(wording) else { continue }
-                longest = Found(answer: Answer(kind: finder.kind, text: text), length: match.length,
-                                mayBeUnfinished: match.mayBeUnfinished)
+                longest = Found(
+                    answer: Answer(kind: finder.kind, text: text), length: match.length,
+                    mayBeUnfinished: match.mayBeUnfinished)
             }
         }
         return longest

@@ -21,8 +21,11 @@ public struct WindowsProcessLauncher: ProcessLauncher {
         guard let job = CreateJobObjectW(nil, nil) else { throw Self.lastError("CreateJobObjectW") }
         var limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION()
         limits.BasicLimitInformation.LimitFlags = DWORD(JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE)
-        guard SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits,
-                                      DWORD(MemoryLayout<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>.size)) else {
+        guard
+            SetInformationJobObject(
+                job, JobObjectExtendedLimitInformation, &limits,
+                DWORD(MemoryLayout<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>.size))
+        else {
             let error = Self.lastError("SetInformationJobObject")
             CloseHandle(job)
             throw error
@@ -41,15 +44,18 @@ public struct WindowsProcessLauncher: ProcessLauncher {
             guard let source, source != INVALID_HANDLE_VALUE else { return nil }
             var copy: HANDLE?
             guard DuplicateHandle(GetCurrentProcess(), source, GetCurrentProcess(), &copy, 0, true, DWORD(DUPLICATE_SAME_ACCESS)),
-                  let copy else { throw Self.lastError("DuplicateHandle") }
+                let copy
+            else { throw Self.lastError("DuplicateHandle") }
             copies.append(copy)
             return copy
         }
         let standardHandles: [HANDLE?]
         do {
-            standardHandles = [try handle(spec.standardInput, STD_INPUT_HANDLE, input: true),
-                               try handle(spec.standardOutput, STD_OUTPUT_HANDLE, input: false),
-                               try handle(spec.standardError, STD_ERROR_HANDLE, input: false)]
+            standardHandles = [
+                try handle(spec.standardInput, STD_INPUT_HANDLE, input: true),
+                try handle(spec.standardOutput, STD_OUTPUT_HANDLE, input: false),
+                try handle(spec.standardError, STD_ERROR_HANDLE, input: false),
+            ]
         } catch {
             CloseHandle(job)
             throw error
@@ -91,12 +97,14 @@ public struct WindowsProcessLauncher: ProcessLauncher {
                         startup.withMemoryRebound(to: STARTUPINFOW.self, capacity: 1) { startupInfo in
                             if var environment {
                                 return environment.withUnsafeMutableBufferPointer {
-                                    CreateProcessW(application, &commandLine, nil, nil, !inherited.isEmpty, flags, $0.baseAddress,
-                                                   directory, startupInfo, &information)
+                                    CreateProcessW(
+                                        application, &commandLine, nil, nil, !inherited.isEmpty, flags, $0.baseAddress,
+                                        directory, startupInfo, &information)
                                 }
                             }
-                            return CreateProcessW(application, &commandLine, nil, nil, !inherited.isEmpty, flags, nil, directory,
-                                                  startupInfo, &information)
+                            return CreateProcessW(
+                                application, &commandLine, nil, nil, !inherited.isEmpty, flags, nil, directory,
+                                startupInfo, &information)
                         }
                     }
                 }
@@ -124,8 +132,9 @@ public struct WindowsProcessLauncher: ProcessLauncher {
         if case let .pipe(pipe) = spec.standardOutput { try? pipe.fileHandleForWriting.close() }
         if case let .pipe(pipe) = spec.standardError { try? pipe.fileHandleForWriting.close() }
 
-        let child = WindowsProcess(process: process, job: job, identifier: Int32(bitPattern: information.dwProcessId),
-                                   keeping: [spec.standardInput, spec.standardOutput, spec.standardError].compactMap(Self.object))
+        let child = WindowsProcess(
+            process: process, job: job, identifier: Int32(bitPattern: information.dwProcessId),
+            keeping: [spec.standardInput, spec.standardOutput, spec.standardError].compactMap(Self.object))
         if let onExit = spec.onExit { child.whenEnded(onExit) }
         return child
     }
@@ -136,7 +145,8 @@ public struct WindowsProcessLauncher: ProcessLauncher {
     static func environmentBlock(_ environment: [String: String]) throws -> [WCHAR] {
         var environment = environment
         if WindowsPrograms.variable("SystemRoot", in: environment) == nil,
-           let root = WindowsPrograms.variable("SystemRoot", in: ProcessInfo.processInfo.environment) {
+            let root = WindowsPrograms.variable("SystemRoot", in: ProcessInfo.processInfo.environment)
+        {
             environment["SystemRoot"] = root
         }
         var block: [WCHAR] = []
@@ -155,11 +165,13 @@ public struct WindowsProcessLauncher: ProcessLauncher {
     }
 
     private static func nullDevice(_ copies: inout [HANDLE]) throws -> HANDLE {
-        var security = SECURITY_ATTRIBUTES(nLength: DWORD(MemoryLayout<SECURITY_ATTRIBUTES>.size), lpSecurityDescriptor: nil,
-                                           bInheritHandle: true)
+        var security = SECURITY_ATTRIBUTES(
+            nLength: DWORD(MemoryLayout<SECURITY_ATTRIBUTES>.size), lpSecurityDescriptor: nil,
+            bInheritHandle: true)
         let handle = "NUL".withCString(encodedAs: UTF16.self) {
-            CreateFileW($0, DWORD(GENERIC_READ) | DWORD(GENERIC_WRITE), DWORD(FILE_SHARE_READ | FILE_SHARE_WRITE), &security,
-                        DWORD(OPEN_EXISTING), 0, nil)
+            CreateFileW(
+                $0, DWORD(GENERIC_READ) | DWORD(GENERIC_WRITE), DWORD(FILE_SHARE_READ | FILE_SHARE_WRITE), &security,
+                DWORD(OPEN_EXISTING), 0, nil)
         }
         guard let handle, handle != INVALID_HANDLE_VALUE else { throw lastError("CreateFileW") }
         copies.append(handle)
@@ -223,7 +235,8 @@ final class WindowsProcess: LaunchedProcess, @unchecked Sendable {
     deinit {
         if let wait = wait.withLock({ $0 }) { UnregisterWait(wait) }
         var limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION()
-        _ = SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, DWORD(MemoryLayout<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>.size))
+        _ = SetInformationJobObject(
+            job, JobObjectExtendedLimitInformation, &limits, DWORD(MemoryLayout<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>.size))
         CloseHandle(job)
         CloseHandle(process)
     }
@@ -232,8 +245,11 @@ final class WindowsProcess: LaunchedProcess, @unchecked Sendable {
 
     var treeIsRunning: Bool {
         var accounting = JOBOBJECT_BASIC_ACCOUNTING_INFORMATION()
-        guard QueryInformationJobObject(job, JobObjectBasicAccountingInformation, &accounting,
-                                        DWORD(MemoryLayout<JOBOBJECT_BASIC_ACCOUNTING_INFORMATION>.size), nil) else { return isRunning }
+        guard
+            QueryInformationJobObject(
+                job, JobObjectBasicAccountingInformation, &accounting,
+                DWORD(MemoryLayout<JOBOBJECT_BASIC_ACCOUNTING_INFORMATION>.size), nil)
+        else { return isRunning }
         return accounting.ActiveProcesses > 0
     }
 
@@ -257,11 +273,13 @@ final class WindowsProcess: LaunchedProcess, @unchecked Sendable {
         ended.withLock { $0 = onExit }
         let context = Unmanaged.passRetained(self).toOpaque()
         var handle: HANDLE?
-        let registered = RegisterWaitForSingleObject(&handle, process, { context, _ in
-            guard let context else { return }
-            let child = Unmanaged<WindowsProcess>.fromOpaque(context).takeRetainedValue()
-            child.ended.withLock { $0 }?(child)
-        }, context, INFINITE, ULONG(WT_EXECUTEONLYONCE))
+        let registered = RegisterWaitForSingleObject(
+            &handle, process,
+            { context, _ in
+                guard let context else { return }
+                let child = Unmanaged<WindowsProcess>.fromOpaque(context).takeRetainedValue()
+                child.ended.withLock { $0 }?(child)
+            }, context, INFINITE, ULONG(WT_EXECUTEONLYONCE))
         if registered {
             wait.withLock { $0 = handle }
         } else {

@@ -170,7 +170,8 @@ enum MessageDates {
     private static func split(_ line: String) -> (head: String, rest: String) {
         let characters = Array(line)
         for index in characters.indices {
-            let separator = characters[index] == "：" || characters[index] == ":" && (index + 1 == characters.count || characters[index + 1] == " ")
+            let separator =
+                characters[index] == "：" || characters[index] == ":" && (index + 1 == characters.count || characters[index + 1] == " ")
             if separator { return (String(characters[..<index]), String(characters[(index + 1)...])) }
         }
         return ("", line)
@@ -206,8 +207,10 @@ enum MessageDates {
 }
 
 extension Prompt {
-    static let undatedMessages = "The dates of these messages are unknown: no date or time was read with them. "
+    static let undatedMessages =
+        "The dates of these messages are unknown: no date or time was read with them. "
         + "Don't guess them or assume the messages are from today."
-    static let messagesWithoutDays = "The days of these messages are unknown: only clock times were read with them. "
+    static let messagesWithoutDays =
+        "The days of these messages are unknown: only clock times were read with them. "
         + "Don't guess them or assume the messages are from today."
 }

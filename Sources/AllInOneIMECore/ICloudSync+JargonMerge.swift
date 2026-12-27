@@ -38,7 +38,8 @@ private struct JargonLine {
 
     init(_ bytes: Data) {
         self.bytes = bytes
-        id = String(data: bytes, encoding: .utf8).map { Data($0.trimmingCharacters(in: Self.ends).utf8).base64EncodedString() }
+        id =
+            String(data: bytes, encoding: .utf8).map { Data($0.trimmingCharacters(in: Self.ends).utf8).base64EncodedString() }
             ?? "bytes " + bytes.base64EncodedString()
     }
 

@@ -20,8 +20,10 @@ public enum PersonalDictionaryError: Error, LocalizedError {
         case let .unsupported(reason):
             return tr("暂不支持这个词库：", "This dictionary isn't supported: ") + reason
         case .userFile:
-            return tr("Rime 用户目录里有你自己的 rime_ice.custom.yaml，未改动任何文件。请先备份并移开它，再导入；需要保留其中的设置时，请在 Rime 中手动挂载词库。",
-                      "The Rime user folder has your own rime_ice.custom.yaml; no files were changed. Back it up and move it aside before importing, or attach your dictionary in Rime manually to keep those settings.")
+            return tr(
+                "Rime 用户目录里有你自己的 rime_ice.custom.yaml，未改动任何文件。请先备份并移开它，再导入；需要保留其中的设置时，请在 Rime 中手动挂载词库。",
+                "The Rime user folder has your own rime_ice.custom.yaml; no files were changed. Back it up and move it aside before importing, or attach your dictionary in Rime manually to keep those settings."
+            )
         case let .managedFile(path):
             return tr("无法安全更新个人词库文件：", "Couldn't safely update the personal dictionary files: ") + path
                 + tr("。请先备份并检查 Rime 用户目录中的这个文件。", ". Back up and check this file in the Rime user folder first.")
@@ -48,15 +50,18 @@ public struct PersonalDictionaryStore: Sendable {
     }
 
     @discardableResult
-    public func importDictionary(from source: URL, fuzzyPinyin: [String], characters: ChineseCharacters = .simplified,
-                                 scheme: PinyinScheme = .full, shapeCode: ShapeCode? = nil) throws -> PersonalDictionary {
+    public func importDictionary(
+        from source: URL, fuzzyPinyin: [String], characters: ChineseCharacters = .simplified,
+        scheme: PinyinScheme = .full, shapeCode: ShapeCode? = nil
+    ) throws -> PersonalDictionary {
         let parsed = try Parsed.read(source)
         let record = try Self.locked {
             _ = try readState()
             try checkPatch(requireOwnership: true)
             try checkWrapper()
-            let record = Stored(name: parsed.name, fileName: source.lastPathComponent, entryCount: parsed.entries.count,
-                                token: "dict_" + UUID().uuidString.replacingOccurrences(of: "-", with: "_"))
+            let record = Stored(
+                name: parsed.name, fileName: source.lastPathComponent, entryCount: parsed.entries.count,
+                token: "dict_" + UUID().uuidString.replacingOccurrences(of: "-", with: "_"))
             guard !FileManager.default.fileExists(atPath: tableURL(record).path) else {
                 throw PersonalDictionaryError.managedFile(tableURL(record).lastPathComponent)
             }
@@ -64,8 +69,13 @@ public struct PersonalDictionaryStore: Sendable {
             return record
         }
         defer { Self.locked { Self.writing.withLock { _ = $0.remove(record.token) } } }
-        let says = Self.tableSays + String(decoding: try encodeLine(Said(name: record.name, fileName: record.fileName,
-                                                                          entryCount: record.entryCount)), as: UTF8.self)
+        let says =
+            Self.tableSays
+            + String(
+                decoding: try encodeLine(
+                    Said(
+                        name: record.name, fileName: record.fileName,
+                        entryCount: record.entryCount)), as: UTF8.self)
         try write([Change(url: tableURL(record), data: Data(parsed.table(named: reference(record), says: says).utf8))])
         do {
             return try Self.locked {
@@ -77,8 +87,9 @@ public struct PersonalDictionaryStore: Sendable {
                 } else {
                     after.dictionaries.append(record)
                 }
-                var changes = try configurationChanges(for: after, fuzzyPinyin: fuzzyPinyin, characters: characters, scheme: scheme,
-                                                       shapeCode: shapeCode, checkAlgebra: true)
+                var changes = try configurationChanges(
+                    for: after, fuzzyPinyin: fuzzyPinyin, characters: characters, scheme: scheme,
+                    shapeCode: shapeCode, checkAlgebra: true)
                 changes.append(Change(url: manifest, data: try encode(after)))
                 try write(changes)
                 removeUnlistedTables(after)
@@ -90,8 +101,10 @@ public struct PersonalDictionaryStore: Sendable {
         }
     }
 
-    public func removeDictionary(named name: String, fuzzyPinyin: [String], characters: ChineseCharacters = .simplified,
-                                 scheme: PinyinScheme = .full, shapeCode: ShapeCode? = nil) throws {
+    public func removeDictionary(
+        named name: String, fuzzyPinyin: [String], characters: ChineseCharacters = .simplified,
+        scheme: PinyinScheme = .full, shapeCode: ShapeCode? = nil
+    ) throws {
         try Self.locked {
             let before = try readState().state
             guard before.dictionaries.contains(where: { $0.name == name }) else { return }
@@ -99,8 +112,9 @@ public struct PersonalDictionaryStore: Sendable {
             try checkWrapper()
             var after = before
             after.dictionaries.removeAll { $0.name == name }
-            var changes = try configurationChanges(for: after, fuzzyPinyin: fuzzyPinyin, characters: characters, scheme: scheme, shapeCode: shapeCode,
-                                                   checkAlgebra: true)
+            var changes = try configurationChanges(
+                for: after, fuzzyPinyin: fuzzyPinyin, characters: characters, scheme: scheme, shapeCode: shapeCode,
+                checkAlgebra: true)
             changes.append(Change(url: manifest, data: try encode(after)))
             try write(changes)
             removeUnlistedTables(after)
@@ -109,8 +123,10 @@ public struct PersonalDictionaryStore: Sendable {
     }
 
     @discardableResult
-    public func applyFuzzyPinyin(_ ids: [String], characters: ChineseCharacters = .simplified,
-                                 scheme: PinyinScheme = .full, shapeCode: ShapeCode? = nil) throws -> FuzzyPinyin.Outcome {
+    public func applyFuzzyPinyin(
+        _ ids: [String], characters: ChineseCharacters = .simplified,
+        scheme: PinyinScheme = .full, shapeCode: ShapeCode? = nil
+    ) throws -> FuzzyPinyin.Outcome {
         try Self.locked {
             guard try checkPatch(requireOwnership: false) else {
                 let listed = (try? readState().state.dictionaries.isEmpty) == false
@@ -119,8 +135,9 @@ public struct PersonalDictionaryStore: Sendable {
             let (state, recovered) = try readState()
             if !state.dictionaries.isEmpty { try checkWrapper() }
             let leftWrapper = recovered && state.dictionaries.isEmpty && (try? checkWrapper()) != nil
-            var changes = try configurationChanges(for: state, fuzzyPinyin: ids, characters: characters, scheme: scheme, shapeCode: shapeCode,
-                                                   checkAlgebra: false, includeWrapper: !state.dictionaries.isEmpty || leftWrapper)
+            var changes = try configurationChanges(
+                for: state, fuzzyPinyin: ids, characters: characters, scheme: scheme, shapeCode: shapeCode,
+                checkAlgebra: false, includeWrapper: !state.dictionaries.isEmpty || leftWrapper)
             if recovered { changes.append(Change(url: manifest, data: try encode(state))) }
             let patchChange = changes.first { $0.url == patch }
             let previous = try contentsIfPresent(patch)
@@ -153,7 +170,8 @@ public struct PersonalDictionaryStore: Sendable {
     private static let patchDictionaries = "# And the personal dictionaries (Settings → Input → Chinese)."
     private static let patchRemoved = "# And the filter of the candidates removed (a right-click on one: Settings → Input → Chinese)."
     private static let removedFilter = "  engine/filters/+:\n    - lua_filter@*\(RemovedCandidates.luaFilter)\n"
-    private static let earlyPatchMarker = "# Written by AllInOneIME: personal dictionaries and fuzzy pinyin (Settings → Input). Edits here are replaced."
+    private static let earlyPatchMarker =
+        "# Written by AllInOneIME: personal dictionaries and fuzzy pinyin (Settings → Input). Edits here are replaced."
     private var folder: URL { userDirectory.appendingPathComponent(Self.folderName, isDirectory: true) }
     private var manifest: URL { folder.appendingPathComponent("manifest.json") }
     private var wrapper: URL { userDirectory.appendingPathComponent(Self.dictionaryName + ".dict.yaml") }
@@ -186,15 +204,17 @@ public struct PersonalDictionaryStore: Sendable {
     }
 
     private func readState() throws -> (state: State, recovered: Bool) {
-        do { try checkRegular(folder, directory: true) }
-        catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile { return (State(), false) }
+        do { try checkRegular(folder, directory: true) } catch let error as CocoaError
+            where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile
+        { return (State(), false) }
         guard let bytes = try contentsIfPresent(manifest) else { return (tablesSay(), true) }
         guard let state = try? JSONDecoder().decode(State.self, from: bytes),
-              state.format == State().format,
-              Set(state.dictionaries.map(\.name)).count == state.dictionaries.count,
-              Set(state.dictionaries.map(\.token) + state.kept).count == state.dictionaries.count + state.kept.count,
-              state.dictionaries.allSatisfy({ !$0.name.isEmpty && $0.entryCount > 0 && Self.isToken($0.token) }),
-              state.kept.allSatisfy(Self.isToken) else {
+            state.format == State().format,
+            Set(state.dictionaries.map(\.name)).count == state.dictionaries.count,
+            Set(state.dictionaries.map(\.token) + state.kept).count == state.dictionaries.count + state.kept.count,
+            state.dictionaries.allSatisfy({ !$0.name.isEmpty && $0.entryCount > 0 && Self.isToken($0.token) }),
+            state.kept.allSatisfy(Self.isToken)
+        else {
             throw PersonalDictionaryError.managedFile(Self.folderName + "/manifest.json")
         }
         var found = state
@@ -223,14 +243,16 @@ public struct PersonalDictionaryStore: Sendable {
             let token = String(name.dropLast(".dict.yaml".count))
             let table = folder.appendingPathComponent(name)
             guard Self.isToken(token), !writing.contains(token), (try? checkRegular(table)) != nil,
-                  let handle = try? FileHandle(forReadingFrom: table) else { continue }
+                let handle = try? FileHandle(forReadingFrom: table)
+            else { continue }
             let head = (try? handle.read(upToCount: 4096)) ?? Data()
             try? handle.close()
             let lines = String(decoding: head, as: UTF8.self).split(separator: "\n", maxSplits: 2, omittingEmptySubsequences: false)
             guard lines.first.map(String.init) == Self.tableMarker else { continue }
             guard lines.count > 2, lines[1].hasPrefix(Self.tableSays),
-                  let said = try? JSONDecoder().decode(Said.self, from: Data(lines[1].dropFirst(Self.tableSays.count).utf8)),
-                  Self.isName(said.name), !said.fileName.isEmpty, said.entryCount > 0 else {
+                let said = try? JSONDecoder().decode(Said.self, from: Data(lines[1].dropFirst(Self.tableSays.count).utf8)),
+                Self.isName(said.name), !said.fileName.isEmpty, said.entryCount > 0
+            else {
                 kept.append(token)
                 continue
             }
@@ -262,7 +284,8 @@ public struct PersonalDictionaryStore: Sendable {
         let owned: Bool
         if let attributes = try? FileManager.default.attributesOfItem(atPath: patch.path) {
             let bytes = attributes[.type] as? FileAttributeType == .typeRegular ? try Data(contentsOf: patch) : nil
-            owned = bytes.map { bytes in [FuzzyPinyin.marker, Self.earlyPatchMarker].contains { bytes.starts(with: Data(($0 + "\n").utf8)) } }
+            owned =
+                bytes.map { bytes in [FuzzyPinyin.marker, Self.earlyPatchMarker].contains { bytes.starts(with: Data(($0 + "\n").utf8)) } }
                 ?? false
         } else {
             owned = true
@@ -284,16 +307,24 @@ public struct PersonalDictionaryStore: Sendable {
         }
     }
 
-    private func configurationChanges(for state: State, fuzzyPinyin: [String], characters: ChineseCharacters,
-                                      scheme: PinyinScheme = .full, shapeCode: ShapeCode? = nil, checkAlgebra: Bool,
-                                      includeWrapper: Bool = true) throws -> [Change] {
+    private func configurationChanges(
+        for state: State, fuzzyPinyin: [String], characters: ChineseCharacters,
+        scheme: PinyinScheme = .full, shapeCode: ShapeCode? = nil, checkAlgebra: Bool,
+        includeWrapper: Bool = true
+    ) throws -> [Change] {
         let schemaText = (try? String(contentsOf: schema, encoding: .utf8)) ?? ""
         if checkAlgebra, !FuzzyPinyin.known(fuzzyPinyin).isEmpty, FuzzyPinyin.patch(fuzzyPinyin, schema: schemaText) == nil {
-            throw PersonalDictionaryError.unsupported(tr("无法读取当前拼音方案的模糊音规则。", "The current pinyin schema's spelling rules couldn't be read."))
+            throw PersonalDictionaryError.unsupported(
+                tr("无法读取当前拼音方案的模糊音规则。", "The current pinyin schema's spelling rules couldn't be read."))
         }
         var changes: [Change] = []
-        changes.append(Change(url: patch, data: patchText(for: state, fuzzyPinyin: fuzzyPinyin, characters: characters, shapeCode: shapeCode,
-                                                          schemaText: schemaText).map { Data($0.utf8) }))
+        changes.append(
+            Change(
+                url: patch,
+                data: patchText(
+                    for: state, fuzzyPinyin: fuzzyPinyin, characters: characters, shapeCode: shapeCode,
+                    schemaText: schemaText
+                ).map { Data($0.utf8) }))
         for other in PinyinScheme.others {
             let url = schemePatch(other)
             guard try ownsSchemePatch(url) else { continue }
@@ -303,7 +334,9 @@ public struct PersonalDictionaryStore: Sendable {
             }
             let file = schema.deletingLastPathComponent().appendingPathComponent("\(other.schema).schema.yaml")
             let schemaText = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
-            let text = other.isPinyin ? patchText(for: state, fuzzyPinyin: fuzzyPinyin, characters: characters, shapeCode: shapeCode, schemaText: schemaText)
+            let text =
+                other.isPinyin
+                ? patchText(for: state, fuzzyPinyin: fuzzyPinyin, characters: characters, shapeCode: shapeCode, schemaText: schemaText)
                 : other.ownPatch(characters: characters, schemaText: schemaText).flatMap { withRemovedFilter($0) }
             changes.append(Change(url: url, data: text.map { Data($0.utf8) }))
         }
@@ -314,7 +347,9 @@ public struct PersonalDictionaryStore: Sendable {
                 let base = try baseDictionary()
                 let tables = state.dictionaries.map { reference($0) } + base.tables
                 let revision = state.dictionaries.map(\.token).joined(separator: "_")
-                let dictionary = Self.wrapperMarker + "\n---\nname: \(Self.dictionaryName)\nversion: \"\(revision)\"\n" + base.settings + "import_tables:\n"
+                let dictionary =
+                    Self.wrapperMarker + "\n---\nname: \(Self.dictionaryName)\nversion: \"\(revision)\"\n" + base.settings
+                    + "import_tables:\n"
                     + tables.map { "  - " + $0 + "\n" }.joined() + "...\n"
                 changes.insert(Change(url: wrapper, data: Data(dictionary.utf8)), at: 0)
             }
@@ -322,13 +357,17 @@ public struct PersonalDictionaryStore: Sendable {
         return changes
     }
 
-    private func patchText(for state: State, fuzzyPinyin: [String], characters: ChineseCharacters, shapeCode: ShapeCode? = nil,
-                           schemaText: String) -> String? {
+    private func patchText(
+        for state: State, fuzzyPinyin: [String], characters: ChineseCharacters, shapeCode: ShapeCode? = nil,
+        schemaText: String
+    ) -> String? {
         let fuzzy = FuzzyPinyin.patch(fuzzyPinyin, schema: schemaText)
         let shape = shapeCode?.patch(schema: schemaText, sharedData: schema.deletingLastPathComponent(), characters: characters)
         let ending = characters.patch(schema: schemaText).map { $0 + (shape ?? "") } ?? shape
         if state.dictionaries.isEmpty {
-            let text = fuzzy == nil && ending == nil ? nil
+            let text =
+                fuzzy == nil && ending == nil
+                ? nil
                 : (fuzzy ?? FuzzyPinyin.marker + "\npatch:\n") + (ending ?? "")
             return withRemovedFilter(SentenceModel.added(to: text, sharedData: schema.deletingLastPathComponent()))
         }
@@ -352,8 +391,11 @@ public struct PersonalDictionaryStore: Sendable {
         var rootHeader = ""
         func visit(_ name: String) throws {
             guard CorePaths.isPlainRelative(name), !name.contains(".."), name != Self.dictionaryName,
-                  name.utf8.allSatisfy({ (65...90).contains($0) || (97...122).contains($0) || (48...57).contains($0) || [45, 46, 47, 95].contains($0) }),
-                  !active.contains(name) else { throw PersonalDictionaryError.managedFile(name + ".dict.yaml") }
+                name.utf8.allSatisfy({
+                    (65...90).contains($0) || (97...122).contains($0) || (48...57).contains($0) || [45, 46, 47, 95].contains($0)
+                }),
+                !active.contains(name)
+            else { throw PersonalDictionaryError.managedFile(name + ".dict.yaml") }
             guard !visited.contains(name) else { return }
             active.insert(name)
             let relative = name + ".dict.yaml"
@@ -364,7 +406,8 @@ public struct PersonalDictionaryStore: Sendable {
             if name == "rime_ice" { rootHeader = header }
             var imports = EnglishDictionary.importedTables(header)
             if let line = header.components(separatedBy: "\n").first(where: { $0.hasPrefix("import_tables:") }) {
-                let inline = try Parsed.uncomment(String(line.dropFirst("import_tables:".count)).trimmingCharacters(in: .whitespaces), line: 1)
+                let inline = try Parsed.uncomment(
+                    String(line.dropFirst("import_tables:".count)).trimmingCharacters(in: .whitespaces), line: 1)
                 if !inline.isEmpty { imports = try Parsed.flowList(inline, line: 1) }
             }
             for imported in imports { try visit(imported) }
@@ -437,13 +480,19 @@ public struct PersonalDictionaryStore: Sendable {
                 attempted = index + 1
                 guard originals[index] != change.data else { continue }
                 try beforeWrite?(change.url)
-                if let data = change.data { try data.write(to: change.url, options: .atomic) }
-                else if originals[index] != nil { try fm.removeItem(at: change.url) }
+                if let data = change.data {
+                    try data.write(to: change.url, options: .atomic)
+                } else if originals[index] != nil {
+                    try fm.removeItem(at: change.url)
+                }
             }
         } catch {
             for index in (0..<attempted).reversed() {
-                if let data = originals[index] { try? data.write(to: changes[index].url, options: .atomic) }
-                else { try? fm.removeItem(at: changes[index].url) }
+                if let data = originals[index] {
+                    try? data.write(to: changes[index].url, options: .atomic)
+                } else {
+                    try? fm.removeItem(at: changes[index].url)
+                }
             }
             if !hadFolder, needsFolder { SystemFileOps.removeIfEmpty(folder) }
             if !hadUserDirectory { SystemFileOps.removeIfEmpty(userDirectory) }
@@ -489,7 +538,8 @@ public struct PersonalDictionaryStore: Sendable {
             }
             let bytes = try Data(contentsOf: source)
             guard bytes.count <= 32 * 1024 * 1024, var text = String(data: bytes, encoding: .utf8), !text.contains("\0") else {
-                throw PersonalDictionaryError.invalid(tr("文件必须是 UTF-8 文本，且不能含有 NUL 字符。", "The file must be UTF-8 text without NUL characters."))
+                throw PersonalDictionaryError.invalid(
+                    tr("文件必须是 UTF-8 文本，且不能含有 NUL 字符。", "The file must be UTF-8 text without NUL characters."))
             }
             if text.hasPrefix("\u{FEFF}") { text.removeFirst() }
             let lines = text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
@@ -509,19 +559,28 @@ public struct PersonalDictionaryStore: Sendable {
                 let header = try uncomment(content, line: number)
                 if line.first?.isWhitespace == true {
                     guard let listKey, header.hasPrefix("- ") else {
-                        throw unsupportedLine(number, tr("只支持简单的词库头和 columns 列表。", "Only a simple dictionary header and columns list are supported."))
+                        throw unsupportedLine(
+                            number, tr("只支持简单的词库头和 columns 列表。", "Only a simple dictionary header and columns list are supported."))
                     }
                     if listKey == "import_tables" {
-                        throw unsupportedLine(number, tr("请导入直接包含词条的词库，不能依赖 import_tables 中的其他文件。", "Import a file containing its own entries, without dependencies in import_tables."))
+                        throw unsupportedLine(
+                            number,
+                            tr(
+                                "请导入直接包含词条的词库，不能依赖 import_tables 中的其他文件。",
+                                "Import a file containing its own entries, without dependencies in import_tables."))
                     }
                     columns!.append(try scalar(String(header.dropFirst(2)), line: number))
                     continue
                 }
                 listKey = nil
-                guard let colon = header.firstIndex(of: ":") else { throw invalidLine(number, tr("词库头需要 key: value。", "The dictionary header needs key: value.")) }
+                guard let colon = header.firstIndex(of: ":") else {
+                    throw invalidLine(number, tr("词库头需要 key: value。", "The dictionary header needs key: value."))
+                }
                 let key = String(header[..<colon]).trimmingCharacters(in: .whitespaces)
                 let value = String(header[header.index(after: colon)...]).trimmingCharacters(in: .whitespaces)
-                guard keys.insert(key).inserted else { throw invalidLine(number, tr("词库头包含重复字段。", "The dictionary header has a duplicate field.")) }
+                guard keys.insert(key).inserted else {
+                    throw invalidLine(number, tr("词库头包含重复字段。", "The dictionary header has a duplicate field."))
+                }
                 switch key {
                 case "name": name = try scalar(value, line: number)
                 case "version": _ = try scalar(value, line: number)
@@ -529,28 +588,40 @@ public struct PersonalDictionaryStore: Sendable {
                     sort = try scalar(value, line: number)
                     guard ["original", "by_weight"].contains(sort) else { throw unsupportedLine(number, "sort: " + sort) }
                 case "columns":
-                    if value.isEmpty { columns = []; listKey = key }
-                    else { columns = try flowList(value, line: number) }
+                    if value.isEmpty { columns = []; listKey = key } else { columns = try flowList(value, line: number) }
                 case "import_tables":
-                    if value.isEmpty { listKey = key }
-                    else if try !flowList(value, line: number).isEmpty {
-                        throw unsupportedLine(number, tr("请导入直接包含词条的词库，不能依赖 import_tables 中的其他文件。", "Import a file containing its own entries, without dependencies in import_tables."))
+                    if value.isEmpty {
+                        listKey = key
+                    } else if try !flowList(value, line: number).isEmpty {
+                        throw unsupportedLine(
+                            number,
+                            tr(
+                                "请导入直接包含词条的词库，不能依赖 import_tables 中的其他文件。",
+                                "Import a file containing its own entries, without dependencies in import_tables."))
                     }
                 case "use_preset_vocabulary":
-                    guard value == "false" else { throw unsupportedLine(number, tr("每条词条都必须带明确的拼音编码。", "Every entry must have an explicit pinyin code.")) }
+                    guard value == "false" else {
+                        throw unsupportedLine(number, tr("每条词条都必须带明确的拼音编码。", "Every entry must have an explicit pinyin code."))
+                    }
                 default:
                     throw unsupportedLine(number, tr("不支持词库头字段：", "Unsupported dictionary header field: ") + key)
                 }
             }
             guard started, ended, let name, !name.isEmpty else {
-                throw PersonalDictionaryError.invalid(tr("词库头必须包含 name，并以 --- 和 ... 分隔。", "The dictionary header must contain name and be delimited by --- and ... ."))
+                throw PersonalDictionaryError.invalid(
+                    tr("词库头必须包含 name，并以 --- 和 ... 分隔。", "The dictionary header must contain name and be delimited by --- and ... ."))
             }
             guard PersonalDictionaryStore.isName(name) else {
-                throw PersonalDictionaryError.unsupported(tr("name 只能包含英文字母、数字、-、_ 和 .，最多 128 字节。", "name may contain Latin letters, digits, -, _ and ., up to 128 bytes."))
+                throw PersonalDictionaryError.unsupported(
+                    tr("name 只能包含英文字母、数字、-、_ 和 .，最多 128 字节。", "name may contain Latin letters, digits, -, _ and ., up to 128 bytes."))
             }
             let layout = columns ?? ["text", "code", "weight"]
-            guard Set(layout) == Set(["text", "code"]) || Set(layout) == Set(["text", "code", "weight"]), Set(layout).count == layout.count else {
-                throw PersonalDictionaryError.unsupported(tr("columns 必须是 text、code，以及可选的 weight，每种只出现一次。", "columns must contain text, code and optionally weight, each exactly once."))
+            guard Set(layout) == Set(["text", "code"]) || Set(layout) == Set(["text", "code", "weight"]), Set(layout).count == layout.count
+            else {
+                throw PersonalDictionaryError.unsupported(
+                    tr(
+                        "columns 必须是 text、code，以及可选的 weight，每种只出现一次。",
+                        "columns must contain text, code and optionally weight, each exactly once."))
             }
             let textIndex = layout.firstIndex(of: "text")!, codeIndex = layout.firstIndex(of: "code")!
             let weightIndex = layout.firstIndex(of: "weight")
@@ -559,32 +630,43 @@ public struct PersonalDictionaryStore: Sendable {
                 let fields = line.components(separatedBy: "\t")
                 let missingLastWeight = weightIndex == layout.count - 1 && fields.count == layout.count - 1
                 guard fields.count == layout.count || missingLastWeight,
-                      fields.indices.contains(textIndex), fields.indices.contains(codeIndex) else {
+                    fields.indices.contains(textIndex), fields.indices.contains(codeIndex)
+                else {
                     throw invalidLine(number, tr("词条需要按 columns 顺序用 Tab 分隔。", "Separate the entry's fields with tabs, in columns order."))
                 }
                 let phrase = fields[textIndex]
                 let code = fields[codeIndex].split(separator: " ", omittingEmptySubsequences: true).joined(separator: " ")
                 guard !phrase.trimmingCharacters(in: .whitespaces).isEmpty,
-                      phrase.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0) }), !code.isEmpty,
-                      code.utf8.allSatisfy({ (97...122).contains($0) || $0 == 32 }) else {
-                    throw invalidLine(number, tr("词条必须有文字和小写拼音编码，音节用空格分开（ü 写作 v）。", "Every entry needs text and a lowercase pinyin code, with spaces between syllables (v for ü)."))
+                    phrase.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0) }), !code.isEmpty,
+                    code.utf8.allSatisfy({ (97...122).contains($0) || $0 == 32 })
+                else {
+                    throw invalidLine(
+                        number,
+                        tr(
+                            "词条必须有文字和小写拼音编码，音节用空格分开（ü 写作 v）。",
+                            "Every entry needs text and a lowercase pinyin code, with spaces between syllables (v for ü)."))
                 }
-                let rawWeight = weightIndex.flatMap { fields.indices.contains($0) ? fields[$0] : nil }?.trimmingCharacters(in: .whitespaces) ?? ""
+                let rawWeight =
+                    weightIndex.flatMap { fields.indices.contains($0) ? fields[$0] : nil }?.trimmingCharacters(in: .whitespaces) ?? ""
                 let weight = rawWeight.isEmpty ? "100" : rawWeight
                 guard let numeric = Double(weight), numeric.isFinite, numeric >= 0,
-                      weightPattern.firstMatch(in: weight, range: NSRange(weight.startIndex..., in: weight)) != nil else {
+                    weightPattern.firstMatch(in: weight, range: NSRange(weight.startIndex..., in: weight)) != nil
+                else {
                     throw invalidLine(number, tr("weight 必须是有限的非负数。", "weight must be a finite, nonnegative number."))
                 }
                 if seen.insert(phrase + "\t" + code).inserted { entries.append(Entry(text: phrase, code: code, weight: weight)) }
             }
-            guard !entries.isEmpty else { throw PersonalDictionaryError.invalid(tr("词库中没有带拼音编码的词条。", "The dictionary has no entries with pinyin codes.")) }
+            guard !entries.isEmpty else {
+                throw PersonalDictionaryError.invalid(tr("词库中没有带拼音编码的词条。", "The dictionary has no entries with pinyin codes."))
+            }
             return Parsed(name: name, sort: sort, entries: entries)
         }
 
         private static let weightPattern = try! NSRegularExpression(pattern: #"^[+]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$"#)
 
         func table(named name: String, says: String) -> String {
-            PersonalDictionaryStore.tableMarker + "\n" + says + "\n---\nname: \(name)\nversion: \"\(UUID().uuidString)\"\nsort: \(sort)\n...\n"
+            PersonalDictionaryStore.tableMarker + "\n" + says
+                + "\n---\nname: \(name)\nversion: \"\(UUID().uuidString)\"\nsort: \(sort)\n...\n"
                 + entries.map { $0.text + "\t" + $0.code + "\t" + $0.weight + "\n" }.joined()
         }
 
@@ -602,9 +684,11 @@ public struct PersonalDictionaryStore: Sendable {
                 let character = text[index]
                 if escaped { escaped = false; previous = character; continue }
                 if quote == "\"", character == "\\" { escaped = true; previous = character; continue }
-                if let active = quote { if character == active { quote = nil } }
-                else if character == "\"" || character == "'" { quote = character }
-                else if character == "#", previous == nil || previous?.isWhitespace == true {
+                if let active = quote {
+                    if character == active { quote = nil }
+                } else if character == "\"" || character == "'" {
+                    quote = character
+                } else if character == "#", previous == nil || previous?.isWhitespace == true {
                     return String(text[..<index]).trimmingCharacters(in: .whitespaces)
                 }
                 previous = character
@@ -633,7 +717,8 @@ public struct PersonalDictionaryStore: Sendable {
 
         fileprivate static func flowList(_ value: String, line: Int) throws -> [String] {
             guard value.hasPrefix("["), value.hasSuffix("]") else {
-                throw unsupportedLine(line, tr("列表需要用 [text, code, weight] 或缩进的 - 列表。", "Use a list such as [text, code, weight], or indented - items."))
+                throw unsupportedLine(
+                    line, tr("列表需要用 [text, code, weight] 或缩进的 - 列表。", "Use a list such as [text, code, weight], or indented - items."))
             }
             let middle = value.dropFirst().dropLast().trimmingCharacters(in: .whitespaces)
             return middle.isEmpty ? [] : try middle.components(separatedBy: ",").map { try scalar($0, line: line) }

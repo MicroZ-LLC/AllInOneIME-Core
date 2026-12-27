@@ -40,7 +40,8 @@ extension AgentPlace {
     var chat: String? {
         guard let title = place.window?.components(separatedBy: " - "), title.count > 1 else { return nil }
         var name = title[0].drop { !$0.isLetter && !$0.isNumber }
-        if let last = name.last, let opening = Self.closingBrackets[last], let start = name.lastIndex(of: opening), start > name.startIndex {
+        if let last = name.last, let opening = Self.closingBrackets[last], let start = name.lastIndex(of: opening), start > name.startIndex
+        {
             name = name[..<start]
         }
         let chat = name.trimmingCharacters(in: .whitespaces)
@@ -78,14 +79,18 @@ extension AgentTaskList {
         guard !found.isEmpty else { return [] }
         let (returning, others) = (found.filter { $0.returns != nil }, found.filter { $0.returns == nil })
         let returningShown = min(returning.count, max(shown - others.count, returningShownAtLeast))
-        let groups = [Group(kind: .returning, rows: returning, shown: returningShown),
-                      Group(kind: .others, rows: others, shown: min(others.count, shown - returningShown))]
+        let groups = [
+            Group(kind: .returning, rows: returning, shown: returningShown),
+            Group(kind: .others, rows: others, shown: min(others.count, shown - returningShown)),
+        ]
         return query.allSatisfy(\.isWhitespace) ? groups : groups.filter { !$0.rows.isEmpty }
     }
 
     private static let returningShownAtLeast = 2
 
-    static func returningFirst<Task>(_ tasks: [Task], _ progress: (Task) -> AgentSession.Progress, _ returns: (Task) -> AgentTaskReturn?) -> [Task] {
+    static func returningFirst<Task>(_ tasks: [Task], _ progress: (Task) -> AgentSession.Progress, _ returns: (Task) -> AgentTaskReturn?)
+        -> [Task]
+    {
         let ordered = [AgentSession.Progress.needsYou, .working, .done].flatMap { stage in tasks.filter { progress($0) == stage } }
         return ordered.filter { returns($0) != nil } + ordered.filter { returns($0) == nil }
     }
@@ -126,11 +131,15 @@ extension AgentTaskRow {
 }
 
 extension SessionTasks {
-    public static func agentRows(_ agents: [(session: AgentSession, reply: String?)],
-                                 returns: [String: AgentTaskReturn] = [:], spots: Set<String> = []) -> [SearchResult] {
+    public static func agentRows(
+        _ agents: [(session: AgentSession, reply: String?)],
+        returns: [String: AgentTaskReturn] = [:], spots: Set<String> = []
+    ) -> [SearchResult] {
         AgentTaskList.returningFirst(agents, \.session.progress) { returns[$0.session.shortID] }.map { session, reply in
-            var row = SearchResult(name: "\(AgentTaskMark(session).rawValue) \(session.name ?? session.shortID)", path: SearchResult.agentPrefix + session.shortID,
-                                   detail: reply)
+            var row = SearchResult(
+                name: "\(AgentTaskMark(session).rawValue) \(session.name ?? session.shortID)",
+                path: SearchResult.agentPrefix + session.shortID,
+                detail: reply)
             row.note = session.isCutShort ? AgentTaskMark.cutShortLine(reply) : returns[session.shortID]?.line
             row.goesBack = spots.contains(session.shortID) && !session.progress.isAnsweredInTerminal
             return row

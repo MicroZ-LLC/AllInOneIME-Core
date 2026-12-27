@@ -25,9 +25,11 @@ public struct LaunchSpec {
     public var standardError: ProcessIO
     public var onExit: (@Sendable (any LaunchedProcess) -> Void)?
 
-    public init(executable: URL, arguments: [String] = [], environment: [String: String]? = nil, directory: URL? = nil,
-                standardInput: ProcessIO = .inherit, standardOutput: ProcessIO = .inherit, standardError: ProcessIO = .inherit,
-                onExit: (@Sendable (any LaunchedProcess) -> Void)? = nil) {
+    public init(
+        executable: URL, arguments: [String] = [], environment: [String: String]? = nil, directory: URL? = nil,
+        standardInput: ProcessIO = .inherit, standardOutput: ProcessIO = .inherit, standardError: ProcessIO = .inherit,
+        onExit: (@Sendable (any LaunchedProcess) -> Void)? = nil
+    ) {
         self.executable = executable
         self.arguments = arguments
         self.environment = environment

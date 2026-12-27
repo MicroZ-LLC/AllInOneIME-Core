@@ -5,7 +5,8 @@ extension InlineAnswer {
         timestampForms.compactMap { form in
             var line = line
             guard let typed = line.takeDigits(form.digits...form.digits), form.seconds.contains(typed / form.perSecond),
-                  standsAlone(line) else { return nil }
+                standsAlone(line)
+            else { return nil }
             let moment = Date(timeIntervalSince1970: Double(typed / form.perSecond))
             return Match(length: form.digits) { $0.added(minute(moment, setting.calendar())) }
         }

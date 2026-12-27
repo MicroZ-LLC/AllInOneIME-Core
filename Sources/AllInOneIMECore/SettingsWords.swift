@@ -13,8 +13,10 @@ extension OneAt {
                 .split(whereSeparator: \.isWhitespace).joined(separator: " ")
         }
         let t = InterfaceWords(language: language)
-        let words = ["setting", "settings", "system settings", "设置", "系统设置",
-                     t.tr("设置", "Settings", key: "oneAt.settingsWord"), t.tr("系统设置", "System Settings")]
+        let words = [
+            "setting", "settings", "system settings", "设置", "系统设置",
+            t.tr("设置", "Settings", key: "oneAt.settingsWord"), t.tr("系统设置", "System Settings"),
+        ]
         let typed = plain(text)
         return words.map(plain).contains { $0 == typed || (started && typed.count >= letters && $0.hasPrefix(typed)) }
     }
@@ -28,7 +30,9 @@ extension OneAt {
         else { return rows }
         let system = systemSettings(in: rows, language: input.language)
         guard typed.contains(where: { isSettingsWord($0, language: input.language, started: started) }) else {
-            guard let ours, rows.contains(ours), let place = rows.firstIndex(where: { $0 == ours || $0.isSystemSettings }) else { return rows }
+            guard let ours, rows.contains(ours), let place = rows.firstIndex(where: { $0 == ours || $0.isSystemSettings }) else {
+                return rows
+            }
             var single = rows.filter { $0 != ours && !$0.isSystemSettings }
             single.insert(.open(system), at: place)
             return single
@@ -49,8 +53,9 @@ extension OneAt {
             guard case let .open(result) = action, result.bundleID == systemSettingsID else { return nil }
             return result.path
         }.first
-        var system = SearchResult(name: InterfaceWords(language: language).tr("系统设置", "System Settings"),
-                                  path: found ?? systemSettingsPath, chineseName: "系统设置")
+        var system = SearchResult(
+            name: InterfaceWords(language: language).tr("系统设置", "System Settings"),
+            path: found ?? systemSettingsPath, chineseName: "系统设置")
         if Platform.current.terms.device == .mac { system.bundleID = systemSettingsID }
         return system
     }

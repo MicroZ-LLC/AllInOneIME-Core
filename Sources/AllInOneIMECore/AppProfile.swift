@@ -14,9 +14,11 @@ public struct AppProfile: Codable, Equatable, Sendable {
     public var suggestions: Bool?
     public var suggestionsInsert: SuggestionsInsert?
 
-    public init(inputLanguage: Language? = nil, rewriteStyles: [String]? = nil, typeOut: Bool? = nil, noAI: Bool? = nil,
-                translateAlways: Bool? = nil, autocomplete: Bool? = nil, suggestions: Bool? = nil,
-                suggestionsInsert: SuggestionsInsert? = nil) {
+    public init(
+        inputLanguage: Language? = nil, rewriteStyles: [String]? = nil, typeOut: Bool? = nil, noAI: Bool? = nil,
+        translateAlways: Bool? = nil, autocomplete: Bool? = nil, suggestions: Bool? = nil,
+        suggestionsInsert: SuggestionsInsert? = nil
+    ) {
         self.startingInput = inputLanguage.map(Input.language)
         self.rewriteStyles = rewriteStyles
         self.typeOut = typeOut
@@ -45,7 +47,8 @@ public struct AppProfile: Codable, Equatable, Sendable {
         translateAlways = (try? c.decodeIfPresent(Bool.self, forKey: .translateAlways)).flatMap { $0 }
         autocomplete = (try? c.decodeIfPresent(Bool.self, forKey: .autocomplete)).flatMap { $0 }
         suggestions = (try? c.decodeIfPresent(Bool.self, forKey: .suggestions)).flatMap { $0 }
-        suggestionsInsert = (try? c.decodeIfPresent(String.self, forKey: .suggestionsInsert)).flatMap { $0 }.flatMap(SuggestionsInsert.init(rawValue:))
+        suggestionsInsert = (try? c.decodeIfPresent(String.self, forKey: .suggestionsInsert)).flatMap { $0 }.flatMap(
+            SuggestionsInsert.init(rawValue:))
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -200,8 +203,9 @@ extension Config {
         switch field {
         case .startingInput:
             guard let input = profile.startingInput else { return "" }
-            let name = SessionText.inputName(input, language: UIText.language, coding: codingLanguage.map { CodingLanguagePack.title(of: $0) },
-                                             chinese: typedChinese)
+            let name = SessionText.inputName(
+                input, language: UIText.language, coding: codingLanguage.map { CodingLanguagePack.title(of: $0) },
+                chinese: typedChinese)
             return tr("用\(name)开始", "starts in \(name)")
         case .translateAlways:
             return tr("总是边打边译", "Always Translate as You Type")

@@ -23,8 +23,9 @@ extension Composer {
         }
         if refineText.isEmpty {
             guard let text = event.printableText, text.count == 1, let c = text.first,
-                  c.isLetter || typesZhuyin && PinyinScheme.zhuyinInitials.contains(c) || chatIsAnswering && c.isNumber
-                    || isQuestionChat && (c.isPunctuation || c.isSymbol) && String(c) != triggerWhileOn else { return nil }
+                c.isLetter || typesZhuyin && PinyinScheme.zhuyinInitials.contains(c) || chatIsAnswering && c.isNumber
+                    || isQuestionChat && (c.isPunctuation || c.isSymbol) && String(c) != triggerWhileOn
+            else { return nil }
             return .consumed(typeIntoRefine(event))
         }
         switch event.key {
@@ -53,7 +54,8 @@ extension Composer {
         if isQuestionChat { highlightOverride = nil }
         var event = event
         if let engine, engineState.isComposing, !engineState.candidates.isEmpty, event.modifiers.subtracting(.capsLock).isEmpty,
-           case let .send(key)? = candidateKey(event.key, engine, inARow: true) {
+            case let .send(key)? = candidateKey(event.key, engine, inARow: true)
+        {
             event = event.replacingKey(key)
         }
         guard let engine, let key = RimeKey.map(event) else {

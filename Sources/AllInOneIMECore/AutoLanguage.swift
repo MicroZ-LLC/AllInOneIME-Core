@@ -13,8 +13,10 @@ public enum AutoLanguage {
         decision(before: before, remembered: remembered, messages: messages, among: usable)?.language
     }
 
-    public static func decision(before: String?, remembered: Language?, messages: String?,
-                                among usable: [Language]) -> (language: Language, signal: Signal)? {
+    public static func decision(
+        before: String?, remembered: Language?, messages: String?,
+        among usable: [Language]
+    ) -> (language: Language, signal: Signal)? {
         let french = usable.contains(.french)
         if let language = before.flatMap({ language(ofText: $0, french: french) }), usable.contains(language) {
             return (language, .before)
@@ -48,7 +50,8 @@ public enum AutoLanguage {
             if latin >= 2 { counts[.english, default: 0] += 1 }
         }
         guard let top = counts.max(by: { $0.value < $1.value }), top.value >= least,
-              counts.filter({ $0.value == top.value }).count == 1 else { return nil }
+            counts.filter({ $0.value == top.value }).count == 1
+        else { return nil }
         guard top.key == .english else { return top.key }
         return french ? Language.of(tail, french: true) : .english
     }
@@ -83,11 +86,13 @@ public enum AutoLanguage {
         }
         for (open, close) in [("(", ")"), ("[", "]")] as [(Character, Character)] {
             if title.first == open, let end = title.firstIndex(of: close),
-               isCount(title[title.index(after: title.startIndex)..<end]) {
+                isCount(title[title.index(after: title.startIndex)..<end])
+            {
                 title = title[title.index(after: end)...].trimmingCharacters(in: .whitespaces)
             }
             if title.last == close, let start = title.lastIndex(of: open),
-               isCount(title[title.index(after: start)..<title.index(before: title.endIndex)]) {
+                isCount(title[title.index(after: start)..<title.index(before: title.endIndex)])
+            {
                 title = title[..<start].trimmingCharacters(in: .whitespaces)
             }
         }
@@ -98,7 +103,8 @@ public enum AutoLanguage {
 
     private static func isBracketedCount(_ word: Substring) -> Bool {
         guard word.count > 2, let open = word.first, let close = word.last,
-              open == "(" && close == ")" || open == "[" && close == "]" else { return false }
+            open == "(" && close == ")" || open == "[" && close == "]"
+        else { return false }
         return isCount(word.dropFirst().dropLast())
     }
 
@@ -144,8 +150,10 @@ public struct ConversationRead: Equatable, Sendable {
     public var titleIsSpecific: Bool
     public var inToolbar: Bool
 
-    public init(title: String? = nil, name: String? = nil, before: String? = nil, messages: String? = nil,
-                titleIsSpecific: Bool = false, inToolbar: Bool = false) {
+    public init(
+        title: String? = nil, name: String? = nil, before: String? = nil, messages: String? = nil,
+        titleIsSpecific: Bool = false, inToolbar: Bool = false
+    ) {
         self.title = title
         self.name = name
         self.before = before

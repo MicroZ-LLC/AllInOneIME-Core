@@ -6,7 +6,8 @@ extension Converter {
     }
 
     static func withScreenshotsAndLayers(_ turns: [Refinement.Turn], _ conversation: QuestionConversation?)
-        -> (turns: [Refinement.Turn], escapedLayers: [[NSRange]]) {
+        -> (turns: [Refinement.Turn], escapedLayers: [[NSRange]])
+    {
         guard let attachments = conversation?.attachments, !attachments.isEmpty else {
             return (turns, Array(repeating: [], count: turns.count))
         }
@@ -35,8 +36,10 @@ extension Converter {
     ) -> (sent: String, last: String, missing: [QuestionChat.Round]) {
         let promptInputs = [PromptText(input, escapedLayers: inputLayers)] + ownPrompts.map { PromptText($0) }
         let sent = redaction?.hide(promptInputs).first ?? input
-        let last = hideTurns(turns, turnEscapedLayers: turnEscapedLayers, with: &redaction,
-                             wrap: chat ? { $0 } : Prompt.refineMessage) ?? sent
+        let last =
+            hideTurns(
+                turns, turnEscapedLayers: turnEscapedLayers, with: &redaction,
+                wrap: chat ? { $0 } : Prompt.refineMessage) ?? sent
         var layered = Array(zip(QuestionChat.rounds(first: input, turns: turns, latest: nil), [inputLayers] + turnEscapedLayers))
         let rounds = missing.map { round in
             var layers: [NSRange] = []
@@ -44,8 +47,9 @@ extension Converter {
                 layers = layered[index].1
                 layered.removeSubrange(...index)
             }
-            return QuestionChat.Round(question: redaction?.hide(round.question, escapedLayers: layers) ?? round.question,
-                                      answer: redaction?.hide(round.answer) ?? round.answer)
+            return QuestionChat.Round(
+                question: redaction?.hide(round.question, escapedLayers: layers) ?? round.question,
+                answer: redaction?.hide(round.answer) ?? round.answer)
         }
         return (sent, last, rounds)
     }

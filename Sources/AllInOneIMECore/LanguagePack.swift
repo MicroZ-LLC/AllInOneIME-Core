@@ -149,16 +149,18 @@ public struct LanguagePackStore: Sendable {
         Platform.current.files.recoverInterruptedSwaps(in: directory)
         let folder = folder(pack)
         guard let data = try? Data(contentsOf: folder.appendingPathComponent("install.json")),
-              let record = try? JSONDecoder().decode(LanguagePackRecord.self, from: data), record.id == pack.id,
-              pack.requiredFiles.allSatisfy({ FileManager.default.fileExists(atPath: folder.appendingPathComponent($0).path) }),
-              pack.sizeCheckedFile.map({ RecordedSize.matches(folder.appendingPathComponent($0)) }) ?? true
+            let record = try? JSONDecoder().decode(LanguagePackRecord.self, from: data), record.id == pack.id,
+            pack.requiredFiles.allSatisfy({ FileManager.default.fileExists(atPath: folder.appendingPathComponent($0).path) }),
+            pack.sizeCheckedFile.map({ RecordedSize.matches(folder.appendingPathComponent($0)) }) ?? true
         else { return nil }
         return record
     }
 
     public func size(_ pack: LanguagePack) -> Int64 {
         let folder = folder(pack)
-        guard let walker = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.fileSizeKey, .isSymbolicLinkKey]) else { return 0 }
+        guard let walker = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.fileSizeKey, .isSymbolicLinkKey]) else {
+            return 0
+        }
         var total: Int64 = 0
         for case let url as URL in walker {
             let values = try? url.resourceValues(forKeys: [.fileSizeKey, .isSymbolicLinkKey])
@@ -207,8 +209,10 @@ public struct LanguagePackStore: Sendable {
     }
 
     @discardableResult
-    func finish(_ pack: LanguagePack, temporary: URL, record: LanguagePackRecord,
-                replacingOnly: Bool = false) throws -> LanguagePackRecord {
+    func finish(
+        _ pack: LanguagePack, temporary: URL, record: LanguagePackRecord,
+        replacingOnly: Bool = false
+    ) throws -> LanguagePackRecord {
         try Self.validate(temporary, pack: pack)
         let record = try Self.write(record, of: pack, into: temporary)
         guard replacingOnly else {
@@ -240,8 +244,10 @@ public struct LanguagePackStore: Sendable {
     }
 
     static let codeFolders = [luaFolder]
-    static let codeExtensions: Set<String> = ["lua", "dylib", "so", "bundle", "app", "framework", "sh", "py", "js", "rb", "pl", "command", "plugin",
-                                              "exe", "dll", "com", "bat", "cmd", "ps1", "psm1", "vbs", "wsf", "hta", "msi", "scr", "lnk"]
+    static let codeExtensions: Set<String> = [
+        "lua", "dylib", "so", "bundle", "app", "framework", "sh", "py", "js", "rb", "pl", "command", "plugin",
+        "exe", "dll", "com", "bat", "cmd", "ps1", "psm1", "vbs", "wsf", "hta", "msi", "scr", "lnk",
+    ]
 
     static func validate(_ folder: URL, pack: LanguagePack) throws {
         let fm = FileManager.default
@@ -276,8 +282,11 @@ public struct LanguagePackStore: Sendable {
         for file in pack.requiredFiles where !fm.fileExists(atPath: folder.appendingPathComponent(file).path) {
             throw LanguagePackError.invalidContent("\(file) is missing")
         }
-        guard let manifest = try? JSONDecoder().decode(LanguagePackManifest.self, from: Data(contentsOf: folder.appendingPathComponent("pack.json"))),
-              manifest.id == pack.id else {
+        guard
+            let manifest = try? JSONDecoder().decode(
+                LanguagePackManifest.self, from: Data(contentsOf: folder.appendingPathComponent("pack.json"))),
+            manifest.id == pack.id
+        else {
             throw LanguagePackError.invalidContent("pack.json doesn't name \(pack.id)")
         }
     }

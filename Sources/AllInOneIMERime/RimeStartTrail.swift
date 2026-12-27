@@ -15,8 +15,10 @@ final class RimeStartTrail: @unchecked Sendable {
     private let isRunning: @Sendable (Int32) -> Bool
     private var log: CoreLog { RimeService.log }
 
-    init(pid: Int32 = ProcessInfo.processInfo.processIdentifier,
-         isRunning: @escaping @Sendable (Int32) -> Bool = RimeStartTrail.isRunning) {
+    init(
+        pid: Int32 = ProcessInfo.processInfo.processIdentifier,
+        isRunning: @escaping @Sendable (Int32) -> Bool = RimeStartTrail.isRunning
+    ) {
         self.pid = pid
         self.isRunning = isRunning
     }
@@ -39,8 +41,9 @@ final class RimeStartTrail: @unchecked Sendable {
 
     func step(_ step: String) {
         log.notice("librime: \(step)")
-        let time = ISO8601DateFormatter.string(from: Date(), timeZone: TimeZone(identifier: "UTC") ?? .current,
-                                               formatOptions: [.withInternetDateTime, .withFractionalSeconds])
+        let time = ISO8601DateFormatter.string(
+            from: Date(), timeZone: TimeZone(identifier: "UTC") ?? .current,
+            formatOptions: [.withInternetDateTime, .withFractionalSeconds])
         let line = Data("\(time) pid \(pid) \(step)\n".utf8)
         perform { [self] in
             do { try handle?.write(contentsOf: line) } catch { handle = nil }

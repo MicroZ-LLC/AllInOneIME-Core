@@ -9,10 +9,12 @@ extension PinyinScheme {
         return head + Self.wubiFromRimeIce + Self.shiftCommitsText + (characters.addedSwitchPatch ?? "")
     }
 
-    private static let zhuyinTranslators = "  # Without rime-ice's custom phrases (custom_phrase.txt: pinyin letters, which would be Zhuyin keys here).\n"
+    private static let zhuyinTranslators =
+        "  # Without rime-ice's custom phrases (custom_phrase.txt: pinyin letters, which would be Zhuyin keys here).\n"
         + "  engine/translators: [ punct_translator, reverse_lookup_translator, script_translator ]\n"
 
-    private static let shiftCommitsText = "  # A tap of Shift commits what is composed, converted (rime-ice's: the keys typed).\n"
+    private static let shiftCommitsText =
+        "  # A tap of Shift commits what is composed, converted (rime-ice's: the keys typed).\n"
         + "  ascii_composer/switch_key: { Caps_Lock: clear, Shift_L: commit_text, Shift_R: commit_text, Control_L: noop, Control_R: noop }\n"
 
     private static let wubiFromRimeIce = """

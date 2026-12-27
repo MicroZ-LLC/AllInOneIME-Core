@@ -46,9 +46,10 @@ public enum ClaudeAgents {
     public static func lastReply(in transcript: String) -> String? {
         for line in transcript.split(separator: "\n").reversed() {
             guard line.contains("\"assistant\""),
-                  let object = try? OutsideJSON.object(with: Data(line.utf8)) as? [String: Any],
-                  object["type"] as? String == "assistant",
-                  let content = (object["message"] as? [String: Any])?["content"] as? [[String: Any]] else { continue }
+                let object = try? OutsideJSON.object(with: Data(line.utf8)) as? [String: Any],
+                object["type"] as? String == "assistant",
+                let content = (object["message"] as? [String: Any])?["content"] as? [[String: Any]]
+            else { continue }
             let parts = content.compactMap { $0["type"] as? String == "text" ? $0["text"] as? String : nil }
             let joined = parts.joined().trimmingCharacters(in: .whitespacesAndNewlines)
             if !joined.isEmpty { return joined }
@@ -68,8 +69,10 @@ public struct AgentSession: Codable, Equatable, Sendable {
     public var startedAt: Double?
     public var cwd: String?
 
-    public init(id: String? = nil, pid: Int? = nil, sessionId: String, name: String? = nil, kind: String? = "background",
-                status: String? = nil, state: String? = nil, startedAt: Double? = nil, cwd: String? = nil) {
+    public init(
+        id: String? = nil, pid: Int? = nil, sessionId: String, name: String? = nil, kind: String? = "background",
+        status: String? = nil, state: String? = nil, startedAt: Double? = nil, cwd: String? = nil
+    ) {
         self.id = id
         self.pid = pid
         self.sessionId = sessionId
@@ -90,7 +93,7 @@ public struct AgentSession: Codable, Equatable, Sendable {
     public var progress: Progress {
         switch state?.lowercased() {
         case "done", "completed", "finished", "failed", "error", "errored", "cancelled", "canceled", "killed", "stopped",
-             "exited":
+            "exited":
             return .done
         case "working", "running", "starting", "queued", nil: return .working
         default: return .needsYou

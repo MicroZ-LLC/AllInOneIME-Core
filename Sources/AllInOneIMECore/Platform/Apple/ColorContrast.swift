@@ -10,8 +10,9 @@ extension NSColor {
         }
         let a = color.alphaComponent
         func over(_ c: CGFloat, _ b: CGFloat) -> CGFloat { c * a + b * (1 - a) }
-        let front = luminance(over(color.redComponent, background.redComponent), over(color.greenComponent, background.greenComponent),
-                              over(color.blueComponent, background.blueComponent))
+        let front = luminance(
+            over(color.redComponent, background.redComponent), over(color.greenComponent, background.greenComponent),
+            over(color.blueComponent, background.blueComponent))
         let back = luminance(background.redComponent, background.greenComponent, background.blueComponent)
         return (max(front, back) + 0.05) / (min(front, back) + 0.05)
     }

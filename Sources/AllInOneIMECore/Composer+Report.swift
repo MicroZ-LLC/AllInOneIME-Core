@@ -68,8 +68,10 @@ extension Composer {
         }
         let id = requestCounter
         phase = .translating(id: id)
-        return .consumed([.updateMarkedText, .showPanel, .startCommand(command, input: IssueDraft.prompt(for: template), id: id),
-                          .report(.deadline(id: id, seconds: IssueDraft.timeout))])
+        return .consumed([
+            .updateMarkedText, .showPanel, .startCommand(command, input: IssueDraft.prompt(for: template), id: id),
+            .report(.deadline(id: id, seconds: IssueDraft.timeout)),
+        ])
     }
 
     public func reportIssue() -> [Effect] {

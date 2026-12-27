@@ -57,8 +57,10 @@ public struct WirePeer: Equatable, Sendable {
     public var integrity: Integrity
     public var appContainer: Bool
 
-    public init(pid: UInt32? = nil, process: String? = nil, app: String? = nil, integrity: Integrity = .untrusted,
-                appContainer: Bool = false) {
+    public init(
+        pid: UInt32? = nil, process: String? = nil, app: String? = nil, integrity: Integrity = .untrusted,
+        appContainer: Bool = false
+    ) {
         self.pid = pid
         self.process = process
         self.app = app

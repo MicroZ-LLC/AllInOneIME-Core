@@ -6,9 +6,10 @@
 #   make lint     the static checks, against today's baselines (CI's lint)
 #   make test     its build for iOS and in release, then its tests, offline (CI's core-test on macOS)
 #   make check    both: what every change passes (AGENTS.md's gate)
+#   make format   lays out Sources/ with Xcode's `swift format`, as `make lint` checks it
 #   make strings  the String Catalog (Resources/Localizable.xcstrings) and the keys' names in step with the code
 
-.PHONY: all check lint test build release check-ios swiftlint ratchet ratchet-test portable strings strings-check \
+.PHONY: all check lint format format-check test build release check-ios swiftlint ratchet ratchet-test portable strings strings-check \
 	strings-test retry-test scope-check no-comments pr-rules lint-baseline redaction-words clean
 
 all: build
@@ -19,14 +20,28 @@ build:
 check: lint test
 
 # The static checks, the gate every change passes before it merges (AGENTS.md; CI's quality.yml runs it on each PR):
-# SwiftLint's rules (.swiftlint.yml) and the size ratchet (Scripts/check-ratchet.sh), both against today's baselines so
+# the code's format (`format-check`), SwiftLint's rules (.swiftlint.yml) and the size ratchet
+# (Scripts/check-ratchet.sh), both against today's baselines so
 # that only new problems fail; the core's portability and standalone guards (`portable`); the String Catalog and the
 # keys' names in step with the code (`strings-check`); the size ratchet's, the String Catalog tool's and the test
 # retry's own tests; which CI test jobs a change runs (Scripts/test-scope.sh, against its table); no comment in any
 # Swift file but a tool's directive (`no-comments`, Scripts/check-no-comments.py).
 # LINT_BASE=<a commit> (CI: the PR's base) also fails when a baseline went up since it. `make lint-baseline` lowers the
 # baselines after a fix.
-lint: swiftlint ratchet portable strings-check ratchet-test strings-test retry-test scope-check no-comments pr-rules
+lint: format-check swiftlint ratchet portable strings-check ratchet-test strings-test retry-test scope-check no-comments pr-rules
+
+# One layout for all shipped code, Xcode's own `swift format` with .swift-format: layout only, its other rules are off.
+# `format` runs it twice: a second pass still moves a line now and then, a third none. When a new Xcode's `swift format`
+# lays code out otherwise, `format-check` fails for everyone until one commit has the result of `make format` and the
+# baselines recorded anew, and says "Layout-only: yes" in its message (Scripts/check-ratchet.sh).
+FORMAT_ARGS := --recursive --parallel --configuration .swift-format Sources
+
+format:
+	swift format --in-place $(FORMAT_ARGS)
+	swift format --in-place $(FORMAT_ARGS)
+
+format-check:
+	@swift format lint --strict $(FORMAT_ARGS) || { echo "format-check: run \`make format\`" >&2; exit 1; }
 
 swiftlint:
 	Scripts/swiftlint.sh

@@ -31,8 +31,9 @@ public enum RewriteCheck {
             return Result(changed: [], share: 0, warnings: [])
         }
         let (changed, share) = changes(original: original, rewrite: rewrite)
-        return Result(changed: share > lineShare ? [] : changed, share: share,
-                      warnings: warnings(original: original, rewrite: rewrite, instructions: instructions))
+        return Result(
+            changed: share > lineShare ? [] : changed, share: share,
+            warnings: warnings(original: original, rewrite: rewrite, instructions: instructions))
     }
 
     public static func sameLanguage(_ first: String, _ second: String) -> Bool {

@@ -13,9 +13,11 @@ extension SessionTasks {
         public var conversation: QuestionConversation?
         public var yourName: String
 
-        public init(input: String, escapedLayers: [NSRange] = [], command: Command? = nil, plan: CommandPlan? = nil,
-                    fresh: Bool = false, replyPage: String = "", replyPageEscapedLayers: [NSRange] = [],
-                    replyContext: ReplyContext? = nil, conversation: QuestionConversation? = nil, yourName: String = "") {
+        public init(
+            input: String, escapedLayers: [NSRange] = [], command: Command? = nil, plan: CommandPlan? = nil,
+            fresh: Bool = false, replyPage: String = "", replyPageEscapedLayers: [NSRange] = [],
+            replyContext: ReplyContext? = nil, conversation: QuestionConversation? = nil, yourName: String = ""
+        ) {
             self.input = input
             self.escapedLayers = escapedLayers
             self.command = command
@@ -29,8 +31,10 @@ extension SessionTasks {
         }
     }
 
-    static func replyPlanPrompt(context: ReplyContext, intent: String, replyPage: String,
-                                replyPageEscapedLayers: [NSRange]) -> PromptText {
+    static func replyPlanPrompt(
+        context: ReplyContext, intent: String, replyPage: String,
+        replyPageEscapedLayers: [NSRange]
+    ) -> PromptText {
         Prompt.replyMessageWithLayers(context.withIntent(intent))
             .appending(PromptText(replyPage, escapedLayers: replyPageEscapedLayers))
     }
@@ -82,7 +86,8 @@ extension SessionTasks {
         start(nil) { post in
             do {
                 let (text, small) = try await ScreenText.recognizeWithImage(image, with: recognizer, languages: languages)
-                Self.log.notice("screenshot \(id): \(text?.lineCount ?? 0) lines read in \(String(format: "%.2f", Date().timeIntervalSince(started)))s")
+                Self.log.notice(
+                    "screenshot \(id): \(text?.lineCount ?? 0) lines read in \(String(format: "%.2f", Date().timeIntervalSince(started)))s")
                 post(.recognized(text, image: small, request: id))
             } catch {
                 Self.log.notice("screenshot \(id): not read (\(String(describing: type(of: error))))")

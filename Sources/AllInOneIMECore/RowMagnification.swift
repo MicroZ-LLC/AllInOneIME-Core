@@ -7,7 +7,8 @@ public enum RowMagnification {
     public static let reach: Double = 3
 
     private static let knots: [(rise: Double, slope: Double)] = [
-        (peak - 1, 0), (neighbour - 1, -0.05), (nextNeighbour - 1, -0.03), (0, 0)]
+        (peak - 1, 0), (neighbour - 1, -0.05), (nextNeighbour - 1, -0.03), (0, 0),
+    ]
 
     public static func scale(distance: Double) -> Double {
         let away = abs(distance)
@@ -17,7 +18,8 @@ public enum RowMagnification {
         let (from, to) = (knots[index], knots[index + 1])
         let squared = along * along
         let cubed = squared * along
-        let rise = (2 * cubed - 3 * squared + 1) * from.rise + (cubed - 2 * squared + along) * from.slope
+        let rise =
+            (2 * cubed - 3 * squared + 1) * from.rise + (cubed - 2 * squared + along) * from.slope
             + (3 * squared - 2 * cubed) * to.rise + (cubed - squared) * to.slope
         return 1 + rise
     }

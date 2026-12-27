@@ -5,15 +5,20 @@ public enum WritingMode: String, Equatable, Sendable {
     case translate
     case both
 
-    public static func parse(_ command: Command?, _ text: String, improveTranslates: Bool = false,
-                             trigger: String? = "@", other: String? = nil) -> (mode: WritingMode, text: String) {
+    public static func parse(
+        _ command: Command?, _ text: String, improveTranslates: Bool = false,
+        trigger: String? = "@", other: String? = nil
+    ) -> (mode: WritingMode, text: String) {
         let own: WritingMode = command?.preset == .translate ? .translate : .improve
-        return parse(command, text, improveTranslates: improveTranslates, trigger: trigger,
-                     offered: other ?? (own == .translate ? Command.improve : .translate).name)
+        return parse(
+            command, text, improveTranslates: improveTranslates, trigger: trigger,
+            offered: other ?? (own == .translate ? Command.improve : .translate).name)
     }
 
-    public static func parse(_ command: Command?, _ text: String, improveTranslates: Bool = false, trigger: String? = "@",
-                             offered other: String?) -> (mode: WritingMode, text: String) {
+    public static func parse(
+        _ command: Command?, _ text: String, improveTranslates: Bool = false, trigger: String? = "@",
+        offered other: String?
+    ) -> (mode: WritingMode, text: String) {
         let parsed = commands(command, text, token: trigger.flatMap { trigger in other.map { trigger + $0 } })
         return (parsed.mode == .improve && improveTranslates ? .both : parsed.mode, parsed.text)
     }

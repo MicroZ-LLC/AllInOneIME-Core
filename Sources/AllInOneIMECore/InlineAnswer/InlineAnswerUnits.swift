@@ -35,22 +35,31 @@ extension InlineAnswer {
         Unit(names: ["ounces", "ounce", "oz", "盎司"], target: Words("g", "克", "公克"), factor: 28.349523125),
         Unit(names: ["gallons", "gallon", "gal", "加仑", "加侖"], target: Words("L", "升", "公升"), factor: 3.785411784),
         Unit(names: ["mph"], target: Words("km/h", "公里/小时", "公里/小時"), factor: 1.609344),
-        Unit(names: ["square feet", "square foot", "sq ft", "sqft", "ft²", "平方英尺", "平方英呎"],
-             target: Words("m²", "平方米", "平方公尺"), factor: 0.09290304),
-        Unit(names: ["degrees fahrenheit", "华氏度", "華氏度"], symbols: ["°F", "℉"], frames: [.init(before: "华氏", after: "度"), .init(before: "華氏", after: "度")],
-             target: Words("°C", "°C"), factor: 5.0 / 9, zero: 32, isTemperature: true),
+        Unit(
+            names: ["square feet", "square foot", "sq ft", "sqft", "ft²", "平方英尺", "平方英呎"],
+            target: Words("m²", "平方米", "平方公尺"), factor: 0.09290304),
+        Unit(
+            names: ["degrees fahrenheit", "华氏度", "華氏度"], symbols: ["°F", "℉"],
+            frames: [.init(before: "华氏", after: "度"), .init(before: "華氏", after: "度")],
+            target: Words("°C", "°C"), factor: 5.0 / 9, zero: 32, isTemperature: true),
     ]
 
     private static let metricUnits = [
-        Unit(names: ["km", "kilometers", "kilometer", "kilometres", "kilometre"], target: Words("miles", "英里"),
-             factor: 1 / 1.609344, isMetric: true),
-        Unit(names: ["meters", "meter", "metres", "metre"], spacedNames: ["m"], target: Words("ft", "英尺"), factor: 1 / 0.3048, isMetric: true),
-        Unit(names: ["cm", "centimeters", "centimeter", "centimetres", "centimetre"], target: Words("in", "英寸"),
-             factor: 1 / 2.54, isMetric: true),
+        Unit(
+            names: ["km", "kilometers", "kilometer", "kilometres", "kilometre"], target: Words("miles", "英里"),
+            factor: 1 / 1.609344, isMetric: true),
+        Unit(
+            names: ["meters", "meter", "metres", "metre"], spacedNames: ["m"], target: Words("ft", "英尺"), factor: 1 / 0.3048, isMetric: true
+        ),
+        Unit(
+            names: ["cm", "centimeters", "centimeter", "centimetres", "centimetre"], target: Words("in", "英寸"),
+            factor: 1 / 2.54, isMetric: true),
         Unit(names: ["kg", "kilograms", "kilogram"], target: Words("lb", "磅"), factor: 1 / 0.45359237, isMetric: true),
-        Unit(names: ["liters", "liter", "litres", "litre"], symbols: ["L"], target: Words("gal", "加仑", "加侖"),
-             factor: 1 / 3.785411784, isMetric: true),
-        Unit(names: ["degrees celsius"], symbols: ["°C", "℃"], target: Words("°F", "°F"), factor: 9.0 / 5, added: 32,
-             isMetric: true, isTemperature: true),
+        Unit(
+            names: ["liters", "liter", "litres", "litre"], symbols: ["L"], target: Words("gal", "加仑", "加侖"),
+            factor: 1 / 3.785411784, isMetric: true),
+        Unit(
+            names: ["degrees celsius"], symbols: ["°C", "℃"], target: Words("°F", "°F"), factor: 9.0 / 5, added: 32,
+            isMetric: true, isTemperature: true),
     ]
 }

@@ -51,7 +51,8 @@ extension Composer {
     func followUpPasteKey(_ event: KeyEvent) -> Response? {
         guard typesRefine, !showsHandoff, event.charactersIgnoringModifiers.lowercased() == "v" else { return nil }
         let modifiers = event.modifiers.subtracting(.capsLock), roles = modifierRoles, primary = Modifiers.kind(roles.primary)
-        let paste = roles.pasteAnywhere.map { modifiers == Modifiers.kind($0) } ?? false
+        let paste =
+            roles.pasteAnywhere.map { modifiers == Modifiers.kind($0) } ?? false
             || modifiers == primary && (pastesIntoDraft || isQuestionChat)
         guard paste else { return nil }
         return followUpPaste()

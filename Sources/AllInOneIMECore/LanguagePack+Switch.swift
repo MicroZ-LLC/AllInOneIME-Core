@@ -147,7 +147,8 @@ extension LanguagePackStore {
         for name in (try? files.contentsOfDirectory(atPath: directory.path)) ?? [] where prefixes.contains(where: name.hasPrefix) {
             let item = directory.appendingPathComponent(name)
             guard let changed = (try? files.attributesOfItem(atPath: item.path))?[.modificationDate] as? Date,
-                  Date().timeIntervalSince(changed) > age else { continue }
+                Date().timeIntervalSince(changed) > age
+            else { continue }
             try? files.removeItem(at: item)
         }
     }

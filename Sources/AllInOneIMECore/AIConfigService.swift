@@ -25,7 +25,8 @@ public final class AIConfigService: Sendable {
             case let error as ProviderError:
                 switch error {
                 case .missingKey, .missingModel, .signedOut, .keyForAnotherHost, .shellKeyForAnotherHost, .invalidBaseURL,
-                     .insecureBaseURL: return true
+                    .insecureBaseURL:
+                    return true
                 default: return false
                 }
             case is AWSConfigError: return true
@@ -51,8 +52,10 @@ public final class AIConfigService: Sendable {
         public var awsProfiles: @Sendable () -> String
         public var languagePacks: @Sendable () -> String
 
-        public init(findApps: @escaping @Sendable (String) -> String, awsProfiles: @escaping @Sendable () -> String,
-                    languagePacks: @escaping @Sendable () -> String) {
+        public init(
+            findApps: @escaping @Sendable (String) -> String, awsProfiles: @escaping @Sendable () -> String,
+            languagePacks: @escaping @Sendable () -> String
+        ) {
             self.findApps = findApps
             self.awsProfiles = awsProfiles
             self.languagePacks = languagePacks
@@ -60,12 +63,19 @@ public final class AIConfigService: Sendable {
 
         var guided: [GuidedTool] {
             [
-                GuidedTool(name: "findApps", description: "Finds installed apps whose name contains the text; returns their names and bundle IDs.",
-                           arguments: [("name", "the app's name, as the user wrote it")]) { self.findApps($0["name"] ?? "") },
-                GuidedTool(name: "awsProfiles", description: "Lists the AWS profiles on this \(Platform.current.terms.computer) and their regions (names only).",
-                           arguments: []) { _ in self.awsProfiles() },
-                GuidedTool(name: "languagePacks", description: "Lists the input languages and whether their language pack is installed.",
-                           arguments: []) { _ in self.languagePacks() },
+                GuidedTool(
+                    name: "findApps", description: "Finds installed apps whose name contains the text; returns their names and bundle IDs.",
+                    arguments: [("name", "the app's name, as the user wrote it")]
+                ) { self.findApps($0["name"] ?? "") },
+                GuidedTool(
+                    name: "awsProfiles",
+                    description: "Lists the AWS profiles on this \(Platform.current.terms.computer) and their regions (names only).",
+                    arguments: []
+                ) { _ in self.awsProfiles() },
+                GuidedTool(
+                    name: "languagePacks", description: "Lists the input languages and whether their language pack is installed.",
+                    arguments: []
+                ) { _ in self.languagePacks() },
             ]
         }
     }
@@ -75,9 +85,11 @@ public final class AIConfigService: Sendable {
     private let loadKey: ChatClient.KeyLoader
     private let cache = Locked(initialState: LRUCache(capacity: 32))
 
-    public init(client: ChatClient = ChatClient(),
-                loadCredentials: @escaping ChatClient.CredentialLoader = { try await AWSCredentialResolver.shared.resolve(profile: $0) },
-                loadKey: @escaping ChatClient.KeyLoader = { try APIKeys.load($0, for: $1) }) {
+    public init(
+        client: ChatClient = ChatClient(),
+        loadCredentials: @escaping ChatClient.CredentialLoader = { try await AWSCredentialResolver.shared.resolve(profile: $0) },
+        loadKey: @escaping ChatClient.KeyLoader = { try APIKeys.load($0, for: $1) }
+    ) {
         self.client = client
         self.loadCredentials = loadCredentials
         self.loadKey = loadKey
@@ -90,8 +102,10 @@ public final class AIConfigService: Sendable {
         guided.prewarm()
     }
 
-    public func ask(_ sentence: String, turns: [Refinement.Turn] = [], context: AIConfigPrompt.Context, tools: Tools? = nil,
-                    sendingInstead: (@Sendable (Provider) async -> Void)? = nil) async throws -> Answer {
+    public func ask(
+        _ sentence: String, turns: [Refinement.Turn] = [], context: AIConfigPrompt.Context, tools: Tools? = nil,
+        sendingInstead: (@Sendable (Provider) async -> Void)? = nil
+    ) async throws -> Answer {
         let onDevice = self.onDevice
         let config = context.config
         let sentence = AIConfig.droppingKeys(sentence).text
@@ -132,23 +146,28 @@ public final class AIConfigService: Sendable {
         func restore(_ text: String) -> String { redaction?.restore(text) ?? text }
     }
 
-    private func askProvider(_ sentence: String, turns: [Refinement.Turn], context: AIConfigPrompt.Context, hiding: Hiding,
-                             instead: Bool) async throws -> Answer {
+    private func askProvider(
+        _ sentence: String, turns: [Refinement.Turn], context: AIConfigPrompt.Context, hiding: Hiding,
+        instead: Bool
+    ) async throws -> Answer {
         var context = context
         if context.config.provider != .bedrock { context.showsAWSAccount = false }
         let accounts = context.hiddenAWSAccounts
         let config = context.config
         let request = AIConfigPrompt.request(sentence, context: context, turns: turns)
-        let key = "@config|\(AIConfigPrompt.version)|\(config.activeModel)|\(request.system.map(\.text).joined())|\(sentence)"
+        let key =
+            "@config|\(AIConfigPrompt.version)|\(config.activeModel)|\(request.system.map(\.text).joined())|\(sentence)"
             + (turns.isEmpty ? "" : "|" + Prompt.turnsKey(turns))
         let provider = instead ? config.provider : nil
         if let hit = cache.withLock({ $0.get(key) }), let text = hit.versions.first?.text {
             return Answer(text: text, fromCache: true, onDevice: false, hidden: hiding.count, instead: provider)
         }
         try Task.checkCancellation()
-        let text = try await collect(client.stream(hiding.protect(request), config: config, loadCredentials: loadCredentials, loadKey: loadKey))
-        return keep(accounts.restoring(hiding.restore(text)), key: key,
-                    Answer(text: "", fromCache: false, onDevice: false, hidden: hiding.count, instead: provider))
+        let text = try await collect(
+            client.stream(hiding.protect(request), config: config, loadCredentials: loadCredentials, loadKey: loadKey))
+        return keep(
+            accounts.restoring(hiding.restore(text)), key: key,
+            Answer(text: "", fromCache: false, onDevice: false, hidden: hiding.count, instead: provider))
     }
 
     private func keep(_ text: String, key: String, _ answer: Answer) -> Answer {
@@ -160,8 +179,10 @@ public final class AIConfigService: Sendable {
         return answer
     }
 
-    private func askOnDevice(_ sentence: String, turns: [Refinement.Turn], context: AIConfigPrompt.Context, tools: [GuidedTool],
-                             hiding: Hiding) async throws -> Answer {
+    private func askOnDevice(
+        _ sentence: String, turns: [Refinement.Turn], context: AIConfigPrompt.Context, tools: [GuidedTool],
+        hiding: Hiding
+    ) async throws -> Answer {
         var config = context.config
         config.provider = .apple
         let timeout = max(config.timeoutSeconds, 30)
@@ -173,23 +194,29 @@ public final class AIConfigService: Sendable {
                 return Answer(text: text, fromCache: true, onDevice: true, hidden: hiding.count)
             }
             let body = hiding.protect(request)
-            let text = try await collect(AppleModel.stream(body, backend: client.apple, maxTokens: body.inferenceConfig.maxTokens ?? config.maxTokens,
-                                                           timeout: timeout))
+            let text = try await collect(
+                AppleModel.stream(
+                    body, backend: client.apple, maxTokens: body.inferenceConfig.maxTokens ?? config.maxTokens,
+                    timeout: timeout))
             return keep(hiding.restore(text), key: key, answer)
         }
         var tried: AIConfigFit?
         for scale in [1, AIConfigFit.retryScale] {
-            guard let fit = await Self.fitted(sentence, turns: turns, context: context, tools: tools, protect: hiding.protect, scale: scale,
-                                              backend: guided),
-                  fit.scope != tried?.scope || fit.turns.count != tried?.turns.count
+            guard
+                let fit = await Self.fitted(
+                    sentence, turns: turns, context: context, tools: tools, protect: hiding.protect, scale: scale,
+                    backend: guided),
+                fit.scope != tried?.scope || fit.turns.count != tried?.turns.count
             else { throw AppleModelError.contextExceeded }
-            let key = Self.onDeviceKey(AIConfigPrompt.request(sentence, context: context, turns: fit.turns, compact: true, scope: fit.scope),
-                                       sentence: sentence, turns: turns)
+            let key = Self.onDeviceKey(
+                AIConfigPrompt.request(sentence, context: context, turns: fit.turns, compact: true, scope: fit.scope),
+                sentence: sentence, turns: turns)
             if let hit = cache.withLock({ $0.get(key) }), let text = hit.versions.first?.text {
                 return Answer(text: text, fromCache: true, onDevice: true, hidden: hiding.count)
             }
             let contextSize = guided.contextSize
-            var request = AppleModel.request(from: fit.body, maxTokens: fit.body.inferenceConfig.maxTokens ?? config.maxTokens, contextSize: contextSize)
+            var request = AppleModel.request(
+                from: fit.body, maxTokens: fit.body.inferenceConfig.maxTokens ?? config.maxTokens, contextSize: contextSize)
             let left = contextSize - fit.tokens - (fit.tools.isEmpty ? 0 : AIConfigFit.toolRoom)
             request.maximumResponseTokens = min(fit.body.inferenceConfig.maxTokens ?? config.maxTokens, max(left, AIConfigFit.answerRoom))
             let (sent, schema, tools) = (request, fit.schema, GuidedTool.limited(fit.tools))
@@ -208,26 +235,33 @@ public final class AIConfigService: Sendable {
             + (turns.isEmpty ? "" : "|" + Prompt.turnsKey(turns))
     }
 
-    static func fitted(_ sentence: String, turns: [Refinement.Turn], context: AIConfigPrompt.Context, tools: [GuidedTool],
-                       protect: (ConverseRequest) -> ConverseRequest, scale initial: Double = 1,
-                       backend: any AppleGuidedBackend) async -> AIConfigFit? {
+    static func fitted(
+        _ sentence: String, turns: [Refinement.Turn], context: AIConfigPrompt.Context, tools: [GuidedTool],
+        protect: (ConverseRequest) -> ConverseRequest, scale initial: Double = 1,
+        backend: any AppleGuidedBackend
+    ) async -> AIConfigFit? {
         let contextSize = backend.contextSize
         func estimate(_ scale: Double) -> (AppleModelRequest, GuidedSchema, [GuidedTool]) -> Int {
-            { request, schema, tools in Int((Double(AIConfigFit.estimatedTokens(request, schema: schema, tools: tools)) * scale).rounded(.up)) }
+            { request, schema, tools in
+                Int((Double(AIConfigFit.estimatedTokens(request, schema: schema, tools: tools)) * scale).rounded(.up))
+            }
         }
         func plan(_ scale: Double) -> AIConfigFit? {
-            AIConfigFit.plan(sentence, turns: turns, context: context, tools: tools, protect: protect, budget: contextSize,
-                             contextSize: contextSize, measure: estimate(scale))
+            AIConfigFit.plan(
+                sentence, turns: turns, context: context, tools: tools, protect: protect, budget: contextSize,
+                contextSize: contextSize, measure: estimate(scale))
         }
         func count(_ fit: AIConfigFit) async -> Int? {
-            let request = AppleModel.request(from: fit.body, maxTokens: fit.body.inferenceConfig.maxTokens ?? context.config.maxTokens,
-                                             contextSize: contextSize)
+            let request = AppleModel.request(
+                from: fit.body, maxTokens: fit.body.inferenceConfig.maxTokens ?? context.config.maxTokens,
+                contextSize: contextSize)
             return await backend.tokenCount(of: request, schema: fit.schema, tools: fit.tools)
         }
         func fits(_ fit: AIConfigFit, _ tokens: Int) -> Bool { tokens <= contextSize - AIConfigFit.reserve(tools: !fit.tools.isEmpty) }
         var scale = initial
-        var whole = AIConfigFit.build(sentence, turns: turns, context: context, scope: .everything, tools: tools, protect: protect,
-                                      contextSize: contextSize, measure: estimate(1))
+        var whole = AIConfigFit.build(
+            sentence, turns: turns, context: context, scope: .everything, tools: tools, protect: protect,
+            contextSize: contextSize, measure: estimate(1))
         if let counted = await count(whole) {
             guard !fits(whole, counted) else {
                 whole.tokens = counted
@@ -268,7 +302,8 @@ public final class AIConfigService: Sendable {
         return text
     }
 
-    public static func withTimeout<T: Sendable>(_ seconds: TimeInterval, _ work: @escaping @Sendable () async throws -> T) async throws -> T {
+    public static func withTimeout<T: Sendable>(_ seconds: TimeInterval, _ work: @escaping @Sendable () async throws -> T) async throws -> T
+    {
         try await withThrowingTaskGroup(of: T.self) { group in
             group.addTask { try await work() }
             group.addTask {
@@ -288,8 +323,10 @@ public struct GuidedTool: Sendable {
     public var arguments: [(name: String, description: String)]
     public var call: @Sendable ([String: String]) async -> String
 
-    public init(name: String, description: String, arguments: [(name: String, description: String)],
-                call: @escaping @Sendable ([String: String]) async -> String) {
+    public init(
+        name: String, description: String, arguments: [(name: String, description: String)],
+        call: @escaping @Sendable ([String: String]) async -> String
+    ) {
         self.name = name
         self.description = description
         self.arguments = arguments
@@ -329,7 +366,8 @@ extension AppleGuidedBackend {
     public func prewarm() {}
     public func tokenCount(of request: AppleModelRequest, schema: GuidedSchema, tools: [GuidedTool]) async -> Int? { nil }
     public func respondWithUsage(to request: AppleModelRequest, schema: GuidedSchema, tools: [GuidedTool]) async throws
-        -> (json: String, usage: GuidedUsage?) {
+        -> (json: String, usage: GuidedUsage?)
+    {
         (try await respond(to: request, schema: schema, tools: tools), nil)
     }
 }

@@ -81,8 +81,10 @@ extension PluginStage {
     private static let secondsBeforeResult = 0.4
     private static let secondsShown = 2.0
 
-    public static func demoFrame(_ samples: [PluginSample], at seconds: TimeInterval,
-                                 reduceMotion: Bool) -> (sample: Int, typed: String, result: String?) {
+    public static func demoFrame(
+        _ samples: [PluginSample], at seconds: TimeInterval,
+        reduceMotion: Bool
+    ) -> (sample: Int, typed: String, result: String?) {
         guard let first = samples.first else { return (0, "", nil) }
         if reduceMotion { return (0, first.typed, first.result) }
         let typing = samples.map { Double($0.typed.count) * secondsPerCharacter }

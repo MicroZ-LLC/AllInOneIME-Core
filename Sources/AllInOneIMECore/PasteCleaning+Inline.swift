@@ -131,7 +131,8 @@ extension PasteCleaning {
             output += bytes[at..<end]
             let before = Neighbour(scalarBefore: at, in: bytes), after = Neighbour(scalarAt: end, in: bytes)
             guard mark == 0x7E ? count == 2 : count <= 3, !(before.isSlash && (after.isSlash || after.scalar == ".")),
-                  !(before.isDigit && after.isDigit) else { return end }
+                !(before.isDigit && after.isDigit)
+            else { return end }
             let canClose = !before.isSpace && (!before.isPunctuation || after.isEdge)
             let canOpen = !after.isSpace && (!after.isPunctuation || before.isEdge)
             var run = Run(start: start, remaining: count, mark: mark, opensInWord: before.isWord)
@@ -144,7 +145,8 @@ extension PasteCleaning {
             var index = openers.count - 1
             while closer.remaining > 0, index >= 0, index >= openers.count - Self.openerDepth {
                 let opener = openers[index]
-                let fits = opener.mark == closer.mark
+                let fits =
+                    opener.mark == closer.mark
                     && (opener.remaining == closer.remaining || opener.remaining == 3 || closer.remaining == 3)
                 let used = min(opener.remaining, closer.remaining, 2)
                 let needsEdges = closer.mark == 0x5F || used == 1
@@ -168,7 +170,8 @@ extension PasteCleaning {
             let image = bytes[at] == 0x21
             let open = image ? at + 1 : at
             guard link == nil, open < bytes.count, bytes[open] == 0x5B, image || !followsWord(at),
-                  let close = closingBracket(open), let target = destination(close + 1), !isCrossed(open + 1..<close) else {
+                let close = closingBracket(open), let target = destination(close + 1), !isCrossed(open + 1..<close)
+            else {
                 output.append(bytes[at])
                 return at + 1
             }
@@ -295,7 +298,7 @@ extension PasteCleaning {
             guard let scalar else { return false }
             switch scalar.properties.generalCategory {
             case .connectorPunctuation, .dashPunctuation, .openPunctuation, .closePunctuation, .initialPunctuation,
-                 .finalPunctuation, .otherPunctuation, .mathSymbol, .currencySymbol, .modifierSymbol, .otherSymbol:
+                .finalPunctuation, .otherPunctuation, .mathSymbol, .currencySymbol, .modifierSymbol, .otherSymbol:
                 return true
             default:
                 return false

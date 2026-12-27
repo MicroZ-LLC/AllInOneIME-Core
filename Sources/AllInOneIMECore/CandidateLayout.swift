@@ -26,8 +26,10 @@ public enum CandidateLayout {
         row(at: point, frames: frames, pickable: rows.map { $0.pickable || clicked && $0.saysWhy })
     }
 
-    public static func scrollOffset(from current: CGFloat, showing row: CGRect?, top: CGFloat, visible: CGFloat,
-                                    overflow: CGFloat) -> CGFloat {
+    public static func scrollOffset(
+        from current: CGFloat, showing row: CGRect?, top: CGFloat, visible: CGFloat,
+        overflow: CGFloat
+    ) -> CGFloat {
         var shift = current
         if let row {
             if row.maxY - shift > top + visible { shift = row.maxY - top - visible }

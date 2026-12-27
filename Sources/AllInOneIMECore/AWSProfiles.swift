@@ -15,26 +15,34 @@ public struct AWSFileLocations: Equatable, Sendable {
     }
 
     public init(environment: [String: String]) {
-        let home = environment["HOME"].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0, isDirectory: true) }
+        let home =
+            environment["HOME"].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0, isDirectory: true) }
             ?? CorePaths.home
         func file(_ variable: String, _ fallback: String) -> URL {
             guard let value = environment[variable], !value.isEmpty else { return home.appendingPathComponent(fallback) }
             if value == "~" { return home }
             return value.hasPrefix("~/") ? home.appendingPathComponent(String(value.dropFirst(2))) : URL(fileURLWithPath: value)
         }
-        self.init(config: file("AWS_CONFIG_FILE", ".aws/config"), credentials: file("AWS_SHARED_CREDENTIALS_FILE", ".aws/credentials"),
-                  ssoCache: home.appendingPathComponent(".aws/sso/cache", isDirectory: true), home: home)
+        self.init(
+            config: file("AWS_CONFIG_FILE", ".aws/config"), credentials: file("AWS_SHARED_CREDENTIALS_FILE", ".aws/credentials"),
+            ssoCache: home.appendingPathComponent(".aws/sso/cache", isDirectory: true), home: home)
     }
 }
 
 public enum AWSEnvironment {
-    public static let variables = ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN", "AWS_REGION",
-                                   "AWS_DEFAULT_REGION", "AWS_CONFIG_FILE", "AWS_SHARED_CREDENTIALS_FILE"]
+    public static let variables = [
+        "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN", "AWS_REGION",
+        "AWS_DEFAULT_REGION", "AWS_CONFIG_FILE", "AWS_SHARED_CREDENTIALS_FILE",
+    ]
 
     public static func merged(own: [String: String], login: [String: String]) -> [String: String] {
         var out: [String: String] = [:]
         for name in variables {
-            if let value = own[name], !value.isEmpty { out[name] = value } else if let value = login[name], !value.isEmpty { out[name] = value }
+            if let value = own[name], !value.isEmpty {
+                out[name] = value
+            } else if let value = login[name], !value.isEmpty {
+                out[name] = value
+            }
         }
         if let home = own["HOME"], !home.isEmpty { out["HOME"] = home }
         return out
@@ -42,7 +50,8 @@ public enum AWSEnvironment {
 
     static func credentials(_ environment: [String: String]) -> AWSCredentials? {
         guard let id = environment["AWS_ACCESS_KEY_ID"], !id.isEmpty,
-              let secret = environment["AWS_SECRET_ACCESS_KEY"], !secret.isEmpty else { return nil }
+            let secret = environment["AWS_SECRET_ACCESS_KEY"], !secret.isEmpty
+        else { return nil }
         let token = environment["AWS_SESSION_TOKEN"].flatMap { $0.isEmpty ? nil : $0 }
         return AWSCredentials(accessKeyId: id, secretAccessKey: secret, sessionToken: token)
     }
@@ -109,8 +118,9 @@ public struct AWSProfileFiles: Equatable, Sendable {
     }
 
     public static func read(_ files: AWSFileLocations) -> AWSProfileFiles {
-        AWSProfileFiles(credentials: try? String(contentsOf: files.credentials, encoding: .utf8),
-                        config: try? String(contentsOf: files.config, encoding: .utf8))
+        AWSProfileFiles(
+            credentials: try? String(contentsOf: files.credentials, encoding: .utf8),
+            config: try? String(contentsOf: files.config, encoding: .utf8))
     }
 
     public var names: [String] {
@@ -130,7 +140,8 @@ public struct AWSProfileFiles: Equatable, Sendable {
 
     func staticKeys(_ profile: String, inCredentialsFile: Bool) -> AWSCredentials? {
         guard let section = inCredentialsFile ? credentials[profile] : config[profile],
-              let id = Self.value(section["aws_access_key_id"]), let secret = Self.value(section["aws_secret_access_key"]) else { return nil }
+            let id = Self.value(section["aws_access_key_id"]), let secret = Self.value(section["aws_secret_access_key"])
+        else { return nil }
         return AWSCredentials(accessKeyId: id, secretAccessKey: secret, sessionToken: Self.value(section["aws_session_token"]))
     }
 
@@ -144,7 +155,8 @@ public struct AWSProfileFiles: Equatable, Sendable {
         return s
     }
 
-    static func sections(_ text: String, isConfig: Bool) -> (profiles: [String: [String: String]], ssoSessions: [String: [String: String]]) {
+    static func sections(_ text: String, isConfig: Bool) -> (profiles: [String: [String: String]], ssoSessions: [String: [String: String]])
+    {
         var profiles: [String: [String: String]] = [:], sessions: [String: [String: String]] = [:]
         enum Target { case profile(String), session(String), ignored }
         var current: Target?
@@ -225,13 +237,17 @@ enum AWSProfilePlan: Equatable, Sendable {
         }
     }
 
-    static func make(_ profile: String, files: AWSProfileFiles, environment: [String: String], asSource: Bool = false) throws -> AWSProfilePlan {
+    static func make(_ profile: String, files: AWSProfileFiles, environment: [String: String], asSource: Bool = false) throws
+        -> AWSProfilePlan
+    {
         let name = profile.isEmpty ? "default" : profile
         if !asSource, name == "default", let keys = AWSEnvironment.credentials(environment) { return .environment(keys) }
         guard let settings = files.settings(name) else { throw AWSCredentialError.profileNotFound(name) }
         func value(_ key: String) -> String? { AWSProfileFiles.value(settings[key]) }
         if let roleArn = value("role_arn"), !(asSource && files.hasStaticKeys(name)) {
-            if value("web_identity_token_file") != nil { throw AWSCredentialError.unsupported(profile: name, kind: "web_identity_token_file") }
+            if value("web_identity_token_file") != nil {
+                throw AWSCredentialError.unsupported(profile: name, kind: "web_identity_token_file")
+            }
             if value("mfa_serial") != nil { throw AWSCredentialError.needsMFA(profile: name) }
             let sourceProfile = value("source_profile"), credentialSource = value("credential_source")
             let source: Role.Source
@@ -243,7 +259,8 @@ enum AWSProfilePlan: Equatable, Sendable {
                 }
                 source = .environment
             case (_?, _?):
-                throw AWSCredentialError.invalidProfile(profile: name, reason: "role_arn has both source_profile and credential_source; keep one")
+                throw AWSCredentialError.invalidProfile(
+                    profile: name, reason: "role_arn has both source_profile and credential_source; keep one")
             case (nil, nil):
                 throw AWSCredentialError.invalidProfile(profile: name, reason: "role_arn needs source_profile or credential_source")
             }
@@ -254,8 +271,10 @@ enum AWSProfilePlan: Equatable, Sendable {
                 }
                 duration = seconds
             }
-            return .role(Role(roleArn: roleArn, source: source, sessionName: value("role_session_name"), externalId: value("external_id"),
-                              durationSeconds: duration, region: AWSEnvironment.region(environment) ?? files.region(name)))
+            return .role(
+                Role(
+                    roleArn: roleArn, source: source, sessionName: value("role_session_name"), externalId: value("external_id"),
+                    durationSeconds: duration, region: AWSEnvironment.region(environment) ?? files.region(name)))
         }
         if value("sso_account_id") != nil || value("sso_role_name") != nil {
             guard let account = value("sso_account_id"), let role = value("sso_role_name") else {
@@ -263,11 +282,13 @@ enum AWSProfilePlan: Equatable, Sendable {
             }
             if let session = value("sso_session") {
                 guard let sessionSettings = files.ssoSessions[session] else {
-                    throw AWSCredentialError.invalidProfile(profile: name, reason: "sso_session \(session) has no [sso-session \(session)] section")
+                    throw AWSCredentialError.invalidProfile(
+                        profile: name, reason: "sso_session \(session) has no [sso-session \(session)] section")
                 }
                 func sessionValue(_ key: String) -> String? { AWSProfileFiles.value(sessionSettings[key]) }
                 guard let start = sessionValue("sso_start_url"), let region = sessionValue("sso_region") else {
-                    throw AWSCredentialError.invalidProfile(profile: name, reason: "[sso-session \(session)] needs sso_start_url and sso_region")
+                    throw AWSCredentialError.invalidProfile(
+                        profile: name, reason: "[sso-session \(session)] needs sso_start_url and sso_region")
                 }
                 return .sso(SSO(startURL: start, region: region, accountId: account, roleName: role, cacheKey: session))
             }

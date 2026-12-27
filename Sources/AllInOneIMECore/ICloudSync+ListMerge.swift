@@ -2,8 +2,10 @@ import Crypto
 import Foundation
 
 extension ICloudSync {
-    static let itemTimedKeys: Set<String> = [commandsKey, hiddenWordsKey, englishWordsKey, addedEnglishWordsKey,
-                                             removedCandidatesKey, "outputLanguages", "inputLanguages", "fuzzyPinyin"]
+    static let itemTimedKeys: Set<String> = [
+        commandsKey, hiddenWordsKey, englishWordsKey, addedEnglishWordsKey,
+        removedCandidatesKey, "outputLanguages", "inputLanguages", "fuzzyPinyin",
+    ]
 
     static let unknownTime = Date(timeIntervalSince1970: 0)
 
@@ -26,7 +28,9 @@ extension ICloudSync {
         }
         var removals = record?.removals ?? [:]
         let stays: (String) -> Bool = { key == englishWordsKey && added.contains($0) }
-        let pushedOut = now.ids.count < fullCount(key) ? []
+        let pushedOut =
+            now.ids.count < fullCount(key)
+            ? []
             : Set(was.ids.prefix { now.items[$0] == nil || stays($0) }.filter { !stays($0) }.prefix(now.ids.count { was.items[$0] == nil }))
         for id in was.ids where now.items[id] == nil && !pushedOut.contains(id) { removals[removalHash(key, id)] = stamp.modified }
         if !removals.isEmpty {
@@ -85,14 +89,17 @@ extension ICloudSync {
                 return arrival(of: id, at: knownTime(of: id, in: record), in: record) <= sawUntil
             }
             let removed = recorded.keys.filter { !left.contains($0) && (sawAll || saw($0)) }
-            out.removals = removed.isEmpty ? nil : Dictionary(removed.map { (removalHash(key, $0), theirs.stamp.modified) }, uniquingKeysWith: max)
+            out.removals =
+                removed.isEmpty ? nil : Dictionary(removed.map { (removalHash(key, $0), theirs.stamp.modified) }, uniquingKeysWith: max)
         }
         return out
     }
 
     static func isBehind(_ theirs: Entry, _ record: Entry?) -> Bool {
         guard theirs.removals == nil, let record, theirs.stamp < record.stamp else { return false }
-        if theirs.stamp.by == record.stamp.by || theirs.stamp == record.base || record.parents?.contains(theirs.stamp) == true { return true }
+        if theirs.stamp.by == record.stamp.by || theirs.stamp == record.base || record.parents?.contains(theirs.stamp) == true {
+            return true
+        }
         return record.replacedUploads[theirs.stamp.by].map { theirs.stamp.modified <= $0 } ?? false
     }
 
@@ -163,7 +170,8 @@ extension ICloudSync {
 
     static func removalHash(_ key: String, _ id: String) -> String {
         let digits = Array("0123456789abcdef".utf8)
-        let hash = SHA256.hash(data: Data(("AllInOneIME sync removal " + key + "\n" + id.precomposedStringWithCanonicalMapping).utf8)).prefix(16)
+        let hash = SHA256.hash(data: Data(("AllInOneIME sync removal " + key + "\n" + id.precomposedStringWithCanonicalMapping).utf8))
+            .prefix(16)
         return String(decoding: hash.flatMap { [digits[Int($0 >> 4)], digits[Int($0 & 15)]] }, as: UTF8.self)
     }
 
@@ -250,7 +258,8 @@ private struct ListMerge {
             for id in items.keys { removals[ICloudSync.removalHash(key, id)] = nil }
         }
         let mineLater = (mine.orderModified ?? ICloudSync.unknownTime) > (theirs.orderModified ?? ICloudSync.unknownTime)
-        order = mine.stamp.isJoining
+        order =
+            mine.stamp.isJoining
             ? there.ids.filter { items[$0] != nil } + here.ids.filter { items[$0] != nil && there.items[$0] == nil }
             : Self.ordered(mineLater ? here.ids : there.ids, mineLater ? there.ids : here.ids, kept: items)
         orderModified = [mine.orderModified, theirs.orderModified].compactMap { $0 }.max()
@@ -286,8 +295,10 @@ private struct ListMerge {
         guard order.count > count else { return }
         func rank(_ id: String) -> [Double] {
             let place = places[id] ?? (0, 0)
-            return [added.contains(id) ? 1 : 0, (times[id] ?? ICloudSync.unknownTime).timeIntervalSince1970,
-                    Double(place.inTheirs), Double(place.position)]
+            return [
+                added.contains(id) ? 1 : 0, (times[id] ?? ICloudSync.unknownTime).timeIntervalSince1970,
+                Double(place.inTheirs), Double(place.position),
+            ]
         }
         let kept = Set(order.sorted { rank($1).lexicographicallyPrecedes(rank($0)) }.prefix(count))
         order = order.filter(kept.contains)

@@ -25,7 +25,8 @@ extension InputSession {
             let start = startingAgentFromHere()
             say(returned == nil ? composer.messages.startedInBackground : AgentPlace.started)
             withPage(prompt) { [weak self] prompt, page in
-                self?.leaving(prompt, to: returned == nil ? .handOff : .handOffThatComesBack, from: focus, withheld: withheld) { [weak self] sent, verdict in
+                self?.leaving(prompt, to: returned == nil ? .handOff : .handOffThatComesBack, from: focus, withheld: withheld) {
+                    [weak self] sent, verdict in
                     guard let self else { return }
                     if let returned { return self.runReturningAgent(sent, page: page, verdict: verdict, start, returned) }
                     if verdict.hiddenCount > 0, let page { self.say(self.composer.messages.startedInBackground + UIText.withPage(page)) }
@@ -69,9 +70,11 @@ extension InputSession {
         }
     }
 
-    private func runReturningAgent(_ sent: String, page: String?, verdict: Egress.Verdict,
-                                   _ start: @escaping @Sendable (String) async throws -> String,
-                                   _ returned: @escaping @Sendable (String) -> Void) {
+    private func runReturningAgent(
+        _ sent: String, page: String?, verdict: Egress.Verdict,
+        _ start: @escaping @Sendable (String) async throws -> String,
+        _ returned: @escaping @Sendable (String) -> Void
+    ) {
         let (showHidden, hidden) = (services.showInAgentReply, verdict.restore)
         if let page { say(AgentPlace.started + UIText.withPage(page)) }
         tasks.startAgent(AgentPlace.asked(sent), page: nil) { prompt in
@@ -84,7 +87,8 @@ extension InputSession {
     }
 
     func launch(_ command: CustomCommand, on input: String) {
-        leaving(command.substituted(input), from: fieldSession, withheld: composer.messages.secureInputCommand) { [weak self] sent, verdict in
+        leaving(command.substituted(input), from: fieldSession, withheld: composer.messages.secureInputCommand) {
+            [weak self] sent, verdict in
             guard let self, self.launchInTerminal(command.arguments(for: sent)) else { return }
             self.say(self.composer.told(self.composer.messages.ranInTerminal, verdict) ?? "")
         }
@@ -103,8 +107,10 @@ extension InputSession {
         }
     }
 
-    func leaving(_ text: String, to sink: Egress.Sink = .handOff, from focus: Int, withheld: String,
-                 _ go: @escaping (String, Egress.Verdict) -> Void) {
+    func leaving(
+        _ text: String, to sink: Egress.Sink = .handOff, from focus: Int, withheld: String,
+        _ go: @escaping (String, Egress.Verdict) -> Void
+    ) {
         checkWaiters[tasks.check([text], to: sink, settings: egressSettings())] = { [weak self] verdict in
             guard let self else { return }
             guard !self.launchWithheld(focus) else {
@@ -121,17 +127,20 @@ extension InputSession {
 
     func resumeSession(_ followUp: String) {
         let agent = composer.questionSessionAgent
-        tasks.resume(followUp, in: services.converter.questionSessions[agent], settings: egressSettings(),
-                     opened: composer.chatMessages.opened(agent), language: composer.messages.language,
-                     with: SessionSendableBox(value: services.continueClaudeSession))
+        tasks.resume(
+            followUp, in: services.converter.questionSessions[agent], settings: egressSettings(),
+            opened: composer.chatMessages.opened(agent), language: composer.messages.language,
+            with: SessionSendableBox(value: services.continueClaudeSession))
     }
 
     func pageRead(_ context: PageContext?, from id: TaskID) {
         pageWaiters.removeValue(forKey: id)?(context?.with(yourName: services.loadSettings().yourName))
     }
 
-    func withPage(_ prompt: String, render: @escaping @Sendable (PageContext, String) -> String = { $0.prompt(request: $1) },
-                  _ start: @escaping (String, String?) -> Void) {
+    func withPage(
+        _ prompt: String, render: @escaping @Sendable (PageContext, String) -> String = { $0.prompt(request: $1) },
+        _ start: @escaping (String, String?) -> Void
+    ) {
         guard agentPageContext, let page = wokenPage ?? pageSource() else { return start(prompt, nil) }
         if wokenPage == nil { page.wake() }
         wokenPage = nil
@@ -185,7 +194,8 @@ extension InputSession {
     }
 
     private func sayHidden(_ verdict: Egress.Verdict) {
-        guard verdict.hiddenCount > 0, let told = Egress.told(notice, hidden: verdict.hiddenCount, language: composer.messages.language) else { return }
+        guard verdict.hiddenCount > 0, let told = Egress.told(notice, hidden: verdict.hiddenCount, language: composer.messages.language)
+        else { return }
         say(told)
     }
 }

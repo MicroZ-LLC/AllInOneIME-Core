@@ -32,6 +32,7 @@ extension Composer {
     }
 
     func placesPick(_ event: KeyEvent) -> Bool {
-        event.placeDigit != nil && event.modifiers.subtracting([.capsLock]).subtracting(Modifiers.sides) == Modifiers.kind(modifierRoles.pick)
+        event.placeDigit != nil
+            && event.modifiers.subtracting([.capsLock]).subtracting(Modifiers.sides) == Modifiers.kind(modifierRoles.pick)
     }
 }

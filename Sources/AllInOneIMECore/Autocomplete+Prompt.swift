@@ -3,7 +3,8 @@ import Foundation
 extension Prompt {
     public static let autocompleteVersion = 5
 
-    public static let autocompleteConversationNote = "The text between <conversation> and </conversation> is the end of the "
+    public static let autocompleteConversationNote =
+        "The text between <conversation> and </conversation> is the end of the "
         + "chat the user is writing in, the newest message last. A message between <me> and </me> is the user's own; one "
         + "between <them> and </them> is another person's. Else a line may start with its sender's name, and a line with no "
         + "name is from the one above. If no line is marked as the user's, any of the names can be the user's, also the "
@@ -21,20 +22,24 @@ extension Prompt {
         case .mail: place = "an email"
         case .other: place = "a document or a text field"
         }
-        let start = spaced
+        let start =
+            spaced
             ? "If the text stops inside a word, first finish that word, with no space before it; otherwise start with a "
                 + "space before the next word (none in Chinese or Japanese)."
             : "If the text stops inside a word, first finish that word. Never start with a space: one is put in where a "
                 + "new word starts."
-        let form = onDevice
+        let form =
+            onDevice
             ? "Answer with only the words that come right after the caret, as plain text: no tags, no quotes, no explanations."
             : "Answer in this form, with nothing before or after it: "
                 + "\(Autocomplete.opening)\(Autocomplete.wordsToGive)\(Autocomplete.closing). Plain text inside: no other tags, no quotes, no explanations."
-        let nothing = onDevice
+        let nothing =
+            onDevice
             ? "If you can't tell how it goes on, answer with nothing at all."
             : "If you can't tell how it goes on, or it needs a fact you don't know (a number, a code, a time), answer with only "
                 + "\(Autocomplete.opening)\(Autocomplete.closing). Never explain."
-        let length = onDevice
+        let length =
+            onDevice
             ? "At most one sentence, ending where that sentence ends; at most \(Autocomplete.maxWords) words "
                 + "(\(Autocomplete.maxWideCharacters) characters in Chinese or Japanese)."
             : "Finish the whole sentence, not just the next word: usually 5 to \(Autocomplete.maxWords) words (8 to "
@@ -72,8 +77,10 @@ extension Prompt {
         (.init(before: "感谢大家的支持，"), "我们下周会公布最终结果。"),
     ]
 
-    static func autocompleteExamples(for before: String, spaced: Bool = true,
-                                     chinese: ChineseCharacters = .simplified) -> [AutocompleteExample] {
+    static func autocompleteExamples(
+        for before: String, spaced: Bool = true,
+        chinese: ChineseCharacters = .simplified
+    ) -> [AutocompleteExample] {
         let text = Autocomplete.languageText(before)
         if text.unicodeScalars.contains(where: { (0x3040...0x30FF).contains($0.value) || (0xAC00...0xD7AF).contains($0.value) }) {
             return []
@@ -88,23 +95,31 @@ extension Prompt {
         return spaced ? autocompleteEnglishExamples : autocompleteEnglishExamples.map { ($0.context, String($0.answer.drop { $0 == " " })) }
     }
 
-    public static func autocompleteRequest(_ context: Autocomplete.Context, app: String?, onDevice: Bool = false,
-                                           chinese: ChineseCharacters = .simplified) -> ConverseRequest {
+    public static func autocompleteRequest(
+        _ context: Autocomplete.Context, app: String?, onDevice: Bool = false,
+        chinese: ChineseCharacters = .simplified
+    ) -> ConverseRequest {
         let text = Autocomplete.languageText(context.before)
         let english = AppleModel.mostlyLatin(text) && !text.contains(where: \.isWideLetter) && Autocomplete.looksEnglish(text)
         let spaced = !onDevice || !english
-        let examples = onDevice ? autocompleteExamples(for: context.before, spaced: spaced, chinese: chinese).flatMap { example in
-            [ConverseRequest.Message(role: "user", text: autocompleteMessage(example.context)),
-             ConverseRequest.Message(role: "assistant", text: example.answer)]
-        } : []
+        let examples =
+            onDevice
+            ? autocompleteExamples(for: context.before, spaced: spaced, chinese: chinese).flatMap { example in
+                [
+                    ConverseRequest.Message(role: "user", text: autocompleteMessage(example.context)),
+                    ConverseRequest.Message(role: "assistant", text: example.answer),
+                ]
+            } : []
         let note = context.messages.isEmpty ? "" : "\n\n" + autocompleteConversationNote
-        return ConverseRequest(system: [.init(autocompleteSystem(app: app, spaced: spaced, onDevice: onDevice) + note)],
-                               messages: examples + [.init(role: "user", text: autocompleteMessage(context))],
-                               inferenceConfig: .init(maxTokens: Autocomplete.maxTokens, temperature: 0.2))
+        return ConverseRequest(
+            system: [.init(autocompleteSystem(app: app, spaced: spaced, onDevice: onDevice) + note)],
+            messages: examples + [.init(role: "user", text: autocompleteMessage(context))],
+            inferenceConfig: .init(maxTokens: Autocomplete.maxTokens, temperature: 0.2))
     }
 
     static func autocompleteMessage(_ context: Autocomplete.Context) -> String {
-        autocompleteConversation(context.messages) + "<before>\(Autocomplete.sent(context.before))</before>" + (context.after.isEmpty ? "" : "\n<after>\(context.after)</after>")
+        autocompleteConversation(context.messages) + "<before>\(Autocomplete.sent(context.before))</before>"
+            + (context.after.isEmpty ? "" : "\n<after>\(context.after)</after>")
     }
 
     private static func autocompleteConversation(_ messages: [ChatTranscript.Message]) -> String {

@@ -120,8 +120,9 @@ private final class PipeChannel: @unchecked Sendable {
 
     init(_ handle: FileHandle, queue: DispatchQueue) {
         self.queue = queue
-        channel = DispatchIO(type: .stream, fileDescriptor: handle.fileDescriptor, queue: queue,
-                             cleanupHandler: { _ in try? handle.close() })
+        channel = DispatchIO(
+            type: .stream, fileDescriptor: handle.fileDescriptor, queue: queue,
+            cleanupHandler: { _ in try? handle.close() })
     }
 
     func write(_ data: Data, completed: @escaping @Sendable (_ succeeded: Bool) -> Void) {

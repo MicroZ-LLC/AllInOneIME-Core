@@ -34,8 +34,10 @@ public struct ChineseStartLine: Equatable, Sendable {
         chooseTitle = words.tr("选择…", "Choose…")
     }
 
-    private static func chosen(_ typing: ChineseTyping, pack: Pack, words: InterfaceWords,
-                               language: String) -> ChineseStartLine {
+    private static func chosen(
+        _ typing: ChineseTyping, pack: Pack, words: InterfaceWords,
+        language: String
+    ) -> ChineseStartLine {
         let name = typing.name(in: language)
         let plain = words.tr("中文打法：\(name)", "Chinese: \(name)")
         var line = ChineseStartLine(words: words, text: plain)

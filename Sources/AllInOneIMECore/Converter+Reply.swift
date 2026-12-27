@@ -1,8 +1,10 @@
 import Foundation
 
 extension Converter {
-    func runReply(input: String, escapedLayers: [NSRange] = [], app: String?, fresh: Bool, turns: [Refinement.Turn],
-                  continuation: AsyncThrowingStream<ConversionUpdate, Error>.Continuation) async throws {
+    func runReply(
+        input: String, escapedLayers: [NSRange] = [], app: String?, fresh: Bool, turns: [Refinement.Turn],
+        continuation: AsyncThrowingStream<ConversionUpdate, Error>.Continuation
+    ) async throws {
         let started = ContinuousClock.now
         func elapsed() -> TimeInterval { Self.seconds(since: started) }
         let route = try fastSettings(app: app)
@@ -14,11 +16,14 @@ extension Converter {
             return (sent, Self.hideTurns(turns, with: &redaction) ?? sent)
         }
         let hidden = redaction?.count ?? 0
-        let key = "@reply|\(route.model)|\(Prompt.replyVersion)|\(tone.rawValue)|\(appClass)|\(input)"
+        let key =
+            "@reply|\(route.model)|\(Prompt.replyVersion)|\(tone.rawValue)|\(appClass)|\(input)"
             + (turns.isEmpty ? "" : "|" + Prompt.turnsKey(turns)) + Self.layersKey([escapedLayers])
         if !fresh, let hit = cache.withLock({ $0.get(key) }) {
-            continuation.yield(ConversionUpdate(result: hit, rawText: "", isFinal: true, elapsed: elapsed(),
-                                                firstTokenLatency: nil, fromCache: true, hidden: hidden))
+            continuation.yield(
+                ConversionUpdate(
+                    result: hit, rawText: "", isFinal: true, elapsed: elapsed(),
+                    firstTokenLatency: nil, fromCache: true, hidden: hidden))
             return
         }
         let request = Prompt.replyRequest(input: input, tone: tone, appClass: appClass, config: config, turns: turns)
@@ -26,8 +31,9 @@ extension Converter {
         let hasContext = Prompt.holdsReplyContext(input)
         let sent = redaction?.protect(request, sent: lastMessage) ?? request
         func update(_ result: ConversionResult, _ answer: ReplyAnswer, isFinal: Bool) -> ConversionUpdate {
-            ConversionUpdate(result: result, rawText: result.isEmpty ? "" : answer.text, isFinal: isFinal, elapsed: elapsed(),
-                             firstTokenLatency: answer.firstToken, fromCache: false, hidden: hidden)
+            ConversionUpdate(
+                result: result, rawText: result.isEmpty ? "" : answer.text, isFinal: isFinal, elapsed: elapsed(),
+                firstTokenLatency: answer.firstToken, fromCache: false, hidden: hidden)
         }
         var last = ConversionResult.empty, shown: ReplyAnswer?
         func read(over kept: Int) async throws -> ReplyAnswer {
@@ -49,7 +55,7 @@ extension Converter {
                 let second = try await read(over: answer.rows.count)
                 try Task.checkCancellation()
                 if second.isWellFormed || second.rows.count > answer.rows.count { answer = second }
-            } catch where !answer.rows.isEmpty && !Task.isCancelled {
+            } catch  where !answer.rows.isEmpty && !Task.isCancelled {
                 Self.replyLog.notice("AI answer: the second request failed; the replies shown so far stay")
                 if let shown { answer = shown }
             }
@@ -64,17 +70,21 @@ extension Converter {
     private static let replyLog = CoreLog(subsystem: "com.allinoneime.inputmethod.AllInOneIME", category: "ime")
 
     private static func intent(in input: String) -> String {
-        guard let open = input.range(of: "<intent>"), let close = input.range(of: "</intent>", range: open.upperBound..<input.endIndex) else {
+        guard let open = input.range(of: "<intent>"), let close = input.range(of: "</intent>", range: open.upperBound..<input.endIndex)
+        else {
             return ""
         }
         return Redaction.xmlUnescaped(String(input[open.upperBound..<close.lowerBound]))
     }
 
-    private static func replies(_ text: String, isFinal: Bool, _ asked: [String], hasContext: Bool,
-                                _ redaction: Redaction?) -> ConversionResult {
-        ConversionResult(versions: ReplyParser.parse(text, isFinal: isFinal, request: asked, hasContext: hasContext).map { line in
-            CandidateLine(redaction?.restore(line.text, complete: line.isComplete) ?? line.text, isComplete: line.isComplete)
-        })
+    private static func replies(
+        _ text: String, isFinal: Bool, _ asked: [String], hasContext: Bool,
+        _ redaction: Redaction?
+    ) -> ConversionResult {
+        ConversionResult(
+            versions: ReplyParser.parse(text, isFinal: isFinal, request: asked, hasContext: hasContext).map { line in
+                CandidateLine(redaction?.restore(line.text, complete: line.isComplete) ?? line.text, isComplete: line.isComplete)
+            })
     }
 }
 

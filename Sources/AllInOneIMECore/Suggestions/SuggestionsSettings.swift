@@ -2,10 +2,11 @@ import Foundation
 
 extension Config {
     public func suggestionsSettings(refreshes: [CompletionSourceRefresh] = []) -> SuggestionsSettings {
-        SuggestionsSettings(master: suggestions, apps: appProfiles.compactMapValues(\.suggestions), enabled: completionSources,
-                            refreshes: refreshes, commands: customCommands.filter { $0.type == .suggestions && !awaitsConfirmation($0) },
-                            insert: suggestionsInsert, appInserts: appProfiles.compactMapValues(\.suggestionsInsert),
-                            off: completionSourcesOff)
+        SuggestionsSettings(
+            master: suggestions, apps: appProfiles.compactMapValues(\.suggestions), enabled: completionSources,
+            refreshes: refreshes, commands: customCommands.filter { $0.type == .suggestions && !awaitsConfirmation($0) },
+            insert: suggestionsInsert, appInserts: appProfiles.compactMapValues(\.suggestionsInsert),
+            off: completionSourcesOff)
     }
 
     public func turnedOff(_ key: CompletionSourceKey) -> Bool { completionSourcesOff.contains(key) }
@@ -35,7 +36,8 @@ extension Config {
         for plugin in plugins where !pluginsSeen.contains(plugin.name) {
             for source in plugin.manifest.completions {
                 guard approval(of: source, in: plugin) == nil, !turnedOff(CompletionSourceKey(plugin: plugin.name, source: source.name)),
-                      let approval = CompletionSourceApproval(enabling: source, of: plugin) else { continue }
+                    let approval = CompletionSourceApproval(enabling: source, of: plugin)
+                else { continue }
                 completionSources.append(approval)
             }
             pluginsSeen.append(plugin.name)
@@ -65,23 +67,27 @@ extension Config {
 
 extension SuggestionsSettings {
     public var sourceKeys: Set<CompletionSourceKey> {
-        Set(enabled.map { CompletionSourceKey(plugin: $0.plugin, source: $0.source) } + commands.map { CompletionSourceKey(command: $0.name) })
+        Set(
+            enabled.map { CompletionSourceKey(plugin: $0.plugin, source: $0.source) }
+                + commands.map { CompletionSourceKey(command: $0.name) })
     }
 
     public func sourceKeys(extensions commands: [ScriptCommand]) -> Set<CompletionSourceKey> {
-        sourceKeys.union(commands.compactMap { command in
-            guard case .success? = command.completion else { return nil }
-            let key = CompletionSourceKey(extension: command)
-            return off.contains(key) ? nil : key
-        })
+        sourceKeys.union(
+            commands.compactMap { command in
+                guard case .success? = command.completion else { return nil }
+                let key = CompletionSourceKey(extension: command)
+                return off.contains(key) ? nil : key
+            })
     }
 }
 
 extension CompletionSourceApproval {
     public init?(enabling source: CompletionSource, of plugin: InstalledPlugin) {
         guard let script = plugin.scriptURL, let sha = PluginStore.sha256(of: script) else { return nil }
-        self.init(plugin: plugin.name, source: source.name, hosts: plugin.manifest.hosts, query: source.query, scriptSHA256: sha,
-                  terms: Terms(source))
+        self.init(
+            plugin: plugin.name, source: source.name, hosts: plugin.manifest.hosts, query: source.query, scriptSHA256: sha,
+            terms: Terms(source))
     }
 
     public func holds(for source: CompletionSource, of plugin: InstalledPlugin) -> Bool {
@@ -89,12 +95,15 @@ extension CompletionSourceApproval {
         return holds(for: source, hosts: plugin.manifest.hosts, scriptSHA256: sha)
     }
 
-    public static func lapsed(_ enabled: [CompletionSourceApproval], plugins: [InstalledPlugin],
-                              sha256: (URL) -> String? = PluginStore.sha256(of:)) -> [CompletionSourceApproval] {
+    public static func lapsed(
+        _ enabled: [CompletionSourceApproval], plugins: [InstalledPlugin],
+        sha256: (URL) -> String? = PluginStore.sha256(of:)
+    ) -> [CompletionSourceApproval] {
         enabled.filter { approval in
             guard !approval.lapsed, let plugin = plugins.first(where: { $0.name == approval.plugin }),
-                  let source = plugin.manifest.completions.first(where: { $0.name == approval.source }),
-                  let sha = plugin.scriptURL.flatMap(sha256) else { return false }
+                let source = plugin.manifest.completions.first(where: { $0.name == approval.source }),
+                let sha = plugin.scriptURL.flatMap(sha256)
+            else { return false }
             return !approval.holds(for: source, hosts: plugin.manifest.hosts, scriptSHA256: sha)
         }
     }
@@ -137,14 +146,17 @@ extension CompletionSource {
         var parts: [String] = []
         if list {
             let every = Self.interval(refresh, in: t)
-            parts.append(t.tr("\(start)显示插件列表里的行（每 \(every)更新一次，只在你用到时）",
-                              "Rows \(start) from the plugin's list (refreshed every \(every), while you use it)"))
+            parts.append(
+                t.tr(
+                    "\(start)显示插件列表里的行（每 \(every)更新一次，只在你用到时）",
+                    "Rows \(start) from the plugin's list (refreshed every \(every), while you use it)"))
         }
         if query {
             let places = hosts.isEmpty ? t.tr("插件", "the plugin") : hosts.joined(separator: ", ")
-            parts.append(after.isEmpty
-                         ? t.tr("会把你打的号码发给 \(places)", "sends what you type to \(places)")
-                         : t.tr("会把你在 \(after) 后面打的字发给 \(places)", "sends what you type after \(after) to \(places)"))
+            parts.append(
+                after.isEmpty
+                    ? t.tr("会把你打的号码发给 \(places)", "sends what you type to \(places)")
+                    : t.tr("会把你在 \(after) 后面打的字发给 \(places)", "sends what you type after \(after) to \(places)"))
         }
         if parts.isEmpty { parts.append(t.tr("\(start)显示插件的行", "Rows \(start) from the plugin")) }
         return parts.joined(separator: t.tr("；", "; "))
@@ -175,8 +187,10 @@ extension CompletionSourceStatus {
 }
 
 extension CustomCommand {
-    public func suggestionsState(_ config: Config, status: CompletionSourceStatus?, now: Date = Date(),
-                                 in t: InterfaceWords = InterfaceWords(language: UIText.language)) -> (text: String, problem: Bool)? {
+    public func suggestionsState(
+        _ config: Config, status: CompletionSourceStatus?, now: Date = Date(),
+        in t: InterfaceWords = InterfaceWords(language: UIText.language)
+    ) -> (text: String, problem: Bool)? {
         guard let read = suggestionSource else { return nil }
         if config.awaitsConfirmation(self) {
             return (UIText.fromAnotherMac(self, in: t) + t.tr("。", ". ") + UIText.runsNothingUntilAllowed(in: t), true)
@@ -187,7 +201,11 @@ extension CustomCommand {
         case let .success(source):
             if let reason = source.inactiveReason(config) { return (reason, true) }
             if config.suggestions == false {
-                return (t.tr("建议关着，这个来源不会出现：在「更多设置」→「建议」里打开。", "Suggestions are off, so this source doesn't show: turn them on in More Settings → Suggestions."), true)
+                return (
+                    t.tr(
+                        "建议关着，这个来源不会出现：在「更多设置」→「建议」里打开。",
+                        "Suggestions are off, so this source doesn't show: turn them on in More Settings → Suggestions."), true
+                )
             }
             if let summary = status?.summary(now: now, in: t) { return (summary, status?.error != nil) }
             return (t.tr("还没加载过：下次有输入框获得焦点时加载。", "Not loaded yet: it loads when a text field next gets the focus."), false)

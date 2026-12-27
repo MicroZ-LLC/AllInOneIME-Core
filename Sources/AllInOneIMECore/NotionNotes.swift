@@ -15,8 +15,10 @@ public struct NotionTarget: Codable, Equatable, Sendable {
     public var titlePropertyID: String?
     public var title: String?
 
-    public init(id: String, kind: Kind, dataSource: String? = nil, titleProperty: String? = nil, titlePropertyID: String? = nil,
-                title: String? = nil) {
+    public init(
+        id: String, kind: Kind, dataSource: String? = nil, titleProperty: String? = nil, titlePropertyID: String? = nil,
+        title: String? = nil
+    ) {
         self.id = id
         self.kind = kind
         self.dataSource = dataSource
@@ -96,9 +98,10 @@ public enum NotionLink {
     public static func id(from link: String) -> String? {
         let text = link.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let components = URLComponents(string: text), let scheme = components.scheme?.lowercased(),
-              scheme == "https" || scheme == "http", let host = components.host?.lowercased(),
-              ["notion.so", "notion.site"].contains(where: { host == $0 || host.hasSuffix("." + $0) })
-                || ["notion.com", "www.notion.com", "app.notion.com"].contains(host) else { return nil }
+            scheme == "https" || scheme == "http", let host = components.host?.lowercased(),
+            ["notion.so", "notion.site"].contains(where: { host == $0 || host.hasSuffix("." + $0) })
+                || ["notion.com", "www.notion.com", "app.notion.com"].contains(host)
+        else { return nil }
         var runs: [String] = [], run = ""
         for character in components.path {
             if isHex(character) || character == "-" {
@@ -129,7 +132,8 @@ public enum NotionLink {
 
     public static func isPage(_ url: URL) -> Bool {
         guard url.scheme?.lowercased() == "https", let host = url.host?.lowercased(), url.user == nil, url.password == nil,
-              url.port == nil || url.port == 443 else { return false }
+            url.port == nil || url.port == 443
+        else { return false }
         return host == "notion.so" || host.hasSuffix(".notion.so") || host.hasSuffix(".notion.site")
     }
 
@@ -193,8 +197,10 @@ public enum NotionFormat {
         stride(from: 0, to: pieces.count, by: maxPieces).map { Array(pieces[$0..<min($0 + maxPieces, pieces.count)]) }
     }
 
-    public static func request(for draft: NoteDraft, to target: NotionTarget, token: String,
-                               timeout: TimeInterval = NotionAPI.saveTimeout) throws -> URLRequest {
+    public static func request(
+        for draft: NoteDraft, to target: NotionTarget, token: String,
+        timeout: TimeInterval = NotionAPI.saveTimeout
+    ) throws -> URLRequest {
         let parent: [String: String]
         let titleName: String
         guard let id = NotionLink.uuid(target.id) else { throw NoteError.notionNotSetUp }
@@ -211,8 +217,9 @@ public enum NotionFormat {
             titleName = property
         }
         let children = blocks(draft.body).map { Block(paragraph: Paragraph(richText: $0.map(RichText.init))) }
-        let page = PageRequest(parent: parent, properties: [titleName: TitleProperty(title: pieces(draft.title).map(RichText.init))],
-                               children: children.isEmpty ? nil : children)
+        let page = PageRequest(
+            parent: parent, properties: [titleName: TitleProperty(title: pieces(draft.title).map(RichText.init))],
+            children: children.isEmpty ? nil : children)
         var request = NotionAPI.request("POST", "pages", token: token, timeout: timeout)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.withoutEscapingSlashes]
@@ -303,7 +310,7 @@ public enum NotionAPI {
         } catch let error as URLError {
             switch error.code {
             case .notConnectedToInternet, .networkConnectionLost, .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed,
-                 .dataNotAllowed, .internationalRoamingOff:
+                .dataNotAllowed, .internationalRoamingOff:
                 throw NoteError.offline
             case .timedOut:
                 throw NoteError.notionTimedOut(seconds: Int(request.timeoutInterval.rounded()))
@@ -360,9 +367,10 @@ public enum NotionAPI {
         else { throw NoteError.notionTrouble(status: dataSource.status) }
         let titleProperty = ((property as? [String: Any])?["name"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? name
         let titlePropertyID = ((property as? [String: Any])?["id"] as? String).flatMap { $0.isEmpty ? nil : String($0.prefix(100)) }
-        return NotionTarget(id: try answered(database.object?["id"], or: id, status: database.status), kind: .database,
-                            dataSource: source, titleProperty: titleProperty, titlePropertyID: titlePropertyID,
-                            title: plainText(database.object?["title"]))
+        return NotionTarget(
+            id: try answered(database.object?["id"], or: id, status: database.status), kind: .database,
+            dataSource: source, titleProperty: titleProperty, titlePropertyID: titlePropertyID,
+            title: plainText(database.object?["title"]))
     }
 
     static func plainText(_ value: Any?) -> String {

@@ -18,14 +18,17 @@ extension InputSession {
         let madeOf = EnglishWordsEngine.Words.madeOf(config, jargon: jargon)
         guard madeOf != englishWordsMadeOf else { return }
         englishWordsMadeOf = madeOf
-        englishWords.made = EnglishWordsEngine.Words.ahead(for: madeOf) ?? EnglishWordsEngine.Words(EnglishWords.offered(config, jargon: jargon))
+        englishWords.made =
+            EnglishWordsEngine.Words.ahead(for: madeOf) ?? EnglishWordsEngine.Words(EnglishWords.offered(config, jargon: jargon))
     }
 
     func learnHeldEnglishWords(_ config: Config) {
         guard let englishWords, !services.englishWordsHeld.isEmpty else { return }
         for (typed, app) in services.englishWordsHeld.take()
-        where EnglishWords.allows(typed, in: app, config: config, known: englishWords.keys,
-                                  dictionary: englishWords.dictionary, removed: englishWords.removedKeys) {
+        where EnglishWords.allows(
+            typed, in: app, config: config, known: englishWords.keys,
+            dictionary: englishWords.dictionary, removed: englishWords.removedKeys)
+        {
             guard learned(typed, englishWords) else { continue }
             log.notice("learned an English word held while the settings didn't parse (\(typed.count) letters)")
         }
