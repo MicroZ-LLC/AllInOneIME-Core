@@ -52,7 +52,8 @@ struct ClipboardBesideCommandTests {
         try await inEnglish {
             let host = host()
             typeCommand(host)
-            host.type("hello")
+            host.press(FakeHost.controlV)
+            host.press(FakeHost.enter)
             let before = try #require(host.panel)
             guard case .hint = before.status else {
                 Issue.record("\(before.status)")
