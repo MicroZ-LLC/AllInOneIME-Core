@@ -55,4 +55,11 @@ struct SpokenReminderTests {
         let sunday = DateComponents(year: 2026, month: 12, day: 27, hour: 21)
         #expect(try parse("週日21時跟さくら吃飯", detector: ["周日21时": sunday]) == "跟さくら吃飯|12/27 21:0")
     }
+
+    @Test func aJapaneseTimeAfterChineseWordsIsReadWhole() throws {
+        let threeTomorrow = DateComponents(year: 2026, month: 12, day: 27, hour: 15)
+        let text = "真的还不错明日の午後3時に会議"
+        #expect(try parse(text) == "真的还不错会議|12/27 15:0")
+        #expect(try parse(text, detector: ["明日": threeTomorrow, "3時": threeTomorrow]) == "真的还不错会議|12/27 15:0")
+    }
 }
