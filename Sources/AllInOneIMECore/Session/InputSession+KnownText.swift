@@ -49,6 +49,7 @@ extension InputSession {
     }
 
     func fieldBeforeKey(_ event: KeyEvent, _ context: FieldContext) {
+        endSwitchHint()
         prepareKeyField(context, keepsText: !readsTextOnlyForSpacing(event, context))
         lastTypedBeforeKey(context)
         followFieldBeforeKey(context)
