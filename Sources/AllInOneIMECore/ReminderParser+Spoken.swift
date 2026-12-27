@@ -13,8 +13,8 @@ extension ReminderParser {
 
     private struct Day {
         var phrase: Phrase
-        var isBareWeekday = false
-        var isBareDate = false
+        var later: DateComponents?
+        var skipsToday = false
         var needsClock = false
     }
 
@@ -72,12 +72,12 @@ extension ReminderParser {
         if let (phrase, taken) = afterAWhile(in: source, words, now: now) {
             (reading, ranges, dayRange, clockRange) = (phrase, taken, taken.first, taken.last)
         } else {
-            var day = day(in: source, words, now: now)
+            var day = day(in: source, words, every: words.step(of: source), now: now)
             let clock =
                 clock(in: source, words, besides: day?.phrase.range, now: now)
                 ?? day.flatMap { partOfDay(in: source, words, after: $0.phrase.range) }
             if day?.needsClock == true, clock?.time == nil { day = nil }
-            guard let joined = joined(day, clock, every: words.step(of: source), now: now) else { return nil }
+            guard let joined = joined(day, clock, now: now) else { return nil }
             (reading, namesDay) = (joined, day != nil || clock?.day != nil)
             (dayRange, clockRange) = (day?.phrase.range, clock?.range)
             ranges = [dayRange, clockRange].compactMap { $0 }
@@ -109,7 +109,7 @@ extension ReminderParser {
             })
     }
 
-    private func joined(_ day: Day?, _ clock: Phrase?, every step: DateComponents, now: Date) -> Phrase? {
+    private func joined(_ day: Day?, _ clock: Phrase?, now: Date) -> Phrase? {
         var clock = clock
         let isLate = clock?.part == Self.lateNight
         if isLate { clock?.part = nil }
@@ -119,22 +119,20 @@ extension ReminderParser {
         }
         var both = day.phrase
         guard let clock else {
-            guard day.isBareWeekday, let written = both.day.flatMap(calendar.date), calendar.isDate(written, inSameDayAs: now),
-                let next = calendar.date(byAdding: .day, value: 7, to: written)
-            else { return both }
-            both.day = calendar.dateComponents([.year, .month, .day], from: next)
+            if day.skipsToday, let later = day.later, both.day.flatMap(calendar.date).map({ calendar.isDate($0, inSameDayAs: now) }) == true
+            {
+                both.day = later
+            }
             return both
         }
         (both.time, both.part) = (clock.time, clock.part)
         if isLate { both.time?.hour += 24 }
-        guard day.isBareWeekday || day.isBareDate, let written = both.day.flatMap(calendar.date), var time = both.time else { return both }
+        guard let later = day.later, let written = both.day.flatMap(calendar.date), var time = both.time else { return both }
         if time.ambiguous, time.hour < 6 { time.hour += 12 }
         time.ambiguous = false
-        guard calendar.isDate(written, inSameDayAs: now), let moment = moment(time, on: written, now: now, night: false), moment <= now,
-            let next = day.isBareWeekday
-                ? calendar.date(byAdding: .day, value: max(7, step.day ?? 7), to: written) : sameDay(written, everyMonths: step.month ?? 1)
+        guard calendar.isDate(written, inSameDayAs: now), let moment = moment(time, on: written, now: now, night: false), moment <= now
         else { return both }
-        both.day = calendar.dateComponents([.year, .month, .day], from: next)
+        both.day = later
         return both
     }
 
@@ -173,12 +171,13 @@ extension ReminderParser {
         return nil
     }
 
-    private func day(in source: String, _ words: SpokenTimes, now: Date) -> Day? {
+    private func day(in source: String, _ words: SpokenTimes, every step: DateComponents, now: Date) -> Day? {
         for found in words.dates.all(in: source) {
-            guard let day = date(of: found, words, now: now) else { continue }
+            let days = occurrences(of: found, words, every: step, now: now)
+            guard let day = days.first else { continue }
+            let namesWeekday = ["weekday", "list", "nth"].contains { found[$0] != nil }
             return Day(
-                phrase: Phrase(range: found.range, day: day), isBareWeekday: found["weekday"] != nil && found["week"] == nil,
-                isBareDate: found["only"] != nil,
+                phrase: Phrase(range: found.range, day: day), later: days.dropFirst().first, skipsToday: namesWeekday,
                 needsClock: found["slashday"] != nil)
         }
         return nil

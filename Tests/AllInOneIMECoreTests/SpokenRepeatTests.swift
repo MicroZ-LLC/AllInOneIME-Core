@@ -1,0 +1,62 @@
+import Foundation
+import Testing
+@testable import AllInOneIMECore
+
+struct SpokenRepeatTests {
+    private func parse(_ text: String, day: Int = 26) throws -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Asia/Tokyo"))
+        let now = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: day, hour: 10)))
+        let draft = ReminderParser(calendar: calendar) { _ in [] }.parse(text, now: now)
+        let due = draft.due.map { "\($0.month ?? 0)/\($0.day ?? 0)" + ($0.hour.map { " \($0):\(draft.due?.minute ?? 0)" } ?? "") } ?? "-"
+        return (draft.title == text ? "" : draft.title + "|") + due + (draft.writtenAsRepeating ? "" : "|once")
+    }
+
+    @Test(arguments: [
+        "매주 월, 수 10시 회의": "12/28 10:0", "매주 월수금 오전 7시 운동": "12/28 7:0", "매주 토일 오전 9시 청소": "12/27 9:0", "매주 토 오전 9시 청소": "1/2 9:0",
+        "매주 토요일, 화요일 오전 9시 청소": "12/29 9:0", "매주 화·목요일 수업": "12/29", "毎週月・水の10時に会議": "12/28 10:0", "毎週月水金の午前7時に運動": "12/28 7:0",
+        "毎週土日の午前9時に掃除": "12/27 9:0", "毎週土の午前9時に掃除": "1/2 9:0", "毎週土曜と火曜の午前9時に掃除": "12/29 9:0", "毎週火・木曜にレッスン": "12/29",
+        "평일 매일 9시 회의": "12/28 9:0", "평일마다 오전 9시 회의": "12/28 9:0", "平日毎朝9時に朝会": "12/28 9:0", "平日は毎日午前9時に朝会": "12/28 9:0",
+        "週末ごとに登山": "12/26", "주말마다 등산": "12/26",
+    ])
+    func theNextOfTheNamedDays(text: String, due: String) throws { #expect(try parse(text) == due) }
+
+    @Test(arguments: [
+        "매월 말일 정산": "12/31", "매달 말 정산": "12/31", "毎月末に精算": "12/31", "毎月末日の午前9時に精算": "12/31 9:0", "매달 첫째 월요일 회의": "1/4",
+        "매월 넷째 토요일 오전 9시 청소": "1/23 9:0", "매월 넷째 토요일 오후 9시 청소": "12/26 21:0", "매달 둘째 주 화요일 오전 10시 회의": "1/12 10:0", "매달 마지막 월요일 회의": "12/28",
+        "毎月第1月曜に会議": "1/4", "毎月第4土曜日の午前9時に掃除": "1/23 9:0", "毎月第一・第三水曜に資源ごみ": "1/6", "毎月第4・5火曜にごみ": "12/29",
+        "毎月最終金曜の午後3時に会議": "1/29 15:0", "매월 10일과 20일 지급": "1/10", "毎月10日と20日に支払い": "1/10",
+    ])
+    func theNextDayOfTheMonth(text: String, due: String) throws { #expect(try parse(text) == due) }
+
+    @Test func theLastDayOfTheMonthStaysTheLast() throws {
+        #expect(try parse("毎月末の午前9時に精算", day: 31) == "1/31 9:0")
+        #expect(try parse("매월 말일 오전 9시 정산", day: 31) == "1/31 9:0")
+    }
+
+    @Test(arguments: [
+        "격주 토요일 청소": "1/9", "隔週土曜に掃除": "1/9", "매주 토요일 청소": "1/2", "毎週土曜に掃除": "1/2", "격주 토요일 오후 9시 청소": "12/26 21:0",
+    ])
+    func aWeekdayWithoutAClockMovesByItsInterval(text: String, due: String) throws { #expect(try parse(text) == due) }
+
+    @Test(arguments: [
+        "아침 7시마다 운동": "12/27 7:0", "저녁 9시마다 약": "12/26 21:0", "오전 9시마다 약": "12/27 9:0", "9시마다 약": "12/26 21:0", "아침이면 7시에 운동": "운동|12/27 7:0|once",
+        "朝7時ごとに運動": "12/27 7:0", "토요일 오전 9시 반마다 청소": "1/2 9:30",
+    ])
+    func everyClockIsAClock(text: String, due: String) throws { #expect(try parse(text) == due) }
+
+    @Test(arguments: [
+        "내일 오전 9시에 팀마다 공지": "팀마다 공지|12/27 9:0|once", "내일 오전 9시 파일마다 확인": "파일마다 확인|12/27 9:0|once", "내일 3시 도시마다 연락": "도시마다 연락|12/27 15:0|once",
+        "내일 3시 손님 한 분마다 인사": "손님 한 분마다 인사|12/27 15:0|once", "내일 3시 반마다 점검": "내일 3시 반마다 점검|12/27 15:30",
+        "날마다 오전 9시 약": "12/27 9:0", "해마다 1월 1일 인사": "1/1", "달마다 5일 월세": "1/5", "휴일마다 오전 9시 산책": "12/27 9:0", "내일 9시 部署ごとに連絡": "部署ごとに連絡|12/27 9:0|once",
+    ])
+    func onlyATimeRepeats(text: String, expected: String) throws {
+        let expected = expected.hasPrefix(text + "|") ? String(expected.dropFirst(text.count + 1)) : expected
+        #expect(try parse(text) == expected)
+    }
+
+    @Test(arguments: [
+        "매주 일 보고": "매주 일 보고", "매주 금 시세 확인": "매주 금 시세 확인", "毎週水やりをする": "毎週水やりをする", "毎週木工教室に行く": "毎週木工教室に行く", "매주 월 일정 확인": "매주 월 일정 확인",
+    ])
+    func aWordThatBeginsLikeAWeekdayIsNone(text: String, title: String) throws { #expect(try parse(text).hasPrefix("-")) }
+}
