@@ -106,6 +106,16 @@ struct SwitchHintTests {
         }
     }
 
+    @Test func theCountAloneIsKeptUntilForgetAll() async {
+        await inEnglish { world in
+            #expect(!world.learned.keepsAnything)
+            #expect(world.learned.takeSwitchHint(in: weChat))
+            #expect(world.learned.keepsAnything && world.learned.items { _ in nil }.isEmpty)
+            world.learned.forgetAll()
+            #expect(!world.learned.keepsAnything)
+        }
+    }
+
     @Test func aHintNotSeenIsNotCounted() async {
         await inEnglish { world in
             for _ in 1...4 {

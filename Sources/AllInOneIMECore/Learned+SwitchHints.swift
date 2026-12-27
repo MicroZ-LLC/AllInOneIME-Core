@@ -3,6 +3,8 @@ import Foundation
 extension LearnedStore {
     public static let switchHintsPerApp = 3
 
+    public var keepsAnything: Bool { contents.withLock { $0 != Contents() } }
+
     func mayHintSwitch(in app: String) -> Bool {
         guard !app.isEmpty, learnsStartingInputs else { return false }
         return contents.withLock { ($0.switchHints[app.lowercased()] ?? 0) < Self.switchHintsPerApp }
