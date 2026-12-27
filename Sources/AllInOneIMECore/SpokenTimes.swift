@@ -44,7 +44,7 @@ struct SpokenTimes: Sendable {
 
     static let slashDate =
         "(?<![0-9/.])(?:(?<slashyear>[0-9]{4})[/-])?(?<slashmonth>[0-9]{1,2})(?:/|(?<=[0-9]{4}-[0-9]{1,2})-)(?<slashday>[0-9]{1,2})(?![0-9/])"
-    static let halfOfDay = "[ap]\\.?m\\.?(?![a-z]|[0-9](?![0-9]?/[0-9])|들|님|씨)"
+    static let halfOfDay = "[ap]\\.?m\\.?(?![a-z]|[0-9](?![0-9]?/[0-9])|들|님|씨|さん)"
     static let to = "[〜～~\\-–—]"
     private static let partsBeforeHours = "午前|午後|朝|昼|夕方|夜|深夜|夜中|오전|오후|아침|점심|저녁|밤|새벽|낮|[AP]\\.?M\\.?"
     static let digitClock =
@@ -85,7 +85,8 @@ extension SpokenTimes {
                 groups: clockGroups.filter { $0 != "native" }),
             attached: ReminderPattern(
                 "^\\s*(?<alone>朝|お?昼|夕方|夜|晩|午前中|午前|午後)(?=[\\sにのまか、]|$)" + end, groups: ["alone"]),
-            repeats: ReminderPattern("毎(?:週|日(?!新聞)|月|年|朝|晩|夜)", groups: []),
+            repeats: ReminderPattern(
+                "毎(?:週|日(?!新聞)|月|年|朝|晩|夜|[火水木金土])|隔(?:週|日|月)|[間日週月年曜分時朝晩](?:ごと|おき)", groups: []),
             weekdays: Array("月火水木金土日"),
             days: [
                 "今日": 0, "本日": 0, "きょう": 0, "明日": 1, "明": 1, "あした": 1, "あす": 1, "明後日": 2, "あさって": 2, "明々後日": 3, "明明後日": 3, "しあさって": 3,
@@ -146,7 +147,9 @@ extension SpokenTimes {
                     + "|\(word)(?<alone>오늘\\s*밤)" + koreanEnd + "(?=[^가-힣]|$)",
                 groups: clockGroups),
             attached: ReminderPattern("^\\s*(?<alone>오전|오후|아침|점심|저녁|밤)" + koreanEnd + "(?=\\s|$)", groups: ["alone"]),
-            repeats: ReminderPattern("\(word)매(?:주|일|달|월|년)(?=[\\s0-9]|$|[월화수목금토일]요일|\(partsBeforeHours))|(?:요일|날|주말)마다", groups: []),
+            repeats: ReminderPattern(
+                "\(word)(?:매(?:주|일|달|월|년)|격(?:주|일|월))(?=[\\s0-9]|$|로|[월화수목금토일]요일|\(partsBeforeHours))|(?<=[가-힣])마다(?=[^가-힣]|$)",
+                groups: []),
             weekdays: Array("월화수목금토일"),
             days: ["오늘": 0, "내일": 1, "모레": 2, "내일모레": 2, "글피": 3],
             weeks: ["지지난": -2, "지난": -1, "저번": -1, "이번": 0, "다음": 1, "다다음": 2],
