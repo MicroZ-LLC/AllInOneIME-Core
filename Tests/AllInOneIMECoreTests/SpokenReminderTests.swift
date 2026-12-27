@@ -149,4 +149,13 @@ struct SpokenReminderTests {
     func aLongWhileIsReadWhole(text: String, expected: String) throws {
         #expect(try parse(text) == expected)
     }
+
+    @Test(arguments: [
+        "明日の午前9時に김さんに電話": "김さんに電話|12/27 9:0", "明日の午前9時に3号館で集合": "3号館で集合|12/27 9:0", "15時に3号車で待ち合わせ": "3号車で待ち合わせ|12/27 15:0",
+        "資料3点を明日15時に送る": "資料3点を送る|12/27 15:0", "내일 오전 9시에 さくら 만나기": "さくら 만나기|12/27 9:0", "내일 3시 5号線 타기": "5号線 타기|12/27 15:0",
+        "明日の15時にnext weekの計画": "next weekの計画|12/27 15:0", "김대리와 明日の15時に会議": "김대리와会議|12/27 15:0",
+    ])
+    func namesAndNumbersOfAnotherLanguageLeaveTheTimeAlone(text: String, expected: String) throws {
+        #expect(try parse(text) == expected)
+    }
 }

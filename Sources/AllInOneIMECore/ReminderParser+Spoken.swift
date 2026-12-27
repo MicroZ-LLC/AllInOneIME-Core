@@ -3,8 +3,12 @@ import Foundation
 extension ReminderParser {
     private struct Spoken {
         var draft: ReminderDraft
+        var isKorean: Bool
         var namesDay: Bool
-        var inOwnLetters: Bool
+        var hasOwnDay: Bool
+        var hasOwnClock: Bool
+
+        var ownParts: Int { (hasOwnDay ? 2 : 0) + (hasOwnClock ? 1 : 0) }
     }
 
     private struct Day {
@@ -16,18 +20,30 @@ extension ReminderParser {
     public func parse(_ text: String, now: Date) -> ReminderDraft {
         let source = Self.halfWidth(String(text.prefix(Self.readLength)))
         let korean = source.unicodeScalars.contains { (0xAC00...0xD7A3).contains($0.value) }
-        let mayBeJapanese = !korean && KanjiText.saysJapanese(source)
-        guard korean || mayBeJapanese || KanjiText.fitsJapanese(source), !Self.saysDayInAnotherLanguage(source),
-            let spoken = spoken(text, source, korean ? .korean : .japanese, now: now),
-            spoken.inOwnLetters
-                || (korean ? !source.containsHan : mayBeJapanese && KanjiText.fitsJapanese(source)) && !Self.saysLatinWords(source)
+        let mayBeJapanese = KanjiText.saysJapanese(source)
+        guard let spoken = spoken(text, source, korean: korean, japanese: mayBeJapanese, now: now),
+            spoken.ownParts > 0
+                || (spoken.isKorean ? !source.containsHan : mayBeJapanese && KanjiText.fitsJapanese(source))
+                    && !Self.saysLatinWords(source),
+            !Self.saysDayInAnotherLanguage(source, besidesWhole: spoken.ownParts == 3)
         else { return written(text, now: now) }
-        if spoken.namesDay, korean || mayBeJapanese { return spoken.draft }
+        let isSure = spoken.isKorean || mayBeJapanese
+        if spoken.namesDay, isSure { return spoken.draft }
         let written = written(text, now: now)
         guard let due = written.due, let day = calendar.date(from: due) else { return spoken.draft }
-        if spoken.namesDay || !(korean || mayBeJapanese) { return written.hasTime || !spoken.draft.hasTime ? written : spoken.draft }
+        if spoken.namesDay || !isSure { return written.hasTime || !spoken.draft.hasTime ? written : spoken.draft }
         let ahead = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: day)).day ?? 0
         return (0...1).contains(ahead) ? spoken.draft : written
+    }
+
+    private func spoken(_ text: String, _ source: String, korean: Bool, japanese: Bool, now: Date) -> Spoken? {
+        let inKorean = korean ? spoken(text, source, .korean, now: now) : nil
+        guard !korean || japanese, japanese || KanjiText.fitsJapanese(source), let inJapanese = spoken(text, source, .japanese, now: now)
+        else {
+            return inKorean
+        }
+        guard let inKorean, inKorean.ownParts >= inJapanese.ownParts else { return inJapanese }
+        return inKorean
     }
 
     private static func saysLatinWords(_ source: String) -> Bool {
@@ -35,21 +51,25 @@ extension ReminderParser {
             .contains { $0.isASCII && $0.isLetter }
     }
 
-    private static func saysDayInAnotherLanguage(_ source: String) -> Bool {
+    private static func saysDayInAnotherLanguage(_ source: String, besidesWhole isWhole: Bool) -> Bool {
         let english =
             "\\b(?:today|tomorrow|tonight|(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?|(?:next|this) (?:week|month|year|weekend)|in [0-9]+|on the|"
             + "(?:jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*\\.? [0-9]+)\\b"
         let chinese =
             "[明后後今昨][天早晚]|[聽听]日|上午|下午|中午|[早晚]上|凌晨|傍晚|[周週][一二三四五六]|(?<![今来先毎々])[周週][日天](?!曜)|[明后後]年|[上下本每][周週月]|[上下這这][個个]月|[每毎]天|每日|[礼禮]拜|星期"
-            + "|[0-9一二三四五六七八九十][點点号號时]"
+            + "|[0-9一二三四五六七八九十]时"
+        let count = "[0-9一二三四五六七八九十](?:[號号](?![館室車線棟機店艇])|[點点](?!\\p{Hiragana}|\\p{Katakana}))"
+        if source.range(of: chinese, options: .regularExpression) != nil { return true }
+        if isWhole { return false }
         return source.range(of: english, options: [.regularExpression, .caseInsensitive]) != nil
-            || source.range(of: chinese, options: .regularExpression) != nil
+            || source.range(of: count, options: .regularExpression) != nil
     }
 
     private func spoken(_ text: String, _ source: String, _ words: SpokenTimes, now: Date) -> Spoken? {
-        var ranges: [Range<String.Index>], reading: Phrase, namesDay = true
+        var ranges: [Range<String.Index>], reading: Phrase, namesDay = true, dayRange: Range<String.Index>?,
+            clockRange: Range<String.Index>?
         if let (phrase, taken) = afterAWhile(in: source, words, now: now) {
-            (reading, ranges) = (phrase, taken)
+            (reading, ranges, dayRange, clockRange) = (phrase, taken, taken.first, taken.last)
         } else {
             var day = day(in: source, words, now: now)
             let clock =
@@ -58,11 +78,12 @@ extension ReminderParser {
             if day?.needsClock == true, clock?.time == nil { day = nil }
             guard let joined = joined(day, clock, now: now) else { return nil }
             (reading, namesDay) = (joined, day != nil || clock?.day != nil)
-            ranges = [day?.phrase.range, clock?.range].compactMap { $0 }
+            (dayRange, clockRange) = (day?.phrase.range, clock?.range)
+            ranges = [dayRange, clockRange].compactMap { $0 }
         }
         reading.time?.mayBeTonights = true
         guard let found = moment(of: reading, now: now, night: false) else { return nil }
-        let own = ranges.contains { !words.letters.all(in: String(source[$0])).isEmpty }
+        func isOwn(_ range: Range<String.Index>?) -> Bool { range.map { !words.letters.all(in: String(source[$0])).isEmpty } ?? false }
         let repeats = !words.repeats.all(in: source).isEmpty
         func place(_ index: String.Index) -> String.Index {
             text.index(text.startIndex, offsetBy: source.distance(from: source.startIndex, to: index))
@@ -70,7 +91,9 @@ extension ReminderParser {
         let taken = repeats ? [] : ranges.map { place($0.lowerBound)..<place($0.upperBound) }
         let title = Self.title(text, without: taken)
         return Spoken(
-            draft: draft(title, date: found.date, hasTime: found.hasTime, repeating: repeats), namesDay: namesDay, inOwnLetters: own)
+            draft: draft(title, date: found.date, hasTime: found.hasTime, repeating: repeats),
+            isKorean: words.hourWord == SpokenTimes.korean.hourWord,
+            namesDay: namesDay, hasOwnDay: isOwn(dayRange), hasOwnClock: isOwn(clockRange))
     }
 
     static func halfWidth(_ text: String) -> String {
