@@ -203,8 +203,8 @@ extension CustomCommand {
             if config.suggestions == false {
                 return (
                     t.tr(
-                        "建议关着，这个来源不会出现：在「命令库」→「插件」里打开。",
-                        "Suggestions are off, so this source doesn't show: turn them on in Commands → Plugins."), true
+                        "建议关着，这个来源不会出现：在「命令」→「脚本、来源和建议」里打开。",
+                        "Suggestions are off, so this source doesn't show: turn them on in Commands → Scripts, Sources and Suggestions."), true
                 )
             }
             if let summary = status?.summary(now: now, in: t) { return (summary, status?.error != nil) }

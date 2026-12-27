@@ -82189,6 +82189,476 @@
           }
         }
       }
+    },
+    " (fix it in the file, Settings → General → Advanced; it's never deleted for you)" : {
+      "comment" : "（打开设置 →「通用」→「高级」→ 配置文件修正它；不会自动删除）",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " (in der Datei korrigieren, Einstellungen → Allgemein → Erweitert; wird nie automatisch gelöscht)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " (corrígelo en el archivo, Ajustes → General → Avanzado; nunca se elimina automáticamente)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " (corrigez-le dans le fichier, Réglages → Général → Avancé ; il n’est jamais supprimé à votre place)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "（設定 → 一般 → 詳細で設定ファイルを修正してください。自動では削除されません）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " (설정 → 일반 → 고급에서 파일을 직접 수정하세요. 자동으로 삭제되지 않습니다)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " (corrija no arquivo, em Ajustes → Geral → Avançado; ele nunca é apagado automaticamente)"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "（請到設定 → 一般 → 進階打開設定檔修正；不會自動刪除）"
+          }
+        }
+      }
+    },
+    "Rime: the data for Traditional characters (OpenCC) is missing or can't be read; reinstall AllInOneIME (first remove any files of your own from the Rime folder's opencc), or choose Simplified under Settings → Typing → Characters" : {
+      "comment" : "Rime：繁体字的转换数据（OpenCC）缺少或读不出来；请重新安装 AllInOneIME（先删掉你自己放进 Rime 用户目录 opencc 文件夹里的文件），或在设置 →「打字」→「字形」里选「简体」",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rime: Die Daten für traditionelle Schriftzeichen (OpenCC) fehlen oder lassen sich nicht lesen; installiere AllInOneIME neu (entferne vorher eigene Dateien aus opencc im Rime-Ordner) oder wähle „Vereinfacht“ unter Einstellungen → Tippen → Schriftzeichen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rime: faltan los datos de los caracteres tradicionales (OpenCC) o no se pueden leer; reinstala AllInOneIME (antes quita los archivos tuyos de opencc en la carpeta de Rime) o elige Simplificado en Ajustes → Escritura → Caracteres"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rime : les données des caractères traditionnels (OpenCC) manquent ou sont illisibles ; réinstallez AllInOneIME (retirez d’abord vos propres fichiers du dossier opencc de Rime), ou choisissez Simplifié dans Réglages → Saisie → Caractères"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rime：繁体字の変換データ（OpenCC）がないか、読み込めません。AllInOneIMEを再インストールするか（先にRimeフォルダのopencc内にあるご自分のファイルを削除してください）、設定 → 入力 → 字体で「簡体字」を選んでください"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rime: 번체용 변환 데이터(OpenCC)가 없거나 읽을 수 없습니다. AllInOneIME를 다시 설치하거나(먼저 Rime 폴더의 opencc에 직접 넣은 파일을 지우세요) 설정 → 입력 → 자형에서 '간체'를 선택하세요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rime: os dados dos caracteres tradicionais (OpenCC) estão faltando ou não podem ser lidos; reinstale o AllInOneIME (antes remova seus próprios arquivos da pasta opencc do Rime) ou escolha Simplificado em Ajustes → Digitação → Caracteres"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rime：繁體字的轉換資料（OpenCC）缺少或讀不出來；請重新安裝 AllInOneIME（先刪掉你自己放進 Rime 使用者資料夾 opencc 資料夾裡的檔案），或在設定 →「打字」→「字形」裡選「簡體」"
+          }
+        }
+      }
+    },
+    "needs the %@ language pack (download it in Settings → Typing)" : {
+      "comment" : "需要%@语言包（在设置 →「打字」里下载）",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "erfordert das Sprachpaket für %@ (in Einstellungen → Tippen herunterladen)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "requiere el paquete de idioma %@ (descárgalo en Ajustes → Escritura)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nécessite le pack de langue %@ (téléchargez-le dans Réglages → Saisie)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@の言語パックが必要です（設定 → 入力でダウンロード）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 언어 팩 필요 (설정 → 입력에서 다운로드)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "requer o pacote de idioma %@ (baixe em Ajustes → Digitação)"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要%@語言套件（請在設定 → 打字中下載）"
+          }
+        }
+      }
+    },
+    "Ctrl+V again pastes as usual · Kept on this PC only; turn it off in Settings → Typing" : {
+      "comment" : "Ctrl+V 再按一次直接粘贴 · 只存在这台电脑上，在设置 →「打字」里可以关掉",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ctrl+V erneut fügt direkt ein · Nur auf diesem PC; ausschalten: Einstellungen → Tippen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ctrl+V otra vez pega · Solo se guarda en este PC; desactívalo en Ajustes → Escritura"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ctrl+V à nouveau pour coller · Reste sur ce PC ; désactivable dans Réglages → Saisie"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ctrl+V もう一度押すと貼り付け · この PC だけに保存（設定 → 入力 でオフ）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ctrl+V 다시 누르면 붙여넣기 · 이 PC에만 보관됩니다. 설정 → 입력에서 끌 수 있습니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ctrl+V de novo cola · Guardado só neste PC; desative em Ajustes → Digitação"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ctrl+V 再按一次直接貼上 · 只存在這台電腦上，在設定 →「打字」裡可以關掉"
+          }
+        }
+      }
+    },
+    "Kept on this Mac only; turn it off in Settings → Typing → Clipboard history" : {
+      "comment" : "只存在这台 Mac 上；在设置 →「打字」→「剪贴板历史」里可以关掉",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur auf diesem Mac gespeichert; ausschalten unter Einstellungen → Tippen → Verlauf der Zwischenablage"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo se guarda en este Mac; desactívalo en Ajustes → Escritura → Historial del portapapeles"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gardé sur ce Mac seulement ; désactivez-le dans Réglages → Saisie → Historique du presse-papiers"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この Mac にだけ保存されます。設定 → 入力 →「クリップボード履歴」でオフにできます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 Mac에만 보관됩니다. 설정 → 입력 → 클립보드 기록에서 끌 수 있습니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardado só neste Mac; desative em Ajustes → Digitação → Histórico da área de transferência"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只存在這台 Mac 上；在設定 →「打字」→「剪貼簿歷史」裡可以關掉"
+          }
+        }
+      }
+    },
+    "Suggestions are off, so these completions don't show: turn them on in Commands → Scripts, Sources and Suggestions." : {
+      "comment" : "建议关着，这些补全不会出现：在「命令」→「脚本、来源和建议」里打开。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorschläge sind aus, daher erscheinen diese Vervollständigungen nicht: Schalte sie unter „Befehle → Skripte, Quellen und Vorschläge“ ein."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El interruptor Sugerencias está desactivado, así que estas no aparecen: actívalo en Comandos → Scripts, fuentes y sugerencias."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les suggestions sont désactivées, ces complétions ne s’affichent donc pas : activez-les dans Commandes → Scripts, sources et suggestions."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "候補がオフなので、この補完は表示されません。「コマンド」→「スクリプト、ソース、候補」でオンにしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "제안이 꺼져 있어 이 자동 완성은 표시되지 않습니다. 명령 → 스크립트, 소스, 제안에서 켜세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O interruptor Sugestões está desativado, então estas não aparecem: ative-o em Comandos → Scripts, fontes e sugestões."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建議關著，這些補全不會出現：在「指令」→「指令碼、來源和建議」裡打開。"
+          }
+        }
+      }
+    },
+    "Suggestions are off, so Code shows no rows: turn them on in Commands → Scripts, Sources and Suggestions." : {
+      "comment" : "建议关着，代码输入不会列出什么：在「命令」→「脚本、来源和建议」里打开。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorschläge sind aus, daher zeigt Code keine Zeilen: Schalte sie unter „Befehle → Skripte, Quellen und Vorschläge“ ein."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las sugerencias están desactivadas, así que Código no muestra filas: actívalas en Comandos → Scripts, fuentes y sugerencias."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les suggestions sont désactivées, Code n’affiche donc aucune ligne : activez-les dans Commandes → Scripts, sources et suggestions."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "候補がオフなので、コード入力でも何も表示されません。「コマンド」→「スクリプト、ソース、候補」でオンにしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "제안이 꺼져 있어 코드 입력에서도 아무것도 표시되지 않습니다. 명령 → 스크립트, 소스, 제안에서 켜세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As sugestões estão desativadas, então Código não mostra linhas: ative-as em Comandos → Scripts, fontes e sugestões."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建議關著，程式碼輸入不會列出什麼：在「指令」→「指令碼、來源和建議」裡打開。"
+          }
+        }
+      }
+    },
+    "%@ is the magic key: typing it opens the command list, so these completions can't show (pick another magic key in Typing)" : {
+      "comment" : "%@ 是魔法键，打 %@ 会打开命令列表，所以这个补全不会出现（在「打字」里换一个魔法键就行）",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ist die magische Taste: Sie öffnet die Befehlsliste, daher können diese Vervollständigungen nicht erscheinen (wähle unter „Tippen“ eine andere magische Taste)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ es la tecla mágica: al escribirla se abre la lista de comandos, así que estas sugerencias no pueden aparecer (elige otra tecla mágica en Escritura)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ est la touche magique : la taper ouvre la liste des commandes, ces complétions ne peuvent donc pas s’afficher (choisissez une autre touche magique dans Saisie)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ はマジックキーです。入力するとコマンド一覧が開くため、この補完は表示されません（「入力」でマジックキーを別の記号に変えてください）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@는 매직 키입니다. 입력하면 명령 목록이 열리므로 이 자동 완성은 표시되지 않습니다(입력에서 다른 매직 키를 선택하세요)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ é a tecla mágica: digitá-la abre a lista de comandos, então estas sugestões não podem aparecer (escolha outra tecla mágica em Digitação)"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 是魔法鍵，打它會打開命令列表，所以這個補全不會出現（在「打字」裡換一個魔法鍵就行）"
+          }
+        }
+      }
+    },
+    "Suggestions are off, so this source doesn't show: turn them on in Commands → Scripts, Sources and Suggestions." : {
+      "comment" : "建议关着，这个来源不会出现：在「命令」→「脚本、来源和建议」里打开。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorschläge sind aus, daher erscheint diese Quelle nicht: Schalte sie unter „Befehle → Skripte, Quellen und Vorschläge“ ein."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El interruptor Sugerencias está desactivado, así que esta fuente no aparece: actívalo en Comandos → Scripts, fuentes y sugerencias."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les suggestions sont désactivées, cette source ne s’affiche donc pas : activez-les dans Commandes → Scripts, sources et suggestions."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "候補がオフなので、このソースは表示されません。「コマンド」→「スクリプト、ソース、候補」でオンにしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "제안이 꺼져 있어 이 소스는 표시되지 않습니다. 명령 → 스크립트, 소스, 제안에서 켜세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O interruptor Sugestões está desativado, então esta fonte não aparece: ative-o em Comandos → Scripts, fontes e sugestões."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建議關著，這個來源不會出現：在「指令」→「指令碼、來源和建議」裡打開。"
+          }
+        }
+      }
+    },
+    "What a row inserts: Settings → Commands → Scripts, Sources and Suggestions" : {
+      "comment" : "建议的行插入什么：设置 →「命令」→「脚本、来源和建议」",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was eine Vorschlagszeile einfügt: Einstellungen → Befehle → Skripte, Quellen und Vorschläge"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que inserta una fila de sugerencias: Ajustes → Comandos → Scripts, fuentes y sugerencias"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce qu’insère une ligne de suggestion : Réglages → Commandes → Scripts, sources et suggestions"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "候補の行が挿入する内容：設定 → コマンド → スクリプト、ソース、候補"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "제안 행이 삽입하는 내용: 설정 → 명령 → 스크립트, 소스, 제안"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O que uma linha de sugestão insere: Ajustes → Comandos → Scripts, fontes e sugestões"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建議的行插入什麼：設定 →「指令」→「指令碼、來源和建議」"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

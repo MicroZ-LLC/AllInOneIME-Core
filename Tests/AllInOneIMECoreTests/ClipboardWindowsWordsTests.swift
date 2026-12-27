@@ -52,7 +52,7 @@ struct ClipboardWindowsWordsTests {
                       (.paged, "⏎ insert · ↑↓ choose · ← → page · type to filter · ⇧↓ select more · Esc close"),
                       (.selecting, "⏎ insert, one per line · ⇧↑⇧↓ select · → or Esc close"),
                       (.filtered, "⏎ insert · ↑↓ choose · ⇧↓ select more · → type the filter · Esc close"),
-                      (.first, "Kept on this Mac only; turn it off in Settings → Common → Clipboard history")] as [(Showing, String)])
+                      (.first, "Kept on this Mac only; turn it off in Settings → Typing → Clipboard history")] as [(Showing, String)])
     func theFooterOnAMacIsAsBefore(showing: Showing, words: String) async throws {
         let footer = try await withInterfaceLanguage("en") { try on(.mac) { try footer(showing) } }
         #expect(footer == words)

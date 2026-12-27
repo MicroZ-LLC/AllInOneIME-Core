@@ -88,7 +88,7 @@ struct AIConfigTests {
         #expect(try reason(#"{"changes": [{"key": "outputLanguages", "value": []}]}"#) == "at least one is needed")
         #expect(try reason(#"{"changes": [{"key": "outputLanguages", "value": "en"}]}"#) == "not a valid value")
         #expect(try reason(#"{"changes": [{"key": "inputLanguages", "value": ["zh", "en", "ko"]}]}"#)
-                == "needs the Korean language pack (download it in Settings → Common)")
+                == "needs the Korean language pack (download it in Settings → Typing)")
         #expect(try reason(#"{"changes": [{"key": "defaultInput", "value": "fr"}]}"#) == "French isn't one of your input languages")
         let rows = try self.rows(#"{"changes": [{"key": "defaultInput", "value": "fr"}, {"key": "inputLanguages", "value": ["zh", "en", "fr"]}]}"#)
         #expect(rows.map(\.edit) == [.inputLanguages([.chinese, .english, .french]), .defaultInput(.french)])
@@ -117,7 +117,7 @@ struct AIConfigTests {
         #expect(try rows(off).map { $0.text(chinese: false) }
                 == ["Remember recent questions: on → off (saved questions are kept; Settings → Commands → AI commands → “Forget” deletes them)"])
         #expect(try rows(off, env: env(chinese: true)).map { $0.text(chinese: true) }
-                == ["记住最近的问题：开 → 关（已存的问题保留；要删除，在设置 →「命令库」→「AI 命令」里点「忘掉」）"])
+                == ["记住最近的问题：开 → 关（已存的问题保留；要删除，在设置 →「命令」→「AI 命令」里点「忘掉」）"])
         #expect(try rows(off).first?.edit == .flag(.rememberQuestions, false))
         var forgetting = config
         forgetting.rememberQuestions = false

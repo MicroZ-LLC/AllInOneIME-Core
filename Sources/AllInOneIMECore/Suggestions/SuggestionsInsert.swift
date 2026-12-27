@@ -37,7 +37,7 @@ public enum SuggestionsInsert: String, CaseIterable, Codable, Sendable {
     }
 
     public static var chosenIn: String {
-        tr("建议的行插入什么：设置 →「命令库」→「插件」", "What a row inserts: Settings → Commands → Plugins")
+        tr("建议的行插入什么：设置 →「命令」→「脚本、来源和建议」", "What a row inserts: Settings → Commands → Scripts, Sources and Suggestions")
     }
 }
 

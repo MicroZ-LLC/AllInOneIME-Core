@@ -45,8 +45,8 @@ extension SettingsSchema {
                     "The plugin changed its hosts, its prefix, its live query or its script since you turned this on: turn it on again")
             } else if holds, config.suggestions == false {
                 field.status = tr(
-                    "建议关着，这些补全不会出现：在「命令库」→「插件」里打开。",
-                    "Suggestions are off, so these completions don't show: turn them on in Commands → Plugins.")
+                    "建议关着，这些补全不会出现：在「命令」→「脚本、来源和建议」里打开。",
+                    "Suggestions are off, so these completions don't show: turn them on in Commands → Scripts, Sources and Suggestions.")
             } else if holds, let status = suggestionStatuses.first(where: { $0.plugin == plugin.name && $0.source == source.name }) {
                 field.status = status.summary()
             }
@@ -139,8 +139,8 @@ extension SettingsSchema {
             )
         } else if config.codingLanguage != nil, config.suggestions == false {
             code.status = tr(
-                "建议关着，代码输入不会列出什么：在「命令库」→「插件」里打开。",
-                "Suggestions are off, so Code shows no rows: turn them on in Commands → Plugins.")
+                "建议关着，代码输入不会列出什么：在「命令」→「脚本、来源和建议」里打开。",
+                "Suggestions are off, so Code shows no rows: turn them on in Commands → Scripts, Sources and Suggestions.")
         }
         add(code, to: &fields) { value in store.config.codingLanguage = value.string }
         var installed = Field(id: "code.installed", kind: .items, label: tr("已安装的编程语言", "Installed coding languages"))
