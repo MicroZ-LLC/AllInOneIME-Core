@@ -62,7 +62,8 @@ struct AgentTaskReturnTests {
         let rows = AgentTaskList.rows(sessions, replies: [:], askedIn: { $0 == "d" ? nil : "com.apple.Notes" })
         #expect(Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0.goesBack) }) == ["a": true, "b": true, "c": false, "d": false])
         let listed = SessionTasks.agentRows(sessions.map { ($0, nil) }, spots: ["a", "b", "c"])
-        #expect(listed.map(\.goesBack) == [true, true, false, false], "@tasks and the panel lead to the same place")
+        #expect(listed.map(\.path) == ["c", "a", "b", "d"].map { SearchResult.agentPrefix + $0 })
+        #expect(listed.map(\.goesBack) == [false, true, true, false], "@tasks and the panel lead to the same place")
     }
 
     @Test func claudeAloneRunsInTheBackgroundAndOnlyWhenItMay() {
@@ -86,6 +87,17 @@ struct AgentTaskReturnTests {
             #expect(groups.map(\.title) == ["Back to the message box", "Other background tasks"])
             #expect(groups.map { $0.rows.map(\.id) } == [["b", "c"], ["a"]])
         }
+    }
+
+    @Test func aTaskThatWaitsForAnAnswerIsFirstInItsGroupThenTheOnesAtWork() {
+        let states = ["done", "blocked", "working", "failed", "blocked", "working", "done", "blocked", "working"]
+        let sessions = states.enumerated().map { index, state in
+            AgentSession(id: "\(index)", sessionId: "\(index)-session", name: "\(index)", state: state, startedAt: Double(100 - index))
+        }
+        let returns = Dictionary(uniqueKeysWithValues: ["6", "7", "8"].map { ($0, AgentTaskReturn.putIn) })
+        let expected = ["7", "8", "6", "1", "4", "2", "5", "0", "3"]
+        #expect(AgentTaskList.rows(sessions.reversed(), replies: [:], returns: { returns[$0] }).map(\.id) == expected)
+        #expect(SessionTasks.agentRows(sessions.map { ($0, nil) }, returns: returns).map(\.path) == expected.map { SearchResult.agentPrefix + $0 })
     }
 
     static func rows(returning: Int, others: Int) -> [AgentTaskRow] {

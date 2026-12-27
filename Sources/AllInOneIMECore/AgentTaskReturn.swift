@@ -85,8 +85,9 @@ extension AgentTaskList {
 
     private static let returningShownAtLeast = 2
 
-    static func returningFirst<Task>(_ tasks: [Task], _ returns: (Task) -> AgentTaskReturn?) -> [Task] {
-        tasks.filter { returns($0) != nil } + tasks.filter { returns($0) == nil }
+    static func returningFirst<Task>(_ tasks: [Task], _ progress: (Task) -> AgentSession.Progress, _ returns: (Task) -> AgentTaskReturn?) -> [Task] {
+        let ordered = [AgentSession.Progress.needsYou, .working, .done].flatMap { stage in tasks.filter { progress($0) == stage } }
+        return ordered.filter { returns($0) != nil } + ordered.filter { returns($0) == nil }
     }
 }
 
@@ -127,7 +128,7 @@ extension AgentTaskRow {
 extension SessionTasks {
     public static func agentRows(_ agents: [(session: AgentSession, reply: String?)],
                                  returns: [String: AgentTaskReturn] = [:], spots: Set<String> = []) -> [SearchResult] {
-        AgentTaskList.returningFirst(agents) { returns[$0.session.shortID] }.map { session, reply in
+        AgentTaskList.returningFirst(agents, \.session.progress) { returns[$0.session.shortID] }.map { session, reply in
             var row = SearchResult(name: "\(AgentTaskMark(session).rawValue) \(session.name ?? session.shortID)", path: SearchResult.agentPrefix + session.shortID,
                                    detail: reply)
             row.note = session.isCutShort ? AgentTaskMark.cutShortLine(reply) : returns[session.shortID]?.line

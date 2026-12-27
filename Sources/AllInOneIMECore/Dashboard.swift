@@ -225,7 +225,7 @@ public enum AgentTaskList {
                             prompt: (String) -> String? = { _ in nil },
                             returns: (String) -> AgentTaskReturn? = { _ in nil },
                             askedIn: (String) -> String? = { _ in nil }) -> [AgentTaskRow] {
-        returningFirst(newest(sessions)) { returns($0.shortID) }.map { session in
+        returningFirst(newest(sessions), \.progress) { returns($0.shortID) }.map { session in
             let title = [session.name, prompt(session.shortID)].lazy.compactMap { $0.map(oneLine) }.first { !$0.isEmpty }
             var row = AgentTaskRow(id: session.shortID, title: title ?? session.shortID, progress: session.progress, isCutShort: session.isCutShort,
                                    started: started(session), reply: replies[session.sessionId], returns: returns(session.shortID))
