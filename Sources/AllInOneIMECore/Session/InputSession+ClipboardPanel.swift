@@ -43,7 +43,7 @@ extension InputSession {
         var model = PanelModel(rows: rows, highlighted: highlighted, input: input, footer: footer, detail: notice ?? detail)
         model.said = clipboard.cleanSaid
         model.keepsWidth = clipboardKeepsWidth(window)
-        model.beside = command.map { [$0] } ?? []
+        model.commandPanel = command
         return keyHinted(model)
     }
 
