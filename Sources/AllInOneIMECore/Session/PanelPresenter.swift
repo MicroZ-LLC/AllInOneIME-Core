@@ -249,15 +249,7 @@ public struct PanelPresenter {
                 ]
                 model.detail = time
             case .choosing where command == .tasks:
-                model.footer =
-                    terms.terminal == .terminalApp
-                    ? t.tr(
-                        "\(enter) 在终端打开 · 数字选择 · \(copy) 复制回复 · Esc 返回",
-                        "\(enter) open in Terminal · digits pick · \(copy) copy the reply · Esc back")
-                    : t.tr(
-                        "\(enter) 在终端打开 · 数字选择 · \(copy) 复制回复 · Esc 返回",
-                        "\(enter) open in a terminal · digits pick · \(copy) copy the reply · Esc back")
-                model.hints = [PanelModel.Hint(enter, t.tr("打开", "open")), PanelModel.Hint(copy, t.tr("复制回复", "copy the reply"))]
+                (model.footer, model.hints) = tasksFooter(for: composer)
             case .choosing where command?.script != nil:
                 let picks = composer.choices.contains { if case .item = $0.kind { return true } else { return false } }
                 model.footer =

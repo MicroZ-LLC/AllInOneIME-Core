@@ -68,6 +68,8 @@ public struct SessionServices {
     public var listAgents: @Sendable () async throws -> [(session: AgentSession, reply: String?)] = { [] }
     public var lastAgents: () -> [(session: AgentSession, reply: String?)]? = { nil }
     public var agentReturns: () -> [String: AgentTaskReturn] = { [:] }
+    public var markAgentSpot: () -> @Sendable (_ id: String) -> Void = { { _ in } }
+    public var agentSpots: () -> Set<String> = { [] }
     public var runProgram: @Sendable (CustomCommand, String) -> AsyncThrowingStream<ConversionUpdate, Error> = { command, input in
         CommandRunner.run(command, input: input)
     }
