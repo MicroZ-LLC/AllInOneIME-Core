@@ -201,11 +201,10 @@ extension CustomCommand {
         case let .success(source):
             if let reason = source.inactiveReason(config) { return (reason, true) }
             if config.suggestions == false {
-                return (
-                    t.tr(
-                        "建议关着，这个来源不会出现：在「命令」→「脚本、来源和建议」里打开。",
-                        "Suggestions are off, so this source doesn't show: turn them on in Commands → Scripts, Sources and Suggestions."), true
-                )
+                let off = t.tr(
+                    "建议关着，这个来源不会出现：在「命令」→「脚本、来源和建议」里打开。",
+                    "Suggestions are off, so this source doesn't show: turn them on in Commands → Scripts, Sources and Suggestions.")
+                return (off, true)
             }
             if let summary = status?.summary(now: now, in: t) { return (summary, status?.error != nil) }
             return (t.tr("还没加载过：下次有输入框获得焦点时加载。", "Not loaded yet: it loads when a text field next gets the focus."), false)

@@ -86,7 +86,7 @@ public struct CommandShelf: Equatable, Sendable {
     }
 
     public static func together(
-        query: String, plugins: PluginShelf, unloaded: [Named], addons: [NamedAddon] = [], builtins: [Named], own: [Named], adds: Bool = true
+        query: String, plugins: PluginShelf, unloaded: [Named], addons: [NamedAddon] = [], builtins: [Named], own: [Named], adds: Bool
     ) -> CommandShelf {
         var shelf = build(tab: .plugins, query: query, plugins: plugins, unloaded: unloaded, addons: addons, builtins: builtins, own: own)
         guard terms(query).isEmpty else { return shelf }
