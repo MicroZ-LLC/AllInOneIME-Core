@@ -115,7 +115,7 @@ extension ReminderParser {
 
     private func afterAWhile(in source: String, _ words: SpokenTimes, now: Date) -> (Phrase, [Range<String.Index>])? {
         for found in words.durations.all(in: source) {
-            let unit = (found["unit"] ?? found["unit2"] ?? found["unit3"]).map { words.units[$0] ?? .month } ?? .day
+            var unit = (found["unit"] ?? found["unit2"] ?? found["unit3"]).map { words.units[$0] ?? .month } ?? .day
             var amount = (found["n"] ?? found["sino"] ?? found["w"] ?? found["name"]).flatMap(words.number).map(Double.init) ?? 0
             if found["half"] != nil || found["plus"] != nil { amount += 0.5 }
             if let hours = (found["hours"] ?? found["nativehours"]).flatMap(words.number) {
@@ -125,6 +125,9 @@ extension ReminderParser {
             if let days = (found["days"] ?? found["dayname"]).flatMap(words.number) {
                 guard unit == .minute || unit == .hour else { continue }
                 amount += Double(24 * days * (unit == .minute ? 60 : 1))
+            }
+            if amount != amount.rounded(), let hours = [Duration.Unit.day: 24.0, .week: 168.0][unit] {
+                (amount, unit) = (amount * hours, .hour)
             }
             guard amount > 0, amount <= 10_000, amount == amount.rounded() || unit == .hour else { continue }
             var phrase = reading(of: Duration(range: found.range, amount: amount, unit: unit), now: now)

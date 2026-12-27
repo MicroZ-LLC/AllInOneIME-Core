@@ -58,4 +58,17 @@ struct HangulWordTests {
         #expect(composer("dusck.").oneAt?.text == "연차.")
         #expect(composer("github.com dkssud").markedText.hasSuffix("github.com 안녕"))
     }
+
+    @Test func nothingOfTheWordIsKeptOnceTheLineIsGone() {
+        let taken = composer("dusck")
+        #expect(taken.hangulWord != nil)
+        _ = taken.appTookMarkedText()
+        #expect(taken.hangulWord == nil && taken.hangul.isEmpty)
+        let done = composer("dusck")
+        _ = done.handleKeyDown(escKey)
+        #expect(done.hangulWord == nil && done.hangul.isEmpty)
+        let left = composer("dusck")
+        _ = left.commitAsTyped()
+        #expect(left.hangulWord == nil && left.hangul.isEmpty)
+    }
 }

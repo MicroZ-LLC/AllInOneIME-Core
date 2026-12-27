@@ -145,7 +145,7 @@ extension SpokenTimes {
                     + "|\(word)(?<alone>오늘\\s*밤)" + koreanEnd + "(?=[^가-힣]|$)",
                 groups: clockGroups),
             attached: ReminderPattern("^\\s*(?<alone>오전|오후|아침|점심|저녁|밤)" + koreanEnd + "(?=\\s|$)", groups: ["alone"]),
-            repeats: ReminderPattern("\(word)매(?:주|일|달|월|년)(?=[\\s0-9]|$)|(?:요일|날|주말)마다", groups: []),
+            repeats: ReminderPattern("\(word)매(?:주|일|달|월|년)(?=[\\s0-9]|$|[월화수목금토일]요일|\(partsBeforeHours))|(?:요일|날|주말)마다", groups: []),
             weekdays: Array("월화수목금토일"),
             days: ["오늘": 0, "내일": 1, "모레": 2, "내일모레": 2, "글피": 3],
             weeks: ["지지난": -2, "지난": -1, "저번": -1, "이번": 0, "다음": 1, "다다음": 2],
@@ -167,7 +167,7 @@ extension SpokenTimes {
             "(?:\(start)(?:(?<year>[0-9]{4})\\s*년\\s*)?(?<month>\(n))\\s*월\\s*(?<day>\(n))\\s*일(?!간|차|째)"
                 + "|(?:\(word)(?<which>다다음|다음|이번|지난|저번)\\s*달\\s*)(?<mday>\(n))\\s*일(?!간|차|째)"
                 + "|\(word)(?<name>내일\\s?모레|글피|모레|내일|오늘(?!\\s*밤))"
-                + "|\(word)(?:(?<week>다다음|다음|이번|지지난|지난|저번)\\s*(?:주\\s*)?)?(?<weekday>[월화수목금토일])요일"
+                + "|(?:\(word)|(?<=매주|격주))(?:(?<week>다다음|다음|이번|지지난|지난|저번)\\s*(?:주\\s*)?)?(?<weekday>[월화수목금토일])요일"
                 + "|\(word)(?:(?<endweek>다음|이번|지난|저번)\\s*주?\\s*)?주말"
                 + "|\(start)(?<only>\(n))일(?=에|까지|부터|의|\\s*(?:\(parts)|\(n)(?:시|:)))"
                 + "|" + slashDate + ")(?:\\s*(?:[(（][월화수목금토일](?:요일)?[)）]|[월화수목금토일]요일))?" + koreanEnd + after,

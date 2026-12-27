@@ -2458,7 +2458,7 @@ public final class Composer {
         draft = ""
         draftOpenedByChord = false
         pendingAccent = nil
-        _ = hangul.flush()
+        clearHangul()
         messageRecipient = nil
         engine?.clearComposition()
         engineState = engine?.snapshot() ?? .empty
@@ -2617,7 +2617,7 @@ public final class Composer {
         engineState = engine?.snapshot() ?? .empty
         (draft, draftOpenedByChord) = ("", false)
         pendingAccent = nil
-        _ = hangul.flush()
+        clearHangul()
         messageRecipient = nil
         clearRecipientResults()
         draftEndsWithVoice = false

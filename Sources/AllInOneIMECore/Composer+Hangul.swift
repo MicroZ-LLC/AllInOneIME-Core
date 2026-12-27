@@ -127,6 +127,11 @@ extension Composer {
         draft = commandTrigger + shown
     }
 
+    func clearHangul() {
+        _ = hangul.flush()
+        hangulWord = nil
+    }
+
     func finishHangul() -> [Effect] {
         settleHangulWord()
         return finishSyllable()
