@@ -12,21 +12,21 @@ extension ClaudeAgents {
         }.value
     }
 
-    public static func hasGoneOn(_ session: AgentSession, after turn: String, root: URL = projectsRoot) -> Bool {
+    public static func hasGoneOn(_ session: AgentSession, after turn: String, root: URL = projectsRoot) -> Bool? {
         guard let file = transcript(sessionId: session.sessionId, cwd: session.cwd, root: root),
             let tail = AgentReplyCache.tail(of: file, bytes: AgentReplyCache.tailBytes)
-        else { return false }
+        else { return nil }
         for line in tail.split(separator: "\n").reversed() {
             guard let entry = try? OutsideJSON.object(with: Data(line.utf8)) as? [String: Any],
                 let type = entry["type"] as? String, ["user", "assistant"].contains(type)
             else { continue }
             return entry["uuid"] as? String != turn
         }
-        return false
+        return nil
     }
 
     private static func asItsTranscriptTells(_ session: AgentSession, told: String?, root: URL) -> AgentSession {
-        if let told, session.progress == .done, !hasGoneOn(session, after: told, root: root) {
+        if let told, session.progress == .done, hasGoneOn(session, after: told, root: root) == false {
             var ended = session
             ended.lastTurn = told
             return ended

@@ -179,7 +179,7 @@ extension InputSession {
         if !ahead.isEmpty { perform(ahead) } else if composer.oneAt != nil { perform([.showPanel]) }
     }
 
-    var passwordFieldAwaited: Bool { passwordFieldAsked == fieldSession && passwordField == nil }
+    public var passwordFieldAwaited: Bool { passwordFieldAsked == fieldSession && passwordField == nil }
 
     func passwordFieldFocused() {
         (passwordField, keyField) = (nil, nil)

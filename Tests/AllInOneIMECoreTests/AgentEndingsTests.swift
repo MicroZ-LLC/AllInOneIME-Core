@@ -97,6 +97,9 @@ struct AgentEndingsTests {
         let goneOn = try await Self.session(state, [reply, Self.asked, Self.said("On Friday, then.", turn: "t2")], watchedBy: watch)
         var other = watch
         #expect(Self.told(&other, goneOn, after: 20) == "done" && other.isEmpty, "what follows the reply isn't told")
+        other = watch
+        let unreadable = try await Self.session(state, [], watchedBy: watch)
+        #expect(Self.told(&other, unreadable, after: 20) == "done", "what may follow the reply is dropped in silence")
         let same = try await Self.session(state, [reply, Self.note], watchedBy: watch)
         #expect(Self.told(&watch, same, after: 20) == "" && watch.isEmpty, "the same reply is told twice")
     }
@@ -108,16 +111,16 @@ struct AgentEndingsTests {
 
     @Test(arguments: [
         ([said("Which Friday?")], false), ([said("Which Friday?"), note], false), ([said("Which Friday?"), "{\"type\":\"sys"], false),
-        ([said("Which Friday?"), asked], true), ([said("Which Friday?"), said("The next one.", turn: "t2"), note], true), ([said("Which Friday?"), unmarked], true), ([], false),
-    ])
-    func aSessionHasGoneOnOnceSomebodySaidMore(transcript: [String], hasGoneOn: Bool) throws {
+        ([said("Which Friday?"), asked], true), ([said("Which Friday?"), said("The next one.", turn: "t2"), note], true), ([said("Which Friday?"), unmarked], true), ([note], nil), ([], nil),
+    ] as [([String], Bool?)])
+    func aSessionHasGoneOnOnceSomebodySaidMore(transcript: [String], hasGoneOn: Bool?) throws {
         let root = TestScratch.temporary("projects-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }
         let folder = root.appendingPathComponent("agent", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try Data(transcript.joined(separator: "\n").utf8).write(to: folder.appendingPathComponent("a.jsonl"))
         #expect(ClaudeAgents.hasGoneOn(AgentSession(sessionId: "a"), after: "t1", root: root) == hasGoneOn)
-        #expect(!ClaudeAgents.hasGoneOn(AgentSession(sessionId: "b"), after: "t1", root: root))
+        #expect(ClaudeAgents.hasGoneOn(AgentSession(sessionId: "b"), after: "t1", root: root) == nil)
     }
 
     @Test func aQuestionLetGoIsNotPutInItsBoxAnyMore() throws {

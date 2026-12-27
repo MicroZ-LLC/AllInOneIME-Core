@@ -26,6 +26,7 @@ struct AgentResultSessionTests {
         host.terminal = terminal
         host.keepClipboardHistory()
         host.focus()
+        host.send(.passwordField(false, focus: host.session.fieldSession))
         return host
     }
 
@@ -153,13 +154,15 @@ struct AgentResultSessionTests {
     @Test func aFieldFoundToHoldAPasswordClosesIt() {
         let host = host()
         host.showAgentResult(Self.result)
-        host.send(.passwordField(false, focus: host.session.fieldSession))
-        #expect(host.session.agentResultShown, "an ordinary field closes it")
+        #expect(host.session.agentResultShown)
         host.fieldReadsWait = true
         host.focus()
         host.passwordField = true
         host.showAgentResult(Self.result)
-        #expect(host.session.agentResultShown, "nobody has said yet what the field is")
+        #expect(host.session.passwordFieldAwaited && !host.session.agentResultShown, "it shows before anybody said what the field is")
+        host.send(.passwordField(nil, focus: host.session.fieldSession))
+        host.showAgentResult(Self.result)
+        #expect(!host.session.passwordFieldAwaited && host.session.agentResultShown, "a field nobody can tell about never gets it")
         host.send(.passwordField(true, focus: host.session.fieldSession))
         #expect(host.panel == nil && !host.session.agentResultShown, "it stays over a password field")
         host.send(.pick(0))

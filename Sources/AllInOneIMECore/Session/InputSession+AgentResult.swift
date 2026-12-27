@@ -29,8 +29,10 @@ extension InputSession {
 
     private var agentResultMayShow: Bool {
         keptDraft == nil && !composer.isComposing && !composer.wantsPanel && composer.voice == .off
-            && !clipboard.shown && clipboard.reading == nil && !fieldIsPrivate(unknown: false)
+            && !clipboard.shown && clipboard.reading == nil && !agentResultFieldIsPrivate
     }
+
+    private var agentResultFieldIsPrivate: Bool { fieldIsPrivate(unknown: passwordFieldAwaited) }
 
     func agentResultPanel() -> PanelModel? {
         guard let result = agentResult, !composer.wantsPanel else { return nil }
@@ -90,7 +92,7 @@ extension InputSession {
     }
 
     private func agentResultPut(_ result: AgentResult, byKey: Bool) {
-        guard !fieldIsPrivate(unknown: false) else { return agentResultHide() }
+        guard !agentResultFieldIsPrivate else { return agentResultHide() }
         agentResult = nil
         log.notice("background task's result: put in at the caret (\(result.text.count) characters)")
         let put = intoField(result.text)
