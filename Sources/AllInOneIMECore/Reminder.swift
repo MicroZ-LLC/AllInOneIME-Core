@@ -268,7 +268,7 @@ public struct ReminderParser: Sendable {
     struct Time: Equatable {
         var hour: Int
         var minute: Int
-        var ambiguous = false, minutesEarlier = 0
+        var ambiguous = false, minutesEarlier = 0, mayBeTonights = false
 
         func within(_ part: String) -> Time {
             guard ambiguous, let hour = ReminderParser.hour(hour, in: part) else { return self }
@@ -315,7 +315,8 @@ public struct ReminderParser: Sendable {
             return calendar.isDate(day, inSameDayAs: now) ? all.first { $0 > now } ?? all.last : all.first
         }
         let today = calendar.startOfDay(for: now)
-        return (-1...2).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }.flatMap(candidates).first { $0 > now }
+        return ((time.mayBeTonights ? -1 : 0)...2).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }.flatMap(candidates)
+            .first { $0 > now }
     }
 
     private func detected(in source: String, now: Date, weekdays: [Phrase]) -> [Phrase] {

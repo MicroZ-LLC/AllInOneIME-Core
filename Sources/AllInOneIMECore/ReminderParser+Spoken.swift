@@ -60,6 +60,7 @@ extension ReminderParser {
             (reading, namesDay) = (joined, day != nil || clock?.day != nil)
             ranges = [day?.phrase.range, clock?.range].compactMap { $0 }
         }
+        reading.time?.mayBeTonights = true
         guard let found = moment(of: reading, now: now, night: false) else { return nil }
         let own = ranges.contains { !words.letters.all(in: String(source[$0])).isEmpty }
         let repeats = !words.repeats.all(in: source).isEmpty
@@ -177,7 +178,9 @@ extension ReminderParser {
             if let time = time(of: found, words).map({ start(at: $0, written: found, words) }) {
                 let isLate = ["晚上", "半夜"].contains(found["part"].flatMap(words.part)) && time.hour < 5
                 let isToday = found["part"].map { SpokenTimes.todaysParts.contains($0.filter { !$0.isWhitespace }) } ?? false
-                return Phrase(range: found.range, day: isToday ? today : nil, time: time, part: isLate ? Self.lateNight : nil)
+                return Phrase(
+                    range: rangeTaken(by: found, in: source, words), day: isToday ? today : nil, time: time,
+                    part: isLate ? Self.lateNight : nil)
             }
         }
         return nil
@@ -194,6 +197,14 @@ extension ReminderParser {
                 hour: hour, minute: minute, ambiguous: (1...12).contains(hour) && !Self.has24Hours(found), minutesEarlier: earlier)
         }
         return Self.hour(hour, said: part).map { Time(hour: $0, minute: minute, minutesEarlier: earlier) }
+    }
+
+    private func rangeTaken(by found: ReminderPattern.Found, in source: String, _ words: SpokenTimes) -> Range<String.Index> {
+        guard found["part"] != nil || Self.digits(of: found).flatMap(words.number).map({ $0 > 12 }) == true,
+            let extra = ["afterhour", "after"].compactMap({ found.places[$0] }).first, extra.upperBound == found.range.upperBound
+        else { return found.range }
+        let kept = source[found.range.lowerBound..<extra.lowerBound].lastIndex { !$0.isWhitespace } ?? found.range.lowerBound
+        return found.range.lowerBound..<source.index(after: kept)
     }
 
     private static func digits(of found: ReminderPattern.Found) -> String? {

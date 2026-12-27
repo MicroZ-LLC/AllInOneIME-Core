@@ -71,4 +71,43 @@ struct HangulWordTests {
         _ = left.commitAsTyped()
         #expect(left.hangulWord == nil && left.hangul.isEmpty)
     }
+
+    private func answered() throws -> Composer {
+        let c = composer("dusck")
+        _ = c.handleKeyDown(enterKey)
+        _ = c.receive(ConversionResult(versions: [CandidateLine("A.")]), isFinal: true, id: 1)
+        try #require(c.isQuestionChat && c.typesRefine)
+        return c
+    }
+
+    @Test func backspaceTakesTheSyllableBeforeTheFollowUpsPicture() throws {
+        let c = try answered()
+        c.replyState.followUp = .screenshot(.ready(ScreenText(lines: [])))
+        type("ek", c)
+        for left in ["ㄷ", ""] {
+            _ = c.handleKeyDown(backspaceKey)
+            #expect(c.refineLineShown.text == left && c.replyState.followUp != nil)
+        }
+        _ = c.handleKeyDown(backspaceKey)
+        #expect(c.replyState.followUp == nil)
+    }
+
+    @Test func aSyllableOfTheFollowUpGoesWhereItsLineGoes() throws {
+        let pasted = try answered()
+        type("ek", pasted)
+        _ = pasted.followUpPaste()
+        #expect(pasted.refineText == "다" && pasted.hangul.isEmpty)
+        let clicked = try answered()
+        type("ek", clicked)
+        _ = clicked.continueChat()
+        #expect(clicked.refineHistory == ["다"] && clicked.hangul.isEmpty)
+        let dropped = try answered()
+        type("ek", dropped)
+        dropped.dropNextQuestion()
+        #expect(dropped.refineLine == nil && dropped.hangul.isEmpty)
+        let closed = try answered()
+        type("ek", closed)
+        _ = closed.backToDraft()
+        #expect(closed.hangul.isEmpty)
+    }
 }

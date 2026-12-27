@@ -2029,14 +2029,10 @@ public final class Composer {
         guard let last = popRound() else { return backToDraft() }
         var effects: [Effect] = []
         if case .translating = phase { effects.append(.cancelConversion) }
-        if let engine, engine.snapshot().isComposing {
-            engine.clearComposition()
-            engineState = engine.snapshot()
-        }
+        dropNextQuestion()
         result = last.answer
         refineID = nil
         refineError = nil
-        (refineText, replyState.linePasted) = ("", false)
         highlightOverride = nil
         phase = .choosing
         return effects + [.showPanel]
@@ -2046,7 +2042,7 @@ public final class Composer {
         guard let last = popRound(failed: true) else { return [.showPanel] }
         result = last.answer
         refineID = nil
-        if refineText.isEmpty, !engineState.isComposing {
+        if refineText.isEmpty, !composesLine {
             (refineText, replyState.linePasted) = (last.instruction, replyState.sentLinePasted)
         }
         refineError = message
@@ -2056,10 +2052,7 @@ public final class Composer {
     }
 
     private func resetRefine() {
-        if isLevelTwo, let engine, engine.snapshot().isComposing {
-            engine.clearComposition()
-            engineState = engine.snapshot()
-        }
+        if isLevelTwo { dropNextQuestion() }
         (refineText, replyState.followUp, replyState.followUpImage, replyState.followUpRecognition, replyState.kept.reopened) = (
             "", nil, nil, nil, nil
         )

@@ -103,7 +103,7 @@ extension Composer {
     func aiChatEmptyReturn() -> [Effect]? {
         guard isAIChat, phase == .choosing, !aiFirstRoundFailedShown, replyState.followUp == nil,
             refineText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-            !(engine?.snapshot().isComposing ?? false)
+            !composesLine
         else { return nil }
         return commitChatPick(chatInsertChoice)
     }

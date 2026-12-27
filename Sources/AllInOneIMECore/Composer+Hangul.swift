@@ -127,6 +127,10 @@ extension Composer {
         draft = commandTrigger + shown
     }
 
+    var composedText: String { engineState.isComposing ? engineState.preedit : hangul.preedit }
+
+    var composesLine: Bool { (engine?.snapshot().isComposing ?? false) || !hangul.isEmpty }
+
     func clearHangul() {
         _ = hangul.flush()
         hangulWord = nil
