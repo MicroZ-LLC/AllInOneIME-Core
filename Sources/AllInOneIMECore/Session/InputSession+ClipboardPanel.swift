@@ -51,6 +51,7 @@ extension InputSession {
         guard clipboard.command, composer.wantsPanel else { return nil }
         var panel = panelPresenter().model(for: composer).withoutKeyHints
         if panel.input == nil { panel.input = SessionText.panelInput(composer) }
+        if case .hint = panel.status, composer.draftCommand != nil { panel.status = .none }
         panel.highlighted = nil
         return panel
     }

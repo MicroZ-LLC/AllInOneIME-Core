@@ -48,6 +48,24 @@ struct ClipboardBesideCommandTests {
         }
     }
 
+    @Test func whatTheActionKeyWouldDoIsNotSaidWhileTheListHasTheKeys() async throws {
+        try await inEnglish {
+            let host = host()
+            typeCommand(host)
+            host.type("hello")
+            let before = try #require(host.panel)
+            guard case .hint = before.status else {
+                Issue.record("\(before.status)")
+                return
+            }
+            host.press(FakeHost.controlV)
+            let command = try #require(host.panel?.commandPanel)
+            #expect(command.status == .none && command.input == before.input, "\(command.status)")
+            host.press(FakeHost.escape)
+            #expect(host.panel == before)
+        }
+    }
+
     @Test func aPanelWithoutKeyHintsDoesNotSayDownInItsDetailEither() {
         #expect(PanelModel(rows: [], footer: "⏎ do it", detail: "↓ more").withoutKeyHints.detail == nil)
         #expect(PanelModel(rows: [], footer: "⏎ do it", detail: "page 2").withoutKeyHints.detail == "page 2")
