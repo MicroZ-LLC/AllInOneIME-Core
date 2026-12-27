@@ -82342,19 +82342,19 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zu %@ gewechselt. Diese App startet von selbst mit %@, Shift ist vorher nicht nötig."
+            "value" : "Zu %@ gewechselt. Diese App startet von selbst mit %@, die Umschalttaste ist vorher nicht nötig."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cambiado a %@. Esta app empieza sola en %@, no hace falta pulsar Shift antes."
+            "value" : "Cambiado a %@. Esta app empieza sola en %@, no hace falta pulsar Mayúsculas antes."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Passage à %@. Cette app démarre d’elle-même en %@, inutile d’appuyer d’abord sur Maj."
+            "value" : "Passé en %@. Cette app démarre d’elle-même en %@, inutile d’appuyer d’abord sur Maj."
           }
         },
         "ja" : {
@@ -82401,7 +82401,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Passage à %@. Cette app démarre d’elle-même en %@, inutile d’appuyer d’abord sur Verr. Maj."
+            "value" : "Passé en %@. Cette app démarre d’elle-même en %@, inutile d’appuyer d’abord sur Verr. Maj."
           }
         },
         "ja" : {

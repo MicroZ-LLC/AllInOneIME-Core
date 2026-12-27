@@ -172,6 +172,15 @@ struct SwitchHintTests {
         }
     }
 
+    @Test func translateAsYouTypeShowsItsOwnLineInstead() async {
+        await inEnglish { world in
+            let host = world.field()
+            _ = host.session.apply(host.composer.setTranslateMode(TranslateMode.Session(target: .english)))
+            host.tapShift()
+            #expect(host.composer.inputLanguage == .english && host.hintsPending == 0)
+        }
+    }
+
     @Test func capsLockIsNamedWhereItSwitches() async {
         await inEnglish { world in
             world.config.switchKey = .capsLock

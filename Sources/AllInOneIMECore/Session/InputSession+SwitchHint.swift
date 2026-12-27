@@ -33,7 +33,9 @@ extension InputSession {
     func followSwitchForHint(from before: Input, firstInField: Bool) {
         switchHint.token += 1
         (switchHint.startsIn, switchHint.shown) = (nil, nil)
-        guard firstInField, let app = field.app, appStartsByItself(in: before), services.learned.mayHintSwitch(in: app) else { return }
+        guard firstInField, composer.translateMode == nil, let app = field.app, appStartsByItself(in: before),
+            services.learned.mayHintSwitch(in: app)
+        else { return }
         (switchHint.startsIn, switchHint.fieldSession) = (before, fieldSession)
         emit(.startTimer(.switchHint(switchHint.token), after: Self.switchHintDelay))
     }
