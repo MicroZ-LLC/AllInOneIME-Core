@@ -227,6 +227,19 @@ extension UIText {
         key == .capsLock ? tr("大写锁定键不再锁大写，打大写用 Shift。", "Caps Lock no longer locks capitals; type them with Shift.") : nil
     }
 
+    public static func inputLanguagesHelp(_ config: Config) -> String {
+        let help = inputLanguagesHelp(config.switchKey, switches: config.inputs.count > 1)
+        return config.readsKanjiAsJapanese ? help + "\n" + japaneseInputNote : help
+    }
+
+    public static var japaneseInputNote: String {
+        triggered(
+            tr(
+                "这里还不能打日语：先用 macOS 自带的日语输入法打，再切到 AllInOneIME，选中文字用 @improve 或 @translate。",
+                "Japanese can't be typed here yet: type it with macOS's own Japanese input, then switch to AllInOneIME, select the text and use @improve or @translate."
+            ))
+    }
+
     public static func inputLanguagesHelp(_ key: SwitchKey, switches: Bool) -> String {
         switch (key, switches) {
         case (.shift, true): return tr("单按 Shift 切换；新的输入框从第一个开始。", "Tap Shift to switch; new text fields start in the first.")

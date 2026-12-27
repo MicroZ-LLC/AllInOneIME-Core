@@ -129,7 +129,7 @@ public enum SessionText {
         if composer.sentWords.isEmpty, composer.attachment == nil {
             return t.tr("写点内容，或按 \(paste) 粘贴", "Write something, or \(paste) to paste")
         }
-        let words = composer.sentWords, japanese = Language.isJapanese(words) ? words : nil
+        let words = composer.sentWords, japanese = config.writtenLanguage(of: words) == .japanese ? words : nil
         return "\(how) → "
             + t.action(
                 command, input: config.language(of: words), config: config, draft: composer.draft,

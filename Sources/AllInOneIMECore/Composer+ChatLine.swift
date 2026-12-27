@@ -6,7 +6,8 @@ extension Composer {
     public var refineSelection: Range<Int>? { refineEditor.selection }
 
     public var refineLineShown: (text: String, caret: Int, selection: Range<Int>?) {
-        refineEditor.shown(composing: engineState.isComposing ? apartInDraft(engineState.preedit) : nil)
+        refineEditor.shown(
+            composing: engineState.isComposing ? apartInDraft(engineState.preedit) : hangul.isEmpty ? nil : hangul.preedit)
     }
 
     func handleChatEditingKey(_ event: KeyEvent) -> Response? {
@@ -117,6 +118,7 @@ extension Composer {
 
     func placeLineCaret(_ index: Int) -> [Effect]? {
         guard isQuestionChat, typesRefine, !engineState.isComposing else { return nil }
+        _ = finishSyllable()
         refineEditor.placeCaret(at: index)
         (highlightOverride, chatTextSelection) = (nil, nil)
         return [.showPanel]

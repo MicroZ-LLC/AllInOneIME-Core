@@ -35442,6 +35442,53 @@
         }
       }
     },
+    "Japanese can't be typed here yet: type it with macOS's own Japanese input, then switch to AllInOneIME, select the text and use @improve or @translate." : {
+      "comment" : "这里还不能打日语：先用 macOS 自带的日语输入法打，再切到 AllInOneIME，选中文字用 @improve 或 @translate。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Japanisch lässt sich hier noch nicht eingeben: Gib es mit der Japanisch-Eingabe von macOS ein, wechsle dann zu AllInOneIME, wähle den Text aus und nutze @improve oder @translate."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aquí aún no se puede escribir en japonés: escríbelo con la entrada de japonés de macOS, cambia a AllInOneIME, selecciona el texto y usa @improve o @translate."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le japonais ne peut pas encore être saisi ici : saisissez-le avec la saisie du japonais de macOS, puis passez à AllInOneIME, sélectionnez le texte et utilisez @improve ou @translate."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日本語入力にはまだ対応していません。macOS標準の日本語入力で入力してからAllInOneIMEに切り替え、テキストを選択して@improveか@translateを使ってください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "일본어는 아직 여기서 입력할 수 없습니다. macOS 기본 일본어 입력기로 입력한 다음 AllInOneIME로 전환하고 텍스트를 선택해 @improve나 @translate를 사용하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ainda não é possível digitar japonês aqui: digite com a entrada de japonês do macOS, mude para o AllInOneIME, selecione o texto e use @improve ou @translate."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這裡還不能打日文：先用 macOS 內建的日文輸入法打，再切到 AllInOneIME，選取文字用 @improve 或 @translate。"
+          }
+        }
+      }
+    },
     "Jargon list" : {
       "comment" : "黑话库",
       "localizations" : {
