@@ -9,8 +9,9 @@ struct SpokenReminderTests {
         return calendar
     }()
 
-    private func parse(_ text: String, detector: [String: DateComponents] = [:]) throws -> String {
-        let now = try #require(Self.calendar.date(from: DateComponents(year: 2026, month: 12, day: 26, hour: 20, minute: 30)))
+    private func parse(_ text: String, at clock: (hour: Int, minute: Int) = (20, 30), detector: [String: DateComponents] = [:]) throws -> String {
+        let start = DateComponents(year: 2026, month: 12, day: 26, hour: clock.hour, minute: clock.minute)
+        let now = try #require(Self.calendar.date(from: start))
         let found = try detector.map { word, day in (word, try #require(Self.calendar.date(from: day))) }
         let parser = ReminderParser(calendar: Self.calendar) { text in
             found.compactMap { word, date in text.range(of: word).map { ReminderParser.Match(range: $0, date: date) } }
@@ -61,5 +62,46 @@ struct SpokenReminderTests {
         let text = "真的还不错明日の午後3時に会議"
         #expect(try parse(text) == "真的还不错会議|12/27 15:0")
         #expect(try parse(text, detector: ["明日": threeTomorrow, "3時": threeTomorrow]) == "真的还不错会議|12/27 15:0")
+    }
+
+    @Test(arguments: [
+        "내일 05:30 운동": "운동|12/27 5:30", "明日の05:30に起床": "起床|12/27 5:30", "明日の05時30分に起床": "起床|12/27 5:30",
+        "내일 05시 30분 운동": "운동|12/27 5:30", "明日の０５：３０に起床": "起床|12/27 5:30", "05:30に起床": "起床|12/27 5:30",
+        "明日の5:30に帰る": "帰る|12/27 17:30", "내일 5시 30분 퇴근": "퇴근|12/27 17:30", "明日の午後05:30に帰る": "帰る|12/27 17:30",
+        "내일 05:30 PM 퇴근": "퇴근|12/27 17:30", "明日の00:30に寝る": "寝る|12/27 0:30", "明日の12:30に昼食": "昼食|12/27 12:30",
+    ])
+    func aLeadingZeroIsTheTwentyFourHourClock(text: String, expected: String) throws {
+        #expect(try parse(text) == expected)
+    }
+
+    @Test(arguments: [
+        "明日の1時10分前に集合": "集合|12/27 12:50", "내일 1시 10분 전 집합": "집합|12/27 12:50", "明日の6時10分前に集合": "集合|12/27 5:50",
+        "내일 6시 10분 전 집합": "집합|12/27 5:50", "明日の12時10分前に集合": "集合|12/27 11:50", "내일 12시 10분 전 집합": "집합|12/27 11:50",
+        "明日の午後1時10分前に集合": "集合|12/27 12:50", "내일 오후 1시 10분 전 집합": "집합|12/27 12:50", "明日の午前1時10分前に集合": "集合|12/27 0:50",
+        "明日の24時10分前に集合": "集合|12/27 23:50", "내일 24시 10분 전 집합": "집합|12/27 23:50", "明日の05時10分前に起床": "起床|12/27 4:50",
+        "明日の夜1時10分前に就寝": "就寝|12/28 0:50", "3日後の1時10分前に集合": "集合|12/29 12:50",
+    ])
+    func minutesBeforeAnHourAreTakenOffTheHourMeant(text: String, expected: String) throws {
+        #expect(try parse(text) == expected)
+    }
+
+    @Test func minutesBeforeAnHourArePastOnceTheyAre() throws {
+        #expect(try parse("1時10分前に集合", at: (12, 45)) == "集合|12/26 12:50")
+        #expect(try parse("1時10分前に集合", at: (12, 55)) == "集合|12/27 12:50")
+        #expect(try parse("1시 10분 전 집합", at: (12, 45)) == "집합|12/26 12:50")
+        #expect(try parse("1시 10분 전 집합", at: (12, 55)) == "집합|12/27 12:50")
+        #expect(try parse("今日の6時10分前に集合", at: (9, 0)) == "集合|12/26 17:50")
+        #expect(try parse("0時10分前に就寝", at: (23, 40)) == "就寝|12/26 23:50")
+        #expect(try parse("0時10分前に就寝", at: (23, 55)) == "就寝|12/27 23:50")
+    }
+
+    @Test func minutesBeforeAnHourOnTodaysWeekday() throws {
+        #expect(try parse("土曜の1時10分前に集合", at: (12, 45)) == "集合|12/26 12:50")
+        #expect(try parse("土曜の1時10分前に集合", at: (12, 55)) == "集合|1/2 12:50")
+        #expect(try parse("토요일 1시 10분 전 집합", at: (12, 45)) == "집합|12/26 12:50")
+        #expect(try parse("토요일 1시 10분 전 집합", at: (12, 55)) == "집합|1/2 12:50")
+        #expect(try parse("土曜の05:30に起床", at: (4, 0)) == "起床|12/26 5:30")
+        #expect(try parse("토요일 05:30 운동", at: (6, 0)) == "운동|1/2 5:30")
+        #expect(try parse("土曜の24時10分前に集合", at: (23, 30)) == "集合|12/26 23:50")
     }
 }

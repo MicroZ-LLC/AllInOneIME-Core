@@ -268,7 +268,7 @@ public struct ReminderParser: Sendable {
     struct Time: Equatable {
         var hour: Int
         var minute: Int
-        var ambiguous = false
+        var ambiguous = false, minutesEarlier = 0
 
         func within(_ part: String) -> Time {
             guard ambiguous, let hour = ReminderParser.hour(hour, in: part) else { return self }
@@ -300,7 +300,7 @@ public struct ReminderParser: Sendable {
         return today
     }
 
-    private func moment(_ time: Time, on day: Date?, now: Date, night: Bool) -> Date? {
+    func moment(_ time: Time, on day: Date?, now: Date, night: Bool) -> Date? {
         var hours = [time.hour]
         if time.ambiguous, time.hour < 12 { hours = [time.hour, time.hour + 12].filter { night || $0 >= 6 } }
         func candidates(on day: Date) -> [Date] {
@@ -308,7 +308,7 @@ public struct ReminderParser: Sendable {
                 calendar.date(byAdding: .day, value: hour / 24, to: day).flatMap {
                     calendar.date(bySettingHour: hour % 24, minute: time.minute, second: 0, of: $0)
                 }
-            }.sorted()
+            }.map { $0.addingTimeInterval(TimeInterval(-60 * time.minutesEarlier)) }.sorted()
         }
         if let day {
             let all = candidates(on: day)
@@ -316,7 +316,7 @@ public struct ReminderParser: Sendable {
         }
         let today = calendar.startOfDay(for: now)
         if let next = candidates(on: today).first(where: { $0 > now }) { return next }
-        return calendar.date(byAdding: .day, value: 1, to: today).flatMap { candidates(on: $0).first }
+        return (1...2).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }.flatMap(candidates).first { $0 > now }
     }
 
     private func detected(in source: String, now: Date, weekdays: [Phrase]) -> [Phrase] {

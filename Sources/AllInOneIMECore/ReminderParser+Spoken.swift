@@ -96,8 +96,9 @@ extension ReminderParser {
         if isLate { both.time?.hour += 24 }
         guard day.isBareWeekday, let written = both.day.flatMap(calendar.date), var time = both.time else { return both }
         if time.ambiguous, time.hour < 6 { time.hour += 12 }
-        guard let moment = calendar.date(bySettingHour: min(time.hour, 23), minute: time.minute, second: 0, of: written), moment <= now,
-            calendar.isDate(written, inSameDayAs: now), let next = calendar.date(byAdding: .day, value: 7, to: written)
+        time.ambiguous = false
+        guard calendar.isDate(written, inSameDayAs: now), let moment = moment(time, on: written, now: now, night: false), moment <= now,
+            let next = calendar.date(byAdding: .day, value: 7, to: written)
         else { return both }
         both.day = calendar.dateComponents([.year, .month, .day], from: next)
         return both
@@ -169,12 +170,14 @@ extension ReminderParser {
         guard let hour = (found["hour"] ?? found["native"] ?? found["h"] ?? found["h12"]).flatMap(words.number), hour <= 29 else {
             return nil
         }
-        let minute = found["half"] != nil ? 30 : (found["minute"] ?? found["m"]).flatMap(words.number) ?? 0
-        guard minute < 60 else { return nil }
+        let written = found["half"] != nil ? 30 : (found["minute"] ?? found["m"]).flatMap(words.number) ?? 0
+        guard written < 60 else { return nil }
+        let (minute, earlier) = found["before"] == nil ? (written, 0) : (0, written)
         guard let part = (found["part"] ?? found["after"] ?? found["after12"]).flatMap(words.part) else {
-            return less(Time(hour: hour, minute: minute, ambiguous: (1...12).contains(hour)), than: found)
+            let has24Hours = (found["hour"] ?? found["h"])?.hasPrefix("0") ?? false
+            return Time(hour: hour, minute: minute, ambiguous: (1...12).contains(hour) && !has24Hours, minutesEarlier: earlier)
         }
-        return Self.hour(hour, said: part).flatMap { less(Time(hour: $0, minute: minute), than: found) }
+        return Self.hour(hour, said: part).map { Time(hour: $0, minute: minute, minutesEarlier: earlier) }
     }
 
     private static func hour(_ hour: Int, said part: String) -> Int? {
@@ -185,11 +188,5 @@ extension ReminderParser {
         case "凌晨" where (9...11).contains(hour): return hour + 12
         default: return Self.hour(hour, in: part)
         }
-    }
-
-    private func less(_ time: Time, than found: ReminderPattern.Found) -> Time? {
-        guard found["before"] != nil else { return time }
-        guard time.hour > 0, time.minute > 0 else { return nil }
-        return Time(hour: time.hour - 1, minute: 60 - time.minute, ambiguous: time.ambiguous)
     }
 }
