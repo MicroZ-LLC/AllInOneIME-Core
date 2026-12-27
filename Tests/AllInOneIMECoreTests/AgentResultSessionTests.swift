@@ -8,7 +8,11 @@ struct AgentResultSessionTests {
     static let result = AgentResult(title: "Decline and propose Wednesday", text: "Thanks for asking! Could we make it next Wednesday?")
     static let plainKeys = [FakeHost.enter, FakeHost.tab, KeyEvent(keyCode: VirtualKey.keypadEnter, characters: "\u{3}")]
 
-    private func host(language: String = "en", terminal: Bool = false, _ adjust: (inout Config) -> Void = { _ in }) -> FakeHost {
+    private final class Mac { var secureInput = false }
+
+    private func host(
+        language: String = "en", terminal: Bool = false, on mac: Mac = Mac(), _ adjust: (inout Config) -> Void = { _ in }
+    ) -> FakeHost {
         var config = Config.default
         config.uiLanguage = language
         config.setOrder([Language.chinese, .english])
@@ -17,6 +21,7 @@ struct AgentResultSessionTests {
         var services = SessionServices(loadSettings: { settings })
         services.levelOne = { .engine(engine) }
         services.programInstalled = { _ in true }
+        services.secureInputActive = { mac.secureInput }
         let host = FakeHost(services: services)
         host.terminal = terminal
         host.keepClipboardHistory()
@@ -143,6 +148,31 @@ struct AgentResultSessionTests {
         host.press(FakeHost.escape)
         host.showAgentResult(Self.result)
         #expect(!host.session.agentResultShown)
+    }
+
+    @Test func aFieldFoundToHoldAPasswordClosesIt() {
+        let host = host()
+        host.showAgentResult(Self.result)
+        host.send(.passwordField(false, focus: host.session.fieldSession))
+        #expect(host.session.agentResultShown, "an ordinary field closes it")
+        host.fieldReadsWait = true
+        host.focus()
+        host.passwordField = true
+        host.showAgentResult(Self.result)
+        #expect(host.session.agentResultShown, "nobody has said yet what the field is")
+        host.send(.passwordField(true, focus: host.session.fieldSession))
+        #expect(host.panel == nil && !host.session.agentResultShown, "it stays over a password field")
+        host.send(.pick(0))
+        #expect(!host.press(FakeHost.enter) && host.document.isEmpty)
+    }
+
+    @Test func aClickPutsNothingInOnceSecureInputIsOn() {
+        let mac = Mac()
+        let host = host(on: mac)
+        host.showAgentResult(Self.result)
+        mac.secureInput = true
+        host.send(.pick(0))
+        #expect(host.document.isEmpty && host.panel == nil && !host.session.agentResultShown)
     }
 
     @Test func whatIsBeingTypedStays() {

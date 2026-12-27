@@ -90,6 +90,7 @@ extension InputSession {
     }
 
     private func agentResultPut(_ result: AgentResult, byKey: Bool) {
+        guard !fieldIsPrivate(unknown: false) else { return agentResultHide() }
         agentResult = nil
         log.notice("background task's result: put in at the caret (\(result.text.count) characters)")
         let put = intoField(result.text)

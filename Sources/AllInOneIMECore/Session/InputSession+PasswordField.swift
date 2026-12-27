@@ -174,6 +174,7 @@ extension InputSession {
         withholdLaunches()
         autocompleteLeft(.unseen)
         suggestionsSecure()
+        agentResultHide()
         let ahead = composer.aheadGateChanged()
         if !ahead.isEmpty { perform(ahead) } else if composer.oneAt != nil { perform([.showPanel]) }
     }
