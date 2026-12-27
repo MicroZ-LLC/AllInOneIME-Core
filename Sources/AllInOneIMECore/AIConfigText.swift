@@ -79,8 +79,8 @@ extension AIConfig {
 
         var questionsKept: String {
             Platform.current.terms.device == .mac
-                ? tr("（已存的问题保留；要删除，在设置 → AI 里点「忘掉」）", " (saved questions are kept; Settings → AI → “Forget” deletes them)")
-                : tr("（已存的问题保留；要删除，在设置 → AI 里点「忘掉」）", " (saved questions are kept; Settings → AI → “Forget” deletes them)")
+                ? tr("（已存的问题保留；要删除，在设置 →「命令库」→「AI 命令」里点「忘掉」）", " (saved questions are kept; Settings → Commands → AI commands → “Forget” deletes them)")
+                : tr("（已存的问题保留；要删除，在设置 →「命令库」→「AI 命令」里点「忘掉」）", " (saved questions are kept; Settings → Commands → AI commands → “Forget” deletes them)")
         }
 
         public func outputs(_ languages: [OutputLanguage]) -> String {

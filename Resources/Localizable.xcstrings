@@ -1227,49 +1227,49 @@
         }
       }
     },
-    " (saved questions are kept; Settings → AI → “Forget” deletes them)" : {
-      "comment" : "（已存的问题保留；要删除，在设置 → AI 里点「忘掉」）",
+    " (saved questions are kept; Settings → Commands → AI commands → “Forget” deletes them)" : {
+      "comment" : "（已存的问题保留；要删除，在设置 →「命令库」→「AI 命令」里点「忘掉」）",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : " (gespeicherte Fragen bleiben; „Vergessen“ unter Einstellungen → KI löscht sie)"
+            "value" : " (gespeicherte Fragen bleiben; „Vergessen“ unter Einstellungen → Befehle → KI-Befehle löscht sie)"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : " (las preguntas guardadas se conservan; «Olvidar» en Ajustes → IA las elimina)"
+            "value" : " (las preguntas guardadas se conservan; «Olvidar» en Ajustes → Comandos → Comandos de IA las elimina)"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : " (les questions enregistrées sont conservées ; « Oublier » dans Réglages → IA les supprime)"
+            "value" : " (les questions enregistrées sont conservées ; « Oublier » dans Réglages → Commandes → Commandes IA les supprime)"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "（保存した質問は残ります。設定 → AI の「忘れる」で削除できます）"
+            "value" : "（保存した質問は残ります。設定 → コマンド → AIコマンド の「忘れる」で削除できます）"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : " (저장된 질문은 유지됩니다. 설정 → AI의 ‘잊기’로 삭제합니다)"
+            "value" : " (저장된 질문은 유지됩니다. 설정 → 명령 → AI 명령의 ‘잊기’로 삭제합니다)"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : " (as perguntas salvas são mantidas; “Esquecer” em Ajustes → IA as apaga)"
+            "value" : " (as perguntas salvas são mantidas; “Esquecer” em Ajustes → Comandos → Comandos de IA as apaga)"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "（已存的問題保留；要刪除，在設定 → AI 裡點「忘掉」）"
+            "value" : "（已存的問題保留；要刪除，在設定 → 指令 → AI 指令 裡點「忘掉」）"
           }
         }
       }

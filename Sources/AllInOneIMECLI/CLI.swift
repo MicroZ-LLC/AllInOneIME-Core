@@ -31,7 +31,7 @@ let usage = """
       --model ID       model (for Bedrock: model / inference profile ID)
       --output CODES   translation languages in order, comma-separated: en, zh, zh-Hant, ja, ko, fr, …
       --mode MODE      improve (polish), translate, or both (default)
-      --prompt TEXT    @improve's prompt (default: as in Settings → AI → AI commands)
+      --prompt TEXT    @improve's prompt (default: as in Settings → Commands → AI commands)
       --jargon FILE    your own jargon list, sent with the default prompt or one that asks for jargon (one term per line, optional "：meaning")
       --raw            also print the raw model output
       --bench          convert built-in samples in one process and report latency
