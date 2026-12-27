@@ -15,7 +15,7 @@ extension ClaudeAgents {
             guard let entry = try? OutsideJSON.object(with: Data(line.utf8)) as? [String: Any],
                 let type = entry["type"] as? String, ["user", "assistant"].contains(type)
             else { continue }
-            return entry["uuid"] as? String ?? "" != turn
+            return entry["uuid"] as? String != turn
         }
         return false
     }
@@ -24,7 +24,7 @@ extension ClaudeAgents {
         guard session.mayHaveEndedItsTurn,
             let file = transcript(sessionId: session.sessionId, cwd: session.cwd, root: root),
             let ending = AgentReplyCache.tail(of: file, bytes: AgentReplyCache.tailBytes).flatMap(ending),
-            session.progress == .needsYou || !ending.hasWords
+            session.progress == .needsYou ? ending.turn != nil : !ending.hasWords
         else { return session }
         var ended = session
         (ended.state, ended.openTurn) = ("done", session.progress == .needsYou ? ending.turn : nil)
@@ -32,7 +32,7 @@ extension ClaudeAgents {
     }
 
     struct Ending: Equatable {
-        let turn: String
+        let turn: String?
         let hasWords: Bool
     }
 
@@ -44,7 +44,7 @@ extension ClaudeAgents {
                 message["stop_reason"] as? String == "end_turn", let reply = lastReply(in: String(line))
             else { return nil }
             let hasWords = reply.contains { ($0.isLetter || $0.isNumber) && !$0.unicodeScalars.contains("\u{FE0F}") }
-            return Ending(turn: entry["uuid"] as? String ?? "", hasWords: hasWords)
+            return Ending(turn: entry["uuid"] as? String, hasWords: hasWords)
         }
         return nil
     }

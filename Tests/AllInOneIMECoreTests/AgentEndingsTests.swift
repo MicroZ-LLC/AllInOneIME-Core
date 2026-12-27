@@ -9,6 +9,8 @@ struct AgentEndingsTests {
     }
 
     static let asked = #"{"type":"user","message":{"content":"Ask them about Friday"}}"#
+    static let unmarked =
+        #"{"type":"assistant","message":{"stop_reason":"end_turn","content":[{"type":"text","text":"Could we meet on Friday?"}]}}"#
     static let toolCall = #"{"type":"assistant","message":{"stop_reason":"tool_use","content":[{"type":"tool_use","name":"AskUserQuestion"}]}}"#
     static let note = #"{"type":"system","subtype":"turn_duration"}"#
 
@@ -37,7 +39,7 @@ struct AgentEndingsTests {
         #expect(session.progress == .needsYou && session.progress.isAnsweredInTerminal && session.openTurn == nil)
     }
 
-    @Test(arguments: [[asked, toolCall], [asked, said("Let me look.", stop: "tool_use")], [said("Hello?"), asked], [said("Hello?"), "{\"type\":"], []])
+    @Test(arguments: [[asked, toolCall], [asked, said("Let me look.", stop: "tool_use")], [said("Hello?"), asked], [said("Hello?"), "{\"type\":"], [unmarked], []])
     func whatIsNotTheEndOfATurnIsNoReply(transcript: [String]) async throws {
         #expect(try await Self.session("blocked", transcript).progress == .needsYou)
     }
@@ -88,7 +90,7 @@ struct AgentEndingsTests {
 
     @Test(arguments: [
         ([said("Which Friday?")], false), ([said("Which Friday?"), note], false), ([said("Which Friday?"), "{\"type\":\"sys"], false),
-        ([said("Which Friday?"), asked], true), ([said("Which Friday?"), said("The next one.", turn: "t2"), note], true), ([], false),
+        ([said("Which Friday?"), asked], true), ([said("Which Friday?"), said("The next one.", turn: "t2"), note], true), ([said("Which Friday?"), unmarked], true), ([], false),
     ])
     func aSessionHasGoneOnOnceSomebodySaidMore(transcript: [String], hasGoneOn: Bool) throws {
         let root = TestScratch.temporary("projects-\(UUID().uuidString)")
