@@ -38,14 +38,27 @@ extension SpokenTimes {
         return text.compactMap { words[$0] ?? ReminderParser.chineseNumber(String($0)) ?? Int(String($0)) }
     }
 
-    static let repeatingDayGroups = ["list", "workdays", "last", "nth", "nthday"]
+    static let lastDay = -1
+
+    func daysOfMonth(_ found: ReminderPattern.Found) -> [Int]? {
+        if found["last"] != nil { return [Self.lastDay] }
+        if let only = found["only"] { return number(only).map { [$0] } }
+        return found["monthdays"].map { text in
+            text.split { !$0.isNumber && !"〇一二三四五六七八九十末말".contains($0) }
+                .compactMap { "末말".contains($0) ? Self.lastDay : number(String($0)) }
+        }
+    }
+
+    static let repeatingDayGroups = ["list", "workdays", "last", "monthdays", "nth", "nthday"]
 
     static let japaneseRepeatingDays: String = {
         let day = "[月火水木金土日]", every = "(?<=(?:毎週|隔週|週ごと)の?\\s{0,2})", month = "(?<=(?:毎月|隔月)の?\\s{0,2})"
+        let number = "(?:[0-9]{1,2}|[一二三四五六七八九十]{1,3})"
         let part = "午前|午後|正午|早朝|朝|昼|夕方|夜|晩|深夜"
         return every + "(?<list>\(day)曜日?(?:\\s*[,、・/と]\\s*\(day)(?:曜日?)?)*|\(day)(?:[\\s,、・/と]*\(day))+(?:曜日?)?(?=\(part)|\\P{Han}|$)"
             + "|\(day)(?=[のに]?\\s*(?:\(part)|[0-9]{1,2}(?:時|:))|に|$))"
             + "|(?<workdays>平日)(?=ごと|[はに]?\\s*毎[日朝晩夕])"
+            + "|" + month + "(?<monthdays>(?:\(number)\\s*日?\\s*[,、・/と]\\s*)+(?:\(number)\\s*日(?![間目])|末日?))"
             + "|" + month + "(?<last>末日?)"
             + "|" + month + "(?<nth>第\\s*[1-5一二三四五](?:\\s*[,、・/と]\\s*第?\\s*[1-5一二三四五])*|最終)(?:週の?)?\\s*(?<nthday>\(day)(?=曜))曜日?"
     }()
@@ -55,6 +68,7 @@ extension SpokenTimes {
         return every + "(?<list>\(day)요일(?:\\s*(?:[,·・/]|와|과|하고)\\s*\(day)(?:요일)?)*|\(day)(?:[\\s,·・/]*\(day))+(?:요일)?"
             + "|\(day)(?=\\s*(?:\(parts)|[0-9]{1,2}(?:시|:)|(?:\(native))\\s*시)|에|마다|$))"
             + "|(?<![가-힣])(?<workdays>평일)(?=마다|에?\\s*매일)"
+            + "|" + month + "(?<monthdays>(?:[0-9]{1,2}\\s*일?\\s*(?:[,·・/]|와|과|하고)\\s*)+(?:[0-9]{1,2}\\s*일(?!간|차|째)|말일?))"
             + "|" + month + "(?<last>말일?)"
             + "|" + month + "(?<nth>(?:첫|둘|셋|넷|다섯)째?(?:\\s*[,·・/와과]?\\s*(?:둘|셋|넷|다섯)째)*|마지막)\\s*(?:주\\s*)?(?<nthday>\(day))요일"
     }

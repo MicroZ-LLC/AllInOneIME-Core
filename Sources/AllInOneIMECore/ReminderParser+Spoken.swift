@@ -15,6 +15,7 @@ extension ReminderParser {
         var phrase: Phrase
         var later: DateComponents?
         var skipsToday = false
+        var repeats = false
         var needsClock = false
     }
 
@@ -67,7 +68,8 @@ extension ReminderParser {
     }
 
     private func spoken(_ text: String, _ source: String, _ words: SpokenTimes, now: Date) -> Spoken? {
-        var ranges: [Range<String.Index>], reading: Phrase, namesDay = true, dayRange: Range<String.Index>?,
+        var ranges: [Range<String.Index>], reading: Phrase, namesDay = true, repeats = !words.repeats.all(in: source).isEmpty,
+            dayRange: Range<String.Index>?,
             clockRange: Range<String.Index>?
         if let (phrase, taken) = afterAWhile(in: source, words, now: now) {
             (reading, ranges, dayRange, clockRange) = (phrase, taken, taken.first, taken.last)
@@ -80,12 +82,12 @@ extension ReminderParser {
             guard let joined = joined(day, clock, now: now) else { return nil }
             (reading, namesDay) = (joined, day != nil || clock?.day != nil)
             (dayRange, clockRange) = (day?.phrase.range, clock?.range)
+            repeats = repeats || day?.repeats == true
             ranges = [dayRange, clockRange].compactMap { $0 }
         }
         reading.time?.mayBeTonights = true
         guard let found = moment(of: reading, now: now, night: false) else { return nil }
         func isOwn(_ range: Range<String.Index>?) -> Bool { range.map { !words.letters.all(in: String(source[$0])).isEmpty } ?? false }
-        let repeats = !words.repeats.all(in: source).isEmpty
         let date = repeats ? comingRepeat(of: found.date, hasTime: found.hasTime, every: words.step(of: source), now: now) : found.date
         func place(_ index: String.Index) -> String.Index {
             text.index(text.startIndex, offsetBy: source.distance(from: source.startIndex, to: index))
@@ -178,7 +180,7 @@ extension ReminderParser {
             let namesWeekday = ["weekday", "list", "nth"].contains { found[$0] != nil }
             return Day(
                 phrase: Phrase(range: found.range, day: day), later: days.dropFirst().first, skipsToday: namesWeekday,
-                needsClock: found["slashday"] != nil)
+                repeats: SpokenTimes.repeatingDayGroups.contains { found[$0] != nil }, needsClock: found["slashday"] != nil)
         }
         return nil
     }

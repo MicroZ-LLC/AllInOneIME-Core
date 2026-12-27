@@ -59,4 +59,22 @@ struct SpokenRepeatTests {
         "매주 일 보고": "매주 일 보고", "매주 금 시세 확인": "매주 금 시세 확인", "毎週水やりをする": "毎週水やりをする", "毎週木工教室に行く": "毎週木工教室に行く", "매주 월 일정 확인": "매주 월 일정 확인",
     ])
     func aWordThatBeginsLikeAWeekdayIsNone(text: String, title: String) throws { #expect(try parse(text).hasPrefix("-")) }
+
+    @Test(arguments: [
+        "隔月第4土曜日の午前9時に掃除": "2/27 9:0", "격월 넷째 토요일 오전 9시 청소": "2/27 9:0", "隔月第4土曜日の午後9時に掃除": "12/26 21:0", "격월 첫째 월요일 회의": "1/4",
+        "隔月末に精算": "12/31", "매주월수금 오전 7시 운동": "12/28 7:0", "매주월·수 10시 회의": "12/28 10:0", "매주토 오전 9시 청소": "1/2 9:0", "격주월수금 오전 7시 운동": "12/28 7:0",
+        "매달26일, 말일 오전 9시 정산": "12/31 9:0", "毎月26日と末日の午前9時に精算": "12/31 9:0", "격월 26일과 28일 오전 9시 점검": "12/28 9:0", "격월 10일과 26일 오전 9시 점검": "2/10 9:0",
+    ])
+    func theIntervalCountsFromTheNextOne(text: String, due: String) throws { #expect(try parse(text) == due) }
+
+    @Test(arguments: [
+        "매월 10일과 20일 지급": "12/20", "매월 10일, 20일 오전 9시 지급": "12/20 9:0", "매달 5·15·25일 지급": "12/15", "매월 15일과 말일 정산": "12/15", "毎月10日と20日に支払い": "12/20",
+        "毎月5、15、25日の午前9時に支払い": "12/25 9:0", "毎月十日と二十日に支払い": "12/20", "毎月10日・末日に支払い": "12/31", "毎月第1・第3水曜に資源ごみ": "12/16",
+    ])
+    func theNextOfSeveralDaysOfTheMonth(text: String, due: String) throws { #expect(try parse(text, day: 15) == due) }
+
+    @Test func aDayThatAMonthLacksIsSkipped() throws {
+        #expect(try parse("毎月31日の午前9時に精算", day: 31) == "1/31 9:0")
+        #expect(try parse("격월 31일 오전 9시 정산", day: 31) == "8/31 9:0")
+    }
 }

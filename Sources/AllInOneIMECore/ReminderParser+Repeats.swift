@@ -12,24 +12,35 @@ extension ReminderParser {
             let ahead = (0..<7).filter { named.contains((index + $0) % 7) }
             return (ahead + ahead.prefix(1).map { $0 + (workdays == nil ? weeks : 7) }).compactMap(after)
         }
-        if found["last"] != nil { return [0, months].compactMap { lastDay(inMonths: $0, of: today) } }
         if let nth = found["nth"], let weekday = found["nthday"].flatMap({ words.weekdays(in: $0).first }) {
             let places = words.places(in: nth)
-            let coming = (0...12).flatMap { month in places.compactMap { self.weekday(weekday, $0, inMonths: month, of: today) } }
-            return coming.compactMap(calendar.date).filter { $0 >= today }.sorted().map {
-                calendar.dateComponents([.year, .month, .day], from: $0)
+            return coming(from: today, every: months) { month in places.compactMap { self.weekday(weekday, $0, inMonths: month, of: today) }
             }
         }
-        if let only = found["only"].flatMap(words.number) {
-            guard let day = dayOfMonth(only, now: now) else { return [] }
-            let later = calendar.date(from: day).flatMap { sameDay($0, everyMonths: months) }
-            return [day] + [later.map { calendar.dateComponents([.year, .month, .day], from: $0) }].compactMap { $0 }
+        if let numbers = words.daysOfMonth(found) {
+            return coming(from: today, every: months) { month in numbers.compactMap { self.day($0, inMonths: month, of: today) } }
         }
         guard let day = date(of: found, words, now: now) else { return [] }
         guard found["weekday"] != nil, found["week"] == nil, let date = calendar.date(from: day),
             let later = calendar.date(byAdding: .day, value: weeks, to: date)
         else { return [day] }
         return [day, calendar.dateComponents([.year, .month, .day], from: later)]
+    }
+
+    private func coming(from today: Date, every months: Int, in days: (Int) -> [DateComponents]) -> [DateComponents] {
+        func ahead(_ month: Int) -> [Date] { days(month).compactMap(calendar.date).filter { $0 >= today }.sorted() }
+        guard let first = (0...12).first(where: { !ahead($0).isEmpty }) else { return [] }
+        let later = (1...12).map { ahead(first + $0 * months) }.first { !$0.isEmpty } ?? []
+        return (ahead(first) + later).map { calendar.dateComponents([.year, .month, .day], from: $0) }
+    }
+
+    private func day(_ number: Int, inMonths months: Int, of date: Date) -> DateComponents? {
+        guard let first = firstDay(inMonths: months, of: date), let last = lastDay(inMonths: months, of: date) else { return nil }
+        if number == SpokenTimes.lastDay { return last }
+        guard number > 0, number <= last.day ?? 0 else { return nil }
+        var parts = calendar.dateComponents([.year, .month], from: first)
+        parts.day = number
+        return parts
     }
 
     private func firstDay(inMonths months: Int, of date: Date) -> Date? {
