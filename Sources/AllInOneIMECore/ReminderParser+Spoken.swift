@@ -77,7 +77,7 @@ extension ReminderParser {
                 clock(in: source, words, besides: day?.phrase.range, now: now)
                 ?? day.flatMap { partOfDay(in: source, words, after: $0.phrase.range) }
             if day?.needsClock == true, clock?.time == nil { day = nil }
-            guard let joined = joined(day, clock, now: now) else { return nil }
+            guard let joined = joined(day, clock, every: words.step(of: source), now: now) else { return nil }
             (reading, namesDay) = (joined, day != nil || clock?.day != nil)
             (dayRange, clockRange) = (day?.phrase.range, clock?.range)
             ranges = [dayRange, clockRange].compactMap { $0 }
@@ -86,7 +86,7 @@ extension ReminderParser {
         guard let found = moment(of: reading, now: now, night: false) else { return nil }
         func isOwn(_ range: Range<String.Index>?) -> Bool { range.map { !words.letters.all(in: String(source[$0])).isEmpty } ?? false }
         let repeats = !words.repeats.all(in: source).isEmpty
-        let date = repeats ? comingRepeat(of: found.date, hasTime: found.hasTime, in: source, words, now: now) : found.date
+        let date = repeats ? comingRepeat(of: found.date, hasTime: found.hasTime, every: words.step(of: source), now: now) : found.date
         func place(_ index: String.Index) -> String.Index {
             text.index(text.startIndex, offsetBy: source.distance(from: source.startIndex, to: index))
         }
@@ -109,7 +109,7 @@ extension ReminderParser {
             })
     }
 
-    private func joined(_ day: Day?, _ clock: Phrase?, now: Date) -> Phrase? {
+    private func joined(_ day: Day?, _ clock: Phrase?, every step: DateComponents, now: Date) -> Phrase? {
         var clock = clock
         let isLate = clock?.part == Self.lateNight
         if isLate { clock?.part = nil }
@@ -131,7 +131,8 @@ extension ReminderParser {
         if time.ambiguous, time.hour < 6 { time.hour += 12 }
         time.ambiguous = false
         guard calendar.isDate(written, inSameDayAs: now), let moment = moment(time, on: written, now: now, night: false), moment <= now,
-            let next = day.isBareWeekday ? calendar.date(byAdding: .day, value: 7, to: written) : sameDayNextMonth(written)
+            let next = day.isBareWeekday
+                ? calendar.date(byAdding: .day, value: max(7, step.day ?? 7), to: written) : sameDay(written, everyMonths: step.month ?? 1)
         else { return both }
         both.day = calendar.dateComponents([.year, .month, .day], from: next)
         return both
