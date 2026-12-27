@@ -38,3 +38,7 @@ public enum AgentKind: String, Codable, CaseIterable, Sendable {
 
     public var supportsBackground: Bool { self == .claude }
 }
+
+extension Config {
+    public var agentRunsInBackground: Bool { claudeInBackground && agent.supportsBackground }
+}

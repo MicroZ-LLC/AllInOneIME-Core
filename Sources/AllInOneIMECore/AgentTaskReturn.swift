@@ -11,17 +11,27 @@ public struct AgentTaskReturn: Equatable, Sendable {
     public init(to place: AgentPlace) { self.init(chat: place.chat, stage: .working) }
 
     public var waiting: AgentTaskReturn { AgentTaskReturn(chat: chat, stage: .waiting) }
+    public var putIn: AgentTaskReturn { AgentTaskReturn(chat: chat, stage: .putIn) }
     public static let putIn = AgentTaskReturn(chat: nil, stage: .putIn)
 
     public var line: String {
         switch (stage, chat) {
-        case (.putIn, _): return tr("已放回原来的输入框", "Back in its message box")
+        case let (.putIn, chat?): return tr("已放回「\(chat)」", "Back in \u{201C}\(chat)\u{201D}")
+        case (.putIn, nil): return tr("已放回原来的输入框", "Back in its message box")
         case let (.working, chat?): return tr("做完放回「\(chat)」", "Comes back to \u{201C}\(chat)\u{201D}")
         case (.working, nil): return tr("做完放回原来的输入框", "Comes back to its message box")
         case let (.waiting, chat?): return tr("做完了，等你回到「\(chat)」", "Done; waits for you in \u{201C}\(chat)\u{201D}")
         case (.waiting, nil): return tr("做完了，等你回到原来的输入框", "Done; waits for you at its message box")
         }
     }
+}
+
+extension AgentSession.Progress {
+    public var isAnsweredInTerminal: Bool { self == .needsYou }
+}
+
+extension AgentTaskRow {
+    public var goesBack: Bool { askedIn != nil && !progress.isAnsweredInTerminal }
 }
 
 extension AgentPlace {
@@ -41,22 +51,48 @@ extension AgentPlace {
 
 extension AgentTaskList {
     public struct Group: Equatable, Sendable, Identifiable {
-        public let title: String?
+        public enum Kind: Equatable, Sendable { case returning, others }
+
+        public let kind: Kind
         public let rows: [AgentTaskRow]
-        public var id: String { title ?? "" }
+        public let shown: Int
+        public var id: Kind { kind }
+
+        public var title: String {
+            switch kind {
+            case .returning: return tr("放回输入框", "Back to the message box")
+            case .others: return tr("其他后台任务", "Other background tasks")
+            }
+        }
+
+        public var heading: String { rows.count > shown ? "\(title) · \(rows.count)" : title }
+
+        public func emptyLine(agentRunsInBackground: Bool) -> String {
+            kind == .returning && agentRunsInBackground
+                ? tr("在 Slack 的输入框里用 @agent，结果会放回那个输入框", "Use @agent in a Slack message box, and its result goes back there")
+                : tr("现在没有", "None right now")
+        }
     }
 
-    public static func groups(_ rows: [AgentTaskRow]) -> [Group] {
-        let (returning, others) = (rows.filter { $0.returns != nil }, rows.filter { $0.returns == nil })
-        guard !returning.isEmpty else { return rows.isEmpty ? [] : [Group(title: nil, rows: rows)] }
-        return [
-            Group(title: tr("放回输入框", "Back to the message box"), rows: returning),
-            Group(title: tr("其他后台任务", "Other background tasks"), rows: others),
-        ].filter { !$0.rows.isEmpty }
+    public static func groups(_ rows: [AgentTaskRow], matching query: String = "") -> [Group] {
+        let found = matching(rows, query)
+        guard !found.isEmpty else { return [] }
+        let (returning, others) = (found.filter { $0.returns != nil }, found.filter { $0.returns == nil })
+        let returningShown = min(returning.count, max(shown - others.count, returningShownAtLeast))
+        let groups = [
+            Group(kind: .returning, rows: returning, shown: returningShown),
+            Group(kind: .others, rows: others, shown: min(others.count, shown - returningShown)),
+        ]
+        return query.allSatisfy(\.isWhitespace) ? groups : groups.filter { !$0.rows.isEmpty }
     }
 
-    static func returningFirst<Task>(_ tasks: [Task], _ returns: (Task) -> AgentTaskReturn?) -> [Task] {
-        tasks.filter { returns($0) != nil } + tasks.filter { returns($0) == nil }
+    private static let returningShownAtLeast = 2
+
+    static func returningFirst<Task>(_ tasks: [Task], _ progress: (Task) -> AgentSession.Progress, _ returns: (Task) -> AgentTaskReturn?)
+        -> [Task]
+    {
+        let ordered = [AgentSession.Progress.needsYou, .working, .done].flatMap { stage in tasks.filter { progress($0) == stage } }
+        return ordered.filter { returns($0) != nil } + ordered.filter { returns($0) == nil }
     }
 }
 
@@ -97,14 +133,15 @@ extension AgentTaskRow {
 extension SessionTasks {
     public static func agentRows(
         _ agents: [(session: AgentSession, reply: String?)],
-        returns: [String: AgentTaskReturn] = [:]
+        returns: [String: AgentTaskReturn] = [:], spots: Set<String> = []
     ) -> [SearchResult] {
-        AgentTaskList.returningFirst(agents) { returns[$0.session.shortID] }.map { session, reply in
+        AgentTaskList.returningFirst(agents, \.session.progress) { returns[$0.session.shortID] }.map { session, reply in
             var row = SearchResult(
                 name: "\(AgentTaskMark(session).rawValue) \(session.name ?? session.shortID)",
                 path: SearchResult.agentPrefix + session.shortID,
                 detail: reply)
             row.note = session.isCutShort ? AgentTaskMark.cutShortLine(reply) : returns[session.shortID]?.line
+            row.goesBack = spots.contains(session.shortID) && !session.progress.isAnsweredInTerminal
             return row
         }
     }

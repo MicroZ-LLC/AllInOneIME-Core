@@ -31,12 +31,13 @@ extension InputSession {
     func rowPicked(_ row: Int) -> Bool {
         dropStaleRead()
         let was = lastTyped
-        guard clipboardPick(row) || suggestionsPick(row) || oneAtSaidWhy(row) else { return false }
+        guard clipboardPick(row) || suggestionsPick(row) || agentResultPick(row) || oneAtSaidWhy(row) else { return false }
         if lastTyped == was { lastTyped.forget() }
         return true
     }
 
     func clipboardTakesKey(_ event: KeyEvent, _ context: FieldContext) -> Bool? {
+        if let taken = agentResultTakesKey(event) { return taken }
         let (was, shown, reading) = (lastTyped, clipboard.shown, clipboard.reading != nil)
         guard let taken = clipboardBeforeKey(event, context) else { return nil }
         if !shown, !reading, clipboard.reading != nil {
