@@ -88,10 +88,10 @@ public final class ClipboardList {
         return collect { session.clipboardHide() } + [.redraw]
     }
 
-    public func panel() -> PanelModel? {
+    public func panel(beside composer: Composer? = nil) -> PanelModel? {
         session.clipboard.command = inCommand
         defer { session.clipboard.command = false }
-        return session.clipboardPanel()
+        return session.clipboardPanel(beside: composer)
     }
 
     public func opensAgain(inCommand command: Bool) -> [Action] { open(inCommand: command).actions }
