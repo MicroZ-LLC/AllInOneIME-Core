@@ -63,7 +63,8 @@ extension Composer {
 
     var asksAheadNow: Bool {
         let key = aheadGate
-        let asks = key.on && key.context && aheadTextMayTakeWindow(key)
+        let asks =
+            key.on && key.context && aheadTextMayTakeWindow(key)
             && aiAllowed() && !secureInputActive() && readsFrontContext() && readsWindow()
         replyState.ahead.gate = (key, asks)
         return asks
@@ -72,8 +73,9 @@ extension Composer {
     private var aheadGate: AheadGate {
         let question = oneAt == nil && draftCommand == .question
         let context = !isLevelTwo && voice == .off && selection == nil && !selectionMayCome && attachment == nil
-        return AheadGate(text: askText, letters: oneAt?.letters, question: question, context: context,
-                         generation: commandsGeneration, app: appInUse(), on: Features.frontContext)
+        return AheadGate(
+            text: askText, letters: oneAt?.letters, question: question, context: context,
+            generation: commandsGeneration, app: appInUse(), on: Features.frontContext)
     }
 
     private func aheadTextMayTakeWindow(_ key: AheadGate) -> Bool {
@@ -95,7 +97,8 @@ extension Composer {
     private static func isLatin(_ scalar: Unicode.Scalar) -> Bool {
         switch scalar.value {
         case 0x41...0x5A, 0x61...0x7A, 0xAA, 0xBA, 0xC0...0x24F, 0x1E00...0x1EFF, 0x2C60...0x2C7F, 0xA720...0xA7FF,
-             0xFF21...0xFF3A, 0xFF41...0xFF5A: return true
+            0xFF21...0xFF3A, 0xFF41...0xFF5A:
+            return true
         default: return false
         }
     }
@@ -140,7 +143,8 @@ extension Composer {
         }
         let ahead = replyState.ahead, text = askText
         guard !ahead.unreadable, !ahead.done, ahead.read?.text != text, ahead.reading?.text != text,
-              ahead.pause?.text != text, ahead.paused != text else { return [] }
+            ahead.pause?.text != text, ahead.paused != text
+        else { return [] }
         replyState.counter += 1
         replyState.ahead.pause = (replyState.counter, text)
         return [.frontPause(id: replyState.counter)]
@@ -227,8 +231,9 @@ extension Composer {
         let rows = oneAt == nil ? questionAskRows : oneAtRows
         let index = oneAt == nil ? questionAskHighlighted : oneAtHighlighted
         let row = index.flatMap { rows.indices.contains($0) ? rows[$0].id : nil }
-        return HeldDraft(draft: draft, composing: engineState.isComposing ? engineState.preedit : "", oneAt: oneAt?.text, row: row,
-                         app: appInUse())
+        return HeldDraft(
+            draft: draft, composing: engineState.isComposing ? engineState.preedit : "", oneAt: oneAt?.text, row: row,
+            app: appInUse())
     }
 
     func pickAhead() -> [Effect] {
@@ -278,7 +283,8 @@ extension Composer {
 
     func attachAheadIfChosen() {
         guard draftCommand == .question, replyState.ahead.keyRow == .askFront, !replyState.ahead.unreadable,
-              asksAheadNow, aheadFresh, let context = replyState.ahead.read?.context else { return }
+            asksAheadNow, aheadFresh, let context = replyState.ahead.read?.context
+        else { return }
         replyState.ahead.picked = nil
         attachment = .front(.ready(context))
     }

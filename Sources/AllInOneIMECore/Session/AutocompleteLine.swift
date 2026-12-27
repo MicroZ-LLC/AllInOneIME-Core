@@ -25,8 +25,9 @@ public final class AutocompleteLine {
 
         var context: FieldContext {
             let text = after.map { FieldText(before: before, after: $0) }
-            return FieldContext(read: text == nil ? [.secure, .selectedRange] : [.secure, .selectedRange, .text],
-                                selectedRange: selection, text: text)
+            return FieldContext(
+                read: text == nil ? [.secure, .selectedRange] : [.secure, .selectedRange, .text],
+                selectedRange: selection, text: text)
         }
     }
 
@@ -48,10 +49,12 @@ public final class AutocompleteLine {
     private var place: Field?
     private var earlier: Field?
 
-    public init(store: AutocompleteStore, converter: Converter, loadSettings: @escaping () -> Config,
-                appName: @escaping (String) -> String? = { _ in nil }, uptime: (() -> TimeInterval)? = nil,
-                inlineAnswerPlace: @escaping () -> InlineAnswer.Place = { .current },
-                deliver: @escaping @Sendable (SessionEvent) -> Void) {
+    public init(
+        store: AutocompleteStore, converter: Converter, loadSettings: @escaping () -> Config,
+        appName: @escaping (String) -> String? = { _ in nil }, uptime: (() -> TimeInterval)? = nil,
+        inlineAnswerPlace: @escaping () -> InlineAnswer.Place = { .current },
+        deliver: @escaping @Sendable (SessionEvent) -> Void
+    ) {
         var services = SessionServices(converter: converter, loadSettings: loadSettings)
         services.autocomplete = store
         services.appName = appName

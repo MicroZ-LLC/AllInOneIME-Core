@@ -12,7 +12,9 @@ extension Composer {
         }
         let state = engineState
         let picked = PinyinLine.Whole(state.preedit).picked
-        let candidate = state.candidates.indices.contains(state.highlighted) ? picked + state.candidates[state.highlighted].text
+        let candidate =
+            state.candidates.indices.contains(state.highlighted)
+            ? picked + state.candidates[state.highlighted].text
             : picked.isEmpty ? engine.rawInput : state.preedit
         let at = after.count - cursorTailCount
         let text = String(after.prefix(at)) + engine.apart(candidate) + String(after.dropFirst(at))
@@ -31,18 +33,20 @@ extension Composer {
         let calendar = Calendar(identifier: .gregorian), now = Platform.current.clock.now, before = oneAtCache?.key
         let sameText = before?.text == text && before?.letters == letters && before?.selection == selection?.text
         let glyphs = sameText && before?.glyphsLoaded == false ? nil : NamedGlyphs.loaded
-        var key = OneAtKey(text: text, letters: letters, selection: selection?.text, generation: commandsGeneration, usage: commandUsage,
-                           app: app, noAI: noAI, files: files.map(\.path), main: inputLanguages.first ?? .chinese,
-                           language: messages.language, screenshot: attachmentPutsAskFirst, front: front,
-                           pointed: front && aheadPointed, kept: kept)
+        var key = OneAtKey(
+            text: text, letters: letters, selection: selection?.text, generation: commandsGeneration, usage: commandUsage,
+            app: app, noAI: noAI, files: files.map(\.path), main: inputLanguages.first ?? .chinese,
+            language: messages.language, screenshot: attachmentPutsAskFirst, front: front,
+            pointed: front && aheadPointed, kept: kept)
         (key.day, key.glyphsLoaded) = (calendar.startOfDay(for: now), glyphs != nil)
         if let cached = oneAtCache, cached.key == key { return cached.rows }
         let named = letters.map { matches(for: $0) } ?? (text.isEmpty && selection == nil ? matches(for: "") : [])
-        var input = OneAt.Input(text: text, letters: letters, selection: selection.flatMap { selectionFits ? $0.text : nil },
-                                commands: commands, named: named, usage: commandUsage, app: app,
-                                chat: AppClass(app: app) == .chat, noAI: noAI, mainLanguage: key.main,
-                                instant: instantResults, files: files, reminder: { [parseReminder] in parseReminder($0) },
-                                words: commandWords())
+        var input = OneAt.Input(
+            text: text, letters: letters, selection: selection.flatMap { selectionFits ? $0.text : nil },
+            commands: commands, named: named, usage: commandUsage, app: app,
+            chat: AppClass(app: app) == .chat, noAI: noAI, mainLanguage: key.main,
+            instant: instantResults, files: files, reminder: { [parseReminder] in parseReminder($0) },
+            words: commandWords())
         (input.front, input.pointed) = (key.front, key.pointed)
         input.language = key.language
         input.inserts = oneAtInserts(text, letters: letters, now: now, calendar: calendar, glyphs: glyphs)
@@ -56,8 +60,9 @@ extension Composer {
         if !sameText {
             oneAtReset()
         } else if oneAtHighlightMoved, let id = oneAtHighlightedID,
-                  let index = rows.firstIndex(where: { $0.id == id })
-                      ?? (id == OneAt.Action.askFront.id ? rows.firstIndex(of: .write(.question)) : nil) {
+            let index = rows.firstIndex(where: { $0.id == id })
+                ?? (id == OneAt.Action.askFront.id ? rows.firstIndex(of: .write(.question)) : nil)
+        {
             oneAtHighlight = index
         } else {
             oneAtHighlight = 0
@@ -196,15 +201,18 @@ extension Composer {
             if selection != nil || selectionInTheWay { return Response(effects: finish(committing: "", selection: .kept), handled: false) }
             return commitPalette(then: event)
         case .space where composing && plain:
-            guard let letters = oneAt?.letters?.lowercased(), let command = commands.first(where: { $0.name == letters }) else { return nil }
+            guard let letters = oneAt?.letters?.lowercased(), let command = commands.first(where: { $0.name == letters }) else {
+                return nil
+            }
             return .consumed(command == .settings ? settingsWaitForWords() : doOneAt(.command(command), run: false))
         default:
             break
         }
         if composing, draft == commandTrigger, plain, let engine, let text = event.printableText, text.count == 1,
-           let c = text.first, c.isASCII, c.isNumber, case let name = engine.rawInput.lowercased() + text,
-           name.first?.isLetter == true, commands.contains(where: { $0.name.hasPrefix(name) }),
-           PinyinLine.Whole(engineState.preedit).picked.isEmpty {
+            let c = text.first, c.isASCII, c.isNumber, case let name = engine.rawInput.lowercased() + text,
+            name.first?.isLetter == true, commands.contains(where: { $0.name.hasPrefix(name) }),
+            PinyinLine.Whole(engineState.preedit).picked.isEmpty
+        {
             let letters = engine.rawInput
             engine.clearComposition()
             engineState = engine.snapshot()
@@ -214,7 +222,10 @@ extension Composer {
         }
         guard lone else { return nil }
         if [Key.arrow(.left), .home, .end, .pageUp, .pageDown, .forwardDelete].contains(event.key)
-            || !modifiers.isDisjoint(with: [.control, .command]) { return commitPalette(then: event) }
+            || !modifiers.isDisjoint(with: [.control, .command])
+        {
+            return commitPalette(then: event)
+        }
         if event.key == .space { return plain ? commitPalette(then: event) : nil }
         guard plain, let text = event.printableText, let c = text.first, text.count == 1 else { return nil }
         if startsSentence(c) { return nil }
@@ -370,7 +381,8 @@ extension Composer {
         let query = text.trimmingCharacters(in: .whitespaces)
         let path = query.hasPrefix("/") || query.hasPrefix("~")
         guard FileSearchRanking.searchesAsYouType(query), path || query.count <= 40 && query.split(separator: " ").count <= 3,
-              Arithmetic.value(of: query) == nil, SearchResult.web(query) == nil else { return nil }
+            Arithmetic.value(of: query) == nil, SearchResult.web(query) == nil
+        else { return nil }
         return query
     }
 
@@ -381,8 +393,9 @@ extension Composer {
             oneAtFiles.show(current, fits: { Self.stillMatches($0, keywords, for: current) })
         }
         let keywords = FileSearchRanking.keywords(in: current ?? "")
-        let changed = oneAtFiles.receive(results.filter { !$0.matchedContent }, for: query, current: current, isFinal: isFinal,
-                                         fits: { Self.stillMatches($0, keywords, for: current ?? "") })
+        let changed = oneAtFiles.receive(
+            results.filter { !$0.matchedContent }, for: query, current: current, isFinal: isFinal,
+            fits: { Self.stillMatches($0, keywords, for: current ?? "") })
         return changed ? [.showPanel] : []
     }
 

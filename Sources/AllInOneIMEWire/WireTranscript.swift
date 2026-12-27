@@ -125,7 +125,8 @@ public struct WireTranscript: Sendable {
     public init(_ text: String) throws {
         var steps: [Step] = []
         for (index, raw) in text.split(omittingEmptySubsequences: false, whereSeparator: { $0 == "\n" || $0 == "\r\n" })
-            .enumerated() {
+            .enumerated()
+        {
             let line = raw.trimmingCharacters(in: .whitespacesAndNewlines)
             let number = index + 1
             if line.isEmpty { continue }

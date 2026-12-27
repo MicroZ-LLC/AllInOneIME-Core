@@ -29,13 +29,17 @@ public final class StreamingSupport: Sendable {
 
     private func remember(_ backend: Backend) {
         guard unstreamed.withLock({ $0.insert(backend).inserted }) else { return }
-        Self.log.notice("OpenAI-compatible API at \(backend.host), model \(backend.model): no answer to a streamed request; "
-            + "asked without streaming until the app restarts")
+        Self.log.notice(
+            "OpenAI-compatible API at \(backend.host), model \(backend.model): no answer to a streamed request; "
+                + "asked without streaming until the app restarts")
     }
 
-    func adapting(_ settings: ProviderSettings, key: String? = nil,
-                  _ send: @escaping @Sendable (_ streamed: Bool) -> AsyncThrowingStream<BedrockStreamEvent, Error>)
-        -> AsyncThrowingStream<BedrockStreamEvent, Error> {
+    func adapting(
+        _ settings: ProviderSettings, key: String? = nil,
+        _ send: @escaping @Sendable (_ streamed: Bool) -> AsyncThrowingStream<BedrockStreamEvent, Error>
+    )
+        -> AsyncThrowingStream<BedrockStreamEvent, Error>
+    {
         guard let backend = Backend(settings) else { return send(true) }
         if unstreamed.withLock({ $0.contains(backend) }) { return send(false) }
         return AsyncThrowingStream { continuation in
@@ -58,16 +62,19 @@ public final class StreamingSupport: Sendable {
                         continuation.finish(throwing: problem ?? error)
                         return
                     }
-                    await self.again(send(false), after: problem, remembering: unanswered == nil ? nil : backend, key: key,
-                                     to: continuation)
+                    await self.again(
+                        send(false), after: problem, remembering: unanswered == nil ? nil : backend, key: key,
+                        to: continuation)
                 }
             }
             continuation.onTermination = { _ in task.cancel() }
         }
     }
 
-    private func again(_ answer: AsyncThrowingStream<BedrockStreamEvent, Error>, after problem: Error?, remembering backend: Backend?,
-                       key: String?, to continuation: AsyncThrowingStream<BedrockStreamEvent, Error>.Continuation) async {
+    private func again(
+        _ answer: AsyncThrowingStream<BedrockStreamEvent, Error>, after problem: Error?, remembering backend: Backend?,
+        key: String?, to continuation: AsyncThrowingStream<BedrockStreamEvent, Error>.Continuation
+    ) async {
         do {
             var events: [BedrockStreamEvent] = []
             for try await event in answer { events.append(event) }

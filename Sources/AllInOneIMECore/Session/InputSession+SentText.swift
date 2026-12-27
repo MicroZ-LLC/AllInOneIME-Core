@@ -19,7 +19,8 @@ extension InputSession {
         let field = context.field ?? field
         let sent = lastTyped.caretOffsetRead.sentText.map { $0.app == field.app } ?? false
         guard key.isReturn || sent, !field.secure, !field.textStaysHere, services.emptiedUnseen(field.app),
-              passwordField(for: context) != .yes, !secureInputActive() else { return [] }
+            passwordField(for: context) != .yes, !secureInputActive()
+        else { return [] }
         return !composer.isComposing && (key.isReturn || key.movesOrDeletes) ? [.selectedRange, .beforeCaret] : sent ? .selectedRange : []
     }
 
@@ -37,13 +38,16 @@ extension InputSession {
         guard let sent = lastTyped.caretOffsetRead.sentText, let context = keyContext else { return nil }
         guard (context.field ?? field).app == sent.app else { return sent }
         guard case let .text(before) = context.beforeCaret, let last = before.last, let caret = context.selectedRange,
-              tellsSentText(last, in: context) else { return nil }
+            tellsSentText(last, in: context)
+        else { return nil }
         guard last == sent.typed ?? last else { return sent }
         return SentText(app: sent.app, last: [last], typed: last, toldAll: true, at: caret.lowerBound)
     }
 
     private func sentText(typedBefore: Character?) -> SentText? {
-        guard let context = keyContext, context.read.contains(.beforeCaret), let caret = context.selectedRange, caret.isEmpty else { return nil }
+        guard let context = keyContext, context.read.contains(.beforeCaret), let caret = context.selectedRange, caret.isEmpty else {
+            return nil
+        }
         let app = (context.field ?? field).app
         let told: Character? = if case let .text(before) = context.beforeCaret { before.last } else { nil }
         let last = Set([typedBefore, told].compactMap { $0 }.filter { !Composer.opensList(after: $0) })

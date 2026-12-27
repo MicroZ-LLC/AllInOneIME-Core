@@ -35,8 +35,10 @@ public struct ReplyContext: Equatable, Sendable {
     public var windowIsConversation = false
     var asksWhoWroteLatest = false
 
-    public init(intent: String = "", selection: String? = nil, message: String? = nil, screenshot: String? = nil,
-                window: String? = nil, field: FieldText? = nil, language: String? = nil) {
+    public init(
+        intent: String = "", selection: String? = nil, message: String? = nil, screenshot: String? = nil,
+        window: String? = nil, field: FieldText? = nil, language: String? = nil
+    ) {
         self.intent = intent
         self.selection = selection
         self.message = message
@@ -46,8 +48,10 @@ public struct ReplyContext: Equatable, Sendable {
         self.language = language
     }
 
-    public static func make(intent: String, selection: String?, message: String?, screen: ScreenText?, window: String? = nil,
-                            field: FieldText?, provider: Provider, chinese: ChineseCharacters = .simplified) -> ReplyContext {
+    public static func make(
+        intent: String, selection: String?, message: String?, screen: ScreenText?, window: String? = nil,
+        field: FieldText?, provider: Provider, chinese: ChineseCharacters = .simplified
+    ) -> ReplyContext {
         func nonEmpty(_ text: String?) -> String? {
             guard let text = text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
             return text
@@ -69,7 +73,8 @@ public struct ReplyContext: Equatable, Sendable {
         if let text = sources.lazy.compactMap(nonEmpty).first { context.language = language(of: text, chinese: chinese) }
         let chineseName = chinese.language.promptName
         if context.language == nil, let read = [context.screenshot, context.window].lazy.compactMap(nonEmpty).first,
-           language(of: read, chinese: chinese) == chineseName {
+            language(of: read, chinese: chinese) == chineseName
+        {
             context.language = chineseName
         }
         return context
@@ -97,7 +102,8 @@ public struct ReplyContext: Equatable, Sendable {
 
     static func language(of text: String, chinese: ChineseCharacters = .simplified) -> String? {
         guard let found = Platform.current.languages.dominantLanguage(of: text, among: []),
-              found.confidence >= languageConfidence else { return nil }
+            found.confidence >= languageConfidence
+        else { return nil }
         return name(ofCode: found.code, chinese: chinese)
     }
 
@@ -148,7 +154,8 @@ extension Prompt {
         "The latest message in <\(tag)> is the user's own: " + followUpToOwn
     }
 
-    private static let followUpToOwn = "write 3 follow-ups to it, what the user would send next after it, not replies to "
+    private static let followUpToOwn =
+        "write 3 follow-ups to it, what the user would send next after it, not replies to "
         + "the messages before it. The user wrote it and nobody has answered yet: go on from it as its writer, never thank "
         + "for it, confirm it or answer it."
 
@@ -189,7 +196,8 @@ extension Prompt {
         switch appClass {
         case .chat: shape = "Each reply is one short chat message, as people write in a chat app: no greeting or sign-off unless it fits."
         case .mail: shape = "Each reply is a complete email body: a greeting, the reply, a closing and the sign-off line; no subject line."
-        case .other: shape = "Each reply fits where it is typed: as short as the situation allows, longer only if the conversation needs it."
+        case .other:
+            shape = "Each reply fits where it is typed: as short as the situation allows, longer only if the conversation needs it."
         }
         return """
             You are the reply assistant inside an input method. The user is answering someone, and wants replies they \
@@ -252,10 +260,12 @@ extension Prompt {
         if context.asksWhoWroteLatest { appendSeparator(); out += replyToLatest(in: "window") }
         let notes = [context.windowIsConversation ? context.window : nil, context.screenshot].compactMap { $0.flatMap(MessageDates.note) }
         if let note = notes.contains(undatedMessages) ? undatedMessages : notes.first { appendSeparator(); out += note }
-        for (tag, text) in [("selected_text", context.selection), ("their_message", context.message),
-                            ("screenshot", context.screenshot), ("window", context.window),
-                            ("field_before_caret", context.field?.before),
-                            ("field_after_caret", context.field?.after)] {
+        for (tag, text) in [
+            ("selected_text", context.selection), ("their_message", context.message),
+            ("screenshot", context.screenshot), ("window", context.window),
+            ("field_before_caret", context.field?.before),
+            ("field_after_caret", context.field?.after),
+        ] {
             if let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 appendEscaped(text, open: "<\(tag)>\n", close: "\n</\(tag)>")
             }
@@ -308,8 +318,10 @@ extension Prompt {
         unless the new one changes them.
         """
 
-    public static func replyRequest(input: String, tone: AppTone, appClass: AppClass, config: Config,
-                                    turns: [Refinement.Turn] = []) -> ConverseRequest {
+    public static func replyRequest(
+        input: String, tone: AppTone, appClass: AppClass, config: Config,
+        turns: [Refinement.Turn] = []
+    ) -> ConverseRequest {
         var system = replySystem(tone: tone, appClass: appClass, input: input)
         if !holdsReplyContext(input) { system += "\n\n" + replyWithoutContext }
         if !turns.isEmpty { system += "\n\n" + replyRefineRules }
@@ -321,7 +333,8 @@ extension Prompt {
         let room = appClass == .mail ? 2048 : 1024
         let limit = config.maxTokens == Config.default.maxTokens ? max(config.maxTokens, room) : config.maxTokens
         let maxTokens = asksWhoWroteLatest(input) ? max(limit, replyToLatestRoom) : limit
-        return ConverseRequest(system: [.init(system)], messages: messages,
-                               inferenceConfig: .init(maxTokens: maxTokens, temperature: config.temperature))
+        return ConverseRequest(
+            system: [.init(system)], messages: messages,
+            inferenceConfig: .init(maxTokens: maxTokens, temperature: config.temperature))
     }
 }

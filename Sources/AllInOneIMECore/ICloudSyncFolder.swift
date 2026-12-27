@@ -108,7 +108,8 @@ public struct ICloudSyncFolder: Sendable {
     static func isDownloaded(_ file: URL) -> Bool {
         #if canImport(Darwin)
         guard let values = try? file.resourceValues(forKeys: [.isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey]),
-              values.isUbiquitousItem == true, let status = values.ubiquitousItemDownloadingStatus else { return true }
+            values.isUbiquitousItem == true, let status = values.ubiquitousItemDownloadingStatus
+        else { return true }
         return status == .current
         #else
         return true
@@ -148,7 +149,8 @@ public enum RimeSync {
         guard let line = lines(text).first(where: { $0.hasPrefix("sync_dir:") }) else { return nil }
         var value = line.dropFirst("sync_dir:".count).trimmingCharacters(in: .whitespaces)
         if value.hasPrefix("\""), value.hasSuffix("\""), value.count >= 2 {
-            value = String(value.dropFirst().dropLast()).replacingOccurrences(of: "\\\"", with: "\"").replacingOccurrences(of: "\\\\", with: "\\")
+            value = String(value.dropFirst().dropLast()).replacingOccurrences(of: "\\\"", with: "\"").replacingOccurrences(
+                of: "\\\\", with: "\\")
         }
         return value
     }
@@ -157,7 +159,8 @@ public enum RimeSync {
     public static func removeSyncDir(ifItIs ours: URL, userDataDir: URL) throws -> Bool {
         let file = userDataDir.appendingPathComponent("installation.yaml")
         guard let text = try? String(contentsOf: file, encoding: .utf8), let current = syncDir(in: text),
-              URL(fileURLWithPath: current).standardizedFileURL.path == ours.standardizedFileURL.path else { return false }
+            URL(fileURLWithPath: current).standardizedFileURL.path == ours.standardizedFileURL.path
+        else { return false }
         try Data(installation(text, syncDir: nil).utf8).write(to: file, options: .atomic)
         return true
     }

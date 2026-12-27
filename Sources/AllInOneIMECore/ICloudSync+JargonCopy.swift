@@ -23,15 +23,17 @@ extension ICloudSync {
 
         init(versions: [JargonVersion]) {
             var bytes = 0
-            self.versions = Array(versions.prefix(Self.keptVersions).enumerated().prefix { index, version in
-                bytes += version.text.count
-                return index == 0 || bytes <= Self.keptBytes
-            }.map(\.element))
+            self.versions = Array(
+                versions.prefix(Self.keptVersions).enumerated().prefix { index, version in
+                    bytes += version.text.count
+                    return index == 0 || bytes <= Self.keptBytes
+                }.map(\.element))
         }
 
         init?(data: Data) {
             guard case let .object(fields)? = AIConfig.JSONValue.read(data, limit: OutsideJSON.maximumDepth),
-                  fields["format"] == .number(Self.format), case let .array(items)? = fields["versions"] else { return nil }
+                fields["format"] == .number(Self.format), case let .array(items)? = fields["versions"]
+            else { return nil }
             let read = items.compactMap(JargonVersion.init(json:))
             guard read.count == items.count else { return nil }
             versions = read
@@ -40,7 +42,8 @@ extension ICloudSync {
         func data() throws -> Data {
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-            return try encoder.encode(AIConfig.JSONValue.object(["format": .number(Self.format), "versions": .array(versions.map(\.json))]))
+            return try encoder.encode(
+                AIConfig.JSONValue.object(["format": .number(Self.format), "versions": .array(versions.map(\.json))]))
         }
 
         func versions(upTo record: Entry?) -> [JargonVersion] {
@@ -53,8 +56,9 @@ extension ICloudSync {
 extension ICloudSync.JargonVersion {
     init?(json: AIConfig.JSONValue) {
         guard case let .object(fields) = json, let entry = ICloudSync.Entry(json: json), entry.value == fields["value"],
-              case let .string(encoded)? = fields["text"], let text = Data(base64Encoded: encoded),
-              ICloudSync.fileValue(text) == entry.value else { return nil }
+            case let .string(encoded)? = fields["text"], let text = Data(base64Encoded: encoded),
+            ICloudSync.fileValue(text) == entry.value
+        else { return nil }
         self.init(entry, text: text)
     }
 

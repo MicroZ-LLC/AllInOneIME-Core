@@ -5,8 +5,10 @@ public enum TypeOut {
     public static let fastestRate = 40.0
     public static let defaultRate = 16.0
 
-    public static func delays(for text: String, rate: Double, varies: Bool = false,
-                              random: () -> Double = { Double.random(in: 0..<1) }) -> [Double] {
+    public static func delays(
+        for text: String, rate: Double, varies: Bool = false,
+        random: () -> Double = { Double.random(in: 0..<1) }
+    ) -> [Double] {
         let rate = min(max(rate, slowestRate), fastestRate)
         var base = 1 / rate
         var burstLeft = 0
@@ -22,8 +24,7 @@ public enum TypeOut {
             }
             var delay = base * (0.6 + 0.8 * random())
             if let previous {
-                if ".,;:!?。，、；：！？…".contains(previous) { delay *= 3 }
-                else if previous == " " || previous == "\n" { delay *= 1.5 }
+                if ".,;:!?。，、；：！？…".contains(previous) { delay *= 3 } else if previous == " " || previous == "\n" { delay *= 1.5 }
             }
             return delay
         }
@@ -70,9 +71,11 @@ extension TypeOut {
     static let cjkSlipChance = 0.02
     static let slipGap = 12
 
-    public static func plan(for text: String, rate: Double, varies: Bool = false, mistakes: Bool = false,
-                            keyboard: Keyboard = .qwerty,
-                            random: () -> Double = { Double.random(in: 0..<1) }) -> [Run] {
+    public static func plan(
+        for text: String, rate: Double, varies: Bool = false, mistakes: Bool = false,
+        keyboard: Keyboard = .qwerty,
+        random: () -> Double = { Double.random(in: 0..<1) }
+    ) -> [Run] {
         let characters = Array(text)
         let plain = zip(characters, delays(for: text, rate: rate, varies: varies, random: random))
             .map { Step(.type(String($0)), after: $1) }
@@ -98,7 +101,8 @@ extension TypeOut {
             let kinds = Slip.allCases.filter { places.allows($0, at: i, keyboard: keyboard) }
             guard !characters[i - 1].isNewline else { return nil }
             guard !kinds.isEmpty,
-                  random() < (places.kinds[i] == .cjk ? cjkSlipChance : slipChance) else { return nil }
+                random() < (places.kinds[i] == .cjk ? cjkSlipChance : slipChance)
+            else { return nil }
             let weighted = kinds.flatMap { kind -> [Slip] in
                 switch kind {
                 case .neighbor: return Array(repeating: kind, count: 5)
@@ -110,16 +114,26 @@ extension TypeOut {
             switch pick(weighted) {
             case .neighbor where places.kinds[i] == .code:
                 let wrong = pick(places.wrong(for: character, keyboard: keyboard))
-                return (run(i..<(i + 1), [Step(.type(String(wrong)), after: plain[i].delay),
-                                          Step(.correct(String(character)), after: notice())]), 1)
+                return (
+                    run(
+                        i..<(i + 1),
+                        [
+                            Step(.type(String(wrong)), after: plain[i].delay),
+                            Step(.correct(String(character)), after: notice()),
+                        ]), 1
+                )
             case .neighbor:
                 let wrong = pick(keyboard.neighbors(of: character))
                 var more = 0
                 let wanted = Int(random() * 4)
                 while more < wanted, i + 1 + more < characters.count, places.kinds[i + 1 + more] == .letter { more += 1 }
                 let range = i..<(i + 1 + more)
-                return (run(range, [Step(.type(String(wrong)), after: plain[i].delay)] + typed((i + 1)..<range.upperBound)
-                            + deletes(range.count) + retyped(range)), range.count)
+                return (
+                    run(
+                        range,
+                        [Step(.type(String(wrong)), after: plain[i].delay)] + typed((i + 1)..<range.upperBound)
+                            + deletes(range.count) + retyped(range)), range.count
+                )
             case .doubled, .space:
                 let twice = Step(.type(String(character)), after: base * (0.4 + 0.3 * random()))
                 return (run(i..<(i + 1), [plain[i], twice] + deletes(1)), 1)
@@ -172,7 +186,8 @@ extension TypeOut {
                 if text.trimmingCharacters(in: .whitespaces).hasPrefix("```") {
                     inBlock.toggle()
                 } else if inBlock || text.hasPrefix("  ") || text.hasPrefix("\t") || text.contains(where: Self.codeLine.contains)
-                            || text.contains("()") {
+                    || text.contains("()")
+                {
                     code.append(line)
                 } else {
                     prose.append(line)
@@ -185,7 +200,8 @@ extension TypeOut {
             for line in code { markCode(line) }
             for line in prose { mark(line) }
             for i in characters.indices where characters[i] == " " && i > 0 && i + 1 < characters.count {
-                let before = kinds[i - 1] == .letter
+                let before =
+                    kinds[i - 1] == .letter
                     || (i > 1 && ",.;:!?".contains(characters[i - 1]) && kinds[i - 2] == .letter)
                 if before && kinds[i + 1] == .letter { kinds[i] = .space }
             }
@@ -288,8 +304,9 @@ extension TypeOut {
             (0.25, [0x00, 0x01, 0x02, 0x03, 0x05, 0x04, 0x26, 0x28, 0x25, 0x29, 0x27]),
             (0.75, [0x06, 0x07, 0x08, 0x09, 0x0B, 0x2D, 0x2E, 0x2B, 0x2F, 0x2C]),
         ]
-        static let usKeys: [UInt16: String] = Dictionary(uniqueKeysWithValues: zip(
-            rows.flatMap(\.keys), ["qwertyuiop[]", "asdfghjkl;'", "zxcvbnm,./"].flatMap { $0.map(String.init) }))
+        static let usKeys: [UInt16: String] = Dictionary(
+            uniqueKeysWithValues: zip(
+                rows.flatMap(\.keys), ["qwertyuiop[]", "asdfghjkl;'", "zxcvbnm,./"].flatMap { $0.map(String.init) }))
 
         private let neighbors: [Character: [Character]]
 
@@ -351,7 +368,8 @@ extension TypeOut {
 
         public mutating func probe() -> Bool {
             guard startsSlip, case let .type(wrong)? = runs[run].steps.first?.stroke,
-                  let right = runs[run].text.first.map(String.init), wrong != right else {
+                let right = runs[run].text.first.map(String.init), wrong != right
+            else {
                 skipSlip()
                 return false
             }

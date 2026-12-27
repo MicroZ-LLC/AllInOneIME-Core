@@ -23,8 +23,10 @@ public final class FileFollower<Value: Sendable>: Sendable {
     private let read: @Sendable (URL) -> Value
     private let state = Locked(initialState: State())
 
-    public init(every interval: TimeInterval, date: @escaping @Sendable (URL) -> Date? = FileFollower.modificationDate,
-                read: @escaping @Sendable (URL) -> Value) {
+    public init(
+        every interval: TimeInterval, date: @escaping @Sendable (URL) -> Date? = FileFollower.modificationDate,
+        read: @escaping @Sendable (URL) -> Value
+    ) {
         self.interval = interval
         self.date = date
         self.read = read

@@ -9,7 +9,7 @@ public struct Addon: Sendable, Identifiable {
     public var notice: String { noticeText() }
 
     public static let all: [Addon] = [
-        Addon(command: .imessage, category: .post) { tr("在这台 Mac 上读取通讯录；由「信息」发送", "Reads Contacts on this Mac; Messages sends it") },
+        Addon(command: .imessage, category: .post) { tr("在这台 Mac 上读取通讯录；由「信息」发送", "Reads Contacts on this Mac; Messages sends it") }
     ]
 
     public static func named(_ name: String) -> Addon? { all.first { $0.id == name.lowercased() } }

@@ -4,8 +4,9 @@ extension SettingsSchema {
     mutating func scriptExtensions() -> [Field] {
         var fields: [Field] = []
         let store = store
-        var folders = Field(id: "extensions.folders", kind: .items, label: tr("文件夹", "Folders"),
-                            help: tr("选择放脚本或扩展包的文件夹", "Choose a folder of scripts or extension bundles"))
+        var folders = Field(
+            id: "extensions.folders", kind: .items, label: tr("文件夹", "Folders"),
+            help: tr("选择放脚本或扩展包的文件夹", "Choose a folder of scripts or extension bundles"))
         folders.actions = [SettingsAction.add]
         (folders.textActions, folders.picker) = ([SettingsAction.add], .folder)
         let windows = platform == .windows
@@ -14,8 +15,9 @@ extension SettingsSchema {
         folders.items = listed.map { folder in
             let detail = folder.found ? (folder.hidden ? tr("自动找到 · 已隐藏", "found · hidden") : tr("自动找到", "found")) : tr("添加的", "added")
             let action = folder.found ? (folder.hidden ? SettingsAction.show : SettingsAction.hide) : SettingsAction.remove
-            return SettingsDocument.Item(id: folder.path, title: windows ? ExtensionStore.windowsShown(folder.path) : folder.path,
-                                         detail: detail, actions: [action])
+            return SettingsDocument.Item(
+                id: folder.path, title: windows ? ExtensionStore.windowsShown(folder.path) : folder.path,
+                detail: detail, actions: [action])
         }
         add(folders, to: &fields)
         handlers[folders.id] = { action in
@@ -25,16 +27,23 @@ extension SettingsSchema {
                 guard !path.isEmpty else {
                     return .failure(SettingsProblem(.badValue, field: action.field, message: SettingsService.badValue))
                 }
-                store.addExtensionFolder(windows ? ExtensionStore.typedOnWindows(path, home: NSHomeDirectory(),
-                                                                                 environment: ProcessInfo.processInfo.environment)
-                                                 : ExtensionStore.abbreviated(path))
+                store.addExtensionFolder(
+                    windows
+                        ? ExtensionStore.typedOnWindows(
+                            path, home: NSHomeDirectory(),
+                            environment: ProcessInfo.processInfo.environment)
+                        : ExtensionStore.abbreviated(path))
             case SettingsAction.remove, SettingsAction.hide, SettingsAction.show:
                 let listed = ExtensionStore.folders(store.config, found: [])
-                let item = windows ? action.item.map {
-                    ExtensionStore.typedOnWindows($0, home: NSHomeDirectory(), environment: ProcessInfo.processInfo.environment)
-                } : action.item
-                guard let folder = listed.first(where: { $0.path == action.item })
-                    ?? listed.first(where: { item != nil && ExtensionStore.isSameFolder($0.path, item!) }) else {
+                let item =
+                    windows
+                    ? action.item.map {
+                        ExtensionStore.typedOnWindows($0, home: NSHomeDirectory(), environment: ProcessInfo.processInfo.environment)
+                    } : action.item
+                guard
+                    let folder = listed.first(where: { $0.path == action.item })
+                        ?? listed.first(where: { item != nil && ExtensionStore.isSameFolder($0.path, item!) })
+                else {
                     return .failure(SettingsProblem(.badValue, field: action.field, message: SettingsService.badValue))
                 }
                 store.removeExtensionFolder(folder)
@@ -48,23 +57,32 @@ extension SettingsSchema {
         var list = Field(id: "extensions.installed", kind: .items, label: tr("脚本扩展", "Script Extensions"))
         let index = extensions
         if index.bundles.isEmpty && index.commands.isEmpty {
-            list.help = tr("还没有扩展。把脚本、扩展包或 Raycast 的脚本命令放进上面的文件夹就行。",
-                           "No extensions yet. Put scripts, extension bundles or Raycast Script Commands in a folder above.")
+            list.help = tr(
+                "还没有扩展。把脚本、扩展包或 Raycast 的脚本命令放进上面的文件夹就行。",
+                "No extensions yet. Put scripts, extension bundles or Raycast Script Commands in a folder above.")
         }
         var items: [SettingsDocument.Item] = []
         for bundle in index.bundles {
-            let detail = [bundle.version, bundle.author, bundle.description].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
-            items.append(SettingsDocument.Item(id: "bundle:" + bundle.name, title: bundle.title, detail: detail.isEmpty ? nil : detail,
-                                               fields: bundleFields(bundle, commands: index.commands.filter { $0.source.bundleName == bundle.name })))
+            let detail = [bundle.version, bundle.author, bundle.description].compactMap { $0 }.filter { !$0.isEmpty }.joined(
+                separator: " · ")
+            items.append(
+                SettingsDocument.Item(
+                    id: "bundle:" + bundle.name, title: bundle.title, detail: detail.isEmpty ? nil : detail,
+                    fields: bundleFields(bundle, commands: index.commands.filter { $0.source.bundleName == bundle.name })))
         }
         for command in index.commands where command.source.bundleName == nil {
             var fields: [Field] = []
-            add(toggle(Self.switchID(command.id), config.commandPrefix + command.name, UIText.summary(command), store.isEnabled(command.id)),
-                to: &fields) { store.setEnabled(command.id, Self.bool($0)) }
+            add(
+                toggle(
+                    Self.switchID(command.id), config.commandPrefix + command.name, UIText.summary(command), store.isEnabled(command.id)),
+                to: &fields
+            ) { store.setEnabled(command.id, Self.bool($0)) }
             fields += extensionCompletionFields(command)
-            items.append(SettingsDocument.Item(id: command.id, title: config.commandPrefix + command.name,
-                                               detail: command.source == .raycast ? command.title + " · Raycast" : command.title,
-                                               fields: fields))
+            items.append(
+                SettingsDocument.Item(
+                    id: command.id, title: config.commandPrefix + command.name,
+                    detail: command.source == .raycast ? command.title + " · Raycast" : command.title,
+                    fields: fields))
         }
         list.items = items
         add(list, to: &fields)
@@ -92,21 +110,27 @@ extension SettingsSchema {
                     store.config.extensionPreferences[bundle.name, default: [:]][preference.name] = Self.bool($0) ? "true" : "false"
                 }
             case .dropdown:
-                add(choice(id, label, preference.description, value: .string(value),
-                           choices: preference.choices.map { (Choice($0.value, $0.title), nil) }), to: &fields) { new in
+                add(
+                    choice(
+                        id, label, preference.description, value: .string(value),
+                        choices: preference.choices.map { (Choice($0.value, $0.title), nil) }), to: &fields
+                ) { new in
                     store.config.extensionPreferences[bundle.name, default: [:]][preference.name] = new.string ?? ""
                 }
             case .password:
                 let account = ExtensionBundle.Preference.keychainAccount(bundle: bundle.name, name: preference.name)
                 let saved = APIKeys.hasKeychainKey(account: account)
-                add(secret(id, label, preference.description,
-                           state: saved ? .saved(ending: APIKeys.keyEnding(account: account)) : .missing,
-                           missing: tr("还没有设置", "Not set yet"), removable: saved), to: &fields)
+                add(
+                    secret(
+                        id, label, preference.description,
+                        state: saved ? .saved(ending: APIKeys.keyEnding(account: account)) : .missing,
+                        missing: tr("还没有设置", "Not set yet"), removable: saved), to: &fields)
                 handlers[id] = { action in
                     if action.name == SettingsAction.setKey, (action.key ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         return .failure(SettingsProblem(.badValue, field: action.field, message: SettingsService.noKey))
                     }
-                    let error = action.name == SettingsAction.setKey
+                    let error =
+                        action.name == SettingsAction.setKey
                         ? store.setPreference(bundle, preference, action.key ?? "") : store.removePassword(bundle, preference)
                     return error.map { .failure(SettingsProblem(.failed, field: action.field, message: $0)) }
                         ?? .success(SettingsActionOutcome())
@@ -115,8 +139,12 @@ extension SettingsSchema {
         }
         if on {
             for command in commands {
-                add(toggle(Self.switchID(command.id), config.commandPrefix + command.name, UIText.summary(command), store.isEnabled(command.id)),
-                    to: &fields) { store.setEnabled(command.id, Self.bool($0)) }
+                add(
+                    toggle(
+                        Self.switchID(command.id), config.commandPrefix + command.name, UIText.summary(command), store.isEnabled(command.id)
+                    ),
+                    to: &fields
+                ) { store.setEnabled(command.id, Self.bool($0)) }
                 fields += extensionCompletionFields(command)
             }
         }
@@ -146,7 +174,9 @@ extension SettingsSchema {
             } else if state.changed {
                 field.status = CompletionSource.scriptChanged
             } else if holds, config.suggestions == false {
-                field.status = tr("建议关着，这些补全不会出现：在「更多设置」→「建议」里打开。", "Suggestions are off, so these completions don't show: turn them on in More Settings → Suggestions.")
+                field.status = tr(
+                    "建议关着，这些补全不会出现：在「更多设置」→「建议」里打开。",
+                    "Suggestions are off, so these completions don't show: turn them on in More Settings → Suggestions.")
             } else if holds, let status = suggestionStatuses.first(where: { $0.plugin == key.plugin && $0.source == key.source }) {
                 field.status = status.summary()
             }

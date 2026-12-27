@@ -6,8 +6,10 @@ public final class SelectionConverter {
     private let dictionary: () -> EnglishDictionary?
     private var engine: PinyinEngine?
 
-    public init(makeEngine: @escaping () -> PinyinEngine?, isValid: @escaping (PinyinEngine) -> Bool = { _ in true },
-                dictionary: @escaping () -> EnglishDictionary? = { nil }) {
+    public init(
+        makeEngine: @escaping () -> PinyinEngine?, isValid: @escaping (PinyinEngine) -> Bool = { _ in true },
+        dictionary: @escaping () -> EnglishDictionary? = { nil }
+    ) {
         self.makeEngine = makeEngine
         self.isValid = isValid
         self.dictionary = dictionary

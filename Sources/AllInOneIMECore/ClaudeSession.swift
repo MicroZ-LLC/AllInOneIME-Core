@@ -113,15 +113,21 @@ public enum ClaudeSession {
 
     public static let tools = "WebSearch,WebFetch"
 
-    public static func arguments(sessionID: String, resume: Bool, settings: URL? = nil, web: SessionWeb = .open,
-                                 mcp: SessionMCP = .none, mcpConfig: URL? = nil) -> [String] {
+    public static func arguments(
+        sessionID: String, resume: Bool, settings: URL? = nil, web: SessionWeb = .open,
+        mcp: SessionMCP = .none, mcpConfig: URL? = nil
+    ) -> [String] {
         let servers = web == .open && !mcp.isEmpty ? mcpConfig : nil
         var tools = toolArguments(web)
-        if servers != nil, let allowed = tools.firstIndex(of: "--allowedTools") { tools[allowed + 1] += "," + mcp.claudeTools.joined(separator: ",") }
+        if servers != nil, let allowed = tools.firstIndex(of: "--allowedTools") {
+            tools[allowed + 1] += "," + mcp.claudeTools.joined(separator: ",")
+        }
         return ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages"]
             + (resume ? ["--resume", sessionID] : ["--session-id", sessionID]) + ["--name", SessionAgent.sessionName]
-            + tools + ["--permission-mode", "dontAsk", "--append-system-prompt", Prompt.sessionDraftsRule,
-               "--setting-sources", "project"] + settingsArguments(settings) + ["--strict-mcp-config"]
+            + tools + [
+                "--permission-mode", "dontAsk", "--append-system-prompt", Prompt.sessionDraftsRule,
+                "--setting-sources", "project",
+            ] + settingsArguments(settings) + ["--strict-mcp-config"]
             + (servers.map { ["--mcp-config", $0.path] } ?? [])
     }
 
@@ -180,9 +186,13 @@ public enum ClaudeSession {
     }
 
     public static func deny(requestID: String) -> Data {
-        line(["type": "control_response",
-              "response": ["subtype": "success", "request_id": requestID,
-                           "response": ["behavior": "deny", "message": "Not allowed in the input method's session"]]])
+        line([
+            "type": "control_response",
+            "response": [
+                "subtype": "success", "request_id": requestID,
+                "response": ["behavior": "deny", "message": "Not allowed in the input method's session"],
+            ],
+        ])
     }
 
     static func line(_ object: [String: Any]) -> Data {
@@ -218,12 +228,14 @@ public enum ClaudeSession {
             }
         case "stream_event":
             guard object["parent_tool_use_id"] is NSNull || object["parent_tool_use_id"] == nil,
-                  let event = object["event"] as? [String: Any] else { return .other }
+                let event = object["event"] as? [String: Any]
+            else { return .other }
             switch event["type"] as? String {
             case "message_start": return .messageStarted
             case "content_block_delta":
                 guard let delta = event["delta"] as? [String: Any], delta["type"] as? String == "text_delta",
-                      let text = delta["text"] as? String else { return .other }
+                    let text = delta["text"] as? String
+                else { return .other }
                 return .text(text)
             default: return .other
             }
@@ -234,13 +246,16 @@ public enum ClaudeSession {
             return .apiError(code: code, message: text)
         case "result":
             let error = object["is_error"] as? Bool ?? (object["subtype"] as? String != "success")
-            let interrupted = object["terminal_reason"] as? String == "aborted_streaming"
+            let interrupted =
+                object["terminal_reason"] as? String == "aborted_streaming"
                 || object["terminal_reason"] as? String == "aborted_tools"
-            return .result(error: error, interrupted: interrupted, text: object["result"] as? String ?? "",
-                           status: object["api_error_status"] as? Int)
+            return .result(
+                error: error, interrupted: interrupted, text: object["result"] as? String ?? "",
+                status: object["api_error_status"] as? Int)
         case "control_request":
             guard let request = object["request"] as? [String: Any], request["subtype"] as? String == "can_use_tool",
-                  let id = object["request_id"] as? String else { return .other }
+                let id = object["request_id"] as? String
+            else { return .other }
             return .permissionRequest(id: id)
         default:
             return .other
@@ -249,7 +264,8 @@ public enum ClaudeSession {
 
     public static func usage(_ line: Data) -> Int? {
         guard let object = try? OutsideJSON.object(with: line) as? [String: Any], object["type"] as? String == "result",
-              let usage = object["usage"] as? [String: Any] else { return nil }
+            let usage = object["usage"] as? [String: Any]
+        else { return nil }
         let counts = ["input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens"]
             .compactMap { (usage[$0] as? NSNumber)?.intValue }
         return tokens(counts)
@@ -309,13 +325,16 @@ public enum ClaudeSessionError: Error, LocalizedError, Equatable, Sendable {
         case .notWebOnly:
             return tr("没法让 \(name) 只读网页，所以没有问它", "\(name) couldn't be limited to reading the web, so it wasn't asked")
         case .settingsUnreadable:
-            return tr("读不了 Claude Code 的设置文件（settings.json），或没法把其中的设置交给它，所以没有问它", "Claude Code's settings file (settings.json) couldn't be read or passed on to it, so it wasn't asked")
+            return tr(
+                "读不了 Claude Code 的设置文件（settings.json），或没法把其中的设置交给它，所以没有问它",
+                "Claude Code's settings file (settings.json) couldn't be read or passed on to it, so it wasn't asked")
         case .busy:
             return tr("\(short) 会话还在回答之前的问题", "The \(short) session is still answering an earlier question")
         case .compacting:
             return tr("\(short) 会话正在压缩对话", "The \(short) session is compacting the conversation")
         case let .exited(status, message):
-            return tr("\(short) 会话意外退出", "The \(short) session quit unexpectedly") + " (\(status))" + (message.isEmpty ? "" : ": \(message)")
+            return tr("\(short) 会话意外退出", "The \(short) session quit unexpectedly") + " (\(status))"
+                + (message.isEmpty ? "" : ": \(message)")
         case let .failed(message):
             return tr("\(short) 会话出错", "The \(short) session failed") + (message.isEmpty ? "" : ": \(message)")
         }
@@ -420,7 +439,8 @@ public struct ClaudeSessionStore: Sendable {
 
     public func memory(of id: String) -> Memory {
         guard let data = try? Data(contentsOf: memoryFile),
-              let memory = try? JSONDecoder().decode(Memory.self, from: data), memory.session == id else { return Memory(session: id) }
+            let memory = try? JSONDecoder().decode(Memory.self, from: data), memory.session == id
+        else { return Memory(session: id) }
         return memory
     }
 
@@ -434,7 +454,8 @@ public struct ClaudeSessionStore: Sendable {
 
     public func sessionID() throws -> String {
         if let saved = try? String(contentsOf: idFile, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines),
-           UUID(uuidString: saved) != nil {
+            UUID(uuidString: saved) != nil
+        {
             return saved
         }
         try prepare()

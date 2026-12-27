@@ -12,8 +12,10 @@ public struct RedactionSettings: Codable, Equatable, Sendable {
     public var ips: Bool
     public var customWords: [String]
 
-    public init(enabled: Bool = false, emails: Bool = true, phones: Bool = true, cards: Bool = true, keys: Bool = true,
-                ips: Bool = true, customWords: [String] = []) {
+    public init(
+        enabled: Bool = false, emails: Bool = true, phones: Bool = true, cards: Bool = true, keys: Bool = true,
+        ips: Bool = true, customWords: [String] = []
+    ) {
         self.enabled = enabled
         self.emails = emails
         self.phones = phones
@@ -102,7 +104,8 @@ public struct Redaction: Sendable {
         hidden.reduce(into: floors) { $0[$1.kind] = max($0[$1.kind] ?? 0, $1.number) }
     }
 
-    public static let note = "Some values in the text were replaced with placeholders in square brackets, such as "
+    public static let note =
+        "Some values in the text were replaced with placeholders in square brackets, such as "
         + "[EMAIL_1]. Keep every placeholder exactly as it is wherever the value belongs: the same brackets, letters and "
         + "number, never translated, changed or explained."
 
@@ -111,7 +114,11 @@ public struct Redaction: Sendable {
         return inputs.enumerated().map { index, input in
             let found = given?[index] ?? Self.find(input.text, settings: settings)
             let ns = input.text as NSString
-            let placeholders = found.map { placeholder(for: Self.canonicalValue($0, ns: ns, customWords: settings.customWords, escapedLayers: input.escapedLayers), kind: $0.kind) }
+            let placeholders = found.map {
+                placeholder(
+                    for: Self.canonicalValue($0, ns: ns, customWords: settings.customWords, escapedLayers: input.escapedLayers),
+                    kind: $0.kind)
+            }
             let out = NSMutableString(string: input.text)
             for (item, placeholder) in zip(found, placeholders).reversed() { replace(item, in: out, with: placeholder) }
             self.texts.append((input.text, out as String))
@@ -212,9 +219,10 @@ public struct Redaction: Sendable {
     private func resolve(_ match: NSTextCheckingResult, in text: NSString) -> String? {
         let token = text.substring(with: match.range)
         guard let number = Int(text.substring(with: match.range(at: match.numberOfRanges - 1))),
-              let kind = Self.kind(named: text.substring(with: match.range(at: 1))),
-              match.numberOfRanges == 3 || Self.looksPlaceholder(match, in: text),
-              !texts.contains(where: { $0.original.contains(token) }) else { return nil }
+            let kind = Self.kind(named: text.substring(with: match.range(at: 1))),
+            match.numberOfRanges == 3 || Self.looksPlaceholder(match, in: text),
+            !texts.contains(where: { $0.original.contains(token) })
+        else { return nil }
         return hidden.first { $0.kind == kind && $0.number == number }?.value
     }
 
@@ -306,16 +314,18 @@ public struct Redaction: Sendable {
         return merged(kept.map { Found(kind: $0.kind, range: folded.original($0.range)) })
     }
 
-    static let email = try! NSRegularExpression(pattern:
-        #"(?<![A-Za-z0-9._%+\-])(?<!://)[A-Za-z0-9](?:[A-Za-z0-9._%+\-]*[A-Za-z0-9_%+\-])?@[A-Za-z0-9](?:[A-Za-z0-9\-]*[A-Za-z0-9])?"#
-        + #"(?:\.[A-Za-z0-9](?:[A-Za-z0-9\-]*[A-Za-z0-9])?)*\.[A-Za-z]{2,24}(?![A-Za-z0-9\-]|\.[A-Za-z0-9]|:[A-Za-z0-9~/])"#)
+    static let email = try! NSRegularExpression(
+        pattern:
+            #"(?<![A-Za-z0-9._%+\-])(?<!://)[A-Za-z0-9](?:[A-Za-z0-9._%+\-]*[A-Za-z0-9_%+\-])?@[A-Za-z0-9](?:[A-Za-z0-9\-]*[A-Za-z0-9])?"#
+            + #"(?:\.[A-Za-z0-9](?:[A-Za-z0-9\-]*[A-Za-z0-9])?)*\.[A-Za-z]{2,24}(?![A-Za-z0-9\-]|\.[A-Za-z0-9]|:[A-Za-z0-9~/])"#)
 
-    static let keyPrefixes = try! NSRegularExpression(pattern: #"(?<![A-Za-z0-9_\-])(?:"#
-        + #"sk-ant-[A-Za-z0-9_\-]{20,}|sk-(?:proj|svcacct|admin)-[A-Za-z0-9_\-]{20,}|sk-[A-Za-z0-9]{20,}[A-Za-z0-9_\-]*"#
-        + #"|(?:sk|pk|rk)_(?:live|test)_[A-Za-z0-9]{16,}|(?:AKIA|ASIA|AGPA|AIDA|AROA|ANPA|ANVA|AIPA)[0-9A-Z]{16}"#
-        + #"|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|xox[abposr]-[0-9]+-[A-Za-z0-9\-]{8,}"#
-        + #"|AIza[0-9A-Za-z_\-]{35}|glpat-[A-Za-z0-9_\-]{20,}|hf_[A-Za-z0-9]{30,}"#
-        + #"|eyJ[A-Za-z0-9_\-]{8,}\.eyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,})(?![A-Za-z0-9_\-])"#)
+    static let keyPrefixes = try! NSRegularExpression(
+        pattern: #"(?<![A-Za-z0-9_\-])(?:"#
+            + #"sk-ant-[A-Za-z0-9_\-]{20,}|sk-(?:proj|svcacct|admin)-[A-Za-z0-9_\-]{20,}|sk-[A-Za-z0-9]{20,}[A-Za-z0-9_\-]*"#
+            + #"|(?:sk|pk|rk)_(?:live|test)_[A-Za-z0-9]{16,}|(?:AKIA|ASIA|AGPA|AIDA|AROA|ANPA|ANVA|AIPA)[0-9A-Z]{16}"#
+            + #"|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|xox[abposr]-[0-9]+-[A-Za-z0-9\-]{8,}"#
+            + #"|AIza[0-9A-Za-z_\-]{35}|glpat-[A-Za-z0-9_\-]{20,}|hf_[A-Za-z0-9]{30,}"#
+            + #"|eyJ[A-Za-z0-9_\-]{8,}\.eyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,})(?![A-Za-z0-9_\-])"#)
     static let privateKey = try! NSRegularExpression(
         pattern: #"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----"#)
     static let hex = try! NSRegularExpression(pattern: #"(?<![A-Za-z0-9])[0-9A-Fa-f]{32,}(?![A-Za-z0-9])"#)
@@ -414,12 +424,16 @@ public struct Redaction: Sendable {
             let after = i + 1 < pieces.count ? pieces[i + 1] : nil
             let next = after?.first?.isNumber == true ? after : nil
             let tone = next.map { $0.count == 1 && "12345".contains($0) } ?? (i == pieces.count - 1)
-            let pair = after.map { $0.first?.isLetter == true && word.count + $0.count >= 4
-                && RedactionWords.tech.contains(word + $0.lowercased()) } ?? false
+            let pair =
+                after.map {
+                    $0.first?.isLetter == true && word.count + $0.count >= 4
+                        && RedactionWords.tech.contains(word + $0.lowercased())
+                } ?? false
             let tech = RedactionWords.tech.contains(word) && (!strict || word.count >= 3)
             if joined || pair || tech || next.map({ RedactionWords.tech.contains(word + $0) }) == true
                 || (word.count >= (strict ? 4 : 3) && RedactionWords.isWordOrPair(word))
-                || (pinyin && tone && RedactionWords.pinyin.contains(word)) {
+                || (pinyin && tone && RedactionWords.pinyin.contains(word))
+            {
                 covered += piece.count
             }
             joined = pair
@@ -429,13 +443,15 @@ public struct Redaction: Sendable {
 
     static func isCamelCase(_ s: String) -> Bool {
         s.matches(of: piece).map { String(s[$0.range]) }.allSatisfy { piece in
-            piece.count == 1 || (piece.allSatisfy(\.isUppercase) ? piece.count <= 5 : piece.lowercased().contains(where: { "aeiouy".contains($0) }))
+            piece.count == 1
+                || (piece.allSatisfy(\.isUppercase) ? piece.count <= 5 : piece.lowercased().contains(where: { "aeiouy".contains($0) }))
         }
     }
 
-    static let ipv4 = try! NSRegularExpression(pattern:
-        #"(?<![A-Za-z0-9_.])(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])"#
-        + #"(?![A-Za-z0-9_]|\.[0-9])"#)
+    static let ipv4 = try! NSRegularExpression(
+        pattern:
+            #"(?<![A-Za-z0-9_.])(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])"#
+            + #"(?![A-Za-z0-9_]|\.[0-9])"#)
     static let ipv6 = try! NSRegularExpression(pattern: #"(?<![A-Za-z0-9_:.])(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}(?![A-Za-z0-9_:])"#)
 
     static func isIPv6(_ text: String) -> Bool {

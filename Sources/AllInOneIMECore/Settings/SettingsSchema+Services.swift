@@ -5,10 +5,16 @@ extension SettingsSchema {
         let offered = Provider.offered(apple: platform == .mac ? AppleModel.system.availability : .unsupportedSystem)
         let everywhere: Set<SessionAgent> = [.claude, .codex]
         let clis = QuestionBackend.sessionAgents.map { agent in
-            (Choice(AIChoice.cli(agent).id, agent.displayName), everywhere.contains(agent) ? nil : [SettingsPlatform.mac] as [SettingsPlatform]?)
+            (
+                Choice(AIChoice.cli(agent).id, agent.displayName),
+                everywhere.contains(agent) ? nil : [SettingsPlatform.mac] as [SettingsPlatform]?
+            )
         }
         let services = Provider.allCases.filter { offered.contains($0) || $0 == config.provider }.map { provider in
-            (Choice(provider.rawValue, UIText.name(provider)), provider == .hosted && hosted == nil || provider == .apple ? [SettingsPlatform.mac] : nil)
+            (
+                Choice(provider.rawValue, UIText.name(provider)),
+                provider == .hosted && hosted == nil || provider == .apple ? [SettingsPlatform.mac] : nil
+            )
         }
         return withStatus(clis + services)
     }
@@ -17,9 +23,10 @@ extension SettingsSchema {
         guard let sessionAvailability else { return choices }
         let keyed: [Provider] = [.anthropic, .gemini, .openai]
         let keys = keyed.map { ($0, KeyState(keySource($0).sent(by: $0, in: config), ending: nil)) }
-        let facts = AIFacts(sessions: sessionAvailability, keys: Dictionary(uniqueKeysWithValues: keys),
-                            hostedSignedIn: keySource(.hosted) != .none,
-                            awsProfiles: AWSCredentialResolver.shared.requestProfiles())
+        let facts = AIFacts(
+            sessions: sessionAvailability, keys: Dictionary(uniqueKeysWithValues: keys),
+            hostedSignedIn: keySource(.hosted) != .none,
+            awsProfiles: AWSCredentialResolver.shared.requestProfiles())
         return choices.map { choice, platforms in
             guard on(platforms), let ai = choice.value.string.flatMap(AIChoice.init(id:)) else { return (choice, platforms) }
             var shown = choice

@@ -67,8 +67,10 @@ public struct IconToken: Equatable, Sendable {
             return byName[name.hasPrefix("system") ? String(name.dropFirst(6)) : name]
         }
 
-        public static let names = ["red", "orange", "yellow", "green", "mint", "teal", "cyan", "blue", "indigo", "purple", "pink",
-                                   "brown", "gray"]
+        public static let names = [
+            "red", "orange", "yellow", "green", "mint", "teal", "cyan", "blue", "indigo", "purple", "pink",
+            "brown", "gray",
+        ]
 
         private static let byName: [String: Color] = [
             "red": .red, "orange": .orange, "yellow": .yellow, "green": .green,
@@ -101,7 +103,9 @@ extension IconToken {
         if let plugin = command.plugin { return Self.plugin(plugin) }
         if let custom = command.custom { return Self.custom(custom) }
         if let script = command.script { return Self.script(script) }
-        if let preset = command.preset { return preset == .improve ? IconToken(.improve, color: .purple) : IconToken(.translate, color: .blue) }
+        if let preset = command.preset {
+            return preset == .improve ? IconToken(.improve, color: .purple) : IconToken(.translate, color: .blue)
+        }
         switch command {
         case .question: return IconToken(.question, color: .blue)
         case .reply: return IconToken(.reply, color: .green)
@@ -125,20 +129,26 @@ extension IconToken {
 
     public static func plugin(_ plugin: InstalledPlugin) -> IconToken {
         let kind: Builtin = plugin.manifest.type == .link ? .link : .plugin
-        return IconToken(plugin.manifest.icon.map { .symbol($0, fallback: kind) } ?? .builtin(kind),
-                         color: Color.named(plugin.manifest.color) ?? .pink)
+        return IconToken(
+            plugin.manifest.icon.map { .symbol($0, fallback: kind) } ?? .builtin(kind),
+            color: Color.named(plugin.manifest.color) ?? .pink)
     }
 
     public static func script(_ script: ScriptCommand) -> IconToken {
         let color: Color = script.source == .raycast ? .red : .teal
-        let kind: Builtin = script.background ? .scriptBackground : script.status != nil ? .scriptStatus : {
-            switch script.output {
-            case .insert: return .scriptInsert
-            case .show: return .scriptShow
-            case .list: return .scriptList
-            case .silent: return .scriptSilent
-            }
-        }()
+        let kind: Builtin =
+            script.background
+            ? .scriptBackground
+            : script.status != nil
+                ? .scriptStatus
+                : {
+                    switch script.output {
+                    case .insert: return .scriptInsert
+                    case .show: return .scriptShow
+                    case .list: return .scriptList
+                    case .silent: return .scriptSilent
+                    }
+                }()
         switch script.icon {
         case let .emoji(emoji)?: return IconToken(.emoji(emoji, fallback: kind), color: color)
         case let .image(url)?: return IconToken(.image(path: url.path, fallback: kind), color: color)

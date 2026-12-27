@@ -54,9 +54,10 @@ struct InlineAnswerLine: Sendable {
         guard let last else { return nil }
         let isArabic = last.isASCII && last.isNumber
         guard isArabic || Self.chineseNumerals.contains(last) else { return nil }
-        var written = Array(characters[..<end].reversed().prefix {
-            isArabic ? $0.isASCII && $0.isNumber || $0 == "." || $0 == "," : Self.chineseNumerals.contains($0)
-        }.reversed())
+        var written = Array(
+            characters[..<end].reversed().prefix {
+                isArabic ? $0.isASCII && $0.isNumber || $0 == "." || $0 == "," : Self.chineseNumerals.contains($0)
+            }.reversed())
         if written.first == "," { written.removeFirst() }
         guard written.count <= Self.longestNumber, let value = isArabic ? Self.arabic(written) : Self.chinese(written) else { return nil }
         end -= written.count
@@ -83,10 +84,13 @@ struct InlineAnswerLine: Sendable {
     private static func arabic(_ written: [Character]) -> Double? {
         let parts = String(written).split(separator: ".", omittingEmptySubsequences: false)
         guard let whole = parts.first, parts.count <= 2, !whole.isEmpty, parts.last?.isEmpty == false,
-              parts.dropFirst().allSatisfy({ !$0.contains(",") }) else { return nil }
+            parts.dropFirst().allSatisfy({ !$0.contains(",") })
+        else { return nil }
         let groups = whole.split(separator: ",", omittingEmptySubsequences: false)
         if groups.count > 1 {
-            guard let first = groups.first, (1...3).contains(first.count), groups.dropFirst().allSatisfy({ $0.count == 3 }) else { return nil }
+            guard let first = groups.first, (1...3).contains(first.count), groups.dropFirst().allSatisfy({ $0.count == 3 }) else {
+                return nil
+            }
         }
         return Double(String(written).replacingOccurrences(of: ",", with: ""))
     }

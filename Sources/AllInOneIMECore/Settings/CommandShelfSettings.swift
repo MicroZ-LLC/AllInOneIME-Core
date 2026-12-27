@@ -8,8 +8,10 @@ public struct CommandShelfSettings: Sendable {
         public var entries: [PluginIndex.Entry]?
         public var status: [String: PluginLibrary.Status]
 
-        public init(config: Config, plugins: [InstalledPlugin], skipped: [PluginStore.Skipped] = [], entries: [PluginIndex.Entry]? = nil,
-                    status: [String: PluginLibrary.Status] = [:]) {
+        public init(
+            config: Config, plugins: [InstalledPlugin], skipped: [PluginStore.Skipped] = [], entries: [PluginIndex.Entry]? = nil,
+            status: [String: PluginLibrary.Status] = [:]
+        ) {
             (self.config, self.plugins, self.skipped, self.entries, self.status) = (config, plugins, skipped, entries, status)
         }
 
@@ -25,8 +27,10 @@ public struct CommandShelfSettings: Sendable {
     var draw: @Sendable (Contents) -> SettingsDocument.Field
     var tryOut: @Sendable (_ item: String, _ typed: String, Contents) async -> Result<String, PluginStage.Failure>
 
-    public init(draw: @escaping @Sendable (Contents) -> SettingsDocument.Field,
-                tryOut: @escaping @Sendable (_ item: String, _ typed: String, Contents) async -> Result<String, PluginStage.Failure>) {
+    public init(
+        draw: @escaping @Sendable (Contents) -> SettingsDocument.Field,
+        tryOut: @escaping @Sendable (_ item: String, _ typed: String, Contents) async -> Result<String, PluginStage.Failure>
+    ) {
         (self.draw, self.tryOut) = (draw, tryOut)
     }
 

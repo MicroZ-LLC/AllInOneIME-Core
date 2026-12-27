@@ -53,9 +53,11 @@ public struct LanguagePackLibrary: Sendable {
 
     public typealias Unpacker = @Sendable (_ archive: URL, _ folder: URL, _ isStopped: @Sendable () -> Bool) throws -> Void
 
-    public init(baseURL: URL = LanguagePackLibrary.defaultBaseURL, publicKey: Data = LanguagePackLibrary.publicKey,
-                configuration: URLSessionConfiguration? = nil, appVersion: String = AppVersion.string,
-                store: LanguagePackStore = LanguagePackStore(), allowsLocalHTTP: Bool = false) {
+    public init(
+        baseURL: URL = LanguagePackLibrary.defaultBaseURL, publicKey: Data = LanguagePackLibrary.publicKey,
+        configuration: URLSessionConfiguration? = nil, appVersion: String = AppVersion.string,
+        store: LanguagePackStore = LanguagePackStore(), allowsLocalHTTP: Bool = false
+    ) {
         self.baseURL = baseURL.absoluteString.hasSuffix("/") ? baseURL : URL(string: baseURL.absoluteString + "/")!
         self.publicKey = publicKey
         self.configuration = configuration ?? Self.makeConfiguration()
@@ -76,8 +78,9 @@ public struct LanguagePackLibrary: Sendable {
     }
 
     var signedIndex: SignedIndex<LanguagePackIndex> {
-        SignedIndex(name: Self.indexName, schema: Self.schema, baseURL: baseURL, configuration: configuration,
-                    allowsLocalHTTP: allowsLocalHTTP)
+        SignedIndex(
+            name: Self.indexName, schema: Self.schema, baseURL: baseURL, configuration: configuration,
+            allowsLocalHTTP: allowsLocalHTTP)
     }
 
     public func fetchIndex() async throws -> LanguagePackIndex {
@@ -95,7 +98,8 @@ public struct LanguagePackLibrary: Sendable {
     }
 
     @discardableResult
-    public func install(_ pack: LanguagePack, progress: @escaping @Sendable (Double) -> Void = { _ in }) async throws -> LanguagePackRecord {
+    public func install(_ pack: LanguagePack, progress: @escaping @Sendable (Double) -> Void = { _ in }) async throws -> LanguagePackRecord
+    {
         let choice = try choose(pack, in: try await fetchIndex())
         return try await install(choice.entry, pack: pack, progress: progress)
     }
@@ -109,8 +113,10 @@ public struct LanguagePackLibrary: Sendable {
     }
 
     @discardableResult
-    public func install(_ entry: LanguagePackIndex.Entry, pack: LanguagePack, replacing installed: LanguagePackRecord? = nil,
-                        progress: @escaping @Sendable (Double) -> Void = { _ in }) async throws -> LanguagePackRecord {
+    public func install(
+        _ entry: LanguagePackIndex.Entry, pack: LanguagePack, replacing installed: LanguagePackRecord? = nil,
+        progress: @escaping @Sendable (Double) -> Void = { _ in }
+    ) async throws -> LanguagePackRecord {
         let prepared = try await prepare(entry, pack: pack, progress: progress)
         defer { prepared.discard() }
         try Self.stopIfCancelled()
@@ -118,8 +124,10 @@ public struct LanguagePackLibrary: Sendable {
         return try store.finish(pack, temporary: prepared.folder, record: prepared.record, replacingOnly: installed != nil)
     }
 
-    func prepare(_ entry: LanguagePackIndex.Entry, pack: LanguagePack,
-                 progress: @escaping @Sendable (Double) -> Void = { _ in }) async throws -> PreparedLanguagePack {
+    func prepare(
+        _ entry: LanguagePackIndex.Entry, pack: LanguagePack,
+        progress: @escaping @Sendable (Double) -> Void = { _ in }
+    ) async throws -> PreparedLanguagePack {
         guard entry.id == pack.id else { throw LanguagePackError.invalidEntry(entry.id) }
         let url = try signedIndex.fileURL(of: entry)
         let fm = FileManager.default
@@ -134,12 +142,15 @@ public struct LanguagePackLibrary: Sendable {
         }
     }
 
-    private func prepare(_ entry: LanguagePackIndex.Entry, from url: URL, pack: LanguagePack, in work: URL,
-                         progress: @escaping @Sendable (Double) -> Void) async throws -> PreparedLanguagePack {
+    private func prepare(
+        _ entry: LanguagePackIndex.Entry, from url: URL, pack: LanguagePack, in work: URL,
+        progress: @escaping @Sendable (Double) -> Void
+    ) async throws -> PreparedLanguagePack {
         let fm = FileManager.default
         let archive = work.appendingPathComponent("pack.tar.xz")
-        let hash = try await Download.run(url, to: archive, expectedSize: entry.size, configuration: configuration,
-                                          allowsLocalHTTP: allowsLocalHTTP, progress: progress)
+        let hash = try await Download.run(
+            url, to: archive, expectedSize: entry.size, configuration: configuration,
+            allowsLocalHTTP: allowsLocalHTTP, progress: progress)
         guard hash == entry.sha256.lowercased() else { throw LanguagePackError.hashMismatch }
         try Self.stopIfCancelled()
 
@@ -150,7 +161,8 @@ public struct LanguagePackLibrary: Sendable {
         try Self.stopIfCancelled()
         let size = LanguagePackStore.sizeOfFolder(unpacked)
         guard size <= Self.maxInstalledBytes else { throw LanguagePackError.invalidContent("too large unpacked") }
-        let manifest = try? JSONDecoder().decode(LanguagePackManifest.self, from: Data(contentsOf: unpacked.appendingPathComponent("pack.json")))
+        let manifest = try? JSONDecoder().decode(
+            LanguagePackManifest.self, from: Data(contentsOf: unpacked.appendingPathComponent("pack.json")))
         guard manifest?.version == entry.version else { throw LanguagePackError.invalidContent("pack.json doesn't match the index") }
         try LanguagePackStore.validate(unpacked, pack: pack)
         try pack.readTables(in: unpacked)
@@ -166,18 +178,27 @@ public struct LanguagePackLibrary: Sendable {
 
     static let unpackTimeout: TimeInterval = 300
 
-    static func unpack(_ archive: URL, into folder: URL, processes: any ProcessLauncher = Platform.current.processes,
-                       cancellation: ProcessOutput.Cancellation? = nil) throws {
-        let timeout = processes.environment["ALLINONEIME_TAR_TIMEOUT"].flatMap(TimeInterval.init).flatMap { $0 > 0 ? $0 : nil }
+    static func unpack(
+        _ archive: URL, into folder: URL, processes: any ProcessLauncher = Platform.current.processes,
+        cancellation: ProcessOutput.Cancellation? = nil
+    ) throws {
+        let timeout =
+            processes.environment["ALLINONEIME_TAR_TIMEOUT"].flatMap(TimeInterval.init).flatMap { $0 > 0 ? $0 : nil }
             ?? unpackTimeout
-        let tar = try ProcessOutput.gather(systemTar, ["-x", "-J", "-f", archive.path, "-C", folder.path, "--no-same-owner",
-                                                       "--no-xattrs", "--no-mac-metadata", "--no-acls", "--no-fflags"],
-                                           timeout: timeout, processes: processes, cancellation: cancellation)
+        let tar = try ProcessOutput.gather(
+            systemTar,
+            [
+                "-x", "-J", "-f", archive.path, "-C", folder.path, "--no-same-owner",
+                "--no-xattrs", "--no-mac-metadata", "--no-acls", "--no-fflags",
+            ],
+            timeout: timeout, processes: processes, cancellation: cancellation)
         guard !tar.timedOut else {
-            throw LanguagePackError.unpack(ProcessOutput.TimedOut(program: systemTar.lastPathComponent, seconds: timeout).localizedDescription)
+            throw LanguagePackError.unpack(
+                ProcessOutput.TimedOut(program: systemTar.lastPathComponent, seconds: timeout).localizedDescription)
         }
         guard tar.result.status == 0 else {
-            throw LanguagePackError.unpack(String(decoding: tar.result.errors, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
+            throw LanguagePackError.unpack(
+                String(decoding: tar.result.errors, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
         }
     }
 
@@ -188,10 +209,11 @@ public struct LanguagePackLibrary: Sendable {
         let unpacked: Result<Void, Error> = await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 Thread.detachNewThread {
-                    continuation.resume(returning: Result {
-                        if let unpacker { return try unpacker(archive, folder) { stopped.withLock { $0 } } }
-                        try unpack(archive, into: folder, processes: processes, cancellation: cancellation)
-                    })
+                    continuation.resume(
+                        returning: Result {
+                            if let unpacker { return try unpacker(archive, folder) { stopped.withLock { $0 } } }
+                            try unpack(archive, into: folder, processes: processes, cancellation: cancellation)
+                        })
                 }
             }
         } onCancel: {
@@ -235,8 +257,10 @@ final class Download: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     private var continuation: CheckedContinuation<String, Error>?
     private var lastReported = -1.0
 
-    private init(file: FileHandle, expectedSize: Int64, allowsLocalHTTP: Bool, allowsRedirect: (@Sendable (URL) -> Bool)?,
-                 progress: @escaping @Sendable (Double) -> Void) {
+    private init(
+        file: FileHandle, expectedSize: Int64, allowsLocalHTTP: Bool, allowsRedirect: (@Sendable (URL) -> Bool)?,
+        progress: @escaping @Sendable (Double) -> Void
+    ) {
         self.file = file
         self.expectedSize = expectedSize
         self.allowsLocalHTTP = allowsLocalHTTP
@@ -244,14 +268,18 @@ final class Download: NSObject, URLSessionDataDelegate, @unchecked Sendable {
         self.progress = progress
     }
 
-    static func run(_ url: URL, to destination: URL, expectedSize: Int64, configuration: URLSessionConfiguration,
-                    allowsLocalHTTP: Bool, allowsRedirect: (@Sendable (URL) -> Bool)? = nil,
-                    progress: @escaping @Sendable (Double) -> Void) async throws -> String {
+    static func run(
+        _ url: URL, to destination: URL, expectedSize: Int64, configuration: URLSessionConfiguration,
+        allowsLocalHTTP: Bool, allowsRedirect: (@Sendable (URL) -> Bool)? = nil,
+        progress: @escaping @Sendable (Double) -> Void
+    ) async throws -> String {
         guard FileManager.default.createFile(atPath: destination.path, contents: nil),
-              let file = try? FileHandle(forWritingTo: destination) else { throw LanguagePackError.unpack("can't write the download") }
+            let file = try? FileHandle(forWritingTo: destination)
+        else { throw LanguagePackError.unpack("can't write the download") }
         defer { try? file.close() }
-        let download = Download(file: file, expectedSize: expectedSize, allowsLocalHTTP: allowsLocalHTTP,
-                                allowsRedirect: allowsRedirect, progress: progress)
+        let download = Download(
+            file: file, expectedSize: expectedSize, allowsLocalHTTP: allowsLocalHTTP,
+            allowsRedirect: allowsRedirect, progress: progress)
         let session = URLSession(configuration: configuration, delegate: download, delegateQueue: nil)
         #if canImport(Darwin)
         defer { session.invalidateAndCancel() }
@@ -297,11 +325,15 @@ final class Download: NSObject, URLSessionDataDelegate, @unchecked Sendable {
         continuation?.resume(with: result)
     }
 
-    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
-                    completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
+    func urlSession(
+        _ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
+        completionHandler: @escaping (URLSession.ResponseDisposition) -> Void
+    ) {
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard status == 200 else {
-            lock.withLock { if failure == nil { failure = .http(status: status, file: dataTask.originalRequest?.url?.lastPathComponent ?? "") } }
+            lock.withLock {
+                if failure == nil { failure = .http(status: status, file: dataTask.originalRequest?.url?.lastPathComponent ?? "") }
+            }
             #if canImport(Darwin)
             completionHandler(.cancel)
             #else
@@ -331,10 +363,13 @@ final class Download: NSObject, URLSessionDataDelegate, @unchecked Sendable {
         if let share { progress(share) } else if lock.withLock({ failure != nil }) { stop(dataTask, of: session) }
     }
 
-    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
-                    newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+    func urlSession(
+        _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void
+    ) {
         let url = request.url
-        let ok = allowsRedirect.map { allows in url.map(allows) ?? false }
+        let ok =
+            allowsRedirect.map { allows in url.map(allows) ?? false }
             ?? (url?.scheme?.lowercased() == "https" || (allowsLocalHTTP && url.map(LanguagePackLibrary.isLocal) == true))
         if !ok { lock.withLock { failure = .unreachable(url?.absoluteString ?? "") } }
         completionHandler(ok ? request : nil)

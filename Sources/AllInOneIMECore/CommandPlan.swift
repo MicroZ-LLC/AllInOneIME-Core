@@ -51,7 +51,8 @@ public struct CommandPlan: Equatable, Sendable {
                 }
                 let start = j < chars.count && chars[j] == " " ? j + 1 : j
                 if let command = inners[name], !takesNoArgument(command), j < chars.count, chars[j] == " " || "「“\"".contains(chars[j]),
-                   let (argument, end) = Self.argument(chars, from: start, trigger: trigger) {
+                    let (argument, end) = Self.argument(chars, from: start, trigger: trigger)
+                {
                     if !argument.isEmpty {
                         if !literal.isEmpty { parts.append(.text(literal)) }
                         literal = ""
@@ -119,7 +120,8 @@ public enum CommandPipeline {
     public typealias Outer = @Sendable (String) -> AsyncThrowingStream<ConversionUpdate, Error>
 
     public static func run(_ plan: CommandPlan, inner: @escaping Inner, outer: @escaping Outer)
-        -> AsyncThrowingStream<ConversionUpdate, Error> {
+        -> AsyncThrowingStream<ConversionUpdate, Error>
+    {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {

@@ -1,16 +1,21 @@
 import Foundation
 
 enum RewriteEnglishNumbers {
-    private static let word = "(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen"
+    private static let word =
+        "(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen"
         + "|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million)"
     private static let count = "(?:one|\(word))(?:(?:[- ]|\\s+and\\s+)(?:one|\(word)))*\\b|an?\\b"
     private static let andHalf = "(\\s+and\\s+a\\s+half\\b)?"
-    static let pattern = rewritePattern("\\b(?:(?i:(half)\\s+an?)\\s+(\(RewriteUnits.latin))"
-        + "|((?i:\(count)))\(andHalf)(?:[- \\t]?(\(RewriteUnits.latin)))?\(andHalf))")
-    static let ordinals = rewritePattern("\\b(?:twice|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth)\\b",
-                                         ignoringCase: true)
-    private static let ranks = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth",
-                                "eleventh", "twelfth"]
+    static let pattern = rewritePattern(
+        "\\b(?:(?i:(half)\\s+an?)\\s+(\(RewriteUnits.latin))"
+            + "|((?i:\(count)))\(andHalf)(?:[- \\t]?(\(RewriteUnits.latin)))?\(andHalf))")
+    static let ordinals = rewritePattern(
+        "\\b(?:twice|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth)\\b",
+        ignoringCase: true)
+    private static let ranks = [
+        "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth",
+        "eleventh", "twelfth",
+    ]
 
     static func ordinalValue(_ match: RewriteText.Match, _ text: RewriteText) -> RewriteValue? {
         guard let written = match.groups[0]?.lowercased() else { return nil }
@@ -21,8 +26,10 @@ enum RewriteEnglishNumbers {
         return found
     }
 
-    private static let small = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven",
-                                "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"]
+    private static let small = [
+        "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven",
+        "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen",
+    ]
     private static let tens = ["twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"]
 
     static func value(_ match: RewriteText.Match, _ text: RewriteText) -> RewriteValue? {

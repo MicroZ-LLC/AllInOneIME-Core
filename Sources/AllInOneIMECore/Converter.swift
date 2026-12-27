@@ -84,45 +84,56 @@ public final class Converter: Sendable {
         self.hasAWSProfile = hasAWSProfile
     }
 
-    public func convert(_ input: String, mode: WritingMode = .both, app: String? = nil, turns: [Refinement.Turn] = [],
-                        conversation: QuestionConversation? = nil) -> AsyncThrowingStream<ConversionUpdate, Error> {
+    public func convert(
+        _ input: String, mode: WritingMode = .both, app: String? = nil, turns: [Refinement.Turn] = [],
+        conversation: QuestionConversation? = nil
+    ) -> AsyncThrowingStream<ConversionUpdate, Error> {
         generate(mode == .translate ? .translate : .improve, input: input, app: app, turns: turns, conversation: conversation, mode: mode)
     }
 
-    public func generate(_ command: Command, input: String, app: String? = nil, fresh: Bool = false,
-                         turns: [Refinement.Turn] = [], conversation: QuestionConversation? = nil,
-                         mode: WritingMode? = nil, escapedLayers: [NSRange] = [],
-                         plugins: [String] = [], yourName: String = "") -> AsyncThrowingStream<ConversionUpdate, Error> {
+    public func generate(
+        _ command: Command, input: String, app: String? = nil, fresh: Bool = false,
+        turns: [Refinement.Turn] = [], conversation: QuestionConversation? = nil,
+        mode: WritingMode? = nil, escapedLayers: [NSRange] = [],
+        plugins: [String] = [], yourName: String = ""
+    ) -> AsyncThrowingStream<ConversionUpdate, Error> {
         guard command != .reply else {
             return taskStream { continuation in
-                try await self.runReply(input: input, escapedLayers: escapedLayers, app: app, fresh: fresh, turns: turns,
-                                        continuation: continuation)
+                try await self.runReply(
+                    input: input, escapedLayers: escapedLayers, app: app, fresh: fresh, turns: turns,
+                    continuation: continuation)
             }
         }
         return AnswerTags.askingAgainOnce(request: AnswerTags.request(command, input: input, turns: turns)) { again in
-            self.attempt(command, input: input, app: app, fresh: fresh, again: again, turns: turns, conversation: conversation,
-                         mode: mode, escapedLayers: escapedLayers, plugins: plugins, yourName: yourName)
+            self.attempt(
+                command, input: input, app: app, fresh: fresh, again: again, turns: turns, conversation: conversation,
+                mode: mode, escapedLayers: escapedLayers, plugins: plugins, yourName: yourName)
         }
     }
 
-    private func attempt(_ command: Command, input: String, app: String?, fresh: Bool, again: Bool, turns: [Refinement.Turn],
-                         conversation: QuestionConversation?, mode: WritingMode?, escapedLayers: [NSRange],
-                         plugins: [String], yourName: String) -> AsyncThrowingStream<ConversionUpdate, Error> {
+    private func attempt(
+        _ command: Command, input: String, app: String?, fresh: Bool, again: Bool, turns: [Refinement.Turn],
+        conversation: QuestionConversation?, mode: WritingMode?, escapedLayers: [NSRange],
+        plugins: [String], yourName: String
+    ) -> AsyncThrowingStream<ConversionUpdate, Error> {
         taskStream { continuation in
             let prepared = Self.withScreenshotsAndLayers(turns, conversation)
-            try await self.runCommand(command, input: input, app: app, fresh: fresh || again, turns: prepared.turns,
-                                      again: again,
-                                      conversation: conversation, mode: mode, escapedLayers: escapedLayers,
-                                      turnEscapedLayers: prepared.escapedLayers, plugins: plugins, yourName: yourName,
-                                      continuation: continuation)
+            try await self.runCommand(
+                command, input: input, app: app, fresh: fresh || again, turns: prepared.turns,
+                again: again,
+                conversation: conversation, mode: mode, escapedLayers: escapedLayers,
+                turnEscapedLayers: prepared.escapedLayers, plugins: plugins, yourName: yourName,
+                continuation: continuation)
         }
     }
 
-    private func runCommand(_ command: Command, input: String, app: String?, fresh: Bool = false, turns: [Refinement.Turn],
-                            again: Bool = false,
-                            conversation: QuestionConversation?, mode: WritingMode? = nil, escapedLayers: [NSRange] = [],
-                            turnEscapedLayers: [[NSRange]] = [], plugins: [String] = [], yourName: String = "",
-                            continuation: AsyncThrowingStream<ConversionUpdate, Error>.Continuation) async throws {
+    private func runCommand(
+        _ command: Command, input: String, app: String?, fresh: Bool = false, turns: [Refinement.Turn],
+        again: Bool = false,
+        conversation: QuestionConversation?, mode: WritingMode? = nil, escapedLayers: [NSRange] = [],
+        turnEscapedLayers: [[NSRange]] = [], plugins: [String] = [], yourName: String = "",
+        continuation: AsyncThrowingStream<ConversionUpdate, Error>.Continuation
+    ) async throws {
         let started = ContinuousClock.now
         func elapsed() -> TimeInterval { Self.seconds(since: started) }
         let route = try fastSettings(app: app)
@@ -137,8 +148,10 @@ public final class Converter: Sendable {
         let earlier = Array(QuestionChat.rounds(first: input, turns: turns, latest: nil).dropLast())
         let missing = sessionRequest.flatMap { session?.missing(earlier, for: $0) } ?? []
         func hide(_ redaction: inout Redaction?) -> (sent: String, last: String, missing: [QuestionChat.Round]) {
-            Self.hideCommandInputs(input, inputLayers: inputLayers, ownPrompts: Self.ownPrompts(command, mode: parsedMode, config: config) + [Prompt.yourName(yourName)].compactMap { $0 },
-                                   turns: turns, turnEscapedLayers: turnEscapedLayers, missing: missing, chat: chat, redaction: &redaction)
+            Self.hideCommandInputs(
+                input, inputLayers: inputLayers,
+                ownPrompts: Self.ownPrompts(command, mode: parsedMode, config: config) + [Prompt.yourName(yourName)].compactMap { $0 },
+                turns: turns, turnEscapedLayers: turnEscapedLayers, missing: missing, chat: chat, redaction: &redaction)
         }
         var redaction: Redaction?
         let texts: (sent: String, last: String, missing: [QuestionChat.Round])
@@ -150,8 +163,10 @@ public final class Converter: Sendable {
         let (sent, lastMessage) = (texts.sent, texts.last)
         let (hidden, images) = Self.hiddenAndImages(redaction, command == .question || ai ? conversation : nil)
         let spec = ai ? aiSpec(command, input, mode: parsedMode, config: config, redaction: redaction, plugins: plugins) : nil
-        let key = "@\(command.name)|\(spec?.key ?? command.custom?.prompt ?? "")|\(route.model)|\(Prompt.commandVersion).\(AICommand.version)|\(input)"
-            + Self.turnsKey(turns, chat: chat) + Self.imagesKey(images) + Self.layersKey([inputLayers] + turnEscapedLayers) + (Prompt.yourName(yourName) ?? "")
+        let key =
+            "@\(command.name)|\(spec?.key ?? command.custom?.prompt ?? "")|\(route.model)|\(Prompt.commandVersion).\(AICommand.version)|\(input)"
+            + Self.turnsKey(turns, chat: chat) + Self.imagesKey(images) + Self.layersKey([inputLayers] + turnEscapedLayers)
+            + (Prompt.yourName(yourName) ?? "")
         let questions = chat ? QuestionChat.rounds(first: input, turns: turns, latest: nil).map(\.question) : [input]
         let guide = command == .question ? guideExcerpts(questions) : nil
         var note: String?
@@ -160,48 +175,63 @@ public final class Converter: Sendable {
             let told = QuestionChat.fitting(texts.missing, question: typed, contextSize: QuestionChat.contextSize(session.backend.agent))
             let question = ClaudeSession.message(typed, after: told.rounds)
             let noted = hidden > 0 ? question + "\n\n(" + Redaction.note + ")" : question
-            let message = AnswerTags.noted(Self.sessionMessage(spec, question: noted, redaction: redaction) ?? ClaudeSession.message(noted, guide: guide), again: again)
+            let message = AnswerTags.noted(
+                Self.sessionMessage(spec, question: noted, redaction: redaction) ?? ClaudeSession.message(noted, guide: guide), again: again
+            )
             do {
-                try await runInSession(session, sessionRequest, message: message, images: images[turns.count].map { [$0] } ?? [],
-                                       redaction: redaction, hidden: hidden, shortened: told.shortened, started: started, ai: ai,
-                                       told: missing, question: turns.last?.instruction ?? input, tagsRequest: AnswerTags.request(command, input: rawInput, turns: turns), continuation: continuation)
+                try await runInSession(
+                    session, sessionRequest, message: message, images: images[turns.count].map { [$0] } ?? [],
+                    redaction: redaction, hidden: hidden, shortened: told.shortened, started: started, ai: ai,
+                    told: missing, question: turns.last?.instruction ?? input,
+                    tagsRequest: AnswerTags.request(command, input: rawInput, turns: turns), continuation: continuation)
                 return
             } catch let error as ClaudeSessionError {
                 note = try route.fallbackNote(after: error, agent: session.backend.agent)
             }
         }
-        let request = Self.told(yourName, Self.commandRequest(command, spec: spec, input: input, turns: turns, chat: chat, guide: guide, config: config))
+        let request = Self.told(
+            yourName, Self.commandRequest(command, spec: spec, input: input, turns: turns, chat: chat, guide: guide, config: config))
         var protected = Self.attaching(images, to: redaction?.protect(request, sent: lastMessage) ?? request, config: config)
         var shortened = false
         if chat { (protected, shortened) = fitted(protected, config) }
         let answeredBy: QuestionBackend? = command == .question ? .provider : nil
         if !fresh, let hit = cache.withLock({ $0.get(key) }) {
-            continuation.yield(ConversionUpdate(
-                result: hit, rawText: "", isFinal: true, elapsed: elapsed(), firstTokenLatency: nil, fromCache: true, hidden: hidden,
-                shortened: shortened, note: note, answeredBy: answeredBy))
+            continuation.yield(
+                ConversionUpdate(
+                    result: hit, rawText: "", isFinal: true, elapsed: elapsed(), firstTokenLatency: nil, fromCache: true, hidden: hidden,
+                    shortened: shortened, note: note, answeredBy: answeredBy))
             return
         }
         let stream = self.stream(protected, route, drafts: ai)
         let drafts = command == .question || ai
         let (text, firstToken, stopReason) = try await Self.readStream(stream, since: started) { text, firstToken in
-            continuation.yield(ConversionUpdate(
-                result: Self.commandResult(text, drafts: drafts, unfenced: ai, complete: false, redaction: redaction), rawText: text,
-                isFinal: false, elapsed: elapsed(), firstTokenLatency: firstToken, fromCache: false, hidden: hidden,
-                shortened: shortened, note: note, answeredBy: answeredBy))
+            continuation.yield(
+                ConversionUpdate(
+                    result: Self.commandResult(text, drafts: drafts, unfenced: ai, complete: false, redaction: redaction), rawText: text,
+                    isFinal: false, elapsed: elapsed(), firstTokenLatency: firstToken, fromCache: false, hidden: hidden,
+                    shortened: shortened, note: note, answeredBy: answeredBy))
         }
         try Task.checkCancellation()
-        let final = Self.whole(text, ai: ai, stopReason: stopReason)
+        let final =
+            Self.whole(text, ai: ai, stopReason: stopReason)
             .map { Self.commandResult($0, drafts: drafts, unfenced: ai, complete: true, redaction: redaction) } ?? .empty
-        if !final.isEmpty, stopReason != "max_tokens", !AnswerTags.isTagsOnly(text, request: AnswerTags.request(command, input: rawInput, turns: turns)) { cache.withLock { $0.set(key, final) } }
-        continuation.yield(ConversionUpdate(
-            result: final, rawText: text, isFinal: true, elapsed: elapsed(), firstTokenLatency: firstToken, fromCache: false,
-            hidden: hidden, shortened: shortened, note: note, answeredBy: answeredBy))
+        if !final.isEmpty, stopReason != "max_tokens",
+            !AnswerTags.isTagsOnly(text, request: AnswerTags.request(command, input: rawInput, turns: turns))
+        {
+            cache.withLock { $0.set(key, final) }
+        }
+        continuation.yield(
+            ConversionUpdate(
+                result: final, rawText: text, isFinal: true, elapsed: elapsed(), firstTokenLatency: firstToken, fromCache: false,
+                hidden: hidden, shortened: shortened, note: note, answeredBy: answeredBy))
     }
 
-    private func runInSession(_ session: ClaudeSessionManager, _ request: ClaudeSessionManager.Request, message: String,
-                              images: [PromptImage], redaction: Redaction?, hidden: Int, shortened: Bool,
-                              started: ContinuousClock.Instant, ai: Bool, told: [QuestionChat.Round], question: String,
-                              tagsRequest: [String], continuation: AsyncThrowingStream<ConversionUpdate, Error>.Continuation) async throws {
+    private func runInSession(
+        _ session: ClaudeSessionManager, _ request: ClaudeSessionManager.Request, message: String,
+        images: [PromptImage], redaction: Redaction?, hidden: Int, shortened: Bool,
+        started: ContinuousClock.Instant, ai: Bool, told: [QuestionChat.Round], question: String,
+        tagsRequest: [String], continuation: AsyncThrowingStream<ConversionUpdate, Error>.Continuation
+    ) async throws {
         func elapsed() -> TimeInterval { Self.seconds(since: started) }
         var text = ""
         var firstToken: TimeInterval?
@@ -213,29 +243,34 @@ public final class Converter: Sendable {
                 (text, latest) = (reply.text, reply)
                 if firstToken == nil, !text.isEmpty { firstToken = elapsed() }
                 if text.utf8.count > Self.maxOutputBytes { cut = true; break }
-                continuation.yield(ConversionUpdate(
-                    result: Self.commandResult(text, drafts: true, unfenced: ai, complete: false, redaction: redaction), rawText: text,
-                    isFinal: false, elapsed: elapsed(), firstTokenLatency: firstToken, fromCache: false, hidden: hidden,
-                    shortened: shortened, answeredBy: answeredBy,
-                    newConversation: reply.newConversation, tokens: reply.tokens))
+                continuation.yield(
+                    ConversionUpdate(
+                        result: Self.commandResult(text, drafts: true, unfenced: ai, complete: false, redaction: redaction), rawText: text,
+                        isFinal: false, elapsed: elapsed(), firstTokenLatency: firstToken, fromCache: false, hidden: hidden,
+                        shortened: shortened, answeredBy: answeredBy,
+                        newConversation: reply.newConversation, tokens: reply.tokens))
             }
         } catch let error as ClaudeSessionError where !text.isEmpty {
             throw DescribedError(message: error.description(for: session.backend.agent))
         }
         try Task.checkCancellation()
-        let final = Self.whole(text, ai: ai, stopReason: cut ? "max_tokens" : nil)
+        let final =
+            Self.whole(text, ai: ai, stopReason: cut ? "max_tokens" : nil)
             .map { Self.commandResult($0, drafts: true, unfenced: ai, complete: true, redaction: redaction) } ?? .empty
         let current = QuestionChat.Round(question: question, answer: final.versions.first?.text ?? "")
         session.remember(rounds: told + (AnswerTags.isTagsOnly(text, request: tagsRequest) ? [] : [current]), for: request)
-        continuation.yield(ConversionUpdate(
-            result: final, rawText: text, isFinal: true, elapsed: elapsed(), firstTokenLatency: firstToken, fromCache: false,
-            hidden: hidden, shortened: shortened, answeredBy: answeredBy, newConversation: latest.newConversation, tokens: latest.tokens))
+        continuation.yield(
+            ConversionUpdate(
+                result: final, rawText: text, isFinal: true, elapsed: elapsed(), firstTokenLatency: firstToken, fromCache: false,
+                hidden: hidden, shortened: shortened, answeredBy: answeredBy, newConversation: latest.newConversation, tokens: latest.tokens
+            ))
     }
 
     private func fitted(_ request: ConverseRequest, _ config: Config) -> (request: ConverseRequest, shortened: Bool) {
         let model = config.settings(for: config.provider)
-        return QuestionChat.fit(request, provider: config.provider, model: model.model ?? config.modelId, baseURL: model.baseURL,
-                                appleContextSize: client.apple.contextSize, maxTokens: request.inferenceConfig.maxTokens ?? config.maxTokens)
+        return QuestionChat.fit(
+            request, provider: config.provider, model: model.model ?? config.modelId, baseURL: model.baseURL,
+            appleContextSize: client.apple.contextSize, maxTokens: request.inferenceConfig.maxTokens ?? config.maxTokens)
     }
 
     private func guideExcerpts(_ questions: [String]) -> String? {
@@ -244,8 +279,10 @@ public final class Converter: Sendable {
         return UserGuide(text: text).excerpts(for: asked)
     }
 
-    static func hideTurns(_ turns: [Refinement.Turn], turnEscapedLayers: [[NSRange]] = [], with redaction: inout Redaction?,
-                          wrap: (String) -> String = Prompt.refineMessage) -> String? {
+    static func hideTurns(
+        _ turns: [Refinement.Turn], turnEscapedLayers: [[NSRange]] = [], with redaction: inout Redaction?,
+        wrap: (String) -> String = Prompt.refineMessage
+    ) -> String? {
         guard !turns.isEmpty, var active = redaction else { return nil }
         let texts: [PromptText] = turns.enumerated().flatMap { index, turn in
             let layers = index < turnEscapedLayers.count ? turnEscapedLayers[index] : []
@@ -265,9 +302,12 @@ public final class Converter: Sendable {
         return Double(d.components.seconds) + Double(d.components.attoseconds) / 1e18
     }
 
-    static func readStream(_ stream: AsyncThrowingStream<BedrockStreamEvent, Error>, since started: ContinuousClock.Instant,
-                           _ progress: (_ text: String, _ firstToken: TimeInterval?) -> Void = { _, _ in }) async throws
-        -> (text: String, firstToken: TimeInterval?, stopReason: String?) {
+    static func readStream(
+        _ stream: AsyncThrowingStream<BedrockStreamEvent, Error>, since started: ContinuousClock.Instant,
+        _ progress: (_ text: String, _ firstToken: TimeInterval?) -> Void = { _, _ in }
+    ) async throws
+        -> (text: String, firstToken: TimeInterval?, stopReason: String?)
+    {
         var text = ""
         var firstToken: TimeInterval?
         var stopReason: String?

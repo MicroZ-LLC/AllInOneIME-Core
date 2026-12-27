@@ -30,7 +30,8 @@ extension AgentPlace {
     var chat: String? {
         guard let title = place.window?.components(separatedBy: " - "), title.count > 1 else { return nil }
         var name = title[0].drop { !$0.isLetter && !$0.isNumber }
-        if let last = name.last, let opening = Self.closingBrackets[last], let start = name.lastIndex(of: opening), start > name.startIndex {
+        if let last = name.last, let opening = Self.closingBrackets[last], let start = name.lastIndex(of: opening), start > name.startIndex
+        {
             name = name[..<start]
         }
         let chat = name.trimmingCharacters(in: .whitespaces)
@@ -48,8 +49,10 @@ extension AgentTaskList {
     public static func groups(_ rows: [AgentTaskRow]) -> [Group] {
         let (returning, others) = (rows.filter { $0.returns != nil }, rows.filter { $0.returns == nil })
         guard !returning.isEmpty else { return rows.isEmpty ? [] : [Group(title: nil, rows: rows)] }
-        return [Group(title: tr("放回输入框", "Back to the message box"), rows: returning),
-                Group(title: tr("其他后台任务", "Other background tasks"), rows: others)].filter { !$0.rows.isEmpty }
+        return [
+            Group(title: tr("放回输入框", "Back to the message box"), rows: returning),
+            Group(title: tr("其他后台任务", "Other background tasks"), rows: others),
+        ].filter { !$0.rows.isEmpty }
     }
 
     static func returningFirst<Task>(_ tasks: [Task], _ returns: (Task) -> AgentTaskReturn?) -> [Task] {
@@ -92,11 +95,15 @@ extension AgentTaskRow {
 }
 
 extension SessionTasks {
-    public static func agentRows(_ agents: [(session: AgentSession, reply: String?)],
-                                 returns: [String: AgentTaskReturn] = [:]) -> [SearchResult] {
+    public static func agentRows(
+        _ agents: [(session: AgentSession, reply: String?)],
+        returns: [String: AgentTaskReturn] = [:]
+    ) -> [SearchResult] {
         AgentTaskList.returningFirst(agents) { returns[$0.session.shortID] }.map { session, reply in
-            var row = SearchResult(name: "\(AgentTaskMark(session).rawValue) \(session.name ?? session.shortID)", path: SearchResult.agentPrefix + session.shortID,
-                                   detail: reply)
+            var row = SearchResult(
+                name: "\(AgentTaskMark(session).rawValue) \(session.name ?? session.shortID)",
+                path: SearchResult.agentPrefix + session.shortID,
+                detail: reply)
             row.note = session.isCutShort ? AgentTaskMark.cutShortLine(reply) : returns[session.shortID]?.line
             return row
         }

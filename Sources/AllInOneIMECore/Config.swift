@@ -219,9 +219,13 @@ public struct Config: Codable, Equatable, Sendable {
 
     enum CodingKeys: String, CodingKey, CaseIterable {
         case awsProfile, region, modelId, maxTokens, temperature, timeoutSeconds, rewriteStyles
-        case outputLanguage, outputLanguages, inputLanguages, defaultInput, codingLanguage, improveTranslates, voiceInput = "voiceInputOn", voiceLimitMinutes, jargonFile, actionKey, commandTrigger, uiLanguage, customCommands, presetCommands, claudeInBackground, agent, agentCommand, agentPageContext, yourName
-        case extensionFolders, findRaycastScripts, hiddenExtensionFolders, disabledExtensions, hiddenFromCommandList, addonCommands, extensionPreferences
-        case menuBarIcon, typeOut, typeOutRate, typeOutVaries, typeOutMistakes, typeOutSpeed, fuzzyPinyin, chineseCharacters, pinyinScheme, shapeCode, keyboardLayouts, candidateLayout, keyHints, textReplacements
+        case outputLanguage, outputLanguages, inputLanguages, defaultInput, codingLanguage, improveTranslates, voiceInput = "voiceInputOn",
+            voiceLimitMinutes, jargonFile, actionKey, commandTrigger, uiLanguage, customCommands, presetCommands, claudeInBackground, agent,
+            agentCommand, agentPageContext, yourName
+        case extensionFolders, findRaycastScripts, hiddenExtensionFolders, disabledExtensions, hiddenFromCommandList, addonCommands,
+            extensionPreferences
+        case menuBarIcon, typeOut, typeOutRate, typeOutVaries, typeOutMistakes, typeOutSpeed, fuzzyPinyin, chineseCharacters, pinyinScheme,
+            shapeCode, keyboardLayouts, candidateLayout, keyHints, textReplacements
         case switchKey, magicChord
         case englishWords, addedEnglishWords, learnsEnglishWords, removedCandidates
         case checkForUpdates, notifiesUpdates, installsUpdates, sendsInstallID, useSelection, appProfiles
@@ -241,19 +245,25 @@ public struct Config: Codable, Equatable, Sendable {
         awsProfile = try c.decodeIfPresent(String.self, forKey: .awsProfile) ?? d.awsProfile
         region = try c.decodeIfPresent(String.self, forKey: .region) ?? d.region
         modelId = try c.decodeIfPresent(String.self, forKey: .modelId) ?? d.modelId
-        maxTokens = try c.decodeIfPresent(Int.self, forKey: .maxTokens)
+        maxTokens =
+            try c.decodeIfPresent(Int.self, forKey: .maxTokens)
             .flatMap { $0 == Self.oldDefaultMaxTokens ? nil : min(max($0, -Int(Int32.max)), Int(Int32.max)) } ?? d.maxTokens
-        temperature = c.contains(.temperature)
+        temperature =
+            c.contains(.temperature)
             ? try c.decodeIfPresent(Double.self, forKey: .temperature)
             : d.temperature
-        timeoutSeconds = try c.decodeIfPresent(Double.self, forKey: .timeoutSeconds).map { min(max($0, -86_400), 86_400) } ?? d.timeoutSeconds
+        timeoutSeconds =
+            try c.decodeIfPresent(Double.self, forKey: .timeoutSeconds).map { min(max($0, -86_400), 86_400) } ?? d.timeoutSeconds
         rewriteStyles = try c.decodeIfPresent([String].self, forKey: .rewriteStyles) ?? d.rewriteStyles
         outputLanguages = try c.decodeIfPresent([OutputLanguage].self, forKey: .outputLanguages) ?? [.english, .chinese]
-        inputLanguages = try c.decodeIfPresent([String].self, forKey: .inputLanguages).map { $0.compactMap(Language.init(rawValue:)) }
+        inputLanguages =
+            try c.decodeIfPresent([String].self, forKey: .inputLanguages).map { $0.compactMap(Language.init(rawValue:)) }
             ?? [.chinese, .english]
-        outputLanguage = try c.decodeIfPresent(OutputLanguage.self, forKey: .outputLanguage)
+        outputLanguage =
+            try c.decodeIfPresent(OutputLanguage.self, forKey: .outputLanguage)
             ?? (c.contains(.outputLanguages) ? outputLanguages.first : nil) ?? d.outputLanguage
-        defaultInput = (try? c.decodeIfPresent(Language.self, forKey: .defaultInput)).flatMap { $0 }
+        defaultInput =
+            (try? c.decodeIfPresent(Language.self, forKey: .defaultInput)).flatMap { $0 }
             ?? (c.contains(.inputLanguages) ? inputLanguages.first : .chinese) ?? d.defaultInput
         codingLanguage = (try? c.decodeIfPresent(String.self, forKey: .codingLanguage)).flatMap { $0 }
             .flatMap { CodingLanguagePack.isLanguage($0) ? $0 : nil }
@@ -269,19 +279,23 @@ public struct Config: Codable, Equatable, Sendable {
         unreadCustomCommands = entries?.compactMap(\.unread) ?? []
         if !unreadCustomCommands.isEmpty {
             let names = unreadCustomCommands.compactMap(CustomCommand.Entry.name).map { "@" + $0 }.joined(separator: ", ")
-            Self.log.notice("kept \(unreadCustomCommands.count) custom command(s) of a type this version doesn't know, to write back as they are: " + names)
+            Self.log.notice(
+                "kept \(unreadCustomCommands.count) custom command(s) of a type this version doesn't know, to write back as they are: "
+                    + names)
         }
         refusedCustomCommands = entries?.compactMap(\.refused) ?? []
         if !refusedCustomCommands.isEmpty {
-            Self.log.notice("refused \(refusedCustomCommands.count) custom command(s) it can't read, to write back as they are: "
-                            + refusedCustomCommands.map { "@" + ($0.name ?? "?") + " (\($0.reason))" }.joined(separator: ", "))
+            Self.log.notice(
+                "refused \(refusedCustomCommands.count) custom command(s) it can't read, to write back as they are: "
+                    + refusedCustomCommands.map { "@" + ($0.name ?? "?") + " (\($0.reason))" }.joined(separator: ", "))
         }
         extensionFolders = try c.decodeIfPresent([String].self, forKey: .extensionFolders) ?? d.extensionFolders
         findRaycastScripts = try c.decodeIfPresent(Bool.self, forKey: .findRaycastScripts) ?? d.findRaycastScripts
         hiddenExtensionFolders = try c.decodeIfPresent([String].self, forKey: .hiddenExtensionFolders) ?? d.hiddenExtensionFolders
         disabledExtensions = try c.decodeIfPresent([String].self, forKey: .disabledExtensions) ?? d.disabledExtensions
         hiddenFromCommandList = (try? c.decodeIfPresent([String].self, forKey: .hiddenFromCommandList)).flatMap { $0 } ?? []
-        extensionPreferences = try c.decodeIfPresent([String: [String: String]].self, forKey: .extensionPreferences)
+        extensionPreferences =
+            try c.decodeIfPresent([String: [String: String]].self, forKey: .extensionPreferences)
             ?? d.extensionPreferences
         agent = (try? c.decodeIfPresent(AgentKind.self, forKey: .agent)).flatMap { $0 } ?? d.agent
         agentCommand = try c.decodeIfPresent([String].self, forKey: .agentCommand) ?? d.agentCommand
@@ -299,8 +313,9 @@ public struct Config: Codable, Equatable, Sendable {
         englishWords = (try? c.decodeIfPresent([String].self, forKey: .englishWords)).flatMap { $0 } ?? d.englishWords
         addedEnglishWords = (try? c.decodeIfPresent([String].self, forKey: .addedEnglishWords)).flatMap { $0 } ?? d.addedEnglishWords
         learnsEnglishWords = try c.decodeIfPresent(Bool.self, forKey: .learnsEnglishWords) ?? d.learnsEnglishWords
-        removedCandidates = Array(((try? c.decodeIfPresent([String].self, forKey: .removedCandidates)).flatMap { $0 }
-            ?? d.removedCandidates).suffix(RemovedCandidates.maxCount))
+        removedCandidates = Array(
+            ((try? c.decodeIfPresent([String].self, forKey: .removedCandidates)).flatMap { $0 }
+                ?? d.removedCandidates).suffix(RemovedCandidates.maxCount))
         keyboardLayouts = (try? c.decodeIfPresent([String: String].self, forKey: .keyboardLayouts)).flatMap { $0 } ?? [:]
         typeOut = try c.decodeIfPresent(Bool.self, forKey: .typeOut) ?? d.typeOut
         let older = try? c.decodeIfPresent(String.self, forKey: .typeOutSpeed)
@@ -325,7 +340,8 @@ public struct Config: Codable, Equatable, Sendable {
         pluginsSeen = (try? c.decodeIfPresent([String].self, forKey: .pluginsSeen)).flatMap { $0 } ?? []
         pluginPreferences = (try? c.decodeIfPresent([String: [String: String]].self, forKey: .pluginPreferences)).flatMap { $0 } ?? [:]
         unconfirmedCommands = (try? c.decodeIfPresent([CustomCommand.Unconfirmed].self, forKey: .unconfirmedCommands)).flatMap { $0 } ?? []
-        suggestionsInsert = (try? c.decodeIfPresent(String.self, forKey: .suggestionsInsert)).flatMap { $0 }.flatMap(SuggestionsInsert.init(rawValue:))
+        suggestionsInsert = (try? c.decodeIfPresent(String.self, forKey: .suggestionsInsert)).flatMap { $0 }.flatMap(
+            SuggestionsInsert.init(rawValue:))
         clipboardHistory = (try? c.decodeIfPresent(Bool.self, forKey: .clipboardHistory)).flatMap { $0 }
         clipboardHistoryLimit = (try? c.decodeIfPresent(Int.self, forKey: .clipboardHistoryLimit)).flatMap { $0 }
         provider = try c.decodeIfPresent(Provider.self, forKey: .provider) ?? d.provider

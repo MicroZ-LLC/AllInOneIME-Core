@@ -19,7 +19,8 @@ struct PromiseSentence {
     init?(endOf line: String, scanning limit: Int) {
         let characters = Array(line)
         guard let first = characters.first(where: { !$0.isWhitespace }), !Self.quotedLine.contains(first),
-              let end = Self.lastWordEnd(in: characters) else { return nil }
+            let end = Self.lastWordEnd(in: characters)
+        else { return nil }
         let start = Self.sentenceStart(in: characters, before: end)
         guard end - start <= limit else { return nil }
         (self.characters, self.end) = (characters, end)

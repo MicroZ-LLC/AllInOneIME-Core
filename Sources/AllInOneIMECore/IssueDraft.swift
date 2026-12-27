@@ -100,7 +100,8 @@ public enum IssueDraft {
 
     private static func removeClosing(_ lines: inout [String]) {
         guard lines.filter(isFence).count % 2 == 1,
-              let closing = lines.lastIndex(where: { QuestionChat.Drafts.fence($0)?.info.isEmpty == true }) else { return }
+            let closing = lines.lastIndex(where: { QuestionChat.Drafts.fence($0)?.info.isEmpty == true })
+        else { return }
         lines.remove(at: closing)
     }
 
@@ -135,8 +136,9 @@ public enum IssueDraft {
     public static func prompt(for report: IssueReport) -> String {
         var parts = ["The user's words: " + (report.sentence.isEmpty ? "(none)" : report.sentence)]
         parts.append("Facts:\n" + report.facts.map { "- " + $0 }.joined(separator: "\n"))
-        parts.append("Event trace (oldest first, seconds before the report):\n"
-                     + (report.trace.isEmpty ? "- (nothing recorded)" : report.trace.map { "- " + $0 }.joined(separator: "\n")))
+        parts.append(
+            "Event trace (oldest first, seconds before the report):\n"
+                + (report.trace.isEmpty ? "- (nothing recorded)" : report.trace.map { "- " + $0 }.joined(separator: "\n")))
         parts.append("Diagnostics:\n" + report.lines.map { "- " + $0 }.joined(separator: "\n"))
         return parts.joined(separator: "\n\n")
     }

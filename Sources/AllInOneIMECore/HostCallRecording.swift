@@ -38,7 +38,8 @@ public struct HostCallRecording: Sendable {
         var fields: [String: Field] = ["mods": .name(modifiers.joined(separator: "+"))]
         if key.isRepeat { fields["repeat"] = .bool(true) }
         let shortcut = !key.modifiers.isDisjoint(with: [.command, .control])
-        let typesText = key.key == .character && !shortcut
+        let typesText =
+            key.key == .character && !shortcut
             && (key.isDeadKey || key.characters.unicodeScalars.allSatisfy(KeyEvent.isPrintable))
         if typesText {
             fields["key"] = .name("text")
@@ -57,8 +58,10 @@ public struct HostCallRecording: Sendable {
     }
 
     public static func modifierNames(_ modifiers: Modifiers) -> [String] {
-        let names: [(Modifiers, String)] = [(.shift, "shift"), (.control, "control"), (.option, "option"), (.command, "command"),
-                                            (.capsLock, "capsLock"), (.function, "function")]
+        let names: [(Modifiers, String)] = [
+            (.shift, "shift"), (.control, "control"), (.option, "option"), (.command, "command"),
+            (.capsLock, "capsLock"), (.function, "function"),
+        ]
         return names.filter { modifiers.contains($0.0) }.map(\.1)
     }
 
@@ -89,7 +92,8 @@ public struct HostCallRecording: Sendable {
 
     private static func encode(_ object: [String: Any]) -> String {
         guard let data = try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]),
-              let text = String(data: data, encoding: .utf8) else { return "{}" }
+            let text = String(data: data, encoding: .utf8)
+        else { return "{}" }
         return text
     }
 
@@ -119,7 +123,8 @@ public struct HostCallRecording: Sendable {
 
         public func range(_ key: String) -> Range<Int>? {
             guard case let .array(pair)? = fields[key], pair.count == 2, case let .number(location) = pair[0],
-                  case let .number(length) = pair[1] else { return nil }
+                case let .number(length) = pair[1]
+            else { return nil }
             guard let start = Int(exactly: location), let count = Int(exactly: length), start >= 0, count >= 0 else { return nil }
             let (end, overflow) = start.addingReportingOverflow(count)
             return overflow ? nil : start..<end
@@ -128,9 +133,10 @@ public struct HostCallRecording: Sendable {
         public func length(_ key: String) -> Int? {
             switch fields[key] {
             case let .string(text)?: text.utf16.count
-            case let .object(object)?: object["len"].flatMap {
-                if case let .number(length) = $0, let count = Int(exactly: length), count >= 0 { count } else { nil }
-            }
+            case let .object(object)?:
+                object["len"].flatMap {
+                    if case let .number(length) = $0, let count = Int(exactly: length), count >= 0 { count } else { nil }
+                }
             default: nil
             }
         }

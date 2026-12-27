@@ -30,8 +30,10 @@ public enum SuggestionsInsert: String, CaseIterable, Codable, Sendable {
     public static var offered: [SuggestionsInsert] { [.title, .titleAndLink, .markdownLink] }
 
     public static var help: String {
-        tr("建议的行插入什么，比如带标题是「#1234 Fix login」，Markdown 链接是「[Fix login](https://…)」；默认按插件或命令自己定的。",
-           "What a suggestion row puts in, such as \"#1234 Fix login\" with title or \"[Fix login](https://…)\" as a Markdown link; by default what its plugin or command says.")
+        tr(
+            "建议的行插入什么，比如带标题是「#1234 Fix login」，Markdown 链接是「[Fix login](https://…)」；默认按插件或命令自己定的。",
+            "What a suggestion row puts in, such as \"#1234 Fix login\" with title or \"[Fix login](https://…)\" as a Markdown link; by default what its plugin or command says."
+        )
     }
 
     public static var chosenIn: String {

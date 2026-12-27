@@ -6,13 +6,15 @@ extension InputSession {
         settings(app: nil)
         suggestionsSettingsChanged()
         guard composer.isQuestionChat, composer.phase == .choosing,
-              composer.continueTarget != target || composer.handoffShown != places else { return }
+            composer.continueTarget != target || composer.handoffShown != places
+        else { return }
         showPanel()
     }
 
     func applyChatSettings(_ config: Config) {
         let installed = services.agentInstalled
-        let choices = ChatHandoff.choices(config.questionContinueIn, picked: config.agent, installed: { installed($0, config.agentCommand) })
+        let choices = ChatHandoff.choices(
+            config.questionContinueIn, picked: config.agent, installed: { installed($0, config.agentCommand) })
         let sessionAgent = config.questionSessionAgent
         composer.questionSession = sessionAgent.flatMap { services.converter.questionSessions[$0] } != nil
         composer.questionSessionAgent = sessionAgent ?? .claude
@@ -41,8 +43,9 @@ extension InputSession {
         if let maker = ChatHandoff.maker(of: config) { return continueDestination(maker) }
         let (installed, app) = (services.agentInstalled, services.appInstalled)
         guard config.questionContinueIn == nil else { return nil }
-        return ChatHandoff.installedDestination(picked: config.agent, agent: { installed($0, config.agentCommand) },
-                                                program: { installed(.custom, [$0]) }, app: app)
+        return ChatHandoff.installedDestination(
+            picked: config.agent, agent: { installed($0, config.agentCommand) },
+            program: { installed(.custom, [$0]) }, app: app)
     }
 
     func answer(of update: ConversionUpdate) -> PanelPresenter.Answer? {

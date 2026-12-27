@@ -25,7 +25,8 @@ extension InlineAnswer {
             var line = typed
             let names = zones.flatMap(\.names).map { exactly ? $0 : $0.lowercased() }
             guard let name = line.take(longestOf: names, exactly: exactly),
-                  let zone = zones.first(where: { $0.names.contains { $0 == name || !exactly && $0.lowercased() == name } }) else { continue }
+                let zone = zones.first(where: { $0.names.contains { $0 == name || !exactly && $0.lowercased() == name } })
+            else { continue }
             line.skipSpaces()
             let halfDay = line.last.map { $0.isLetter || $0 == "." } ?? false
             guard exactly || halfDay && name.count > 2, let time = line.takeTime() else { continue }
@@ -52,7 +53,9 @@ extension InlineAnswer {
         guard let moment = there.date(from: parts), let target = target(for: moment, from: source, setting) else { return nil }
         let here = setting.calendar(in: target)
         let read = here.dateComponents([.year, .month, .day, .hour, .minute], from: moment)
-        guard let hour = read.hour, let minute = read.minute, let day = dayNumber(read), let sourceDay = dayNumber(parts) else { return nil }
+        guard let hour = read.hour, let minute = read.minute, let day = dayNumber(read), let sourceDay = dayNumber(parts) else {
+            return nil
+        }
         let place = cityName(target, wording), minutes = (minute < 10 ? "0" : "") + String(minute)
         let other = day == sourceDay ? nil : (day > sourceDay ? nextDay : previousDay)[wording]
         guard wording == .english else { return wording.added("\(place)\(other ?? "") \(hour):\(minutes)") }
@@ -149,7 +152,9 @@ extension InlineAnswerLine {
     private mutating func takeChineseCount() -> Int? {
         let numerals = Set("零〇一二两兩三四五六七八九十")
         let written = String(characters[..<end].reversed().prefix(while: numerals.contains).reversed())
-        guard (1...3).contains(written.count), let value = RewriteNumbers.chineseValue(written), let count = Int(exactly: value) else { return nil }
+        guard (1...3).contains(written.count), let value = RewriteNumbers.chineseValue(written), let count = Int(exactly: value) else {
+            return nil
+        }
         for _ in written { _ = last.map { take($0) } }
         return count
     }

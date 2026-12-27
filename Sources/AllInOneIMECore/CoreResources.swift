@@ -10,8 +10,10 @@ enum CoreResources {
     }
 
     static func places(main: Bundle, loaded: Bundle) -> [URL] {
-        [main.resourceURL, loaded.resourceURL, main.bundleURL, loaded.bundleURL,
-         loaded.bundleURL.deletingLastPathComponent()].compactMap { $0 }
+        [
+            main.resourceURL, loaded.resourceURL, main.bundleURL, loaded.bundleURL,
+            loaded.bundleURL.deletingLastPathComponent(),
+        ].compactMap { $0 }
     }
 
     static func url(forResource name: String, withExtension ext: String, in places: [URL]) -> URL? {

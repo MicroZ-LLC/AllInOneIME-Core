@@ -53,7 +53,8 @@ public struct SessionMCP: Equatable, Sendable {
     }
 
     static func isToolName(_ name: String) -> Bool {
-        !name.isEmpty && name.unicodeScalars.allSatisfy { CharacterSet.alphanumerics.contains($0) && $0.isASCII || "_-.".unicodeScalars.contains($0) }
+        !name.isEmpty
+            && name.unicodeScalars.allSatisfy { CharacterSet.alphanumerics.contains($0) && $0.isASCII || "_-.".unicodeScalars.contains($0) }
     }
 
     public static let none = SessionMCP()
@@ -70,7 +71,10 @@ public struct SessionMCP: Equatable, Sendable {
 
     public var claudeTools: [String] {
         servers.flatMap { server in
-            let name = String(server.server.name.unicodeScalars.map { $0.isASCII && (CharacterSet.alphanumerics.contains($0) || $0 == "_" || $0 == "-") ? Character($0) : "_" })
+            let name = String(
+                server.server.name.unicodeScalars.map {
+                    $0.isASCII && (CharacterSet.alphanumerics.contains($0) || $0 == "_" || $0 == "-") ? Character($0) : "_"
+                })
             return server.tools.map { "mcp__\(name)__\($0)" }
         }
     }
@@ -105,15 +109,18 @@ public struct SessionMCP: Equatable, Sendable {
 public enum MCPServers {
     public static func supports(_ agent: SessionAgent) -> Bool { agent != .antigravity }
 
-    public static func found(_ agent: SessionAgent, environment: [String: String] = ProcessInfo.processInfo.environment,
-                             home: URL = CorePaths.home) -> [MCPServer] {
+    public static func found(
+        _ agent: SessionAgent, environment: [String: String] = ProcessInfo.processInfo.environment,
+        home: URL = CorePaths.home
+    ) -> [MCPServer] {
         func folder(_ variable: String, _ fallback: String) -> URL {
             let set = environment[variable].map { ($0 as NSString).expandingTildeInPath } ?? ""
             return set.isEmpty ? home.appendingPathComponent(fallback, isDirectory: true) : URL(fileURLWithPath: set, isDirectory: true)
         }
         switch agent {
         case .claude:
-            let file = environment["CLAUDE_CONFIG_DIR"].map { _ in folder("CLAUDE_CONFIG_DIR", ".claude") }
+            let file =
+                environment["CLAUDE_CONFIG_DIR"].map { _ in folder("CLAUDE_CONFIG_DIR", ".claude") }
                 .map { $0.appendingPathComponent(".claude.json") } ?? home.appendingPathComponent(".claude.json")
             return fromJSON(try? Data(contentsOf: file))
         case .kiro:
@@ -128,7 +135,8 @@ public enum MCPServers {
 
     static func fromJSON(_ data: Data?) -> [MCPServer] {
         guard let data, let object = try? OutsideJSON.object(with: data) as? [String: Any],
-              let servers = object["mcpServers"] as? [String: Any] else { return [] }
+            let servers = object["mcpServers"] as? [String: Any]
+        else { return [] }
         return servers.compactMap { name, value in
             guard let entry = value as? [String: Any], entry["disabled"] as? Bool != true else { return nil }
             return server(name, entry)

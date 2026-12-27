@@ -87,8 +87,10 @@ extension Config {
 extension ScreenText {
     var isUndatedChat: Bool { transcript.labelled && MessageDates.note(on: transcript.text) != nil }
 
-    public static func recognizeWithImage(_ image: Data, with recognizer: any TextRecognizer, languages: [String],
-                                   timeout: TimeInterval = ScreenText.timeout) async throws -> (ScreenText?, PromptImage?) {
+    public static func recognizeWithImage(
+        _ image: Data, with recognizer: any TextRecognizer, languages: [String],
+        timeout: TimeInterval = ScreenText.timeout
+    ) async throws -> (ScreenText?, PromptImage?) {
         try await firstOf(seconds: timeout) {
             async let small = SessionTasks.offThePool { recognizer.downscaled(image, longSide: PromptImage.longSide) }
             do {

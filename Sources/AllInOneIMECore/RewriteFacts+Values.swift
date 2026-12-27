@@ -3,10 +3,12 @@ import Foundation
 enum RewriteAddresses {
     private static let email = rewritePattern("(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)+")
     private static let url = rewritePattern("(?:https?://|www\\.)[A-Za-z0-9\\-._~:/?#\\[\\]@!$&*+=%]+", ignoringCase: true)
-    private static let domain = rewritePattern("(?<![A-Za-z0-9@._-])(?:[A-Za-z0-9-]+\\.)+(?:com|org|net|io|cn|dev)"
-        + "(?![A-Za-z0-9])(?:/[A-Za-z0-9\\-._~/?#=&%]*)?", ignoringCase: true)
-    private static let phone = rewritePattern("(?<![0-9A-Za-z.,$¥])(?:\\+[0-9]{1,3}[- ]?)?(?:1[3-9][0-9][- ]?[0-9]{4}[- ]?[0-9]{4}"
-        + "|[0-9]{3}[- ][0-9]{3,4}[- ][0-9]{4}|[0-9]{3}-[0-9]{4}|0[0-9]{2,3}-[0-9]{7,8}|400[- ]?[0-9]{3}[- ]?[0-9]{4})(?![0-9])")
+    private static let domain = rewritePattern(
+        "(?<![A-Za-z0-9@._-])(?:[A-Za-z0-9-]+\\.)+(?:com|org|net|io|cn|dev)"
+            + "(?![A-Za-z0-9])(?:/[A-Za-z0-9\\-._~/?#=&%]*)?", ignoringCase: true)
+    private static let phone = rewritePattern(
+        "(?<![0-9A-Za-z.,$¥])(?:\\+[0-9]{1,3}[- ]?)?(?:1[3-9][0-9][- ]?[0-9]{4}[- ]?[0-9]{4}"
+            + "|[0-9]{3}[- ][0-9]{3,4}[- ][0-9]{4}|[0-9]{3}-[0-9]{4}|0[0-9]{2,3}-[0-9]{7,8}|400[- ]?[0-9]{3}[- ]?[0-9]{4})(?![0-9])")
 
     static func values(in text: RewriteText) -> [RewriteValue] {
         let found = [email, url, domain].compactMap { $0 }.flatMap { text.matches($0) }.map { match in
@@ -32,8 +34,9 @@ enum RewriteTimes {
     private static let namedHours = rewritePattern("\\b(noon|midday|midnight)\\b", ignoringCase: true)
 
     private static let hourWords = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"]
-    private static let spokenHours = rewritePattern("\\b(half\\s+past|quarter\\s+past|quarter\\s+to)\\s+"
-        + "(1[0-2]|[1-9]|\(hourWords.joined(separator: "|")))(?![A-Za-z0-9:])", ignoringCase: true)
+    private static let spokenHours = rewritePattern(
+        "\\b(half\\s+past|quarter\\s+past|quarter\\s+to)\\s+"
+            + "(1[0-2]|[1-9]|\(hourWords.joined(separator: "|")))(?![A-Za-z0-9:])", ignoringCase: true)
 
     private static let measuredAfter = ["公里", "千米", "米", "公斤", "千克", "斤", "吨", "毫升", "升", "元", "倍"]
 
@@ -45,7 +48,8 @@ enum RewriteTimes {
 
     private static func spokenValue(_ match: RewriteText.Match, _ text: RewriteText) -> RewriteValue? {
         guard let phrase = match.groups[1]?.lowercased(), let written = match.groups[2]?.lowercased(),
-              let hour = Int(written) ?? hourWords.firstIndex(of: written).map({ $0 + 1 }) else { return nil }
+            let hour = Int(written) ?? hourWords.firstIndex(of: written).map({ $0 + 1 })
+        else { return nil }
         if phrase.hasSuffix("to") { return value((hour + 11) % 12, 45, nil, match.range, text) }
         return value(hour, phrase.hasPrefix("half") ? 30 : 15, nil, match.range, text)
     }

@@ -56,9 +56,11 @@ extension InterfaceWords {
         let agentName = UIText.agentName, paste = terms.paste
         if let preset = command.preset {
             if let summary = command.presetSummary { return summary }
-            return preset == .improve ? tr("润色：同一种语言的几种说法", "Polish: a few ways to say it in the same language")
-                : UIText.magicChord != nil ? tr("翻译成你加的语言", "Translate into your languages")
-                : UIText.triggered(tr("翻译成你加的语言；和 @improve 一起写就翻译加润色", "Translate into your languages; with @improve, both"))
+            return preset == .improve
+                ? tr("润色：同一种语言的几种说法", "Polish: a few ways to say it in the same language")
+                : UIText.magicChord != nil
+                    ? tr("翻译成你加的语言", "Translate into your languages")
+                    : UIText.triggered(tr("翻译成你加的语言；和 @improve 一起写就翻译加润色", "Translate into your languages; with @improve, both"))
         }
         switch command {
         case .question: return tr("提问，答案可以直接上屏", "Ask a question; insert the answer")
@@ -109,13 +111,16 @@ extension InterfaceWords {
         }
     }
 
-    public func action(_ command: Command, input: Language, config: Config, draft: String = "",
-                       terms: PlatformTerms = Platform.current.terms, text: String? = nil, commands: [Command]? = nil) -> String {
+    public func action(
+        _ command: Command, input: Language, config: Config, draft: String = "",
+        terms: PlatformTerms = Platform.current.terms, text: String? = nil, commands: [Command]? = nil
+    ) -> String {
         if command.plugin != nil, command.kind == .run { return tr("运行插件", "run the plugin") }
         if let script = command.script {
             if script.output == .list { return tr("选中这一项", "pick") }
             let run = script.background ? tr("在后台运行", "run in the background") : tr("运行", "run")
-            return script.arguments.isEmpty || placeholders(script) == "$1" ? run : run + tr("（\(placeholders(script))）", " (\(placeholders(script)))")
+            return script.arguments.isEmpty || placeholders(script) == "$1"
+                ? run : run + tr("（\(placeholders(script))）", " (\(placeholders(script)))")
         }
         if command.kind == .link { return tr("在浏览器打开", "open in the browser") }
         switch command.custom?.type {
@@ -127,8 +132,11 @@ extension InterfaceWords {
         }
         if let preset = command.preset {
             let other = commands.map { Command.preset(preset.other, in: $0)?.name } ?? config.offeredPresetName(preset.other)
-            return action(WritingMode.parse(command, draft, improveTranslates: config.improveTranslates, trigger: config.triggerWhileOn,
-                                            offered: other).mode, input: input, config: config, text: text)
+            return action(
+                WritingMode.parse(
+                    command, draft, improveTranslates: config.improveTranslates, trigger: config.triggerWhileOn,
+                    offered: other
+                ).mode, input: input, config: config, text: text)
         }
         switch command {
         case .question: return tr("提问", "ask")
@@ -138,7 +146,8 @@ extension InterfaceWords {
             if config.claudeInBackground && config.agent.supportsBackground {
                 return tr("交给 \(agent) 在后台做", "hand it to \(agent) in the background")
             }
-            return terms.terminal == .terminalApp ? tr("在终端打开 \(agent)", "open \(agent) in Terminal")
+            return terms.terminal == .terminalApp
+                ? tr("在终端打开 \(agent)", "open \(agent) in Terminal")
                 : tr("在终端打开 \(agent)", "open \(agent) in a terminal")
         case .open: return tr("搜索并打开", "search and open")
         case .tasks: return tr("查看后台任务", "show the background tasks")
@@ -239,11 +248,14 @@ extension UIText {
         switch problem {
         case let .missing(key): return tr("缺少 \(key)", "\(key) is missing")
         case let .newerProtocol(version):
-            return tr("要更新版的 AllInOneIME（协议版本 \(version)，这一版支持 \(ScriptCommand.protocolVersion)）",
-                      "Needs a newer AllInOneIME (protocol \(version); this one speaks \(ScriptCommand.protocolVersion))")
+            return tr(
+                "要更新版的 AllInOneIME（协议版本 \(version)，这一版支持 \(ScriptCommand.protocolVersion)）",
+                "Needs a newer AllInOneIME (protocol \(version); this one speaks \(ScriptCommand.protocolVersion))")
         case let .badValue(key, value): return tr("\(key) 的值用不了：\(value)", "\(key) can't be “\(value)”")
-        case let .badArgument(n): return tr("argument\(n) 读不懂（要是 JSON，前面的参数也要有）",
-                                            "argument\(n) can't be read (it must be JSON, after the ones before it)")
+        case let .badArgument(n):
+            return tr(
+                "argument\(n) 读不懂（要是 JSON，前面的参数也要有）",
+                "argument\(n) can't be read (it must be JSON, after the ones before it)")
         case .notRunnable: return tr("不能运行：没有执行权限，第一行也不是 #!", "Can't be run: not executable, and no #! line")
         case .noName: return tr("文件名里没有英文字母，做不了命令名", "No letter in the file name to name the command")
         case .notForMac: return tr("不是给 macOS 用的（platform）", "Not for macOS (platform)")
@@ -257,11 +269,13 @@ extension UIText {
             }
         case .brokenLink: return tr("这个替身（符号链接）指向的东西不在了", "A link to something that isn't there")
         case .notExecutable:
-            return tr("没有执行权限：聚焦找到的文件夹里只载入可执行的脚本（chmod +x，或者添加这个文件夹）",
-                      "Not executable: from a folder Spotlight found, only executable scripts load (chmod +x, or add the folder)")
+            return tr(
+                "没有执行权限：聚焦找到的文件夹里只载入可执行的脚本（chmod +x，或者添加这个文件夹）",
+                "Not executable: from a folder Spotlight found, only executable scripts load (chmod +x, or add the folder)")
         case .quarantined:
-            return tr("是从网上下载的：聚焦找到的文件夹里不载入这样的脚本（要用就添加这个文件夹）",
-                      "Downloaded from the internet: not loaded from a folder Spotlight found (add the folder to use it)")
+            return tr(
+                "是从网上下载的：聚焦找到的文件夹里不载入这样的脚本（要用就添加这个文件夹）",
+                "Downloaded from the internet: not loaded from a folder Spotlight found (add the folder to use it)")
         case .bundleTaken: return tr("已经有一个同名的扩展包", "Another bundle with this name is loaded")
         case let .nameTaken(taken, owner):
             let name = UIText.commandPrefix + taken
@@ -348,8 +362,10 @@ extension UIText {
 
     public static func triggered(_ text: String) -> String { triggered(text, trigger: commandTrigger, chord: magicChord) }
 
-    static func triggered(_ text: String, trigger: String, chord: KeyShortcut?,
-                          terms: PlatformTerms = Platform.current.terms) -> String {
+    static func triggered(
+        _ text: String, trigger: String, chord: KeyShortcut?,
+        terms: PlatformTerms = Platform.current.terms
+    ) -> String {
         guard let chord else { return triggered(text, trigger: trigger) }
         return triggered(PanelPresenter.withTrigger(text, ""), trigger: MagicChord.name(chord, language: language, terms: terms))
     }
@@ -370,7 +386,8 @@ extension UIText {
 
     public static func afterChineseWord(_ name: String) -> String {
         guard let first = name.unicodeScalars.first else { return name }
-        let joined = first.properties.isIdeographic || [0x201C, 0x2018].contains(first.value)
+        let joined =
+            first.properties.isIdeographic || [0x201C, 0x2018].contains(first.value)
             || (0x2E80...0x303F).contains(first.value) || (0x3040...0x30FF).contains(first.value)
             || (0xAC00...0xD7AF).contains(first.value) || (0xFF00...0xFFEF).contains(first.value)
         return joined ? name : " " + name

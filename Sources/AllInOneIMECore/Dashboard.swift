@@ -114,8 +114,10 @@ public enum RowSwipe {
 }
 
 public enum DashboardText {
-    public static func counts(reminders: Int, moreReminders: Bool = false, running: Int, waiting: Int = 0,
-                              language: String) -> String {
+    public static func counts(
+        reminders: Int, moreReminders: Bool = false, running: Int, waiting: Int = 0,
+        language: String
+    ) -> String {
         let t = InterfaceWords(language: language)
         var parts: [String] = []
         let shown = "\(reminders)" + (moreReminders ? "+" : "")
@@ -130,8 +132,9 @@ public enum DashboardText {
     }
 
     public static func counts(reminders: Int, moreReminders: Bool = false, running: Int, waiting: Int = 0, chinese: Bool) -> String {
-        counts(reminders: reminders, moreReminders: moreReminders, running: running, waiting: waiting,
-               language: InterfaceLanguage.code(chinese: chinese))
+        counts(
+            reminders: reminders, moreReminders: moreReminders, running: running, waiting: waiting,
+            language: InterfaceLanguage.code(chinese: chinese))
     }
 
     public static func firstLine(_ text: String?) -> String? {
@@ -148,8 +151,9 @@ public enum DashboardText {
 
 public enum PanelPlacement {
     public static func topRight(_ size: CGSize, in visible: CGRect, margin: CGFloat = 12) -> CGRect {
-        CGRect(x: visible.maxX - size.width - margin, y: visible.maxY - size.height - margin,
-               width: size.width, height: size.height)
+        CGRect(
+            x: visible.maxX - size.width - margin, y: visible.maxY - size.height - margin,
+            width: size.width, height: size.height)
     }
 
     public static func below(_ anchor: CGRect, size: CGSize, visible screens: [CGRect], gap: CGFloat = 4) -> CGRect {
@@ -170,8 +174,10 @@ public enum PanelPlacement {
         let screen = screens[best]
         var moved = frame
         moved.origin.x = frame.width > screen.width ? screen.minX : min(max(frame.minX, screen.minX), screen.maxX - frame.width)
-        moved.origin.y = frame.height > screen.height ? screen.maxY - frame.height
-                                                      : min(max(frame.minY, screen.minY), screen.maxY - frame.height)
+        moved.origin.y =
+            frame.height > screen.height
+            ? screen.maxY - frame.height
+            : min(max(frame.minY, screen.minY), screen.maxY - frame.height)
         return moved
     }
 }
@@ -185,8 +191,10 @@ public struct AgentTaskRow: Equatable, Sendable, Identifiable {
     public var reply: String?
     public var returns: AgentTaskReturn?
 
-    public init(id: String, title: String, progress: AgentSession.Progress, isCutShort: Bool = false, started: Date?, reply: String?,
-                returns: AgentTaskReturn? = nil) {
+    public init(
+        id: String, title: String, progress: AgentSession.Progress, isCutShort: Bool = false, started: Date?, reply: String?,
+        returns: AgentTaskReturn? = nil
+    ) {
         self.id = id
         self.title = title
         self.progress = progress
@@ -220,13 +228,17 @@ public enum AgentTaskList {
         return Array(sessions.sorted { time($0) > time($1) }.prefix(max(limit, 0)))
     }
 
-    public static func rows(_ sessions: [AgentSession], replies: [String: String],
-                            prompt: (String) -> String? = { _ in nil },
-                            returns: (String) -> AgentTaskReturn? = { _ in nil }) -> [AgentTaskRow] {
+    public static func rows(
+        _ sessions: [AgentSession], replies: [String: String],
+        prompt: (String) -> String? = { _ in nil },
+        returns: (String) -> AgentTaskReturn? = { _ in nil }
+    ) -> [AgentTaskRow] {
         returningFirst(newest(sessions)) { returns($0.shortID) }.map { session in
             let title = [session.name, prompt(session.shortID)].lazy.compactMap { $0.map(oneLine) }.first { !$0.isEmpty }
-            return AgentTaskRow(id: session.shortID, title: title ?? session.shortID, progress: session.progress,
-                                isCutShort: session.isCutShort, started: started(session), reply: replies[session.sessionId], returns: returns(session.shortID))
+            return AgentTaskRow(
+                id: session.shortID, title: title ?? session.shortID, progress: session.progress,
+                isCutShort: session.isCutShort, started: started(session), reply: replies[session.sessionId],
+                returns: returns(session.shortID))
         }
     }
 
@@ -269,17 +281,21 @@ public struct AgentReplyCache: Equatable, Sendable {
 
     public var replies: [String: String] { entries.compactMapValues(\.reply) }
 
-    public static func readChanged(_ sessions: [AgentSession], known: [String: Read], root: URL = ClaudeAgents.projectsRoot,
-                                   tailBytes: Int = AgentReplyCache.tailBytes) -> [String: Read] {
+    public static func readChanged(
+        _ sessions: [AgentSession], known: [String: Read], root: URL = ClaudeAgents.projectsRoot,
+        tailBytes: Int = AgentReplyCache.tailBytes
+    ) -> [String: Read] {
         let fm = FileManager.default
         var read: [String: Read] = [:]
         for session in sessions {
             let before = known[session.sessionId]
-            let file = before.map(\.file).flatMap { fm.fileExists(atPath: $0.path) ? $0 : nil }
+            let file =
+                before.map(\.file).flatMap { fm.fileExists(atPath: $0.path) ? $0 : nil }
                 ?? ClaudeAgents.transcript(sessionId: session.sessionId, cwd: session.cwd, root: root)
             guard let file, let attributes = try? fm.attributesOfItem(atPath: file.path),
-                  let size = (attributes[.size] as? NSNumber)?.uint64Value,
-                  let modified = attributes[.modificationDate] as? Date else { continue }
+                let size = (attributes[.size] as? NSNumber)?.uint64Value,
+                let modified = attributes[.modificationDate] as? Date
+            else { continue }
             if let before, before.file == file, before.size == size, before.modified == modified { continue }
             let reply = DashboardText.firstLine(lastReply(tailOf: file, bytes: tailBytes))
             read[session.sessionId] = Read(file: file, size: size, modified: modified, reply: reply ?? before?.reply)

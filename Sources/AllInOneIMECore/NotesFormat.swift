@@ -22,7 +22,8 @@ public enum NotesFormat {
     }
 
     public static func title(of text: String, limit: Int = 80) -> String {
-        let line = text.split(whereSeparator: \.isNewline).lazy
+        let line =
+            text.split(whereSeparator: \.isNewline).lazy
             .map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty } ?? ""
         return String(line.prefix(limit))
     }

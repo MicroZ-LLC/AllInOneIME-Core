@@ -8,8 +8,10 @@ public struct WireContext: Codable, Equatable, Sendable {
     public var selTruncated: Bool
     public var comp: Int?
 
-    public init(sel: [Int]? = nil, before: String = "", after: String? = nil, selText: String = "", selTruncated: Bool = false,
-                comp: Int? = nil) {
+    public init(
+        sel: [Int]? = nil, before: String = "", after: String? = nil, selText: String = "", selTruncated: Bool = false,
+        comp: Int? = nil
+    ) {
         self.sel = sel
         self.before = before
         self.after = after

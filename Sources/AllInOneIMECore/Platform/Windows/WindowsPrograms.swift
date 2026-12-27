@@ -137,14 +137,16 @@ public enum WindowsPrograms {
         case .program:
             return try standard([path] + arguments)
         case .batch:
-            return Invocation(application: systemProgram("cmd.exe"), commandLine: try WindowsCommandLine.batch(script: path, arguments: arguments))
+            return Invocation(
+                application: systemProgram("cmd.exe"), commandLine: try WindowsCommandLine.batch(script: path, arguments: arguments))
         case .powerShell:
             return try standard(try powerShell(path, file: file, core: false, environment: environment) + arguments)
         case .python:
             return try standard(try python(file, words: [], environment: environment) + arguments)
         case .windowsScript:
             guard !arguments.contains(where: { $0.hasPrefix("//") }) else {
-                throw WindowsLaunchError.invalidArgument("an argument starting with // to a Windows Script Host script (cscript's own options)")
+                throw WindowsLaunchError.invalidArgument(
+                    "an argument starting with // to a Windows Script Host script (cscript's own options)")
             }
             return try standard([systemProgram("cscript.exe"), "//NoLogo", path] + arguments)
         case .shell:
@@ -195,7 +197,8 @@ public enum WindowsPrograms {
     private static func python(_ file: URL, words: [String], environment: [String: String]?) throws -> [String] {
         let root = variable("SystemRoot", in: ProcessInfo.processInfo.environment) ?? #"C:\Windows"#
         let local = variable("LOCALAPPDATA", in: ProcessInfo.processInfo.environment)
-        let launchers = [URL(fileURLWithPath: root).appendingPathComponent("py.exe")]
+        let launchers =
+            [URL(fileURLWithPath: root).appendingPathComponent("py.exe")]
             + (local.map { [URL(fileURLWithPath: $0).appendingPathComponent("Programs/Python/Launcher/py.exe")] } ?? [])
         if let py = onPath("py", environment: environment) ?? launchers.first(where: { kind(of: $0) == .program }) {
             return [windowsPath(py), windowsPath(file)]
@@ -220,7 +223,9 @@ public enum WindowsPrograms {
                 let place = URL(fileURLWithPath: folder, isDirectory: true).standardizedFileURL
                 let bash = place.appendingPathComponent("bash.exe")
                 let lowercased = place.path.lowercased()
-                guard !lowercased.hasPrefix(system), !lowercased.contains("/microsoft/windowsapps"), kind(of: bash) == .program else { continue }
+                guard !lowercased.hasPrefix(system), !lowercased.contains("/microsoft/windowsapps"), kind(of: bash) == .program else {
+                    continue
+                }
                 return bash
             }
         }
@@ -230,9 +235,11 @@ public enum WindowsPrograms {
     static func gitRoot(_ environment: [String: String]?) -> URL? {
         var roots: [URL] = []
         for path in searchPaths(environment) {
-            guard let git = folders(inPath: path).lazy
-                .map({ URL(fileURLWithPath: $0, isDirectory: true).appendingPathComponent("git.exe") })
-                .first(where: { kind(of: $0) == .program }) else { continue }
+            guard
+                let git = folders(inPath: path).lazy
+                    .map({ URL(fileURLWithPath: $0, isDirectory: true).appendingPathComponent("git.exe") })
+                    .first(where: { kind(of: $0) == .program })
+            else { continue }
             var folder = git.deletingLastPathComponent()
             for _ in 0..<2 {
                 folder = folder.deletingLastPathComponent()
@@ -241,7 +248,9 @@ public enum WindowsPrograms {
         }
         let own = ProcessInfo.processInfo.environment
         for variable in ["ProgramW6432", "ProgramFiles", "ProgramFiles(x86)"] {
-            if let folder = Self.variable(variable, in: own) { roots.append(URL(fileURLWithPath: folder, isDirectory: true).appendingPathComponent("Git")) }
+            if let folder = Self.variable(variable, in: own) {
+                roots.append(URL(fileURLWithPath: folder, isDirectory: true).appendingPathComponent("Git"))
+            }
         }
         if let local = variable("LOCALAPPDATA", in: own) {
             roots.append(URL(fileURLWithPath: local, isDirectory: true).appendingPathComponent("Programs/Git"))
@@ -276,7 +285,8 @@ public enum WindowsPrograms {
     static func systemProgram(_ name: String) -> String {
         var buffer = [WCHAR](repeating: 0, count: Int(MAX_PATH) + 1)
         let count = Int(GetSystemDirectoryW(&buffer, DWORD(buffer.count)))
-        let folder = count > 0 && count < buffer.count
+        let folder =
+            count > 0 && count < buffer.count
             ? String(decoding: buffer[..<count], as: UTF16.self)
             : (variable("SystemRoot", in: ProcessInfo.processInfo.environment) ?? #"C:\Windows"#) + #"\System32"#
         return name.isEmpty ? folder : folder + #"\"# + name

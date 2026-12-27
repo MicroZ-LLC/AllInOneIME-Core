@@ -118,8 +118,10 @@ struct Timings {
     var total: TimeInterval = 0
 }
 
-func convert(_ input: String, with converter: Converter, mode: WritingMode, raw: Bool,
-             jargon: [JargonEntry] = []) async throws -> (ConversionResult, Timings) {
+func convert(
+    _ input: String, with converter: Converter, mode: WritingMode, raw: Bool,
+    jargon: [JargonEntry] = []
+) async throws -> (ConversionResult, Timings) {
     var printed = Set<String>()
     var timings = Timings()
     var final = ConversionResult.empty
@@ -134,8 +136,9 @@ func convert(_ input: String, with converter: Converter, mode: WritingMode, raw:
         where (update.isFinal || index < round.versions.count - 1) && !printed.contains(version.text) {
             printed.insert(version.text)
             let note = jargon.isEmpty ? nil : JargonLibrary.annotation(for: version.text, entries: jargon)
-            print("  [\(seconds(update.elapsed))] \(index + 1) \(version.label.isEmpty ? "" : version.label + ": ")\(version.text)"
-                  + (note.map { "   (\($0))" } ?? ""))
+            print(
+                "  [\(seconds(update.elapsed))] \(index + 1) \(version.label.isEmpty ? "" : version.label + ": ")\(version.text)"
+                    + (note.map { "   (\($0))" } ?? ""))
         }
         if update.isFinal {
             final = update.result
@@ -209,9 +212,13 @@ func perform(_ options: Options) async {
     if options.jargon != nil, jargon.isEmpty { fail("no entries in \(config.jargonURL.path)") }
 
     if config.provider == .bedrock {
-        print("model \(config.modelId) · profile \(config.awsProfile) · region \(config.region ?? "(from profile)") · output \(config.outputLanguages.map(\.code).joined(separator: ",")) · \(options.mode.rawValue)")
+        print(
+            "model \(config.modelId) · profile \(config.awsProfile) · region \(config.region ?? "(from profile)") · output \(config.outputLanguages.map(\.code).joined(separator: ",")) · \(options.mode.rawValue)"
+        )
     } else {
-        print("\(config.provider.displayName) · model \(config.settings(for: config.provider).model ?? "-") · output \(config.outputLanguages.map(\.code).joined(separator: ",")) · \(options.mode.rawValue)")
+        print(
+            "\(config.provider.displayName) · model \(config.settings(for: config.provider).model ?? "-") · output \(config.outputLanguages.map(\.code).joined(separator: ",")) · \(options.mode.rawValue)"
+        )
     }
     do {
         if let path = options.dumpPath {

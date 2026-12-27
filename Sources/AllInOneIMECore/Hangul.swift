@@ -11,7 +11,8 @@ public struct HangulTables: Codable, Equatable, Sendable {
 
     public static let fileName = "hangul.json"
 
-    public static let none = HangulTables(keys: [:], shiftKeys: [:], initials: "", medials: "", finals: "", compoundVowels: [:], compoundFinals: [:])
+    public static let none = HangulTables(
+        keys: [:], shiftKeys: [:], initials: "", medials: "", finals: "", compoundVowels: [:], compoundFinals: [:])
 
     public static func load(from folder: URL) throws -> HangulTables {
         let tables = try JSONDecoder().decode(HangulTables.self, from: Data(contentsOf: folder.appendingPathComponent(fileName)))
@@ -62,7 +63,15 @@ public struct HangulComposer: Equatable, Sendable {
     }
 
     public mutating func backspace() -> Bool {
-        if !final.isEmpty { final.removeLast() } else if !medial.isEmpty { medial.removeLast() } else if !initial.isEmpty { initial.removeLast() } else { return false }
+        if !final.isEmpty {
+            final.removeLast()
+        } else if !medial.isEmpty {
+            medial.removeLast()
+        } else if !initial.isEmpty {
+            initial.removeLast()
+        } else {
+            return false
+        }
         return true
     }
 

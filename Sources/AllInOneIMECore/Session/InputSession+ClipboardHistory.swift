@@ -11,7 +11,7 @@ extension InputSession {
     func clipboardOpensIn() -> Bool? {
         let state = services.clipboardHistory.state()
         guard services.loadSettings().clipboardHistoryOn, state != .unavailable, clipboardPanelAllowed, !secureInputActive(),
-              composer.voice == .off
+            composer.voice == .off
         else { return nil }
         if composer.codeWord == nil, composer.takesPasteAnywhere || composer.takesFollowUpPaste { return state == .notAllowed ? nil : true }
         return composesBesidesCodeWord ? nil : false
@@ -62,9 +62,10 @@ extension InputSession {
         let rows = clipboardRows(content)
         guard !rows.isEmpty else { return say(composer.messages.nothingToPaste) }
         clipboardForget()
-        clipboard = ClipboardHistoryField(reads: clipboard.reads, rows: rows, all: rows, shown: true, command: reading.command,
-                                          first: services.clipboardHistory.firstShowing(),
-                                          passesPasteKey: rows.contains(where: \.isImage) && services.clipboardHistory.canPassPasteKey())
+        clipboard = ClipboardHistoryField(
+            reads: clipboard.reads, rows: rows, all: rows, shown: true, command: reading.command,
+            first: services.clipboardHistory.firstShowing(),
+            passesPasteKey: rows.contains(where: \.isImage) && services.clipboardHistory.canPassPasteKey())
         composer.optionPressed = nil
         if clipboardFilters, !ClipboardFilter.filtersAtOnce(rows) {
             clipboard.index = ClipboardFilter.Index(rows, language: UIText.language)
@@ -199,9 +200,10 @@ extension InputSession {
             clipboard.keys = clipboard.all.map { ClipboardFilter.key($0, language: language) }
         }
         let keys = clipboard.keys ?? []
-        clipboardKeeps(zip(clipboard.all, keys).compactMap { row, key in
-            key.map { ClipboardFilter.matches($0, filter) } == true ? row : nil
-        }, filter)
+        clipboardKeeps(
+            zip(clipboard.all, keys).compactMap { row, key in
+                key.map { ClipboardFilter.matches($0, filter) } == true ? row : nil
+            }, filter)
     }
 
     func clipboardFound(_ found: [Int], filter: String) {

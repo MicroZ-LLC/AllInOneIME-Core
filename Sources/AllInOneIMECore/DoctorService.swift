@@ -11,9 +11,11 @@ public final class DoctorService: Sendable {
     private let loadCredentials: ChatClient.CredentialLoader
     private let loadKey: ChatClient.KeyLoader
 
-    public init(client: ChatClient = ChatClient(),
-                loadCredentials: @escaping ChatClient.CredentialLoader = { try await AWSCredentialResolver.shared.resolve(profile: $0) },
-                loadKey: @escaping ChatClient.KeyLoader = { try APIKeys.load($0, for: $1) }) {
+    public init(
+        client: ChatClient = ChatClient(),
+        loadCredentials: @escaping ChatClient.CredentialLoader = { try await AWSCredentialResolver.shared.resolve(profile: $0) },
+        loadKey: @escaping ChatClient.KeyLoader = { try APIKeys.load($0, for: $1) }
+    ) {
         self.client = client
         self.loadCredentials = loadCredentials
         self.loadKey = loadKey
@@ -48,8 +50,9 @@ public final class DoctorService: Sendable {
         let question = AIConfig.droppingKeys(question).text
         var redaction = Redaction(config.redaction)
         let sent = redaction?.hide(question) ?? question
-        let request = ConverseRequest(system: [.init(Self.system(findings, tools: onDevice))], messages: [.init(role: "user", text: question)],
-                                      inferenceConfig: .init(maxTokens: max(config.maxTokens, 600), temperature: 0))
+        let request = ConverseRequest(
+            system: [.init(Self.system(findings, tools: onDevice))], messages: [.init(role: "user", text: question)],
+            inferenceConfig: .init(maxTokens: max(config.maxTokens, 600), temperature: 0))
         let body = redaction?.protect(request, sent: sent) ?? request
         let ids = findings.indices.filter { findings[$0].fix != nil }.map { "F\($0 + 1)" }
         var text: String
@@ -63,7 +66,8 @@ public final class DoctorService: Sendable {
                     Doctor.report(findings, areas: [area])
                 }
             }
-            let apple = AppleModel.request(from: body, maxTokens: body.inferenceConfig.maxTokens ?? 600, contextSize: client.apple.contextSize)
+            let apple = AppleModel.request(
+                from: body, maxTokens: body.inferenceConfig.maxTokens ?? 600, contextSize: client.apple.contextSize)
             let schema = GuidedSchema.object(name: "Diagnosis", properties: properties)
             text = try await AIConfigService.withTimeout(max(config.timeoutSeconds, 30)) {
                 try await guided.respond(to: apple, schema: schema, tools: tools)
@@ -86,14 +90,17 @@ public final class DoctorService: Sendable {
     public static func parse(_ text: String, findings: [Doctor.Finding]) -> Answer {
         let body = AIConfig.unfenced(text)
         if let data = body.data(using: .utf8), let object = (try? OutsideJSON.object(with: data)) as? [String: Any],
-           let explanation = object["explanation"] as? String {
+            let explanation = object["explanation"] as? String
+        {
             let fixes = (object["fixes"] as? [String] ?? []).compactMap { id -> Int? in
-                guard id.hasPrefix("F"), let n = Int(id.dropFirst()), n > 0, findings.indices.contains(n - 1), findings[n - 1].fix != nil else { return nil }
+                guard id.hasPrefix("F"), let n = Int(id.dropFirst()), n > 0, findings.indices.contains(n - 1), findings[n - 1].fix != nil
+                else { return nil }
                 return n - 1
             }
             var seen = Set<Int>()
-            return Answer(explanation: explanation.trimmingCharacters(in: .whitespacesAndNewlines),
-                          fixes: fixes.filter { seen.insert($0).inserted }, onDevice: false)
+            return Answer(
+                explanation: explanation.trimmingCharacters(in: .whitespacesAndNewlines),
+                fixes: fixes.filter { seen.insert($0).inserted }, onDevice: false)
         }
         let plain = AIConfig.withoutFence(text)
         return Answer(explanation: plain.count > 600 ? String(plain.prefix(600)) + "…" : plain, fixes: [], onDevice: false)

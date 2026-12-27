@@ -13,9 +13,10 @@ extension SessionEvent {
         case let .handoff(digit): return .handoff(Self.held(digit))
         case let .placeCaret(index): return .placeCaret(Self.held(index))
         case let .selectText(selected):
-            return .selectText(selected.flatMap { Self.sane($0.range) == nil ? nil : $0 }.map {
-                ChatTextSelection(row: Self.held($0.row), range: $0.range, text: $0.text)
-            })
+            return .selectText(
+                selected.flatMap { Self.sane($0.range) == nil ? nil : $0 }.map {
+                    ChatTextSelection(row: Self.held($0.row), range: $0.range, text: $0.text)
+                })
         case let .clipboard(content, id): return .clipboard(content, id: Self.id(id))
         case let .field(context, id, focus): return .field(context.bounded, id: Self.id(id), focus: focus)
         case let .selection(selected, id): return .selection(selected.map(\.bounded), id: id)

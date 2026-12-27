@@ -23,19 +23,24 @@ public enum PresetCommand: String, CaseIterable, Codable, Sendable {
         let t = InterfaceWords(language: language)
         switch self {
         case .improve:
-            return Self.improvePrompt(versions: [t.tr("自然、通顺", "Natural and fluent"), t.tr("更正式", "More formal"),
-                                                 t.tr("更简短", "Shorter")], language: language)
+            return Self.improvePrompt(
+                versions: [
+                    t.tr("自然、通顺", "Natural and fluent"), t.tr("更正式", "More formal"),
+                    t.tr("更简短", "Shorter"),
+                ], language: language)
         case .translate:
-            return t.tr("把文字翻译成目标语言，像说这种语言的人自然会说的那样；意思不变，名字、数字、链接和代码保持原样。",
-                        "Translate the text into the target languages, the way a native speaker would naturally say it; "
-                            + "keep the meaning, and keep names, numbers, links and code as they are.")
+            return t.tr(
+                "把文字翻译成目标语言，像说这种语言的人自然会说的那样；意思不变，名字、数字、链接和代码保持原样。",
+                "Translate the text into the target languages, the way a native speaker would naturally say it; "
+                    + "keep the meaning, and keep names, numbers, links and code as they are.")
         }
     }
 
     static func improvePrompt(versions: [String], language: String) -> String {
         let t = InterfaceWords(language: language)
-        let first = t.tr("把文字润色：保持原来的语言和意思，不翻译，不加原文没有的事实。",
-                         "Polish the text: keep its language and meaning, don't translate it, and add no facts it doesn't have.")
+        let first = t.tr(
+            "把文字润色：保持原来的语言和意思，不翻译，不加原文没有的事实。",
+            "Polish the text: keep its language and meaning, don't translate it, and add no facts it doesn't have.")
         guard !versions.isEmpty else { return first + "\n" + t.tr("给 3 种说法。", "Give 3 versions.") }
         let lines = versions.enumerated().map { "\($0.offset + 1). \($0.element)" }
         return ([first, t.tr("给 \(versions.count) 种说法：", "Give \(versions.count) versions:")] + lines).joined(separator: "\n")
@@ -105,9 +110,11 @@ extension Config {
         let summary = entry.summary.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
         let prompt = entry.prompt.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
         let migrated = preset == .improve ? migratedImprovePrompt(language: language) : nil
-        return ResolvedPreset(preset: preset, name: presetName(preset, plugins: plugins), summary: summary ?? preset.defaultSummary(language: language, config: self),
-                              prompt: prompt ?? migrated ?? preset.defaultPrompt(language: language), deleted: entry.deleted == true,
-                              edited: !entry.isDefault || migrated != nil)
+        return ResolvedPreset(
+            preset: preset, name: presetName(preset, plugins: plugins),
+            summary: summary ?? preset.defaultSummary(language: language, config: self),
+            prompt: prompt ?? migrated ?? preset.defaultPrompt(language: language), deleted: entry.deleted == true,
+            edited: !entry.isDefault || migrated != nil)
     }
 
     public func presetName(_ preset: PresetCommand, plugins: [String] = []) -> String {

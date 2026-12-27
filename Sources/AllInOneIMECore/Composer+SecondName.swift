@@ -19,7 +19,8 @@ extension Composer {
 
     var secondName: SecondName? {
         guard commandTriggerOn, !isLevelTwo, voice == .off, !engineState.isComposing, tail.isEmpty, let at = triggerBeforeName,
-              at != draft.startIndex else { return nil }
+            at != draft.startIndex
+        else { return nil }
         let query = draft[draft.index(after: at)...]
         guard query.first?.isNumber != true else { return nil }
         let before = draft[draft.index(before: at)]
@@ -49,7 +50,9 @@ extension Composer {
 
     func named(_ query: String, in commands: [Command]) -> [Command] {
         let found = Command.palette(query, in: commands, usage: commandUsage, app: appInUse(), limit: .max), start = query.lowercased()
-        let begins = found.contains { $0.name.lowercased().hasPrefix(start) || $0.script?.searchTerms.contains { $0.hasPrefix(start) } == true }
+        let begins = found.contains {
+            $0.name.lowercased().hasPrefix(start) || $0.script?.searchTerms.contains { $0.hasPrefix(start) } == true
+        }
         return begins ? found : []
     }
 

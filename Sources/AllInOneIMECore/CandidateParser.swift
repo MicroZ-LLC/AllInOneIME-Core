@@ -99,7 +99,8 @@ public enum CandidateParser {
     }
 
     private static func read(_ lines: [String], isFinal: Bool, output: OutputLanguage?, translations: [OutputLanguage], ofOneLine: Bool)
-        -> (tagged: [(tag: Tag, lines: [String])], untagged: [String]) {
+        -> (tagged: [(tag: Tag, lines: [String])], untagged: [String])
+    {
         var tagged: [(tag: Tag, lines: [String])] = [], untagged: [String] = []
         for (index, raw) in lines.enumerated() {
             let trimmed = raw.trimmingCharacters(in: .whitespaces)
@@ -140,12 +141,14 @@ public enum CandidateParser {
         case "EN", "ENGLISH", "英文": tagged = .english
         case "ZH", "CN", "中文", "CHINESE": tagged = .chinese
         default:
-            tagged = OutputLanguage.catalog.first(where: { $0.tag == letters })
+            tagged =
+                OutputLanguage.catalog.first(where: { $0.tag == letters })
                 ?? (letters == output?.tag ? output : nil) ?? translations.first(where: { $0.tag == letters })
         }
         let asked = [output].compactMap { $0 } + translations
         if Self.chineseTags.contains(letters), !(tagged.map(asked.contains) ?? false),
-           let variant = asked.first(where: \.isTraditionalChinese) {
+            let variant = asked.first(where: \.isTraditionalChinese)
+        {
             tagged = variant
         }
         guard let language = tagged else {
@@ -213,9 +216,10 @@ public enum CandidateParser {
 
     private static func withoutApostrophes(_ text: Substring) -> String {
         let chars = Array(text)
-        return String(chars.indices.compactMap { i -> Character? in
-            let between = i > 0 && i < chars.count - 1 && chars[i - 1].isLetter && chars[i + 1].isLetter
-            return (chars[i] == "'" || chars[i] == "’") && between ? nil : chars[i]
-        })
+        return String(
+            chars.indices.compactMap { i -> Character? in
+                let between = i > 0 && i < chars.count - 1 && chars[i - 1].isLetter && chars[i + 1].isLetter
+                return (chars[i] == "'" || chars[i] == "’") && between ? nil : chars[i]
+            })
     }
 }

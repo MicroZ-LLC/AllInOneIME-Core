@@ -64,20 +64,32 @@ public struct HeuristicLanguageIdentifier: LanguageIdentifier {
     }
 
     static let stopWords: [String: Set<String>] = [
-        "en": ["the", "and", "is", "are", "this", "that", "it", "to", "of", "you", "your", "i", "my", "we", "with", "for",
-               "not", "have", "be", "was", "what", "do", "don't", "can", "need", "in", "on"],
-        "fr": ["le", "la", "les", "et", "est", "je", "tu", "il", "elle", "nous", "vous", "ne", "pas", "un", "une", "des",
-               "du", "de", "que", "qui", "me", "mon", "ma", "très", "bien", "avec", "pour", "c'est", "suis", "sens", "on",
-               "se", "ce", "ça", "au", "aux", "mais", "dans", "sur", "oui", "non", "merci", "bonjour", "demain", "soir",
-               "voit", "aujourd'hui", "fait", "faire", "peux", "veux"],
-        "de": ["der", "die", "das", "und", "ist", "ich", "nicht", "ein", "eine", "mit", "zu", "sie", "es", "wir", "auf",
-               "für", "mir", "sehr", "gut", "heute"],
-        "es": ["el", "la", "los", "las", "y", "es", "yo", "no", "un", "una", "de", "que", "con", "para", "muy", "bien",
-               "estoy", "hoy", "mi", "por"],
-        "it": ["il", "la", "e", "è", "io", "non", "un", "una", "di", "che", "con", "per", "molto", "bene", "sono", "oggi",
-               "mi", "lo"],
-        "pt": ["o", "a", "os", "as", "e", "é", "eu", "não", "um", "uma", "de", "que", "com", "para", "muito", "bem",
-               "estou", "hoje", "meu"],
+        "en": [
+            "the", "and", "is", "are", "this", "that", "it", "to", "of", "you", "your", "i", "my", "we", "with", "for",
+            "not", "have", "be", "was", "what", "do", "don't", "can", "need", "in", "on",
+        ],
+        "fr": [
+            "le", "la", "les", "et", "est", "je", "tu", "il", "elle", "nous", "vous", "ne", "pas", "un", "une", "des",
+            "du", "de", "que", "qui", "me", "mon", "ma", "très", "bien", "avec", "pour", "c'est", "suis", "sens", "on",
+            "se", "ce", "ça", "au", "aux", "mais", "dans", "sur", "oui", "non", "merci", "bonjour", "demain", "soir",
+            "voit", "aujourd'hui", "fait", "faire", "peux", "veux",
+        ],
+        "de": [
+            "der", "die", "das", "und", "ist", "ich", "nicht", "ein", "eine", "mit", "zu", "sie", "es", "wir", "auf",
+            "für", "mir", "sehr", "gut", "heute",
+        ],
+        "es": [
+            "el", "la", "los", "las", "y", "es", "yo", "no", "un", "una", "de", "que", "con", "para", "muy", "bien",
+            "estoy", "hoy", "mi", "por",
+        ],
+        "it": [
+            "il", "la", "e", "è", "io", "non", "un", "una", "di", "che", "con", "per", "molto", "bene", "sono", "oggi",
+            "mi", "lo",
+        ],
+        "pt": [
+            "o", "a", "os", "as", "e", "é", "eu", "não", "um", "uma", "de", "que", "com", "para", "muito", "bem",
+            "estou", "hoje", "meu",
+        ],
     ]
 
     static let accents: [String: Set<Character>] = [

@@ -63,8 +63,9 @@ public struct ProviderSettings: Codable, Equatable, Sendable {
         case .anthropic:
             return ProviderSettings(model: "claude-haiku-5-5", baseURL: "https://api.anthropic.com", effort: "low")
         case .gemini:
-            return ProviderSettings(model: "gemini-3.8-flash", baseURL: "https://generativelanguage.googleapis.com",
-                                    effort: "low")
+            return ProviderSettings(
+                model: "gemini-3.8-flash", baseURL: "https://generativelanguage.googleapis.com",
+                effort: "low")
         case .openai:
             return ProviderSettings(model: "gpt-6-luna", baseURL: "https://api.openai.com/v1", effort: "")
         case .apple:
@@ -80,8 +81,9 @@ public struct ProviderSettings: Codable, Equatable, Sendable {
         }
         let base = pick(baseURL, d.baseURL)
         let defaultModel = provider == .openai && Self.comparable(base) != Self.comparable(d.baseURL) ? nil : d.model
-        return ProviderSettings(model: pick(model, defaultModel), baseURL: base,
-                                effort: effort ?? d.effort, temperature: temperature ?? d.temperature)
+        return ProviderSettings(
+            model: pick(model, defaultModel), baseURL: base,
+            effort: effort ?? d.effort, temperature: temperature ?? d.temperature)
     }
 
     static func comparable(_ url: String?) -> String {
@@ -134,10 +136,12 @@ public enum ProviderError: Error, LocalizedError, Equatable {
     public static func hostedAdvice(_ error: ProviderError, onDevice: Bool) -> String? {
         switch error {
         case .signedOut:
-            return onDevice ? "Sign in to AllInOneIME Cloud in the settings, or switch to Apple Intelligence in Settings → Assistant"
+            return onDevice
+                ? "Sign in to AllInOneIME Cloud in the settings, or switch to Apple Intelligence in Settings → Assistant"
                 : "Sign in to AllInOneIME Cloud in the settings, or add your own API key"
         case .quotaExhausted:
-            return onDevice ? "No requests left today: subscribe or add your own API key in the settings, or switch to Apple Intelligence in Settings → Assistant"
+            return onDevice
+                ? "No requests left today: subscribe or add your own API key in the settings, or switch to Apple Intelligence in Settings → Assistant"
                 : "No requests left today: subscribe, or add your own API key in the settings"
         default: return nil
         }
@@ -150,8 +154,10 @@ public struct ChatClient: Sendable {
     public let appleClock: any Clock<Duration>
     public var session: URLSession { bedrock.session }
 
-    public init(bedrock: BedrockClient = BedrockClient(), apple: any AppleModelBackend = AppleModel.system,
-                appleClock: any Clock<Duration> = ContinuousClock()) {
+    public init(
+        bedrock: BedrockClient = BedrockClient(), apple: any AppleModelBackend = AppleModel.system,
+        appleClock: any Clock<Duration> = ContinuousClock()
+    ) {
         self.bedrock = bedrock
         self.apple = apple
         self.appleClock = appleClock
@@ -160,8 +166,10 @@ public struct ChatClient: Sendable {
     public typealias CredentialLoader = @Sendable (_ profile: String) async throws -> AWSSharedConfig.Resolved
     public typealias KeyLoader = @Sendable (_ provider: Provider, _ host: String) throws -> String?
 
-    public func stream(_ body: ConverseRequest, config: Config, hostedPath: HostedService.Path = .chat, loadCredentials: @escaping CredentialLoader,
-                       loadKey: KeyLoader) -> AsyncThrowingStream<BedrockStreamEvent, Error> {
+    public func stream(
+        _ body: ConverseRequest, config: Config, hostedPath: HostedService.Path = .chat, loadCredentials: @escaping CredentialLoader,
+        loadKey: KeyLoader
+    ) -> AsyncThrowingStream<BedrockStreamEvent, Error> {
         do {
             switch config.provider {
             case .bedrock:
@@ -176,8 +184,9 @@ public struct ChatClient: Sendable {
                     throw provider == .hosted ? ProviderError.signedOut : ProviderError.missingKey(provider)
                 }
                 let maxTokens = body.inferenceConfig.maxTokens ?? config.maxTokens
-                let request = try HTTPProviders.makeRequest(body, provider: provider, settings: settings, key: key,
-                                                            maxTokens: maxTokens, timeout: config.timeoutSeconds, hostedPath: hostedPath)
+                let request = try HTTPProviders.makeRequest(
+                    body, provider: provider, settings: settings, key: key,
+                    maxTokens: maxTokens, timeout: config.timeoutSeconds, hostedPath: hostedPath)
                 let warmth = bedrock.warmth
                 warmth.sending(to: request.url)
                 let (session, streaming) = (session, bedrock.streaming)
@@ -187,8 +196,10 @@ public struct ChatClient: Sendable {
                         return SSEStream.events(request, provider: provider, session: session, warmth: warmth, masking: false)
                     }
                     return streaming.adapting(settings, key: secret) { streamed in
-                        streamed ? SSEStream.events(request, provider: provider, session: session, warmth: warmth,
-                                                    throwingUnanswered: true, masking: false)
+                        streamed
+                            ? SSEStream.events(
+                                request, provider: provider, session: session, warmth: warmth,
+                                throwingUnanswered: true, masking: false)
                             : WholeAnswer.events(request, provider: provider, session: session, warmth: warmth, masking: false)
                     }
                 }
@@ -197,15 +208,20 @@ public struct ChatClient: Sendable {
                 }
                 var without = settings
                 without.temperature = nil
-                let retry = try HTTPProviders.makeRequest(body, provider: provider, settings: without, key: key,
-                                                          maxTokens: maxTokens, timeout: config.timeoutSeconds)
-                return carried.hiding(bedrock.temperatureSupport.adapting(provider, model: settings.model ?? "",
-                                                                          key: secret) { withoutTemperature in
-                    send(withoutTemperature ? retry : request)
-                })
+                let retry = try HTTPProviders.makeRequest(
+                    body, provider: provider, settings: without, key: key,
+                    maxTokens: maxTokens, timeout: config.timeoutSeconds)
+                return carried.hiding(
+                    bedrock.temperatureSupport.adapting(
+                        provider, model: settings.model ?? "",
+                        key: secret
+                    ) { withoutTemperature in
+                        send(withoutTemperature ? retry : request)
+                    })
             case .apple:
-                return AppleModel.stream(body, backend: apple, maxTokens: body.inferenceConfig.maxTokens ?? config.maxTokens,
-                                         timeout: config.timeoutSeconds, clock: appleClock)
+                return AppleModel.stream(
+                    body, backend: apple, maxTokens: body.inferenceConfig.maxTokens ?? config.maxTokens,
+                    timeout: config.timeoutSeconds, clock: appleClock)
             }
         } catch {
             return AsyncThrowingStream { $0.finish(throwing: error) }

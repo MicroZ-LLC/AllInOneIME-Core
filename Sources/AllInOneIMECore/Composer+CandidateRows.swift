@@ -44,7 +44,8 @@ extension Composer {
 
     private var rowsEngine: PinyinEngine? {
         guard horizontalCandidates, !isLevelTwo, oneAt == nil, voice == .off, engineState.isComposing,
-              let engine, engine.language == .chinese else { return nil }
+            let engine, engine.language == .chinese
+        else { return nil }
         return engine
     }
 

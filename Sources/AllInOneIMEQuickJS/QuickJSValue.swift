@@ -185,13 +185,15 @@ extension QuickJSRuntime {
         }
         let array = JS_IsArray(value)
         guard ancestors.count < Self.maxDepth, ThreadStack.here() > stackFloor,
-              !ancestors.contains(where: { JS_IsStrictEqual(ctx, $0, value) }) else {
+            !ancestors.contains(where: { JS_IsStrictEqual(ctx, $0, value) })
+        else {
             return array ? [Any]() : [String: Any]() as Any
         }
         ancestors.append(value)
         defer { ancestors.removeLast() }
-        return array ? items(of: value, ancestors: &ancestors, budget: &budget)
-                     : properties(of: value, ancestors: &ancestors, budget: &budget)
+        return array
+            ? items(of: value, ancestors: &ancestors, budget: &budget)
+            : properties(of: value, ancestors: &ancestors, budget: &budget)
     }
 
     func items(of value: JSValue, ancestors: inout [JSValue], budget: inout Int) -> [Any] {
@@ -228,7 +230,8 @@ extension QuickJSRuntime {
             for index in 0..<Int(count) {
                 guard budget > 0, !clock.isUp else { break }
                 guard let entry = table?[index], let name = atomName(entry.atom), seen.insert(name).inserted,
-                      entry.is_enumerable else { continue }
+                    entry.is_enumerable
+                else { continue }
                 names.append((name, JS_DupAtom(ctx, entry.atom)))
             }
             JS_FreePropertyEnum(ctx, table, count)

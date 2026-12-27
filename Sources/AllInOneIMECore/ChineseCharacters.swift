@@ -141,12 +141,13 @@ public enum ChineseCharacters: String, Codable, CaseIterable, Sendable {
 
     public var addedSwitchPatch: String? {
         guard let config = openCCConfig else { return nil }
-        return ([
-            "  # \(name(in: "en")) characters: Settings → Input → Chinese → Characters. rime-ice's switch, added.",
-            "  switches/@next: { name: \(Self.switchName), reset: 1, states: [ 简, 繁 ] }",
-            "  traditionalize: { option_name: \(Self.switchName), opencc_config: \(config), tips: none, tags: [ abc ] }",
-            "  \"engine/filters/@before 0\": simplifier@traditionalize",
-        ] + Self.quotationMarks).joined(separator: "\n") + "\n"
+        return
+            ([
+                "  # \(name(in: "en")) characters: Settings → Input → Chinese → Characters. rime-ice's switch, added.",
+                "  switches/@next: { name: \(Self.switchName), reset: 1, states: [ 简, 繁 ] }",
+                "  traditionalize: { option_name: \(Self.switchName), opencc_config: \(config), tips: none, tags: [ abc ] }",
+                "  \"engine/filters/@before 0\": simplifier@traditionalize",
+            ] + Self.quotationMarks).joined(separator: "\n") + "\n"
     }
 
     private static let quotationMarks = ["half_shape", "full_shape"].flatMap { shape in

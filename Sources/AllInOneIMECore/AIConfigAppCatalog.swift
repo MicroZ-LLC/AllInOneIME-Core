@@ -33,20 +33,24 @@ extension AIConfig {
             let wanted = Self.normalized(text)
             let exact = unique(apps.filter { $0.names.contains { Self.normalized($0) == wanted } })
             if let match = Self.match(exact) { return match }
-            let words = unique(apps.filter { app in
-                app.names.contains { name in
-                    name.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).contains { String($0) == wanted }
-                }
-            })
+            let words = unique(
+                apps.filter { app in
+                    app.names.contains { name in
+                        name.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).contains { String($0) == wanted }
+                    }
+                })
             return Self.match(words) ?? .none
         }
 
         public func search(_ query: String, limit: Int = 8) -> [App] {
             let wanted = Self.normalized(query)
             guard !wanted.isEmpty else { return [] }
-            return Array(unique(apps.filter { app in
-                app.bundleID.lowercased().contains(wanted) || app.names.contains { Self.normalized($0).contains(wanted) }
-            }).prefix(limit))
+            return Array(
+                unique(
+                    apps.filter { app in
+                        app.bundleID.lowercased().contains(wanted) || app.names.contains { Self.normalized($0).contains(wanted) }
+                    }
+                ).prefix(limit))
         }
 
         private func unique(_ found: [App]) -> [App] {

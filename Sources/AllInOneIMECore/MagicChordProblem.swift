@@ -1,7 +1,8 @@
 import Foundation
 
 public enum MagicChordProblem: Equatable, Sendable {
-    case notAKey, escape, noModifier, twoModifiers, editingKey, shiftTypes, pasteAnywhere, panelKey, menuShortcut, optionTypes, switchesApps, actionKey
+    case notAKey, escape, noModifier, twoModifiers, editingKey, shiftTypes, pasteAnywhere, panelKey, menuShortcut, optionTypes,
+        switchesApps, actionKey
 
     public func message(_ chord: KeyShortcut, language: String) -> String {
         message(chord, language: language, terms: Platform.current.terms)

@@ -19,7 +19,8 @@ extension Composer {
     }
 
     private static func isUnchanged(_ version: String, from original: String) -> Bool {
-        let written = version.trimmingCharacters(in: .whitespacesAndNewlines), typed = original.trimmingCharacters(in: .whitespacesAndNewlines)
+        let written = version.trimmingCharacters(in: .whitespacesAndNewlines),
+            typed = original.trimmingCharacters(in: .whitespacesAndNewlines)
         return [typed, typed + ".", typed + "。"].contains(written)
     }
 
@@ -39,8 +40,10 @@ extension Composer {
             if latest { latestStart = picks.count }
             for (place, version) in parsed.versions.enumerated() {
                 let finished = done || place < parsed.versions.count - 1
-                picks.append(Choice(label: latest && !source.answering ? String(place + 1) : "", kind: .version,
-                                    text: AICommand.labelled(version).text, isComplete: finished))
+                picks.append(
+                    Choice(
+                        label: latest && !source.answering ? String(place + 1) : "", kind: .version,
+                        text: AICommand.labelled(version).text, isComplete: finished))
             }
             rounds.append(parsed)
         }
@@ -50,8 +53,9 @@ extension Composer {
             picks.append(Choice(label: source.answering ? "" : "0", kind: .original, text: original, isComplete: true))
             if latestVersion == nil { defaultPick = picks.count - 1 }
         }
-        return ChatMemo(source: source, rounds: rounds, picks: picks, latestStart: latestStart, defaultPick: defaultPick,
-                        places: places)
+        return ChatMemo(
+            source: source, rounds: rounds, picks: picks, latestStart: latestStart, defaultPick: defaultPick,
+            places: places)
     }
 
     func refinable(_ start: Effect, command: Command, input: String) -> Refinement.Request? {
@@ -79,7 +83,9 @@ extension Composer {
         var out = [Choice(label: "0", kind: .original, text: original, isComplete: true)]
         var shownWordings: Set<String> = []
         for line in result.versions {
-            if line.isComplete, Self.isUnchanged(line.text, from: original) || !shownWordings.insert(line.text.wordingKey).inserted { continue }
+            if line.isComplete, Self.isUnchanged(line.text, from: original) || !shownWordings.insert(line.text.wordingKey).inserted {
+                continue
+            }
             out.append(Choice(label: String(out.count), kind: .version, text: line.text, isComplete: line.isComplete))
         }
         return out
@@ -96,8 +102,9 @@ extension Composer {
 
     func aiChatEmptyReturn() -> [Effect]? {
         guard isAIChat, phase == .choosing, !aiFirstRoundFailedShown, replyState.followUp == nil,
-              refineText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              !(engine?.snapshot().isComposing ?? false) else { return nil }
+            refineText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+            !(engine?.snapshot().isComposing ?? false)
+        else { return nil }
         return commitChatPick(chatInsertChoice)
     }
 }

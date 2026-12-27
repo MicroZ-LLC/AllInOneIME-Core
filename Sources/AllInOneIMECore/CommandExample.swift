@@ -13,7 +13,8 @@ public enum CommandExample {
         case .open: return sample(tr("预算", "budget"), tr("预算 2027.xlsx", "Budget 2027.xlsx"))
         case .reply: return sample(tr("说周五可以", "say Friday works"), tr("周五可以，到时候见。", "Friday works for me. See you then."))
         case .note: return sample(tr("车停在 B2 层 14 号", "parked on level B2, spot 14"), UIText.summary(command))
-        case .reminder: return sample(tr("明天 9 点交周报", "send the report tomorrow at 9"), tr("明天 09:00 · 交周报", "Tomorrow 9:00 · send the report"))
+        case .reminder:
+            return sample(tr("明天 9 点交周报", "send the report tomorrow at 9"), tr("明天 09:00 · 交周报", "Tomorrow 9:00 · send the report"))
         case .js: return sample("23 * 17", "391")
         case .tasks: return sample("", tr("修好失败的测试 · 已完成", "Fix the failing test · Done"))
         case .imessage: return sample(tr("小林 我到楼下了", "Alex I'm downstairs"), tr("发给小林：我到楼下了", "Send to Alex: I'm downstairs"))

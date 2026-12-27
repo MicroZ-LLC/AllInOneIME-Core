@@ -86,17 +86,20 @@ extension SettingsSchema {
     func hostedFields() -> [Field] {
         guard let hosted else { return [] }
         guard keySource(.hosted) != .none else {
-            var account = Field(id: Self.hostedAccountField, kind: .button, label: tr("用邮箱登录 / 注册", "Sign in / Sign up with Email"),
-                                help: tr("登录后每天免费 200 次，不用自己的 AWS 或 API key。",
-                                         "Signed in, you get 200 free requests a day, without an AWS account or API key of your own."))
+            var account = Field(
+                id: Self.hostedAccountField, kind: .button, label: tr("用邮箱登录 / 注册", "Sign in / Sign up with Email"),
+                help: tr(
+                    "登录后每天免费 200 次，不用自己的 AWS 或 API key。",
+                    "Signed in, you get 200 free requests a day, without an AWS account or API key of your own."))
             account.actions = [SettingsAction.signIn]
             return [account]
         }
         let shown = hosted.shown
         var account = Field(id: Self.hostedAccountField, kind: .button, label: tr("账号", "Account"), help: shown.account?.email)
         account.actions = [SettingsAction.signOut]
-        var usage = Field(id: Self.hostedUsageField, kind: .button, label: tr("今天免费", "Free today"),
-                          help: shown.account.map { "\($0.freeRemaining) / \($0.freeLimit)" })
+        var usage = Field(
+            id: Self.hostedUsageField, kind: .button, label: tr("今天免费", "Free today"),
+            help: shown.account.map { "\($0.freeRemaining) / \($0.freeLimit)" })
         usage.actions = [SettingsAction.refresh]
         usage.status = shown.error
         guard let known = shown.account else { return [account, usage] }
@@ -105,9 +108,11 @@ extension SettingsSchema {
 
     private func subscription(_ account: HostedAccount) -> Field {
         let left = account.isSubscribed || account.credits > 0 ? "\(account.credits)" : tr("未订阅", "None", key: "account.notSubscribed")
-        let note = tr("先用每天的免费次数，用完再用订阅的次数。付款在浏览器里完成，完成后点「刷新」。",
-                      "The day's free requests are used first, then the subscription's. Payment happens in the browser; click Refresh afterwards.")
-        var field = Field(id: Self.hostedSubscriptionField, kind: .button, label: tr("订阅剩余", "Subscription") + tr("：", ": ") + left, help: note)
+        let note = tr(
+            "先用每天的免费次数，用完再用订阅的次数。付款在浏览器里完成，完成后点「刷新」。",
+            "The day's free requests are used first, then the subscription's. Payment happens in the browser; click Refresh afterwards.")
+        var field = Field(
+            id: Self.hostedSubscriptionField, kind: .button, label: tr("订阅剩余", "Subscription") + tr("：", ": ") + left, help: note)
         field.actions = [account.isSubscribed ? SettingsAction.manageSubscription : SettingsAction.subscribe]
         return field
     }
@@ -137,7 +142,9 @@ extension HostedSettings {
         case SettingsAction.signOut:
             do { try signOut() } catch { return UIText.describe(error) }
         case SettingsAction.subscribe:
-            if let account = shown.account, let sub = account.sub, let url = HostedService.checkoutURL(sub: sub, email: account.email) { open(url) }
+            if let account = shown.account, let sub = account.sub, let url = HostedService.checkoutURL(sub: sub, email: account.email) {
+                open(url)
+            }
         case SettingsAction.manageSubscription:
             if let url = URL(string: HostedService.portalLink) { open(url) }
         default:

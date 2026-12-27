@@ -6,8 +6,9 @@ struct AutocompleteMessages {
     init(language: String) { words = InterfaceWords(language: language) }
 
     func stopped(in app: String) -> String {
-        words.tr("续写在「\(app)」里没用上，已在这个 App 里停下（可以在设置 →「更多设置」→「隐私」→「学到的内容…」里撤销）",
-                 "Autocomplete wasn't used in \(app), so it stopped there (Settings → More Settings → Privacy → Learned… can undo it)")
+        words.tr(
+            "续写在「\(app)」里没用上，已在这个 App 里停下（可以在设置 →「更多设置」→「隐私」→「学到的内容…」里撤销）",
+            "Autocomplete wasn't used in \(app), so it stopped there (Settings → More Settings → Privacy → Learned… can undo it)")
     }
 
     func unavailable(_ reason: String) -> String {

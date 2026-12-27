@@ -16,9 +16,11 @@ public struct CompletionSource: Equatable, Hashable, Sendable {
     public var queryMinChars: Int
     public var insert: CompletionInsert
 
-    public init(name: String, title: LocalizedText, prefix: String? = nil, minChars: Int? = nil, compare: Compare? = nil,
-                list: Bool = false, refresh: TimeInterval = 3600, query: Bool = false, queryMinChars: Int = 3,
-                insert: CompletionInsert = .standard) {
+    public init(
+        name: String, title: LocalizedText, prefix: String? = nil, minChars: Int? = nil, compare: Compare? = nil,
+        list: Bool = false, refresh: TimeInterval = 3600, query: Bool = false, queryMinChars: Int = 3,
+        insert: CompletionInsert = .standard
+    ) {
         self.name = name
         self.title = title
         self.prefix = prefix
@@ -86,8 +88,10 @@ extension CompletionSource {
     public func inactiveReason(_ config: Config) -> String? {
         guard config.commandTriggerOn, isShadowed(by: config.commandTrigger) else { return nil }
         let trigger = config.commandTrigger
-        return tr("\(trigger) 是魔法键，打 \(trigger) 会打开命令列表，所以这个补全不会出现（在「常用」里换一个魔法键就行）",
-                  "\(trigger) is the magic key: typing it opens the command list, so these completions can't show (pick another magic key in Common)")
+        return tr(
+            "\(trigger) 是魔法键，打 \(trigger) 会打开命令列表，所以这个补全不会出现（在「常用」里换一个魔法键就行）",
+            "\(trigger) is the magic key: typing it opens the command list, so these completions can't show (pick another magic key in Common)"
+        )
     }
 }
 
@@ -104,8 +108,10 @@ public struct CompletionItem: Codable, Equatable, Hashable, Sendable {
     public var arg: String?
     public var variables: [String: String]?
 
-    public init(match: String, title: String? = nil, subtitle: String? = nil, arg: String? = nil,
-                variables: [String: String]? = nil) {
+    public init(
+        match: String, title: String? = nil, subtitle: String? = nil, arg: String? = nil,
+        variables: [String: String]? = nil
+    ) {
         self.match = match
         self.title = title
         self.subtitle = subtitle
@@ -147,8 +153,10 @@ public struct CompletionCall: Equatable, Sendable {
     public var hosts: [String]
     public var scriptSHA256: String?
 
-    public init(plugin: InstalledPlugin, source: CompletionSource, context: CompletionContext, timeout: TimeInterval,
-                hosts: [String] = [], scriptSHA256: String? = nil) {
+    public init(
+        plugin: InstalledPlugin, source: CompletionSource, context: CompletionContext, timeout: TimeInterval,
+        hosts: [String] = [], scriptSHA256: String? = nil
+    ) {
         self.plugin = plugin
         self.source = source
         self.context = context
@@ -184,8 +192,10 @@ public struct CompletionSourceApproval: Codable, Equatable, Hashable, Sendable {
     public var terms: Terms?
     public var lapsed: Bool
 
-    public init(plugin: String, source: String, hosts: [String], query: Bool, scriptSHA256: String, terms: Terms? = nil,
-                lapsed: Bool = false) {
+    public init(
+        plugin: String, source: String, hosts: [String], query: Bool, scriptSHA256: String, terms: Terms? = nil,
+        lapsed: Bool = false
+    ) {
         self.plugin = plugin
         self.source = source
         self.hosts = hosts
@@ -234,9 +244,11 @@ public struct SuggestionsSettings: Equatable, Sendable {
     public var insert: SuggestionsInsert?
     public var appInserts: [String: SuggestionsInsert]
 
-    public init(master: Bool? = nil, apps: [String: Bool] = [:], enabled: [CompletionSourceApproval] = [],
-                refreshes: [CompletionSourceRefresh] = [], commands: [CustomCommand] = [], insert: SuggestionsInsert? = nil,
-                appInserts: [String: SuggestionsInsert] = [:], off: [CompletionSourceKey] = []) {
+    public init(
+        master: Bool? = nil, apps: [String: Bool] = [:], enabled: [CompletionSourceApproval] = [],
+        refreshes: [CompletionSourceRefresh] = [], commands: [CustomCommand] = [], insert: SuggestionsInsert? = nil,
+        appInserts: [String: SuggestionsInsert] = [:], off: [CompletionSourceKey] = []
+    ) {
         self.master = master
         self.apps = apps
         self.enabled = enabled
@@ -325,8 +337,10 @@ public struct CodingLanguagePack: Codable, Equatable, Sendable {
     public var builtins: [String]?
     public var snippets: [Snippet]
 
-    public init(language: String, title: String, version: String, keywords: [String], builtins: [String]? = nil,
-                snippets: [Snippet]) {
+    public init(
+        language: String, title: String, version: String, keywords: [String], builtins: [String]? = nil,
+        snippets: [Snippet]
+    ) {
         self.language = language
         self.title = title
         self.version = version

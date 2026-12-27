@@ -9,9 +9,12 @@ extension Config {
         for index in customCommands.indices {
             let name = customCommands[index].name
             guard builtins.contains(name.lowercased()),
-                  let new = Self.renameCandidates(for: name).first(where: { !taken.contains($0) }) else { continue }
+                let new = Self.renameCandidates(for: name).first(where: { !taken.contains($0) })
+            else { continue }
             taken.insert(new)
-            if let mark = unconfirmedCommands.firstIndex(where: { $0.marks(customCommands[index]) }) { unconfirmedCommands[mark].name = new }
+            if let mark = unconfirmedCommands.firstIndex(where: { $0.marks(customCommands[index]) }) {
+                unconfirmedCommands[mark].name = new
+            }
             customCommands[index].name = new
             renamed.append((name, new))
         }
@@ -35,10 +38,12 @@ extension Config {
                 commands[index] = .object(fields)
                 done.insert(index)
                 written.append(pair)
-                guard case var .array(marks)? = file["unconfirmedCommands"], let mark = marks.firstIndex(where: { mark in
-                    guard case let .object(fields) = mark else { return false }
-                    return fields["name"] == .string(pair.old) && fields["argv"] == argv
-                }), case var .object(markFields) = marks[mark] else { continue }
+                guard case var .array(marks)? = file["unconfirmedCommands"],
+                    let mark = marks.firstIndex(where: { mark in
+                        guard case let .object(fields) = mark else { return false }
+                        return fields["name"] == .string(pair.old) && fields["argv"] == argv
+                    }), case var .object(markFields) = marks[mark]
+                else { continue }
                 markFields["name"] = .string(pair.new)
                 marks[mark] = .object(markFields)
                 file["unconfirmedCommands"] = .array(marks)

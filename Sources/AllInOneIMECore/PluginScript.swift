@@ -85,14 +85,18 @@ public enum PluginScript {
         return context
     }
 
-    public static func evaluate(source: String, input: String, language: Language?, preferences: [String: String]? = nil,
-                                fetcher: PluginFetcher, engine: any ScriptEngine = Platform.current.scripts) throws -> String {
+    public static func evaluate(
+        source: String, input: String, language: Language?, preferences: [String: String]? = nil,
+        fetcher: PluginFetcher, engine: any ScriptEngine = Platform.current.scripts
+    ) throws -> String {
         try evaluate(source: source, input: input, fetcher: fetcher, language: language, preferences: preferences, engine: engine)
     }
 
-    public static func evaluate(source: String, input: String, fetcher: PluginFetcher, language: Language? = nil,
-                                random: [UInt8]? = nil, preferences: [String: String]? = nil,
-                                engine: any ScriptEngine = Platform.current.scripts) throws -> String {
+    public static func evaluate(
+        source: String, input: String, fetcher: PluginFetcher, language: Language? = nil,
+        random: [UInt8]? = nil, preferences: [String: String]? = nil,
+        engine: any ScriptEngine = Platform.current.scripts
+    ) throws -> String {
         guard let context = makeContext(engine, fetcher: fetcher) else { throw PluginScriptError.failed("JavaScript is not available") }
         var thrown: String? { context.exception.map { $0.toString() ?? "error" } }
         context.evaluate(source)
@@ -169,12 +173,14 @@ public final class URLSessionFetcher: NSObject, PluginFetcher, URLSessionTaskDel
             session.dataTask(with: urlRequest) { data, response, error in
                 let result: PluginResponse
                 if let error {
-                    result = PluginResponse(error: (error as? URLError)?.code == .timedOut ? "\(url.host ?? "") timed out" : "can't reach \(url.host ?? "")")
+                    result = PluginResponse(
+                        error: (error as? URLError)?.code == .timedOut ? "\(url.host ?? "") timed out" : "can't reach \(url.host ?? "")")
                 } else if (data?.count ?? 0) > Self.maxBytes {
                     result = PluginResponse(error: "response too large")
                 } else {
-                    result = PluginResponse(status: (response as? HTTPURLResponse)?.statusCode ?? 0,
-                                            text: String(decoding: data ?? Data(), as: UTF8.self))
+                    result = PluginResponse(
+                        status: (response as? HTTPURLResponse)?.statusCode ?? 0,
+                        text: String(decoding: data ?? Data(), as: UTF8.self))
                 }
                 results.withLock { $0[index] = result }
                 group.leave()
@@ -184,8 +190,10 @@ public final class URLSessionFetcher: NSObject, PluginFetcher, URLSessionTaskDel
         return results.withLock { $0 }
     }
 
-    public func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
-                           newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
+    public func urlSession(
+        _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void
+    ) {
         completionHandler(allows(request.url) ? request : nil)
     }
 }

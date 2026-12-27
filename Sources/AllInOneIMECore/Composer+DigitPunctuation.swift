@@ -18,7 +18,8 @@ extension Composer {
 
     private func markAfterADigit(_ event: KeyEvent) -> String? {
         guard input == .language(.chinese), !typesZhuyin, event.modifiers.subtracting([.capsLock, .shift]).subtracting(.sides).isEmpty,
-              let mark = event.printableText, [".", ",", ":"].contains(mark) else { return nil }
+            let mark = event.printableText, [".", ",", ":"].contains(mark)
+        else { return nil }
         return mark
     }
 }

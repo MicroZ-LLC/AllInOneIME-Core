@@ -12,7 +12,10 @@ extension LearnedStore {
     public func conversationTyped(_ key: String, in language: Language, at date: Date = Date()) {
         let changed = contents.withLock { contents -> Bool in
             if let kept = contents.conversations[key], kept.language == language,
-               date.timeIntervalSince(kept.last) < Self.conversationTouch { return false }
+                date.timeIntervalSince(kept.last) < Self.conversationTouch
+            {
+                return false
+            }
             contents.conversations[key] = ConversationLanguage(language: language, last: date)
             let over = contents.conversations.count - Self.conversationsKept
             if over > 0 {

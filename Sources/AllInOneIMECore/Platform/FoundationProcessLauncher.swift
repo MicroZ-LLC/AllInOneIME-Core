@@ -162,7 +162,9 @@ final class FoundationProcess: LaunchedProcess, @unchecked Sendable {
             var info = siginfo_t()
             var result: Int32
             repeat {
-                result = handle >= 0 ? waitid(Self.pidfdType, id_t(handle), &info, WEXITED | WNOWAIT)
+                result =
+                    handle >= 0
+                    ? waitid(Self.pidfdType, id_t(handle), &info, WEXITED | WNOWAIT)
                     : waitid(P_PID, id, &info, WEXITED | WNOWAIT)
             } while result == -1 && errno == EINTR
             let own = Self.watched.withLock { watched -> Bool in

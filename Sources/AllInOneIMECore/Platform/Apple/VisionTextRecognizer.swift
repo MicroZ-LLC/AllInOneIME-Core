@@ -39,7 +39,8 @@ public struct VisionTextRecognizer: TextRecognizer {
         guard let png = Self.blankPNG else { return }
         let device = try? await Self.blocking(qos: .utility) { try readOnAny(png, languages: languages, purpose: "warm-up").device }
         guard device == .automatic, let next = fallbacks.first,
-              memory.withLock({ $0.warmed.insert(languages).inserted }) else { return }
+            memory.withLock({ $0.warmed.insert(languages).inserted })
+        else { return }
         do {
             _ = try await Self.blocking(qos: .utility) { try reader(png, languages, next) }
             Self.log.notice("text recognition: warmed up on \(next.rawValue)")
@@ -92,8 +93,9 @@ public struct VisionTextRecognizer: TextRecognizer {
         return (request.results ?? []).compactMap { observation in
             guard let best = observation.topCandidates(1).first else { return nil }
             let box = observation.boundingBox
-            return RecognizedLine(text: best.string, box: CGRect(x: box.minX, y: 1 - box.maxY, width: box.width, height: box.height),
-                                  confidence: Double(best.confidence))
+            return RecognizedLine(
+                text: best.string, box: CGRect(x: box.minX, y: 1 - box.maxY, width: box.width, height: box.height),
+                confidence: Double(best.confidence))
         }
     }
 
@@ -125,13 +127,16 @@ public struct VisionTextRecognizer: TextRecognizer {
         var seen = Set<String>()
         return languages.compactMap { code -> String? in
             let lower = code.lowercased()
-            let match = supported.first { $0.lowercased() == lower }
+            let match =
+                supported.first { $0.lowercased() == lower }
                 ?? (base(code) == "zh" ? nil : supported.first { base($0) == base(code) })
             return match.flatMap { seen.insert($0).inserted ? $0 : nil }
         }
     }
 
-    static let blankPNG = Data(base64Encoded:
-        "iVBORw0KGgoAAAANSUhEUgAAAIAAAABACAIAAABdtOgoAAAAbUlEQVR42u3RMQEAAAyDsPo3zWTsCRLI0muzAAAAAQAgAAAEAIAAABAAAAIAQAAACAAAAQAgAAAEAIAAABAAAAIAQAAACAAAAQAgAAAEAIAAABAAAAIAQAAACAAAAQAgAAAEAIAAABAAAAIAQHUVXqWSTHRRKwAAAABJRU5ErkJggg==")
+    static let blankPNG = Data(
+        base64Encoded:
+            "iVBORw0KGgoAAAANSUhEUgAAAIAAAABACAIAAABdtOgoAAAAbUlEQVR42u3RMQEAAAyDsPo3zWTsCRLI0muzAAAAAQAgAAAEAIAAABAAAAIAQAAACAAAAQAgAAAEAIAAABAAAAIAQAAACAAAAQAgAAAEAIAAABAAAAIAQAAACAAAAQAgAAAEAIAAABAAAAIAQHUVXqWSTHRRKwAAAABJRU5ErkJggg=="
+    )
 }
 #endif

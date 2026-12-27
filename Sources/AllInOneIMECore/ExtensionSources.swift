@@ -10,8 +10,10 @@ public struct ExtensionSource: Codable, Hashable, Sendable {
     public var authHint: String?
     public var trustUpdates: Bool
 
-    public init(url: String, path: String? = nil, branch: String? = nil, pin: String? = nil, autoCheck: Bool = true,
-                authHint: String? = nil, trustUpdates: Bool = false) {
+    public init(
+        url: String, path: String? = nil, branch: String? = nil, pin: String? = nil, autoCheck: Bool = true,
+        authHint: String? = nil, trustUpdates: Bool = false
+    ) {
         self.url = url
         self.path = path
         self.branch = branch
@@ -90,9 +92,11 @@ public struct ExtensionSourceStatus: Codable, Equatable, Sendable {
     public var remote: String?
     public var fastForward: Bool
 
-    public init(url: String, trusted: Bool = false, branch: String? = nil, commit: String? = nil, commitDate: Date? = nil,
-                checked: Date? = nil, error: String? = nil, updates: [ExtensionSourceCommit] = [], remote: String? = nil,
-                fastForward: Bool = true) {
+    public init(
+        url: String, trusted: Bool = false, branch: String? = nil, commit: String? = nil, commitDate: Date? = nil,
+        checked: Date? = nil, error: String? = nil, updates: [ExtensionSourceCommit] = [], remote: String? = nil,
+        fastForward: Bool = true
+    ) {
         self.url = url
         self.trusted = trusted
         self.branch = branch
@@ -123,7 +127,8 @@ public struct ExtensionSourceStatus: Codable, Equatable, Sendable {
         var statuses: [String: ExtensionSourceStatus] = [:]
         for (url, entry) in object {
             guard JSONSerialization.isValidJSONObject(entry), let entryData = try? JSONSerialization.data(withJSONObject: entry),
-                  let status = try? decoder.decode(ExtensionSourceStatus.self, from: entryData) else { continue }
+                let status = try? decoder.decode(ExtensionSourceStatus.self, from: entryData)
+            else { continue }
             statuses[url] = status
         }
         return statuses
@@ -163,7 +168,8 @@ public enum ExtensionSourceError: Error, LocalizedError, Equatable, Sendable {
         case let .git(message): return message
         case let .timedOut(seconds): return "git didn't finish within \(Int(seconds)) seconds"
         case let .noBundle(path): return path.map { "\($0) has no extension.json" } ?? "The repository has no extension.json"
-        case let .severalBundles(paths): return "Several bundles: pick one of " + paths.map { $0.isEmpty ? "(root)" : $0 }.joined(separator: ", ")
+        case let .severalBundles(paths):
+            return "Several bundles: pick one of " + paths.map { $0.isEmpty ? "(root)" : $0 }.joined(separator: ", ")
         case .alreadyAdded: return "This source is already added"
         case .notAdded: return "No such source is added"
         case .notTrusted: return "Not reviewed and enabled yet"
@@ -209,7 +215,9 @@ public enum ExtensionSources {
         let url = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let lower = url.lowercased()
         if lower.hasPrefix("http://") { throw ExtensionSourceError.notHTTPS }
-        guard !url.isEmpty, !url.hasPrefix("-"), !url.contains(where: { $0.isWhitespace || $0.isNewline || $0.asciiValue.map { $0 < 32 } == true }) else {
+        guard !url.isEmpty, !url.hasPrefix("-"),
+            !url.contains(where: { $0.isWhitespace || $0.isNewline || $0.asciiValue.map { $0 < 32 } == true })
+        else {
             throw ExtensionSourceError.invalidURL(url)
         }
         if lower.hasPrefix("ssh://") || lower.hasPrefix("https://") {
@@ -224,9 +232,10 @@ public enum ExtensionSources {
             return url
         }
         if !lower.contains("://"), let at = url.firstIndex(of: "@"), at > url.startIndex,
-           let colon = url[at...].firstIndex(of: ":"), url.index(after: at) < colon, url.index(after: colon) < url.endIndex,
-           !url[url.index(after: colon)...].hasPrefix("/"),
-           url[..<colon].allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || "._-@".contains($0)) }) {
+            let colon = url[at...].firstIndex(of: ":"), url.index(after: at) < colon, url.index(after: colon) < url.endIndex,
+            !url[url.index(after: colon)...].hasPrefix("/"),
+            url[..<colon].allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || "._-@".contains($0)) })
+        {
             return url
         }
         throw ExtensionSourceError.invalidURL(url)
@@ -242,8 +251,9 @@ public enum ExtensionSources {
     }
 
     public static func folderName(for url: String) -> String {
-        let cleaned = String(repositoryName(url).map { $0.isASCII && ($0.isLetter || $0.isNumber || "-_.".contains($0)) ? $0 : "-" }
-            .drop { $0 == "." || $0 == "-" }.prefix(40))
+        let cleaned = String(
+            repositoryName(url).map { $0.isASCII && ($0.isLetter || $0.isNumber || "-_.".contains($0)) ? $0 : "-" }
+                .drop { $0 == "." || $0 == "-" }.prefix(40))
         let hash = SHA256.hash(data: Data(url.trimmingCharacters(in: .whitespacesAndNewlines).utf8)).prefix(4)
             .map { String(format: "%02x", $0) }.joined()
         return (cleaned.isEmpty ? "source" : cleaned) + "-" + hash
@@ -326,7 +336,8 @@ public enum ExtensionSources {
         let unsaid = true
         #endif
         let resolved = rest.reduce(existing) { ($0 as NSString).appendingPathComponent($1) }
-        let caseSensitive = (try? URL(fileURLWithPath: existing).resourceValues(forKeys: [.volumeSupportsCaseSensitiveNamesKey]))?
+        let caseSensitive =
+            (try? URL(fileURLWithPath: existing).resourceValues(forKeys: [.volumeSupportsCaseSensitiveNamesKey]))?
             .volumeSupportsCaseSensitiveNames ?? unsaid
         return caseSensitive ? resolved : resolved.lowercased()
     }
@@ -335,8 +346,10 @@ public enum ExtensionSources {
         ExtensionStore.abbreviated(bundleFolder(for: source, root: root).path)
     }
 
-    public static func gitEnvironment(base: [String: String], login: [String: String] = [:],
-                                      sshCommand: String? = nil) -> [String: String] {
+    public static func gitEnvironment(
+        base: [String: String], login: [String: String] = [:],
+        sshCommand: String? = nil
+    ) -> [String: String] {
         var env = base
         for key in ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES"] {
             env[key] = nil
@@ -352,7 +365,7 @@ public enum ExtensionSources {
 
     public static func isPlausibleRef(_ ref: String) -> Bool {
         guard !ref.isEmpty, ref.count <= 255, !ref.hasPrefix("-"), !ref.hasPrefix("/"), !ref.hasSuffix("/"), !ref.hasPrefix("."),
-              !ref.hasSuffix("."), !ref.hasSuffix(".lock"), !ref.contains(".."), !ref.contains("@{"), !ref.contains("//"), ref != "@"
+            !ref.hasSuffix("."), !ref.hasSuffix(".lock"), !ref.contains(".."), !ref.contains("@{"), !ref.contains("//"), ref != "@"
         else { return false }
         return ref.unicodeScalars.allSatisfy { scalar in
             scalar.value > 32 && scalar.value != 127 && !"~^:?*[\\".unicodeScalars.contains(scalar)
@@ -377,16 +390,19 @@ public enum ExtensionSources {
         return output.split(separator: "\n").compactMap { line in
             let fields = line.split(separator: "\u{1F}", omittingEmptySubsequences: false).map(String.init)
             guard fields.count >= 4, fields[0].count >= 7, fields[0].allSatisfy(\.isHexDigit) else { return nil }
-            return ExtensionSourceCommit(sha: fields[0], author: fields[1], date: iso.date(from: fields[2]),
-                                         subject: fields[3...].joined(separator: "\u{1F}"))
+            return ExtensionSourceCommit(
+                sha: fields[0], author: fields[1], date: iso.date(from: fields[2]),
+                subject: fields[3...].joined(separator: "\u{1F}"))
         }
     }
 
     public static func gitMessage(_ result: GitResult) -> String {
         let text = result.errors.isEmpty ? result.output : result.errors
         let boilerplate: Set<String> = ["please make sure you have the correct access rights", "and the repository exists."]
-        let progress = ["cloning into", "remote: enumerating", "remote: counting", "remote: compressing", "remote: total",
-                        "receiving objects", "resolving deltas", "unpacking objects"]
+        let progress = [
+            "cloning into", "remote: enumerating", "remote: counting", "remote: compressing", "remote: total",
+            "receiving objects", "resolving deltas", "unpacking objects",
+        ]
         let lines = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { line in
             let lower = line.lowercased()
             return line.contains(where: \.isLetter) && !lower.hasPrefix("hint:") && !boilerplate.contains(lower)
@@ -420,7 +436,8 @@ public enum ExtensionSources {
                 let child = folder.appendingPathComponent(name)
                 var isFolder: ObjCBool = false
                 guard (try? child.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink != true,
-                      fm.fileExists(atPath: child.path, isDirectory: &isFolder), isFolder.boolValue else { continue }
+                    fm.fileExists(atPath: child.path, isDirectory: &isFolder), isFolder.boolValue
+                else { continue }
                 visit(child, relative.isEmpty ? name : relative + "/" + name, level + 1)
             }
         }
@@ -433,7 +450,8 @@ public enum ExtensionSources {
             let parts = CorePaths.components(path).filter { $0 != "." }
             let cleaned = parts.joined(separator: "/")
             guard !path.contains("\0"), !parts.contains(where: CorePaths.climbs),
-                  FileManager.default.fileExists(atPath: clone.appendingPathComponent(cleaned).appendingPathComponent(ExtensionBundle.manifestName).path)
+                FileManager.default.fileExists(
+                    atPath: clone.appendingPathComponent(cleaned).appendingPathComponent(ExtensionBundle.manifestName).path)
             else { throw ExtensionSourceError.noBundle(path) }
             guard isInside(clone.appendingPathComponent(cleaned), clone) else { throw ExtensionSourceError.outsideClone(cleaned) }
             return cleaned
@@ -489,8 +507,10 @@ public enum ExtensionSources {
         }
     }
 
-    public static func loadFolders(_ config: Config, found: [String], statuses: [String: ExtensionSourceStatus],
-                                   root: URL = directory) -> [ExtensionStore.Folder] {
+    public static func loadFolders(
+        _ config: Config, found: [String], statuses: [String: ExtensionSourceStatus],
+        root: URL = directory
+    ) -> [ExtensionStore.Folder] {
         Platform.current.files.recoverInterruptedSwaps(in: root)
         let base = comparable(root.path)
         let untrusted = Set(untrustedFolders(in: config, statuses: statuses, root: root).map(comparable))
@@ -512,8 +532,10 @@ public enum ExtensionSources {
     }
 
     @discardableResult
-    public static func quarantineConfigFile(at url: URL, statuses: [String: ExtensionSourceStatus],
-                                            root: URL = directory) throws -> [String] {
+    public static func quarantineConfigFile(
+        at url: URL, statuses: [String: ExtensionSourceStatus],
+        root: URL = directory
+    ) throws -> [String] {
         let before = try Config.load(from: url)
         var config = before
         let removed = quarantine(&config, statuses: statuses, root: root)
@@ -522,8 +544,10 @@ public enum ExtensionSources {
         return removed
     }
 
-    public static func enableInConfigFile(_ source: ExtensionSource, at url: URL,
-                                          quarantining statuses: [String: ExtensionSourceStatus], root: URL = directory) throws {
+    public static func enableInConfigFile(
+        _ source: ExtensionSource, at url: URL,
+        quarantining statuses: [String: ExtensionSourceStatus], root: URL = directory
+    ) throws {
         let before = try Config.load(from: url)
         var config = before
         quarantine(&config, statuses: statuses, root: root)
@@ -572,8 +596,10 @@ public struct ExtensionSourceReview: Equatable, Sendable {
         return commands.flatMap { [$0.program] + ($0.status.map { [$0] } ?? []) }.filter { seen.insert($0).inserted }
     }
 
-    public static func make(bundleFolder: URL, path: String, url: String, commit: String?, commitDate: Date?, config: Config,
-                            plugins: [InstalledPlugin] = [], found: [String] = [], repository: URL? = nil) -> ExtensionSourceReview {
+    public static func make(
+        bundleFolder: URL, path: String, url: String, commit: String?, commitDate: Date?, config: Config,
+        plugins: [InstalledPlugin] = [], found: [String] = [], repository: URL? = nil
+    ) -> ExtensionSourceReview {
         let folder = bundleFolder.standardizedFileURL
         let prefix = folder.path + "/"
         var folders = ExtensionStore.folders(config, found: found).filter { $0.url.standardizedFileURL.path != folder.path }
@@ -585,30 +611,43 @@ public struct ExtensionSourceReview: Equatable, Sendable {
         let problem = bundle == nil ? mine.first { $0.file.standardizedFileURL.path == manifest }?.problem ?? .badBundle(.notJSON) : nil
         let enabled = index.enabled(config.disabledExtensions)
         let enabledSnippets = index.enabledSnippets(config.disabledExtensions)
-        let hidden = Dictionary(AllInOneIMECore.Command.hiddenScripts(enabled, custom: config.customCommands, plugins: plugins,
-                                                                      snippets: enabledSnippets, absent: config.absentAddons)
-            .map { ($0.script.id, ScriptCommand.Problem.nameTaken($0.script.name, by: $0.owner)) }, uniquingKeysWith: { (a: ScriptCommand.Problem, _: ScriptCommand.Problem) in a })
-        let hiddenSnippets = Dictionary(AllInOneIMECore.Command.hiddenSnippets(enabledSnippets, scripts: enabled, custom: config.customCommands,
-                                                                               plugins: plugins, absent: config.absentAddons)
-            .map { ($0.snippet.id, ScriptCommand.Problem.nameTaken($0.snippet.name, by: $0.owner)) }, uniquingKeysWith: { (a: ScriptCommand.Problem, _: ScriptCommand.Problem) in a })
-        let snippets: [Snippet] = bundle.map { bundle in
-            index.snippets.filter { $0.bundle == bundle.name }.map { snippet in
-                let off = config.disabledExtensions.contains(bundle.name) || config.disabledExtensions.contains(snippet.id)
-                let row = AllInOneIMECore.Command(name: snippet.name, kind: .snippet, custom: snippet.definition).snippetRowText ?? ""
-                return Snippet(name: snippet.name, text: row, hidden: off ? nil : hiddenSnippets[snippet.id])
-            }
-        } ?? []
+        let hidden = Dictionary(
+            AllInOneIMECore.Command.hiddenScripts(
+                enabled, custom: config.customCommands, plugins: plugins,
+                snippets: enabledSnippets, absent: config.absentAddons
+            )
+            .map { ($0.script.id, ScriptCommand.Problem.nameTaken($0.script.name, by: $0.owner)) },
+            uniquingKeysWith: { (a: ScriptCommand.Problem, _: ScriptCommand.Problem) in a })
+        let hiddenSnippets = Dictionary(
+            AllInOneIMECore.Command.hiddenSnippets(
+                enabledSnippets, scripts: enabled, custom: config.customCommands,
+                plugins: plugins, absent: config.absentAddons
+            )
+            .map { ($0.snippet.id, ScriptCommand.Problem.nameTaken($0.snippet.name, by: $0.owner)) },
+            uniquingKeysWith: { (a: ScriptCommand.Problem, _: ScriptCommand.Problem) in a })
+        let snippets: [Snippet] =
+            bundle.map { bundle in
+                index.snippets.filter { $0.bundle == bundle.name }.map { snippet in
+                    let off = config.disabledExtensions.contains(bundle.name) || config.disabledExtensions.contains(snippet.id)
+                    let row = AllInOneIMECore.Command(name: snippet.name, kind: .snippet, custom: snippet.definition).snippetRowText ?? ""
+                    return Snippet(name: snippet.name, text: row, hidden: off ? nil : hiddenSnippets[snippet.id])
+                }
+            } ?? []
         let commands = index.commands.filter { $0.file.standardizedFileURL.path.hasPrefix(prefix) }.map { command in
-            func shown(_ launch: [String]) -> String { launch.map { $0.hasPrefix(prefix) ? String($0.dropFirst(prefix.count)) : $0 }.joined(separator: " ") }
+            func shown(_ launch: [String]) -> String {
+                launch.map { $0.hasPrefix(prefix) ? String($0.dropFirst(prefix.count)) : $0 }.joined(separator: " ")
+            }
             let program = shown(command.launch)
             let off = bundle.map { config.disabledExtensions.contains($0.name) } == true || config.disabledExtensions.contains(command.id)
             let outside = ExtensionSources.isInside(command.file, repository ?? folder) ? nil : command.file.resolvingSymlinksInPath().path
-            return Command(name: command.name, title: command.title, description: command.description, output: command.output,
-                           background: command.background, program: program, hidden: off ? nil : hidden[command.id],
-                           leavesRepository: outside, status: command.status.map { shown($0.launch) })
+            return Command(
+                name: command.name, title: command.title, description: command.description, output: command.output,
+                background: command.background, program: program, hidden: off ? nil : hidden[command.id],
+                leavesRepository: outside, status: command.status.map { shown($0.launch) })
         }
-        return ExtensionSourceReview(url: url, commit: commit, commitDate: commitDate, path: path, bundle: bundle, problem: problem,
-                                     commands: commands, snippets: snippets, skipped: bundle == nil ? [] : mine)
+        return ExtensionSourceReview(
+            url: url, commit: commit, commitDate: commitDate, path: path, bundle: bundle, problem: problem,
+            commands: commands, snippets: snippets, skipped: bundle == nil ? [] : mine)
     }
 
     public var summary: [String] { summary(describe: { problem, _ in "\(problem)" }) }
@@ -626,16 +665,22 @@ public struct ExtensionSourceReview: Equatable, Sendable {
             lines.append("bundle:      can't be loaded: " + describe(problem, manifest))
         }
         if let bundle {
-            lines.append("bundle:      \(bundle.name) — \(bundle.title)" + (bundle.version.map { " \($0)" } ?? "") + (bundle.author.map { " by \($0)" } ?? ""))
+            lines.append(
+                "bundle:      \(bundle.name) — \(bundle.title)" + (bundle.version.map { " \($0)" } ?? "")
+                    + (bundle.author.map { " by \($0)" } ?? ""))
             if let description = bundle.description { lines.append("             \(description)") }
         }
         for command in commands {
             let hidden = command.hidden.map { "  [hidden: " + describe($0, URL(fileURLWithPath: command.program)) + "]" } ?? ""
-            lines.append("command:     @\(command.name) — \(command.title) (\(command.output.rawValue)\(command.background ? ", background" : ""))\(hidden)")
+            lines.append(
+                "command:     @\(command.name) — \(command.title) (\(command.output.rawValue)\(command.background ? ", background" : ""))\(hidden)"
+            )
             if let description = command.description { lines.append("             \(description)") }
             lines.append("  runs:      \(command.program)")
             if let status = command.status { lines.append("  status:    \(status)") }
-            if let target = command.leavesRepository { lines.append("  WARNING:   its script is a link out of the repository, to \(target)") }
+            if let target = command.leavesRepository {
+                lines.append("  WARNING:   its script is a link out of the repository, to \(target)")
+            }
         }
         for snippet in snippets {
             let hidden = snippet.hidden.map { "  [hidden: " + describe($0, URL(fileURLWithPath: ExtensionBundle.manifestName)) + "]" } ?? ""
@@ -644,7 +689,9 @@ public struct ExtensionSourceReview: Equatable, Sendable {
         for preference in preferences {
             lines.append("preference:  \(preference.name) (\(preference.kind.rawValue)\(preference.required ? ", required" : ""))")
         }
-        for skipped in skipped { lines.append("skipped:     \(skipped.file.lastPathComponent): " + describe(skipped.problem, skipped.file)) }
+        for skipped in skipped {
+            lines.append("skipped:     \(skipped.file.lastPathComponent): " + describe(skipped.problem, skipped.file))
+        }
         return lines
     }
 }
@@ -655,9 +702,11 @@ public struct ExtensionSourceManager: Sendable {
     public var now: @Sendable () -> Date
     public var trashItem: @Sendable (URL) throws -> Void
 
-    public init(root: URL = ExtensionSources.directory, git: any GitRunning,
-                now: @escaping @Sendable () -> Date = { [clock = Platform.current.clock] in clock.now },
-                trashItem: @escaping @Sendable (URL) throws -> Void = { [files = Platform.current.files] in try files.trash($0) }) {
+    public init(
+        root: URL = ExtensionSources.directory, git: any GitRunning,
+        now: @escaping @Sendable () -> Date = { [clock = Platform.current.clock] in clock.now },
+        trashItem: @escaping @Sendable (URL) throws -> Void = { [files = Platform.current.files] in try files.trash($0) }
+    ) {
         self.root = root
         self.git = git
         self.now = now
@@ -682,7 +731,8 @@ public struct ExtensionSourceManager: Sendable {
         if let pin = source.pin { try await checkRef(pin) }
         let fm = FileManager.default
         try fm.createDirectory(at: stagingFolder, withIntermediateDirectories: true)
-        let folder = stagingFolder.appendingPathComponent("\(ExtensionSources.folderName(for: url))-\(UUID().uuidString.prefix(8))", isDirectory: true)
+        let folder = stagingFolder.appendingPathComponent(
+            "\(ExtensionSources.folderName(for: url))-\(UUID().uuidString.prefix(8))", isDirectory: true)
         do {
             try await call(ExtensionSources.cloneArguments(url: url, branch: source.branch, into: folder), in: root)
             if let pin = source.pin { try await checkout(pin, in: folder) }
@@ -712,7 +762,8 @@ public struct ExtensionSourceManager: Sendable {
     }
 
     public func discard(_ staged: Clone) {
-        guard ExtensionSources.isInside(staged.folder, stagingFolder), staged.folder.standardizedFileURL != stagingFolder.standardizedFileURL
+        guard ExtensionSources.isInside(staged.folder, stagingFolder),
+            staged.folder.standardizedFileURL != stagingFolder.standardizedFileURL
         else { return }
         try? FileManager.default.removeItem(at: staged.folder)
         removeStagingIfEmpty()
@@ -755,8 +806,11 @@ public struct ExtensionSourceManager: Sendable {
         } else {
             status.fastForward = try await isAncestor(head, of: remote, in: folder)
             let range = status.fastForward ? "\(head)..\(remote)" : remote
-            status.updates = ExtensionSources.parseLog(try await call(ExtensionSources.logArguments(range, limit: status.fastForward ? 100 : 20),
-                                                                      in: folder).output)
+            status.updates = ExtensionSources.parseLog(
+                try await call(
+                    ExtensionSources.logArguments(range, limit: status.fastForward ? 100 : 20),
+                    in: folder
+                ).output)
         }
         status.checked = now()
         status.error = nil
@@ -826,7 +880,9 @@ public struct ExtensionSourceManager: Sendable {
         guard result.status == 0 else { throw ExtensionSourceError.invalidRef(ref) }
     }
 
-    private func fetch(_ source: ExtensionSource, _ status: ExtensionSourceStatus, in folder: URL) async throws -> (remote: String, head: String) {
+    private func fetch(_ source: ExtensionSource, _ status: ExtensionSourceStatus, in folder: URL) async throws -> (
+        remote: String, head: String
+    ) {
         let ref = source.branch ?? status.branch ?? "HEAD"
         if ref != "HEAD" { try await checkRef(ref) }
         try await call(ExtensionSources.fetchArguments(ref, depth: ExtensionSources.fetchDepth), in: folder)
@@ -839,7 +895,8 @@ public struct ExtensionSourceManager: Sendable {
         try await checkRef(ref)
         do {
             try await call(ExtensionSources.fetchArguments(ref, depth: 1), in: folder)
-            try await call(ExtensionSources.noHooks + ["checkout", "-q", "--detach", "--end-of-options", "FETCH_HEAD^{commit}"], in: folder)
+            try await call(
+                ExtensionSources.noHooks + ["checkout", "-q", "--detach", "--end-of-options", "FETCH_HEAD^{commit}"], in: folder)
         } catch let error as ExtensionSourceError where ref.count >= 7 && ref.allSatisfy(\.isHexDigit) {
             guard case .git = error else { throw error }
             try await call(ExtensionSources.noHooks + ["fetch", "--unshallow", "--no-tags", "--end-of-options", "origin"], in: folder)
@@ -860,7 +917,8 @@ public struct ExtensionSourceManager: Sendable {
     }
 
     private func isAncestor(_ commit: String, of descendant: String, in folder: URL) async throws -> Bool {
-        let result = try await git.run(ExtensionSources.noHooks + ["merge-base", "--is-ancestor", "--end-of-options", commit, descendant], in: folder)
+        let result = try await git.run(
+            ExtensionSources.noHooks + ["merge-base", "--is-ancestor", "--end-of-options", commit, descendant], in: folder)
         return result.status == 0
     }
 

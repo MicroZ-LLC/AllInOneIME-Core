@@ -7,8 +7,10 @@ enum ChineseSourceFamily: Equatable {
 
     private static let ignored = ["com.apple.inputmethod.chinesehandwriting"]
 
-    private static let parents = ["com.apple.inputmethod.scim", "com.apple.inputmethod.tcim",
-                                  "com.apple.inputmethod.tyim"]
+    private static let parents = [
+        "com.apple.inputmethod.scim", "com.apple.inputmethod.tcim",
+        "com.apple.inputmethod.tyim",
+    ]
 
     private static let table: [(String, ChineseSourceFamily)] = [
         ("com.apple.inputmethod.tyim.sucheng", .cantoneseSucheng),
@@ -95,12 +97,13 @@ struct ChineseSystem {
     func allWays(first: [ChineseTyping], shuangpin: PinyinScheme?) -> [ChineseTyping] {
         let rest = TypingWay.allCases.filter { way in !first.contains { $0.way == way } }.map { way in
             let scheme = way.scheme(shuangpin: shuangpin ?? .xiaohe)
-            let characters: ChineseCharacters = switch way {
-            case .zhuyin: .taiwan
-            case .wubi: .simplified
-            case .quick: self.characters(traditional: true)
-            case .fullPinyin, .shuangpin: own
-            }
+            let characters: ChineseCharacters =
+                switch way {
+                case .zhuyin: .taiwan
+                case .wubi: .simplified
+                case .quick: self.characters(traditional: true)
+                case .fullPinyin, .shuangpin: own
+                }
             return ChineseTyping(scheme: scheme, characters: characters)
         }
         var seen = Set<TypingWay>()

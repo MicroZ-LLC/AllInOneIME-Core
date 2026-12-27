@@ -18,7 +18,9 @@ extension SettingsService {
         var autocomplete: AutocompleteSettings?
         var trial: Running?
         var sessionAvailability: @Sendable () -> [SessionAgent: ClaudeSession.Availability]? = { nil }
-        var loadCredentials: Converter.CredentialLoader = { try await AWSCredentialResolver.shared.resolve(profile: $0, forceRefresh: true) }
+        var loadCredentials: Converter.CredentialLoader = {
+            try await AWSCredentialResolver.shared.resolve(profile: $0, forceRefresh: true)
+        }
         var notionSession: URLSession = NotionAPI.session
         var extensionSourcesFolder = ExtensionSources.directory
         var commandTestAI: CommandTrial.Asker?
@@ -73,7 +75,11 @@ extension SettingsService {
         let (running, contents) = (Running(), CommandShelfSettings.Contents(config: config, entries: entries, library: library))
         replaceTrial(with: running)?.stop(Self.cancelled(action.field))
         running.task = Task { running.answer(await commandShelf.perform(action, contents)) }
-        let result = await withTaskCancellationHandler { await running.outcome } onCancel: { running.stop(Self.cancelled(action.field)) }
+        let result = await withTaskCancellationHandler {
+            await running.outcome
+        } onCancel: {
+            running.stop(Self.cancelled(action.field))
+        }
         hooks.withLock { if $0.trial === running { $0.trial = nil } }
         return result
     }

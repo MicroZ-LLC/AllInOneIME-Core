@@ -59,10 +59,12 @@ public struct PluginManifest: Codable, Equatable, Hashable, Sendable {
     public var preferences: [PluginPreference] = []
     var preferencesProblem: String?
 
-    public init(name: String, version: String, api: Int = 1, minAppVersion: String? = nil, type: PluginType,
-                summary: LocalizedText? = nil, script: String? = nil, prompt: String? = nil, hosts: [String] = [],
-                timeoutSeconds: Double? = nil, ascii: Bool? = nil, author: String? = nil, homepage: String? = nil,
-                url: String? = nil) {
+    public init(
+        name: String, version: String, api: Int = 1, minAppVersion: String? = nil, type: PluginType,
+        summary: LocalizedText? = nil, script: String? = nil, prompt: String? = nil, hosts: [String] = [],
+        timeoutSeconds: Double? = nil, ascii: Bool? = nil, author: String? = nil, homepage: String? = nil,
+        url: String? = nil
+    ) {
         self.name = name
         self.version = version
         self.api = api
@@ -105,8 +107,9 @@ public struct PluginManifest: Codable, Equatable, Hashable, Sendable {
         sampleSet = c.pluginSamples(forKey: .sample, isLink: type == .link)
         random = try c.decodeIfPresent(Bool.self, forKey: .random)
         exact = try c.decodeIfPresent(Bool.self, forKey: .exact)
-        (completions, refusedCompletions) = CompletionDeclaration.read(try c.decodeIfPresent(AIConfig.JSONValue.self, forKey: .completions),
-                                                                       type: type, timeoutSeconds: timeoutSeconds)
+        (completions, refusedCompletions) = CompletionDeclaration.read(
+            try c.decodeIfPresent(AIConfig.JSONValue.self, forKey: .completions),
+            type: type, timeoutSeconds: timeoutSeconds)
         switch PluginPreference.read(try c.decodeIfPresent(AIConfig.JSONValue.self, forKey: .preferences)) {
         case let .success(read): preferences = read
         case let .failure(problem): preferencesProblem = problem.reason
@@ -156,7 +159,8 @@ public struct PluginManifest: Codable, Equatable, Hashable, Sendable {
         if let min = minAppVersion, SemVer.compare(appVersion, min) < 0 { return "needs AllInOneIME \(min) or later" }
         switch type {
         case .script:
-            guard let script, CorePaths.isPlainRelative(script), !script.contains(where: CorePaths.isSeparator), !script.hasPrefix(".") else {
+            guard let script, CorePaths.isPlainRelative(script), !script.contains(where: CorePaths.isSeparator), !script.hasPrefix(".")
+            else {
                 return "no script"
             }
             if hosts.contains(where: { $0.isEmpty || $0.contains("/") || $0.contains(":") }) { return "invalid hosts" }
@@ -211,19 +215,25 @@ public enum PluginStore {
     }
 
     public static func load(from directory: URL = directory, appVersion: String = AppVersion.string)
-        -> (plugins: [InstalledPlugin], skipped: [Skipped]) {
+        -> (plugins: [InstalledPlugin], skipped: [Skipped])
+    {
         Platform.current.files.recoverInterruptedSwaps(in: directory)
         let fm = FileManager.default
-        guard let folders = try? fm.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.isDirectoryKey],
-                                                        options: [.skipsHiddenFiles]) else { return ([], []) }
+        guard
+            let folders = try? fm.contentsOfDirectory(
+                at: directory, includingPropertiesForKeys: [.isDirectoryKey],
+                options: [.skipsHiddenFiles])
+        else { return ([], []) }
         var plugins: [InstalledPlugin] = []
         var skipped: [Skipped] = []
         for folder in folders.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
             guard (try? folder.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true, !folder.lastPathComponent.hasPrefix("."),
-                  !folder.lastPathComponent.hasSuffix(".tmp") else { continue }
+                !folder.lastPathComponent.hasSuffix(".tmp")
+            else { continue }
             func skip(_ reason: String) { skipped.append(Skipped(folder: folder.lastPathComponent, reason: reason)) }
             guard let data = try? Data(contentsOf: folder.appendingPathComponent("plugin.json")),
-                  let manifest = try? JSONDecoder().decode(PluginManifest.self, from: data) else {
+                let manifest = try? JSONDecoder().decode(PluginManifest.self, from: data)
+            else {
                 skip("no readable plugin.json")
                 continue
             }

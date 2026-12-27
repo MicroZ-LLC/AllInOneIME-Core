@@ -61,7 +61,8 @@ public struct SystemFileOps: FileOps {
         #elseif os(Windows)
         guard exists else { return try Self.move(source, to: destination) }
         let aside = Self.swapAside(for: destination)
-        let linked = Self.isPlainFile(source) && Self.isPlainFile(destination)
+        let linked =
+            Self.isPlainFile(source) && Self.isPlainFile(destination)
             && Self.path(aside, { new in Self.path(destination) { CreateHardLinkW(new, $0, nil) } })
         if !linked {
             var wait = 0.1
@@ -71,7 +72,7 @@ public struct SystemFileOps: FileOps {
                     break
                 } catch let error as CocoaError {
                     guard let code = (error.userInfo[NSUnderlyingErrorKey] as? NSError)?.code,
-                          [ERROR_ACCESS_DENIED, ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION].map({ Int($0) }).contains(code)
+                        [ERROR_ACCESS_DENIED, ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION].map({ Int($0) }).contains(code)
                     else { throw error }
                     guard wait < 1 else { throw FileInUseError(path: destination.path, code: code) }
                     Thread.sleep(forTimeInterval: wait)
@@ -136,7 +137,7 @@ public struct SystemFileOps: FileOps {
 
     private static func originalName(_ name: String, marker text: String) -> String? {
         guard name.hasPrefix("."), let marker = name.range(of: text, options: .backwards),
-              marker.lowerBound > name.index(after: name.startIndex), UUID(uuidString: String(name[marker.upperBound...])) != nil
+            marker.lowerBound > name.index(after: name.startIndex), UUID(uuidString: String(name[marker.upperBound...])) != nil
         else { return nil }
         return String(name[name.index(after: name.startIndex)..<marker.lowerBound])
     }
@@ -176,8 +177,9 @@ public struct SystemFileOps: FileOps {
     public func modificationDate(atPath path: String) -> Date? {
         #if os(Windows)
         let handle = path.withCString(encodedAs: UTF16.self) {
-            CreateFileW($0, DWORD(FILE_READ_ATTRIBUTES), DWORD(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE), nil,
-                        DWORD(OPEN_EXISTING), DWORD(FILE_FLAG_BACKUP_SEMANTICS), nil)
+            CreateFileW(
+                $0, DWORD(FILE_READ_ATTRIBUTES), DWORD(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE), nil,
+                DWORD(OPEN_EXISTING), DWORD(FILE_FLAG_BACKUP_SEMANTICS), nil)
         }
         guard let handle, handle != INVALID_HANDLE_VALUE else { return nil }
         defer { CloseHandle(handle) }
@@ -225,7 +227,9 @@ public struct FolderTrashFileOps: FileOps {
 
     public init(trash folder: URL) { self.folder = folder }
 
-    public func swap(_ source: URL, into destination: URL, exists: Bool) throws { try system.swap(source, into: destination, exists: exists) }
+    public func swap(_ source: URL, into destination: URL, exists: Bool) throws {
+        try system.swap(source, into: destination, exists: exists)
+    }
     public func recoverInterruptedSwaps(in folder: URL) { system.recoverInterruptedSwaps(in: folder) }
     public func writePrivate(_ data: Data, to url: URL, stagingIn staging: URL?) throws {
         try system.writePrivate(data, to: url, stagingIn: staging)
@@ -262,7 +266,9 @@ extension SystemFileOps {
             var offset = 0
             while offset < bytes.count {
                 var n: DWORD = 0
-                guard WriteFile(handle, bytes.baseAddress! + offset, DWORD(min(bytes.count - offset, 1 << 30)), &n, nil), n > 0 else { return false }
+                guard WriteFile(handle, bytes.baseAddress! + offset, DWORD(min(bytes.count - offset, 1 << 30)), &n, nil), n > 0 else {
+                    return false
+                }
                 offset += Int(n)
             }
             return true
@@ -298,16 +304,22 @@ extension SystemFileOps {
         defer { user.deallocate() }
         var sid: LPWSTR?
         guard GetTokenInformation(token, TokenUser, user, size, &size),
-              ConvertSidToStringSidW(user.assumingMemoryBound(to: TOKEN_USER.self).pointee.User.Sid, &sid), let sid else { throw lastError(nil) }
+            ConvertSidToStringSidW(user.assumingMemoryBound(to: TOKEN_USER.self).pointee.User.Sid, &sid), let sid
+        else { throw lastError(nil) }
         defer { LocalFree(sid) }
         var descriptor: PSECURITY_DESCRIPTOR?
         let rules = "D:P(A;;FA;;;\(String(decodingCString: sid, as: UTF16.self)))"
-        guard rules.withCString(encodedAs: UTF16.self, {
-            ConvertStringSecurityDescriptorToSecurityDescriptorW($0, DWORD(SDDL_REVISION_1), &descriptor, nil)
-        }) else { throw lastError(nil) }
+        guard
+            rules.withCString(
+                encodedAs: UTF16.self,
+                {
+                    ConvertStringSecurityDescriptorToSecurityDescriptorW($0, DWORD(SDDL_REVISION_1), &descriptor, nil)
+                })
+        else { throw lastError(nil) }
         defer { LocalFree(descriptor) }
-        var security = SECURITY_ATTRIBUTES(nLength: DWORD(MemoryLayout<SECURITY_ATTRIBUTES>.size), lpSecurityDescriptor: descriptor,
-                                           bInheritHandle: false)
+        var security = SECURITY_ATTRIBUTES(
+            nLength: DWORD(MemoryLayout<SECURITY_ATTRIBUTES>.size), lpSecurityDescriptor: descriptor,
+            bInheritHandle: false)
         return try body(&security)
     }
 

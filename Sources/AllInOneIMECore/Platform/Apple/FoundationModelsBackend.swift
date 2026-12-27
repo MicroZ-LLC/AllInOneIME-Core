@@ -25,15 +25,20 @@ struct FoundationModelsBackend: AppleModelBackend {
                 do {
                     let model = SystemLanguageModel(guardrails: .permissiveContentTransformations)
                     func text(_ content: String) -> [Transcript.Segment] { [.text(Transcript.TextSegment(content: content))] }
-                    var entries: [Transcript.Entry] = [.instructions(Transcript.Instructions(segments: text(request.instructions),
-                                                                                             toolDefinitions: []))]
+                    var entries: [Transcript.Entry] = [
+                        .instructions(
+                            Transcript.Instructions(
+                                segments: text(request.instructions),
+                                toolDefinitions: []))
+                    ]
                     for turn in request.examples {
                         entries.append(.prompt(Transcript.Prompt(segments: text(turn.prompt))))
                         entries.append(.response(Transcript.Response(assetIDs: [], segments: text(turn.response))))
                     }
                     let session = LanguageModelSession(model: model, tools: [], transcript: Transcript(entries: entries))
-                    let options = GenerationOptions(temperature: request.temperature,
-                                                    maximumResponseTokens: request.maximumResponseTokens)
+                    let options = GenerationOptions(
+                        temperature: request.temperature,
+                        maximumResponseTokens: request.maximumResponseTokens)
                     for try await snapshot in session.streamResponse(to: request.prompt, options: options) {
                         var tokens: Int?
                         if #available(macOS 27, iOS 27, *) { tokens = snapshot.usage.output.totalTokenCount }
@@ -87,7 +92,9 @@ extension FoundationModelsBackend: AppleGuidedBackend {
 
     private static func transcript(_ request: AppleModelRequest) -> [Transcript.Entry] {
         func text(_ content: String) -> [Transcript.Segment] { [.text(Transcript.TextSegment(content: content))] }
-        var entries: [Transcript.Entry] = [.instructions(Transcript.Instructions(segments: text(request.instructions), toolDefinitions: []))]
+        var entries: [Transcript.Entry] = [
+            .instructions(Transcript.Instructions(segments: text(request.instructions), toolDefinitions: []))
+        ]
         for turn in request.examples {
             entries.append(.prompt(Transcript.Prompt(segments: text(turn.prompt))))
             entries.append(.response(Transcript.Response(assetIDs: [], segments: text(turn.response))))
@@ -114,17 +121,23 @@ extension FoundationModelsBackend: AppleGuidedBackend {
     }
 
     func respondWithUsage(to request: AppleModelRequest, schema: GuidedSchema, tools: [GuidedTool]) async throws
-        -> (json: String, usage: GuidedUsage?) {
+        -> (json: String, usage: GuidedUsage?)
+    {
         do {
             let generation = try GenerationSchema(root: GuidedSchemaBuilder().dynamic(schema), dependencies: [])
-            let session = LanguageModelSession(model: SystemLanguageModel.default, tools: try tools.map(DynamicTool.init),
-                                               transcript: Transcript(entries: Self.transcript(request)))
+            let session = LanguageModelSession(
+                model: SystemLanguageModel.default, tools: try tools.map(DynamicTool.init),
+                transcript: Transcript(entries: Self.transcript(request)))
             let options = GenerationOptions(temperature: request.temperature, maximumResponseTokens: request.maximumResponseTokens)
             let response = try await session.respond(to: request.prompt, schema: generation, options: options)
             guard #available(macOS 27, iOS 27, *) else { return (response.content.jsonString, nil) }
             let transcript = try? await SystemLanguageModel.default.tokenCount(for: session.transcript)
-            return (response.content.jsonString, GuidedUsage(input: response.usage.input.totalTokenCount,
-                                                             output: response.usage.output.totalTokenCount, transcript: transcript))
+            return (
+                response.content.jsonString,
+                GuidedUsage(
+                    input: response.usage.input.totalTokenCount,
+                    output: response.usage.output.totalTokenCount, transcript: transcript)
+            )
         } catch {
             throw Self.mapped(error)
         }
@@ -147,10 +160,13 @@ private final class GuidedSchemaBuilder {
     func dynamic(_ schema: GuidedSchema) -> DynamicGenerationSchema {
         switch schema {
         case let .object(name, properties):
-            return DynamicGenerationSchema(name: unique(name), properties: properties.map {
-                DynamicGenerationSchema.Property(name: $0.name, description: $0.description, schema: dynamic($0.schema),
-                                                 isOptional: $0.optional)
-            })
+            return DynamicGenerationSchema(
+                name: unique(name),
+                properties: properties.map {
+                    DynamicGenerationSchema.Property(
+                        name: $0.name, description: $0.description, schema: dynamic($0.schema),
+                        isOptional: $0.optional)
+                })
         case let .choice(name, choices):
             return DynamicGenerationSchema(name: unique(name), anyOf: choices.map(dynamic))
         case let .strings(name, values):
@@ -186,9 +202,13 @@ private struct DynamicTool: Tool {
         self.tool = tool
         name = tool.name
         description = tool.description
-        parameters = try GenerationSchema(root: DynamicGenerationSchema(name: tool.name + "Arguments", properties: tool.arguments.map {
-            DynamicGenerationSchema.Property(name: $0.name, description: $0.description, schema: DynamicGenerationSchema(type: String.self))
-        }), dependencies: [])
+        parameters = try GenerationSchema(
+            root: DynamicGenerationSchema(
+                name: tool.name + "Arguments",
+                properties: tool.arguments.map {
+                    DynamicGenerationSchema.Property(
+                        name: $0.name, description: $0.description, schema: DynamicGenerationSchema(type: String.self))
+                }), dependencies: [])
     }
 
     func call(arguments: GeneratedContent) async throws -> String {

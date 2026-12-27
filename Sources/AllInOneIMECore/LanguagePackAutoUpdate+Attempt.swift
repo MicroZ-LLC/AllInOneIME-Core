@@ -44,7 +44,9 @@ extension LanguagePackAutoUpdate {
                 guard let latest = await shell.config() else { return .stop(.off) }
                 config = latest
             }
-            do { try await LanguagePackSwitch(pack: pack, store: store, shell: shell).finishAnEarlierWayBack() } catch { return .stop(.failed) }
+            do { try await LanguagePackSwitch(pack: pack, store: store, shell: shell).finishAnEarlierWayBack() } catch {
+                return .stop(.failed)
+            }
             guard config.checkForUpdates else { return .stop(.off) }
             guard let installed = store.installed(pack) else { return .stop(.notInstalled) }
             let kept = store.autoUpdateRecord(pack)
@@ -78,7 +80,8 @@ extension LanguagePackAutoUpdate {
                 record.failed = now
                 store.keepAutoUpdate(pack, record)
             }
-            log.error("language pack \(pack.id): automatic update: the index couldn't be read: \(type(of: error)), \(private: describe(error))")
+            log.error(
+                "language pack \(pack.id): automatic update: the index couldn't be read: \(type(of: error)), \(private: describe(error))")
             return .failed
         }
 
@@ -124,7 +127,8 @@ extension LanguagePackAutoUpdate {
             let (entry, installed) = (offer.entry, offer.installed)
             let known = error as? LanguagePackError
             if known == .doesNotType(pack.id) {
-                log.error("language pack \(pack.id): \(entry.version) didn't type on trial, \(installed.version) kept; it isn't tried again")
+                log.error(
+                    "language pack \(pack.id): \(entry.version) didn't type on trial, \(installed.version) kept; it isn't tried again")
                 return .failed
             }
             if Task.isCancelled || known == .cancelled { return .failed }
@@ -136,8 +140,11 @@ extension LanguagePackAutoUpdate {
             let kept = store.autoUpdateRecord(pack)
             let failures = kept?.target == entry.version ? (kept?.failures ?? 0) + 1 : 1
             let refused = kept?.refuses(entry.version) == true ? true : nil
-            store.keepAutoUpdate(pack, Record(target: entry.version, failures: failures, failed: now, refused: refused,
-                                              refusedBefore: kept?.refusals(besides: entry.version)))
+            store.keepAutoUpdate(
+                pack,
+                Record(
+                    target: entry.version, failures: failures, failed: now, refused: refused,
+                    refusedBefore: kept?.refusals(besides: entry.version)))
             let failed = "language pack \(pack.id): automatic update to \(entry.version) failed (\(failures) in a row)"
             log.error("\(failed), \(installed.version) kept: \(type(of: error)), \(private: describe(error))")
             return .failed

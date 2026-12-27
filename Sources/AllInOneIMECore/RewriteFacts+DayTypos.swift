@@ -10,8 +10,9 @@ enum RewriteDayTypos {
         guard !days.contains(word), !RedactionWords.isEnglish(word) else { return nil }
         let distances = days.map { distance(word, $0) }
         guard let best = distances.min(), best <= slips, distances.filter({ $0 == best }).count == 1,
-              let index = distances.firstIndex(of: best),
-              let day = ReminderParser.weekdayIndex(Substring(days[index])) else { return nil }
+            let index = distances.firstIndex(of: best),
+            let day = ReminderParser.weekdayIndex(Substring(days[index]))
+        else { return nil }
         return .weekday(day, week: nil)
     }
 

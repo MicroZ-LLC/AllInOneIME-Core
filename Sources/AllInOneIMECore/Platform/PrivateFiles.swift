@@ -21,17 +21,19 @@ extension SystemFileOps {
             if let read = source.file, try entry(file, in: directory).map(FileIdentity.init) != read {
                 throw linkError(url, tooMany: false)
             }
-            return try replace(file, with: data, mode: replacementMode(for: file, keeping: linked != nil, in: directory),
-                               madeIn: file.deletingLastPathComponent(), in: directory, keepingAccess: linked != nil, over: source.file,
-                               making: source.file == nil)
+            return try replace(
+                file, with: data, mode: replacementMode(for: file, keeping: linked != nil, in: directory),
+                madeIn: file.deletingLastPathComponent(), in: directory, keepingAccess: linked != nil, over: source.file,
+                making: source.file == nil)
         }
         #endif
         guard let linked else { return try SystemFileOps().writePrivate(data, to: url, stagingIn: staging) }
         #if os(Windows)
         try writeUserOnly(data, over: linked, madeIn: linked.deletingLastPathComponent())
         #else
-        try replace(linked, with: data, mode: replacementMode(for: linked, keeping: true), madeIn: linked.deletingLastPathComponent(),
-                    keepingAccess: true)
+        try replace(
+            linked, with: data, mode: replacementMode(for: linked, keeping: true), madeIn: linked.deletingLastPathComponent(),
+            keepingAccess: true)
         #endif
     }
 
@@ -166,8 +168,10 @@ extension SystemFileOps {
     static let searchOnly: Int32 = 0o10_000_000
     #endif
 
-    static func replace(_ destination: URL, with data: Data, mode: mode_t, madeIn folder: URL, in directory: Int32 = AT_FDCWD,
-                        keepingAccess keeping: Bool = false, over expected: FileIdentity? = nil, making: Bool = false) throws {
+    static func replace(
+        _ destination: URL, with data: Data, mode: mode_t, madeIn folder: URL, in directory: Int32 = AT_FDCWD,
+        keepingAccess keeping: Bool = false, over expected: FileIdentity? = nil, making: Bool = false
+    ) throws {
         let temporary = folder.appendingPathComponent(".\(destination.lastPathComponent).\(UUID().uuidString).tmp")
         let (made, path) = (name(temporary, in: directory), name(destination, in: directory))
         let fd = makeStaged(made, in: directory)
@@ -193,7 +197,9 @@ extension SystemFileOps {
         }
     }
 
-    static func commit(_ made: String, over path: String, in directory: Int32, expecting expected: FileIdentity?, making: Bool = false) -> Int32 {
+    static func commit(_ made: String, over path: String, in directory: Int32, expecting expected: FileIdentity?, making: Bool = false)
+        -> Int32
+    {
         let unsupported = [EINVAL, ENOTSUP, EOPNOTSUPP, ENOSYS]
         guard let expected else {
             guard making else { return renameat(directory, made, directory, path) == 0 ? 0 : errno }
@@ -291,7 +297,8 @@ extension SystemFileOps {
         defer { close(fd) }
         var info = stat()
         guard fstat(fd, &info) == 0, info.st_mode & 0o170_000 == 0o100_000, info.st_nlink == 1, info.st_uid == geteuid(),
-              Int(info.st_size) == data.count else { return false }
+            Int(info.st_size) == data.count
+        else { return false }
         let held = (try? FileHandle(fileDescriptor: fd, closeOnDealloc: false).read(upToCount: data.count + 1)) ?? Data()
         guard held == data, clearAccessList(fd) == 0 else { return false }
         return info.st_mode & 0o777 == 0o600 || fchmod(fd, 0o600) == 0
@@ -304,8 +311,12 @@ extension SystemFileOps {
         case ENOENT, ENOTDIR: kind = .fileReadNoSuchFile
         default: kind = .fileReadUnknown
         }
-        return CocoaError(kind, userInfo: [NSFilePathErrorKey: url.path,
-                                           NSUnderlyingErrorKey: POSIXError(POSIXErrorCode(rawValue: code) ?? .EIO)])
+        return CocoaError(
+            kind,
+            userInfo: [
+                NSFilePathErrorKey: url.path,
+                NSUnderlyingErrorKey: POSIXError(POSIXErrorCode(rawValue: code) ?? .EIO),
+            ])
     }
 
     static func writeError(_ code: Int32, _ url: URL) -> CocoaError {
@@ -317,8 +328,12 @@ extension SystemFileOps {
         case ENOENT, ENOTDIR: kind = .fileNoSuchFile
         default: kind = .fileWriteUnknown
         }
-        return CocoaError(kind, userInfo: [NSFilePathErrorKey: url.path,
-                                           NSUnderlyingErrorKey: POSIXError(POSIXErrorCode(rawValue: code) ?? .EIO)])
+        return CocoaError(
+            kind,
+            userInfo: [
+                NSFilePathErrorKey: url.path,
+                NSUnderlyingErrorKey: POSIXError(POSIXErrorCode(rawValue: code) ?? .EIO),
+            ])
     }
 }
 

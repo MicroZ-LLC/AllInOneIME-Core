@@ -1,7 +1,7 @@
 # SwiftLint for the shipped Swift code (Sources/), run by `make lint` through Scripts/swiftlint.sh (which pins the
 # version); the macOS shell's repository lints its own Sources/ with the same rules. A focused set: rules that catch
-# crashes, swallowed errors, leaks and code that grows past what one person can review. No style rules: the code's
-# style is whatever the code around it does (AGENTS.md).
+# crashes, swallowed errors, leaks and code that grows past what one person can review. No style rules: the
+# layout is `swift format`'s (.swift-format, `make format`), the rest whatever the code around it does (AGENTS.md).
 # Today's violations are in .swiftlint.baseline.json, so only new ones fail; `make lint-baseline` lowers it after a fix.
 # File length is Scripts/check-ratchet.sh's (it also stops a long file from growing, which a baseline can't).
 # Tests aren't linted: a crash there is a failed test, and the acceptance tests' author must not be blocked by rules

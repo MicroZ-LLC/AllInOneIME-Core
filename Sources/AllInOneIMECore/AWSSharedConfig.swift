@@ -43,8 +43,10 @@ public enum AWSSharedConfig {
         public var kind: AWSProfileKind?
         public var refresh: AWSCredentialRefresh?
 
-        public init(credentials: AWSCredentials, region: String?, expiration: Date? = nil, kind: AWSProfileKind? = nil,
-                    refresh: AWSCredentialRefresh? = nil) {
+        public init(
+            credentials: AWSCredentials, region: String?, expiration: Date? = nil, kind: AWSProfileKind? = nil,
+            refresh: AWSCredentialRefresh? = nil
+        ) {
             self.credentials = credentials
             self.region = region
             self.expiration = expiration
@@ -75,12 +77,16 @@ public enum AWSSharedConfig {
 
     private static func sharedFiles(_ environment: [String: String]) -> (credentials: String?, config: String?) {
         let home = CorePaths.home
-        let credentialsPath = environment["AWS_SHARED_CREDENTIALS_FILE"]
+        let credentialsPath =
+            environment["AWS_SHARED_CREDENTIALS_FILE"]
             ?? home.appendingPathComponent(".aws/credentials").path
-        let configPath = environment["AWS_CONFIG_FILE"]
+        let configPath =
+            environment["AWS_CONFIG_FILE"]
             ?? home.appendingPathComponent(".aws/config").path
-        return (try? String(contentsOfFile: credentialsPath, encoding: .utf8),
-                try? String(contentsOfFile: configPath, encoding: .utf8))
+        return (
+            try? String(contentsOfFile: credentialsPath, encoding: .utf8),
+            try? String(contentsOfFile: configPath, encoding: .utf8)
+        )
     }
 
     public static func resolve(profile: String, credentialsFile: String?, configFile: String?) throws -> Resolved {
@@ -95,7 +101,8 @@ public enum AWSSharedConfig {
 
         for section in [fromCreds, fromConfig].compactMap({ $0 }) {
             if let id = nonEmpty(section["aws_access_key_id"]),
-               let secret = nonEmpty(section["aws_secret_access_key"]) {
+                let secret = nonEmpty(section["aws_secret_access_key"])
+            {
                 return Resolved(
                     credentials: AWSCredentials(
                         accessKeyId: id, secretAccessKey: secret,

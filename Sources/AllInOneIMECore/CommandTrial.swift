@@ -35,8 +35,9 @@ public enum CommandTrial {
         case .run:
             output = try await finalOutput(CommandRunner.run(command, input: sample))
         case .terminal:
-            output = try await CommandRunner.output(command.arguments(for: sample), stdin: nil, timeout: CustomCommand.defaultTimeout,
-                                                    maxOutput: CommandRunner.maxOutputBytes)
+            output = try await CommandRunner.output(
+                command.arguments(for: sample), stdin: nil, timeout: CustomCommand.defaultTimeout,
+                maxOutput: CommandRunner.maxOutputBytes)
         case .link:
             guard sample.count <= LinkTemplate.maxInputLength else { throw Refusal(messages.linkTooLong) }
             guard let url = LinkTemplate.url(command.url ?? "", input: sample) else { throw Refusal(messages.noResult) }
@@ -80,8 +81,9 @@ public enum CommandTrial {
         } else if template.needs.contains(.input), typed.isEmpty {
             throw Refusal(messages.typeAfterCommand)
         }
-        let values = SnippetValues(input: typed, fields: fields, clipboard: "‹clipboard›", selection: selected ? sample : "‹selection›",
-                                   timeZone: .current, locale: Locale(identifier: UIText.language))
+        let values = SnippetValues(
+            input: typed, fields: fields, clipboard: "‹clipboard›", selection: selected ? sample : "‹selection›",
+            timeZone: .current, locale: Locale(identifier: UIText.language))
         var rendered = template.render(values)
         if !template.needsTyping, !typed.isEmpty {
             rendered.text += " " + typed

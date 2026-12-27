@@ -19,8 +19,10 @@ extension SettingsSchema {
         let words = Autocomplete.Words(language: UIText.language)
         var told = config
         told.agentPageContext = false
-        let help = [tr("停一下，光标后出现灰字，按 Tab 接受", "Pause, and the rest of the sentence shows in gray after the caret; Tab takes it"),
-                    words.destination(told)].joined(separator: "\n")
+        let help = [
+            tr("停一下，光标后出现灰字，按 Tab 接受", "Pause, and the rest of the sentence shows in gray after the caret; Tab takes it"),
+            words.destination(told),
+        ].joined(separator: "\n")
         var field = toggle(Self.autocompleteField, AIConfig.Text(language: UIText.language).autocompleteLabel, help, state.on)
         field.status = state.reason.map(words.reason)
         if state.reason == .signIn { field.actions = [SettingsAction.signIn] }

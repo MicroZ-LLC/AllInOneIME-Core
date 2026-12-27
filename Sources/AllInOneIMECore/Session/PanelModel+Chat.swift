@@ -11,8 +11,10 @@ extension PanelModel {
         public var selection: ChatTextSelection?
         public var continueButton: ContinueButton?
 
-        public init(title: String, current: Int, earlier: String? = nil, inserts: Int? = nil, insertKey: String = "⇧⏎",
-                    placeholder: String = "", selection: ChatTextSelection? = nil, continueButton: ContinueButton? = nil) {
+        public init(
+            title: String, current: Int, earlier: String? = nil, inserts: Int? = nil, insertKey: String = "⇧⏎",
+            placeholder: String = "", selection: ChatTextSelection? = nil, continueButton: ContinueButton? = nil
+        ) {
             self.title = title
             self.current = current
             self.earlier = earlier

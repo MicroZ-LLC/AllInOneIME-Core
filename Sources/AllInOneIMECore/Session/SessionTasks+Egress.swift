@@ -7,8 +7,10 @@ extension SessionTasks {
         }
     }
 
-    func resume(_ followUp: String, in session: ClaudeSessionManager?, settings: @escaping @Sendable () -> RedactionSettings?,
-                opened: String, language: String, with handOff: SessionSendableBox<(String) async throws -> Void>) {
+    func resume(
+        _ followUp: String, in session: ClaudeSessionManager?, settings: @escaping @Sendable () -> RedactionSettings?,
+        opened: String, language: String, with handOff: SessionSendableBox<(String) async throws -> Void>
+    ) {
         start(nil) { post in
             let verdict = await Self.offThePool {
                 guard let session else { return Egress.check([followUp], to: .handOff, settings: settings()) }

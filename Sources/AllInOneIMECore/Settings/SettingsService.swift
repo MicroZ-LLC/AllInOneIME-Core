@@ -122,14 +122,20 @@ public final class SettingsService: @unchecked Sendable {
     let hooks = Locked(initialState: Hooks())
     private let notifying = NSLock()
 
-    public init(store: SettingsStore, platform: SettingsPlatform, library: PluginLibrary = PluginLibrary(),
-                secrets: APIKeys.Keychain? = nil, codingLibrary: CodingPackLibrary? = nil) {
+    public init(
+        store: SettingsStore, platform: SettingsPlatform, library: PluginLibrary = PluginLibrary(),
+        secrets: APIKeys.Keychain? = nil, codingLibrary: CodingPackLibrary? = nil
+    ) {
         self.store = store
         self.platform = platform
         self.library = library
-        self.codingLibrary = codingLibrary ?? CodingPackLibrary(store: CodingPackStore(
-            directory: library.directory == PluginStore.directory ? CodingPackStore.defaultDirectory
-                : library.directory.deletingLastPathComponent().appendingPathComponent("CodingPacks", isDirectory: true)))
+        self.codingLibrary =
+            codingLibrary
+            ?? CodingPackLibrary(
+                store: CodingPackStore(
+                    directory: library.directory == PluginStore.directory
+                        ? CodingPackStore.defaultDirectory
+                        : library.directory.deletingLastPathComponent().appendingPathComponent("CodingPacks", isDirectory: true)))
         self.secrets = secrets
         observation = store.observe { [unowned self] _ in revisionValue += 1 }
     }
@@ -156,13 +162,17 @@ public final class SettingsService: @unchecked Sendable {
         }.get()
     }
 
-    public func set(_ id: String, to value: AIConfig.JSONValue, revision: UInt64? = nil,
-                    shown: AIConfig.JSONValue? = nil) -> Result<Void, SettingsProblem> {
+    public func set(
+        _ id: String, to value: AIConfig.JSONValue, revision: UInt64? = nil,
+        shown: AIConfig.JSONValue? = nil
+    ) -> Result<Void, SettingsProblem> {
         scoped { setting(id, to: value, revision: revision, shown: shown) }
     }
 
-    private func setting(_ id: String, to value: AIConfig.JSONValue, revision: UInt64?,
-                         shown: AIConfig.JSONValue?) -> Result<Void, SettingsProblem> {
+    private func setting(
+        _ id: String, to value: AIConfig.JSONValue, revision: UInt64?,
+        shown: AIConfig.JSONValue?
+    ) -> Result<Void, SettingsProblem> {
         changing { () -> Result<Void, SettingsProblem> in
             store.reloadIfChanged()
             if let revision, revision != revisionValue { return .failure(Self.stale(id)) }
@@ -201,8 +211,10 @@ public final class SettingsService: @unchecked Sendable {
         return .success(())
     }
 
-    public static let longActions = [SettingsAction.test, SettingsAction.browse, SettingsAction.install, SettingsAction.signIn, SettingsAction.refresh,
-                                     SettingsAction.check, SettingsAction.update]
+    public static let longActions = [
+        SettingsAction.test, SettingsAction.browse, SettingsAction.install, SettingsAction.signIn, SettingsAction.refresh,
+        SettingsAction.check, SettingsAction.update,
+    ]
 
     public static func takesAWhile(_ action: SettingsAction) -> Bool {
         longActions.contains(action.name)
@@ -244,7 +256,9 @@ public final class SettingsService: @unchecked Sendable {
                 running.answer(await longAction(action, config: config))
             }
         }
-        let result = await withTaskCancellationHandler { await running.outcome } onCancel: {
+        let result = await withTaskCancellationHandler {
+            await running.outcome
+        } onCancel: {
             running.stop(Self.cancelled(action.field))
         }
         changing {
@@ -319,8 +333,10 @@ public final class SettingsService: @unchecked Sendable {
             guard let field = document.field(action.field) else { return .failure(Self.unknown(action.field)) }
             let actions = (field.actions ?? []) + (field.items ?? []).flatMap { $0.actions ?? [] }
             if action.name == SettingsAction.cancel, actions.contains(where: Self.longActions.contains) { return .success(field) }
-            guard field.actions?.contains(action.name) == true
-                    || (action.item != nil && field.items?.contains { $0.actions?.contains(action.name) == true } == true) else {
+            guard
+                field.actions?.contains(action.name) == true
+                    || (action.item != nil && field.items?.contains { $0.actions?.contains(action.name) == true } == true)
+            else {
                 return .failure(Self.problem(.notChangeable, action.field))
             }
             return .success(field)
@@ -386,7 +402,8 @@ public final class SettingsService: @unchecked Sendable {
 
     private static func keyProvider(_ field: String) -> Provider? {
         guard field.hasSuffix(".key"), let provider = Provider(rawValue: String(field.dropLast(4))),
-              [.anthropic, .gemini, .openai].contains(provider) else { return nil }
+            [.anthropic, .gemini, .openai].contains(provider)
+        else { return nil }
         return provider
     }
 
@@ -435,7 +452,8 @@ public final class SettingsService: @unchecked Sendable {
         default: return .failure(Self.problem(.badValue, action.field))
         }
         guard let command = config.customCommands.first(where: { $0.name.lowercased() == action.item?.lowercased() }),
-              CommandTrial.offered(command.type) else {
+            CommandTrial.offered(command.type)
+        else {
             return .failure(Self.problem(.badValue, action.field))
         }
         if CommandTrial.asks(command.type), !confirmed {
@@ -450,7 +468,7 @@ public final class SettingsService: @unchecked Sendable {
         }
         let shown = locked { () -> Bool in
             guard !Task.isCancelled,
-                  store.config.customCommands.first(where: { $0.name.lowercased() == command.name.lowercased() }) == command
+                store.config.customCommands.first(where: { $0.name.lowercased() == command.name.lowercased() }) == command
             else { return false }
             tests[SettingsSchema.testKey(action.field, item: command.name)] = status
             return true
@@ -485,8 +503,10 @@ public final class SettingsService: @unchecked Sendable {
             if Task.isCancelled { changing { revisionValue += 1 } }
             return .success(SettingsActionOutcome())
         } catch {
-            return .failure(Task.isCancelled ? Self.cancelled(action.field)
-                                             : SettingsProblem(.failed, field: action.field, message: UIText.describe(error)))
+            return .failure(
+                Task.isCancelled
+                    ? Self.cancelled(action.field)
+                    : SettingsProblem(.failed, field: action.field, message: UIText.describe(error)))
         }
     }
 
@@ -553,12 +573,15 @@ public final class SettingsService: @unchecked Sendable {
             definition = .object(keys)
         }
         guard let value = definition, let data = try? JSONEncoder().encode(value),
-              let command = try? JSONDecoder().decode(CustomCommand.self, from: data) else {
+            let command = try? JSONDecoder().decode(CustomCommand.self, from: data)
+        else {
             return .failure(Self.problem(.badValue, action.field))
         }
         let plugins = PluginStore.load(from: library.directory).plugins.map(\.name)
-        if let problem = command.problem(among: store.otherCommands(than: action.item), plugins: plugins,
-                                         unread: store.config.unreadCustomCommandNames, trigger: store.config.triggerWhileOn, absent: store.config.absentAddons) {
+        if let problem = command.problem(
+            among: store.otherCommands(than: action.item), plugins: plugins,
+            unread: store.config.unreadCustomCommandNames, trigger: store.config.triggerWhileOn, absent: store.config.absentAddons)
+        {
             return .failure(SettingsProblem(.badValue, field: action.field, message: UIText.describe(problem)))
         }
         for name in [action.item, command.name].compactMap({ $0 }) { forgetTest(action.field, name) }
@@ -586,8 +609,11 @@ public final class SettingsService: @unchecked Sendable {
     }
 
     static func stale(_ id: String?) -> SettingsProblem {
-        SettingsProblem(.stale, field: id, message: tr("设置刚在别处改过，没有改动；这里是现在的设置",
-                                                       "The settings changed meanwhile: nothing was changed, and here they are now"))
+        SettingsProblem(
+            .stale, field: id,
+            message: tr(
+                "设置刚在别处改过，没有改动；这里是现在的设置",
+                "The settings changed meanwhile: nothing was changed, and here they are now"))
     }
 
     static func unknown(_ id: String) -> SettingsProblem {
@@ -614,7 +640,8 @@ public final class SettingsService: @unchecked Sendable {
                 return bad(tr("要在 \(shown(low)) 到 \(shown(high)) 之间", "Between \(shown(low)) and \(shown(high))"))
             }
             if field.kind == .integer, let step = field.step, let min = field.min,
-               (number - min).truncatingRemainder(dividingBy: step) != 0 {
+                (number - min).truncatingRemainder(dividingBy: step) != 0
+            {
                 return bad()
             }
             return nil
@@ -626,14 +653,16 @@ public final class SettingsService: @unchecked Sendable {
         case .choices:
             let now = field.value?.array ?? []
             guard case let .array(values) = value, Set(values.compactMap(\.string)).count == values.count,
-                  values.allSatisfy({ value in
-                      field.choices?.contains { $0.value == value && ($0.disabled != true || now.contains(value)) } == true
-                  }) else {
+                values.allSatisfy({ value in
+                    field.choices?.contains { $0.value == value && ($0.disabled != true || now.contains(value)) } == true
+                })
+            else {
                 return bad()
             }
             let low = field.minCount ?? 0, high = field.maxCount ?? Int.max
             if values.count < low || values.count > high {
-                return bad(high == Int.max ? tr("至少选 \(low) 个", "Pick at least \(low)") : tr("选 \(low) 到 \(high) 个", "Pick \(low) to \(high)"))
+                return bad(
+                    high == Int.max ? tr("至少选 \(low) 个", "Pick at least \(low)") : tr("选 \(low) 到 \(high) 个", "Pick \(low) to \(high)"))
             }
             return nil
         case .words:
@@ -645,12 +674,15 @@ public final class SettingsService: @unchecked Sendable {
         }
     }
 
-    static func edited(_ value: AIConfig.JSONValue, shown: AIConfig.JSONValue, of field: SettingsDocument.Field,
-                       rules: CustomCommand.LineRules = .shell) -> Result<AIConfig.JSONValue, SettingsProblem> {
+    static func edited(
+        _ value: AIConfig.JSONValue, shown: AIConfig.JSONValue, of field: SettingsDocument.Field,
+        rules: CustomCommand.LineRules = .shell
+    ) -> Result<AIConfig.JSONValue, SettingsProblem> {
         let now = field.value?.strings ?? []
         func list(_ value: AIConfig.JSONValue) -> [String]? {
             guard field.kind == .words, field.text != nil, let line = value.string else { return value.strings }
-            return field.ordered == true ? CustomCommand.arguments(fromCommandLine: line, rules: rules) : RedactionSettings.words(from: line)
+            return field.ordered == true
+                ? CustomCommand.arguments(fromCommandLine: line, rules: rules) : RedactionSettings.words(from: line)
         }
         guard [.words, .choices].contains(field.kind), let shown = list(shown) else { return .failure(problem(.badValue, field.id)) }
         if field.kind == .words, field.ordered == true {
@@ -678,10 +710,13 @@ public final class SettingsService: @unchecked Sendable {
         number.rounded() == number ? String(Int(number)) : String(format: "%g", number)
     }
 
-    private func build() -> (document: SettingsDocument, setters: [String: (AIConfig.JSONValue) throws -> Void],
-                             handlers: [String: SettingsSchema.Handler]) {
-        var builder = SettingsSchema(store: store, platform: platform, keySource: keySource, tests: tests,
-                                     libraryEntries: libraryEntries, library: library)
+    private func build() -> (
+        document: SettingsDocument, setters: [String: (AIConfig.JSONValue) throws -> Void],
+        handlers: [String: SettingsSchema.Handler]
+    ) {
+        var builder = SettingsSchema(
+            store: store, platform: platform, keySource: keySource, tests: tests,
+            libraryEntries: libraryEntries, library: library)
         (builder.recentApps, builder.sessionAvailability) = (recentApps(), sessionAvailability())
         (builder.hosted, builder.chinesePack, builder.updates, builder.notesFolder) = (hosted, chinesePack, updates, notesFolder)
         if store.config.ai == .provider(.hosted), keySource(.hosted) != .none {
@@ -690,10 +725,13 @@ public final class SettingsService: @unchecked Sendable {
         (builder.addedApps, builder.commandShelf, builder.autocomplete) = (addedApps, commandShelf, autocomplete)
         builder.extensions = ExtensionStore.load(ExtensionStore.folders(store.config, found: []), cache: extensionCache)
         (builder.extensionSourcesFolder, builder.sha256) = (extensionSourcesFolder, hashes.sha256(of:))
-        (builder.suggestionStatuses, builder.codingPacks, builder.codingEntries) = (suggestionStatuses(), codingLibrary.store, codingEntries)
+        (builder.suggestionStatuses, builder.codingPacks, builder.codingEntries) = (
+            suggestionStatuses(), codingLibrary.store, codingEntries
+        )
         let sections = UIText.withMagicKey(of: store.config) { builder.sections() }
-        var document = SettingsDocument(language: UIText.language, platform: platform, loadError: loadError,
-                                        saveError: store.saveError, sections: sections, strings: UIText.settingsWindowStrings)
+        var document = SettingsDocument(
+            language: UIText.language, platform: platform, loadError: loadError,
+            saveError: store.saveError, sections: sections, strings: UIText.settingsWindowStrings)
         for s in document.sections.indices {
             for f in document.sections[s].fields.indices {
                 let id = document.sections[s].fields[f].id

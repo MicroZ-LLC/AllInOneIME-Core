@@ -5,8 +5,9 @@ extension Redaction {
 
     static let card = expression(
         #"(?<![0-9])(?<![0-9][\-.])[0-9](?:"# + gap + #"?[0-9]){12,18}(?![0-9]|[\-.](?!"# + momentPattern + #")[0-9](?![0-9]?/[0-9]{2}))"#)
-    static let internationalPhone = try! NSRegularExpression(pattern:
-        #"(?<![A-Za-z0-9_+])\+[0-9]{1,3}(?:"# + gap + #"?\(?[0-9]{1,4}\)?){2,7}(?![0-9])"#)
+    static let internationalPhone = try! NSRegularExpression(
+        pattern:
+            #"(?<![A-Za-z0-9_+])\+[0-9]{1,3}(?:"# + gap + #"?\(?[0-9]{1,4}\)?){2,7}(?![0-9])"#)
     private static func expression(_ pattern: String) -> NSRegularExpression {
         guard let expression = try? NSRegularExpression(pattern: pattern) else { preconditionFailure("A fixed pattern is always valid") }
         return expression
@@ -17,7 +18,8 @@ extension Redaction {
         #"1[3-9][0-9](?:"# + gap + #"?[0-9]{4}){2}"#,
         #"0[0-9]{1,4}"# + gap + #"[0-9]{3,4}"# + gap + #"?[0-9]{3,4}"#,
     ].compactMap { try? NSRegularExpression(pattern: beforeAPhone + $0 + #"(?![0-9]|[.\-][0-9])"#) }
-    private static let beforeAPhone = #"(?<![A-Za-z0-9+])(?:(?<![_.#/\-])|(?<=[0-9]{4}/)|(?<=(?:[.\p{Pe}\p{Pf}\p{M}\p{Han}]|[^\P{L}A-Za-z]|"#
+    private static let beforeAPhone =
+        #"(?<![A-Za-z0-9+])(?:(?<![_.#/\-])|(?<=[0-9]{4}/)|(?<=(?:[.\p{Pe}\p{Pf}\p{M}\p{Han}]|[^\P{L}A-Za-z]|"#
         + #"(?i:tel|phone|mobile|mob|cell|fax|hp))[_.#/\-]))"#
 
     private static let momentPattern = {
@@ -36,8 +38,9 @@ extension Redaction {
     static func numbers(in text: String, settings: RedactionSettings) -> [Found] {
         let units = Array(text.utf16)
         let moments = Places(moment?.matches(in: text, range: NSRange(location: 0, length: units.count)).map(\.range) ?? [])
-        return withMostDigits((settings.cards ? cards(in: text, units, moments) : [])
-            + (settings.phones ? phones(in: text, units, moments) : []), in: units)
+        return withMostDigits(
+            (settings.cards ? cards(in: text, units, moments) : [])
+                + (settings.phones ? phones(in: text, units, moments) : []), in: units)
     }
 
     private static func cards(in text: String, _ units: [UInt16], _ moments: Places) -> [Number] {
@@ -52,7 +55,9 @@ extension Redaction {
 
     private static func phones(in text: String, _ units: [UInt16], _ moments: Places) -> [Number] {
         let local = phones.flatMap { overlappingMatches(of: $0, in: text) }.compactMap { match -> Number? in
-            guard let number = numbers(from: match.range, in: units).last, (9...15).contains(number.digits.count), number.breaks <= 1 else { return nil }
+            guard let number = numbers(from: match.range, in: units).last, (9...15).contains(number.digits.count), number.breaks <= 1 else {
+                return nil
+            }
             guard moments.touch(number.range) else {
                 return number.found(.phone, standsAlone: number.breaks == 0 && startsAWord(number.range.location, in: units))
             }
@@ -118,7 +123,10 @@ extension Redaction {
 
     private static func isBeforeADateOrClock(_ end: Int, in units: [UInt16]) -> Bool {
         written(units[end...].prefix(80))
-            .prefixMatch(of: /[ \t]*\R[ \t]*(?:(?:[01]?[0-9]|2[0-4])(?:[ \t]*[點点時时시]|[ \t]*[:：][ \t]*[0-5][0-9])|(?:0?[1-9]|1[0-2])[ \t]*[月월]|(?:0?[1-9]|[12][0-9]|3[01])(?:\/[0-9]|[ \t]*[日号號일])|(?:19|20)[0-9]{2}(?:\/[0-9]|-[0-9]{1,2}-[0-9]|[ \t]*[年년]))/) != nil
+            .prefixMatch(
+                of:
+                    /[ \t]*\R[ \t]*(?:(?:[01]?[0-9]|2[0-4])(?:[ \t]*[點点時时시]|[ \t]*[:：][ \t]*[0-5][0-9])|(?:0?[1-9]|1[0-2])[ \t]*[月월]|(?:0?[1-9]|[12][0-9]|3[01])(?:\/[0-9]|[ \t]*[日号號일])|(?:19|20)[0-9]{2}(?:\/[0-9]|-[0-9]{1,2}-[0-9]|[ \t]*[年년]))/
+            ) != nil
     }
 
     private static func isTiedToADate(_ number: Number, in units: [UInt16], _ moments: Places) -> Bool {
@@ -182,7 +190,9 @@ extension Redaction {
         func touch(_ range: NSRange) -> Bool { end(before: NSMaxRange(range)) > range.location }
 
         func past(_ range: NSRange, in units: [UInt16]) -> NSRange {
-            let start = (max(end(before: range.location + 1), range.location)..<NSMaxRange(range)).first { (0x30...0x39).contains(units[$0]) }
+            let start = (max(end(before: range.location + 1), range.location)..<NSMaxRange(range)).first {
+                (0x30...0x39).contains(units[$0])
+            }
             return NSRange(start.map { $0..<NSMaxRange(range) } ?? 0..<0)
         }
     }
@@ -212,15 +222,20 @@ extension Redaction {
 
     private static func cardNumbers(from run: NSRange, in units: [UInt16]) -> [Number] {
         let cards = numbers(from: run, in: units).filter { number in
-            let end = NSMaxRange(number.range), goesOn = end + 1 < units.count && [0x2D, 0x2E].contains(units[end])
-                && (0x30...0x39).contains(units[end + 1])
+            let end = NSMaxRange(number.range),
+                goesOn =
+                    end + 1 < units.count && [0x2D, 0x2E].contains(units[end])
+                    && (0x30...0x39).contains(units[end + 1])
             return isCard(number.digits) && number.breaks <= 1
                 && (!goesOn || units[(end + 2)...].prefix(2).contains(0x2F) || number.hasUsualGroups && isMoment(at: end + 1, in: units))
         }
         let oneLine = cards.filter { $0.breaks == 0 }
         let usual = oneLine.filter(\.hasUsualGroups)
-        let best = usual.isEmpty
-            ? oneLine.last { number in units[NSMaxRange(number.range)...].first { $0 != 0x20 && $0 != 0x09 }.map { $0 == 0x0A || $0 == 0x0D } ?? true }
+        let best =
+            usual.isEmpty
+            ? oneLine.last { number in
+                units[NSMaxRange(number.range)...].first { $0 != 0x20 && $0 != 0x09 }.map { $0 == 0x0A || $0 == 0x0D } ?? true
+            }
                 ?? cards.last(where: \.hasUsualGroups)
             : nil
         return usual + [best, cards.last { $0.range == run }].compactMap { $0 }
@@ -235,7 +250,8 @@ extension Redaction {
         guard (13...19).contains(digits.count) else { return false }
         let prefix = digits.prefix(4).reduce(0) { $0 * 10 + $1 }
         let two = prefix / 100
-        let issuer = digits[0] == 4 || (51...55).contains(two) || (2221...2720).contains(prefix) || two == 34 || two == 37
+        let issuer =
+            digits[0] == 4 || (51...55).contains(two) || (2221...2720).contains(prefix) || two == 34 || two == 37
             || two == 36 || two == 38 || two == 30 || two == 35 || prefix == 6011 || (644...649).contains(prefix / 10)
             || two == 65 || two == 62
         guard issuer else { return false }

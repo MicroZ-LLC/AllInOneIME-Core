@@ -28,11 +28,13 @@ public enum PromiseReminder {
         for index in sentence.clauses.indices.reversed() {
             for language in PromiseLanguage.all where language.allows(sentence, promiseAt: index) {
                 guard let promise = promise(at: index, of: sentence, in: language, parse: parse),
-                      isAhead(promise, in: language, now: now, calendar: calendar) else { continue }
+                    isAhead(promise, in: language, now: now, calendar: calendar)
+                else { continue }
                 var draft = promise.draft
                 draft.title = shortened(promise.title)
-                return Found(offer: Offer(title: draft.title, draft: draft), line: line, start: sentence.offsets[index],
-                             sentence: sentence.text(from: index), isClosed: sentence.isClosed)
+                return Found(
+                    offer: Offer(title: draft.title, draft: draft), line: line, start: sentence.offsets[index],
+                    sentence: sentence.text(from: index), isClosed: sentence.isClosed)
             }
         }
         return nil
@@ -61,14 +63,20 @@ public enum PromiseReminder {
         var clause: String
     }
 
-    private static func promise(at index: Int, of sentence: PromiseSentence, in language: PromiseLanguage,
-                                parse: (String) -> ReminderDraft) -> Promise? {
+    private static func promise(
+        at index: Int, of sentence: PromiseSentence, in language: PromiseLanguage,
+        parse: (String) -> ReminderDraft
+    ) -> Promise? {
         let clause = language.withoutLeadIns(sentence.clauses[index])
         let following = sentence.clauses[(index + 1)...].prefix(2)
         guard language.contains(language.subjects, in: clause),
-              language.contains(language.deeds, in: ([clause] + following).joined(separator: " ")) else { return nil }
+            language.contains(language.deeds, in: ([clause] + following).joined(separator: " "))
+        else { return nil }
         if index > 0, let whole = timeOnly(sentence.clauses[index - 1], in: language, parse: parse).map({ $0 + language.comma + clause }),
-           let promise = timed(whole, in: language, parse: parse) { return promise }
+            let promise = timed(whole, in: language, parse: parse)
+        {
+            return promise
+        }
         if let promise = timed(clause, in: language, parse: parse) { return promise }
         guard let next = following.first else { return nil }
         if let title = language.deed(in: clause), timeOnly(next, in: language, parse: parse) != nil {
@@ -81,7 +89,8 @@ public enum PromiseReminder {
 
     private static func timed(_ clause: String, in language: PromiseLanguage, parse: (String) -> ReminderDraft) -> Promise? {
         let draft = parse(clause)
-        guard draft.due != nil, let title = language.deed(in: draft.title), language.timeStandsAlone(in: clause, leaving: draft.title, title: title)
+        guard draft.due != nil, let title = language.deed(in: draft.title),
+            language.timeStandsAlone(in: clause, leaving: draft.title, title: title)
         else { return nil }
         return Promise(title: title, draft: draft, clause: clause)
     }

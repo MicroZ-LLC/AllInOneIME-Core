@@ -15,8 +15,10 @@ extension ClaudeSessionProcess {
 }
 
 public protocol ClaudeSessionLauncher: Sendable {
-    func start(_ arguments: [String], in directory: URL, output: @escaping @Sendable (Data) -> Void,
-               exited: @escaping @Sendable (Int32, String) -> Void) throws -> any ClaudeSessionProcess
+    func start(
+        _ arguments: [String], in directory: URL, output: @escaping @Sendable (Data) -> Void,
+        exited: @escaping @Sendable (Int32, String) -> Void
+    ) throws -> any ClaudeSessionProcess
     func installed() -> Bool
     func startEnvironment() -> [String: String]
     func resolved() -> Self
@@ -54,15 +56,17 @@ public final class ClaudeSessionManager: @unchecked Sendable {
     private let kept = Locked<Kept?>(initialState: nil)
     private let locks = ConversationLocks()
 
-    public init(backend: any SessionBackend = ClaudeCodeBackend(), launcher: any ClaudeSessionLauncher, store: ClaudeSessionStore? = nil,
-                idleTimeout: Duration = ClaudeSessionManager.idleTimeout, clock: any Clock<Duration> = ContinuousClock(),
-                firstAnswerTimeout: Duration = ClaudeSessionManager.firstAnswerTimeout,
-                answerIdleTimeout: Duration = ClaudeSessionManager.answerIdleTimeout,
-                interruptTimeout: Duration = ClaudeSessionManager.interruptTimeout,
-                answerClock: any Clock<Duration> = ContinuousClock(),
-                userSettings: @escaping @Sendable () -> URL? = { ClaudeSession.userSettingsFile() },
-                uptime: @escaping @Sendable () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
-                mcp: @escaping @Sendable () -> SessionMCP = { .none }) {
+    public init(
+        backend: any SessionBackend = ClaudeCodeBackend(), launcher: any ClaudeSessionLauncher, store: ClaudeSessionStore? = nil,
+        idleTimeout: Duration = ClaudeSessionManager.idleTimeout, clock: any Clock<Duration> = ContinuousClock(),
+        firstAnswerTimeout: Duration = ClaudeSessionManager.firstAnswerTimeout,
+        answerIdleTimeout: Duration = ClaudeSessionManager.answerIdleTimeout,
+        interruptTimeout: Duration = ClaudeSessionManager.interruptTimeout,
+        answerClock: any Clock<Duration> = ContinuousClock(),
+        userSettings: @escaping @Sendable () -> URL? = { ClaudeSession.userSettingsFile() },
+        uptime: @escaping @Sendable () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
+        mcp: @escaping @Sendable () -> SessionMCP = { .none }
+    ) {
         self.backend = backend
         self.launcher = launcher
         self.store = store ?? ClaudeSessionStore(backend)
@@ -199,8 +203,9 @@ public final class ClaudeSessionManager: @unchecked Sendable {
             let check = SignInCheck(backend: backend, continuation: continuation)
             state.withLock { $0.signInCheck = check }
             do {
-                let process = try launcher.start(arguments, in: directory, output: { check.line($0) },
-                                                 exited: { status, _ in check.exited(status) })
+                let process = try launcher.start(
+                    arguments, in: directory, output: { check.line($0) },
+                    exited: { status, _ in check.exited(status) })
                 check.started(process)
                 for line in backend.availabilityInput { try process.send(line) }
                 if backend.availabilityInput.isEmpty { process.closeInput() }
@@ -214,10 +219,11 @@ public final class ClaudeSessionManager: @unchecked Sendable {
                 check.finish(.signedOut)
                 return
             }
-            check.timeout(Task {
-                do { try await clock.sleep(for: Self.checkTimeout) } catch { return }
-                check.finish(.signedOut)
-            })
+            check.timeout(
+                Task {
+                    do { try await clock.sleep(for: Self.checkTimeout) } catch { return }
+                    check.finish(.signedOut)
+                })
         }
     }
 
@@ -263,12 +269,15 @@ public final class ClaudeSessionManager: @unchecked Sendable {
 
     public func request(_ conversation: QuestionConversation?) -> Request {
         state.withLock { state in
-            state.serial = requestCount.withLock { $0 += 1; return $0 }
+            state.serial = requestCount.withLock {
+                $0 += 1; return $0
+            }
             let owner = conversation?.id
-            let continues = owner.map { owner in
-                state.owner == owner
-                    && state.turns.allSatisfy { $0.done || $0.placed || ($0.continues && ($0.owner ?? owner) == owner) }
-            } ?? true
+            let continues =
+                owner.map { owner in
+                    state.owner == owner
+                        && state.turns.allSatisfy { $0.done || $0.placed || ($0.continues && ($0.owner ?? owner) == owner) }
+                } ?? true
             let turn = Turn(id: state.serial, owner: owner, web: conversation?.web, continues: continues)
             state.turns.append(turn)
             if state.turns.first !== turn, state.turns.first?.answering == true { waitAtMost(turn) }
@@ -319,9 +328,12 @@ public final class ClaudeSessionManager: @unchecked Sendable {
     }
 
     @discardableResult
-    public func handOffOnceEnded(program: String, followUp: Bool = false,
-                                 open: (_ arguments: [String], _ directory: URL, _ lock: URL) throws -> Void = { _, _, _ in })
-        async throws -> (arguments: [String], directory: URL, lock: URL) {
+    public func handOffOnceEnded(
+        program: String, followUp: Bool = false,
+        open: (_ arguments: [String], _ directory: URL, _ lock: URL) throws -> Void = { _, _, _ in }
+    )
+        async throws -> (arguments: [String], directory: URL, lock: URL)
+    {
         let (handed, running, before) = try handOver(program: program, followUp: followUp)
         if let running {
             guard await Self.ended(running.process, grace: Self.handOffGrace) else {
@@ -371,15 +383,18 @@ public final class ClaudeSessionManager: @unchecked Sendable {
     }
 
     private func handOver(program: String, followUp: Bool)
-        throws -> (handed: (arguments: [String], directory: URL, lock: URL), running: Running?, before: Handed) {
+        throws -> (handed: (arguments: [String], directory: URL, lock: URL), running: Running?, before: Handed)
+    {
         let (handed, running, before, actions) = try state.withLock {
             state -> ((arguments: [String], id: String), Running?, Handed, [Action]) in
             let id = try store.sessionID()
             let agentSessionID = store.agentSessionID()
-            let arguments = backend.terminalArguments(program: program, sessionID: id, agentSessionID: agentSessionID,
-                                                      resume: store.resumable, followUp: followUp)
-            var before = Handed(id: id, resumable: store.resumable, agentSessionID: agentSessionID, owner: state.owner,
-                                asked: state.asked, web: state.web, kept: kept.withLock { load(&$0, id: id) })
+            let arguments = backend.terminalArguments(
+                program: program, sessionID: id, agentSessionID: agentSessionID,
+                resume: store.resumable, followUp: followUp)
+            var before = Handed(
+                id: id, resumable: store.resumable, agentSessionID: agentSessionID, owner: state.owner,
+                asked: state.asked, web: state.web, kept: kept.withLock { load(&$0, id: id) })
             state.idle?.cancel()
             state.idle = nil
             let turns = state.turns
@@ -399,7 +414,8 @@ public final class ClaudeSessionManager: @unchecked Sendable {
     private func putBack(_ before: Handed) -> Bool {
         let actions = state.withLock { state -> [Action]? in
             guard state.turns.isEmpty, state.owner == nil, state.asked != true,
-                  (try? store.sessionID()) == before.next else { return nil }
+                (try? store.sessionID()) == before.next
+            else { return nil }
             store.restore(before.id, resumable: before.resumable, agentSessionID: before.agentSessionID)
             kept.withLock { kept in
                 kept = before.kept
@@ -481,9 +497,10 @@ public final class ClaudeSessionManager: @unchecked Sendable {
                 return (none, result)
             }
             var current = load(&kept, id: id)
-            let numbers = Dictionary(uniqueKeysWithValues: current.memory.numbers.compactMap { key, value in
-                Redaction.Kind(rawValue: key).map { ($0, value) }
-            })
+            let numbers = Dictionary(
+                uniqueKeysWithValues: current.memory.numbers.compactMap { key, value in
+                    Redaction.Kind(rawValue: key).map { ($0, value) }
+                })
             var redaction = Redaction(settings, known: current.known, numbers: numbers)
             let result = body(&redaction)
             if let redaction {
@@ -508,8 +525,10 @@ public final class ClaudeSessionManager: @unchecked Sendable {
         }
     }
 
-    public func redacting<T>(_ settings: RedactionSettings, for request: Request,
-                             _ body: (inout Redaction?) -> T) -> (redaction: Redaction?, result: T) {
+    public func redacting<T>(
+        _ settings: RedactionSettings, for request: Request,
+        _ body: (inout Redaction?) -> T
+    ) -> (redaction: Redaction?, result: T) {
         let done: (redaction: Redaction?, result: T)
         if request.continues {
             done = redacting(settings, body)
@@ -614,16 +633,20 @@ public final class ClaudeSessionManager: @unchecked Sendable {
             state.generation += 1
             let generation = state.generation
             let servers = try inputs.mcp?.get() ?? .none
-            let arguments = backend.arguments(sessionID: id, resume: resume, settings: settings, web: web, mcp: servers, directory: store.directory)
-            let driver = backend.driver(sessionID: id, agentSessionID: store.agentSessionID(), resume: resume,
-                                        directory: store.directory, web: web, mcp: servers)
-            let process = try inputs.launcher.start(arguments, in: store.directory, extraEnvironment: backend.environment(for: web),
-                                             output: { [weak self] in self?.received($0, generation: generation) },
-                                             exited: { [weak self] in
-                                                 held.release()
-                                                 self?.exited(generation: generation, status: $0, message: $1)
-                                             })
-            let running = Running(process: process, driver: driver, generation: generation, resume: resume, conversation: id, lock: held, web: web)
+            let arguments = backend.arguments(
+                sessionID: id, resume: resume, settings: settings, web: web, mcp: servers, directory: store.directory)
+            let driver = backend.driver(
+                sessionID: id, agentSessionID: store.agentSessionID(), resume: resume,
+                directory: store.directory, web: web, mcp: servers)
+            let process = try inputs.launcher.start(
+                arguments, in: store.directory, extraEnvironment: backend.environment(for: web),
+                output: { [weak self] in self?.received($0, generation: generation) },
+                exited: { [weak self] in
+                    held.release()
+                    self?.exited(generation: generation, status: $0, message: $1)
+                })
+            let running = Running(
+                process: process, driver: driver, generation: generation, resume: resume, conversation: id, lock: held, web: web)
             state.running = running
             startsAndStops.withLock { $0 += 1 }
             return (running, driver.opening().map { .send(process, $0) })
@@ -749,7 +772,8 @@ public final class ClaudeSessionManager: @unchecked Sendable {
         var wait: Duration?
         let actions = state.withLock { state -> [Action] in
             guard let turn = state.turns.first, turn.id == id, turn.attempt == attempt, turn.sent,
-                  let running = state.running else { return [] }
+                let running = state.running
+            else { return [] }
             let left = left(turn)
             guard left <= .zero else {
                 wait = left
@@ -840,7 +864,8 @@ public final class ClaudeSessionManager: @unchecked Sendable {
         let actions = state.withLock { state -> [Action] in
             guard let running = state.running, running.generation == generation else { return [] }
             let (events, replies) = running.driver.received(line)
-            let actions = replies.map { .send(running.process, $0) }
+            let actions =
+                replies.map { .send(running.process, $0) }
                 + events.flatMap { handle($0, generation: generation, &state) }
             let said = !events.isEmpty || !replies.isEmpty
             if said, let turn = state.turns.first, turn.sent, turn.answering, !turn.done { turn.since = mark() }
@@ -1028,7 +1053,8 @@ extension ClaudeSessionManager {
 
     private func launch(_ wanted: SessionWeb) -> [Action] {
         let begun = startsAndStops.withLock { $0 }, current = { self.startsAndStops.withLock { $0 } == begun }
-        let servers = backend.effective(wanted) == .open ? mcp() : nil, resolved = launcher.resolved(), settings = Result { try providerSettings() }
+        let servers = backend.effective(wanted) == .open ? mcp() : nil, resolved = launcher.resolved(),
+            settings = Result { try providerSettings() }
         return store.writeMCP(backend.mcpFiles(servers ?? .none), while: current) { written in
             let inputs = LaunchInputs(launcher: resolved, mcp: servers.map { found in written.map { found } }, settings: settings)
             return state.withLock { state in

@@ -39,10 +39,12 @@ public struct PanelModel: Equatable, Sendable {
             }
         }
 
-        public init(label: String, text: String, comment: String = "", kind: Kind, isComplete: Bool = true,
-                    icon: IconToken? = nil, pickable: Bool = true, choice: Int? = nil, action: String? = nil, tag: Tag? = nil,
-                    commentDescribes: Bool = false, lead: String? = nil, secondLine: String? = nil, saysWhy: Bool = false,
-                    chatLine: ChatLine? = nil, compact: Bool = false, fullText: String? = nil) {
+        public init(
+            label: String, text: String, comment: String = "", kind: Kind, isComplete: Bool = true,
+            icon: IconToken? = nil, pickable: Bool = true, choice: Int? = nil, action: String? = nil, tag: Tag? = nil,
+            commentDescribes: Bool = false, lead: String? = nil, secondLine: String? = nil, saysWhy: Bool = false,
+            chatLine: ChatLine? = nil, compact: Bool = false, fullText: String? = nil
+        ) {
             self.label = label
             self.text = text
             self.comment = comment
@@ -172,10 +174,12 @@ public struct PanelModel: Equatable, Sendable {
     public var detailHint: Hint? { detail?.hasPrefix("↓ ") == true ? detail.map { Hint("↓", String($0.dropFirst(2))) } : nil }
     public var keepsWidth = false
 
-    public init(rows: [Row] = [], highlighted: Int? = nil, status: Status = .none, statusIcon: StatusIcon? = nil, input: Input? = nil,
-                handoff: Handoff? = nil, header: [String] = [], candidates: String? = nil, footer: String = "", detail: String? = nil,
-                horizontal: Bool = false, transcript: Bool = false, chip: Chip? = nil, hints: [Hint] = [], note: String? = nil,
-                candidatesHint: Hint? = nil, pending: Int = 0, candidatesHighlighted: Int = 0) {
+    public init(
+        rows: [Row] = [], highlighted: Int? = nil, status: Status = .none, statusIcon: StatusIcon? = nil, input: Input? = nil,
+        handoff: Handoff? = nil, header: [String] = [], candidates: String? = nil, footer: String = "", detail: String? = nil,
+        horizontal: Bool = false, transcript: Bool = false, chip: Chip? = nil, hints: [Hint] = [], note: String? = nil,
+        candidatesHint: Hint? = nil, pending: Int = 0, candidatesHighlighted: Int = 0
+    ) {
         self.rows = rows
         self.highlighted = highlighted
         self.status = status
@@ -236,7 +240,8 @@ extension PanelModel {
 
     func withEscape(_ hints: [Hint]) -> [Hint] {
         guard !hints.isEmpty, hints.count < 3, !hints.contains(where: { $0.key == "Esc" }),
-              let part = footer.components(separatedBy: " · ").first(where: { $0.hasPrefix("Esc ") }) else { return hints }
+            let part = footer.components(separatedBy: " · ").first(where: { $0.hasPrefix("Esc ") })
+        else { return hints }
         return hints + [Hint("Esc", String(part.dropFirst(4)))]
     }
 
@@ -244,7 +249,8 @@ extension PanelModel {
         guard isWaiting else { return footer }
         let parts = footer.components(separatedBy: " · ")
         guard let first = parts.first, first.hasSuffix("…"), let leading = first.split(separator: " ").first,
-              !Self.isKey(leading) else { return footer }
+            !Self.isKey(leading)
+        else { return footer }
         return parts.dropFirst().joined(separator: " · ")
     }
 
@@ -296,8 +302,9 @@ extension PanelModel {
             let labels = handoff.choices.map { $0.shortcut.isEmpty ? $0.name : $0.shortcut + " " + $0.name }
             let perLine = labels.count <= 4 ? 4 : 3
             lines.append(handoff.title)
-            lines.append(stride(from: 0, to: labels.count, by: perLine)
-                .map { labels[$0..<min($0 + perLine, labels.count)].joined(separator: "   ") }.joined(separator: "\n"))
+            lines.append(
+                stride(from: 0, to: labels.count, by: perLine)
+                    .map { labels[$0..<min($0 + perLine, labels.count)].joined(separator: "   ") }.joined(separator: "\n"))
         }
         if let inputLine { lines.append(inputLine) }
         return lines.isEmpty ? nil : lines.joined(separator: "\n")

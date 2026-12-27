@@ -27,15 +27,19 @@ final class QuickJSRuntime {
         self.ctx = ctx
         self.memory = memory
         JS_SetContextOpaque(ctx, Unmanaged.passUnretained(self).toOpaque())
-        JS_SetInterruptHandler(rt, { _, opaque in
-            guard let opaque else { return 0 }
-            return Unmanaged<ScriptClock>.fromOpaque(opaque).takeUnretainedValue().isUp ? 1 : 0
-        }, Unmanaged.passUnretained(clock).toOpaque())
+        JS_SetInterruptHandler(
+            rt,
+            { _, opaque in
+                guard let opaque else { return 0 }
+                return Unmanaged<ScriptClock>.fromOpaque(opaque).takeUnretainedValue().isUp ? 1 : 0
+            }, Unmanaged.passUnretained(clock).toOpaque())
         JS_NewClassID(rt, &functionClass)
-        var definition = JSClassDef(class_name: nil, finalizer: { _, holder in
-            var id: JSClassID = 0
-            if let body = JS_GetAnyOpaque(holder, &id) { Unmanaged<NativeFunction>.fromOpaque(body).release() }
-        }, gc_mark: nil, call: nil, exotic: nil)
+        var definition = JSClassDef(
+            class_name: nil,
+            finalizer: { _, holder in
+                var id: JSClassID = 0
+                if let body = JS_GetAnyOpaque(holder, &id) { Unmanaged<NativeFunction>.fromOpaque(body).release() }
+            }, gc_mark: nil, call: nil, exotic: nil)
         "AllInOneIMENativeFunction".withCString { name in
             definition.class_name = name
             _ = JS_NewClass(rt, functionClass, &definition)
@@ -186,15 +190,18 @@ final class QuickJSRuntime {
             guard !JS_IsException(holder) else { return wrap(holder) }
             defer { JS_FreeValue(ctx, holder) }
             JS_SetOpaque(holder, Unmanaged.passRetained(NativeFunction(body)).toOpaque())
-            return wrap(JS_NewCFunctionData(ctx, { ctx, _, count, arguments, _, data in
-                guard let ctx, let data, let me = JS_GetContextOpaque(ctx) else { return QJS_Undefined() }
-                var id: JSClassID = 0
-                guard let body = JS_GetAnyOpaque(data[0], &id) else { return QJS_Undefined() }
-                let runtime = Unmanaged<QuickJSRuntime>.fromOpaque(me).takeUnretainedValue()
-                let function = Unmanaged<NativeFunction>.fromOpaque(body).takeUnretainedValue()
-                let values = (0..<Int(count)).map { QuickJSValue(runtime, JS_DupValue(ctx, arguments![$0])) }
-                return runtime.enter { runtime.makeValue(function.body(values)) }
-            }, 0, 0, 1, &holder))
+            return wrap(
+                JS_NewCFunctionData(
+                    ctx,
+                    { ctx, _, count, arguments, _, data in
+                        guard let ctx, let data, let me = JS_GetContextOpaque(ctx) else { return QJS_Undefined() }
+                        var id: JSClassID = 0
+                        guard let body = JS_GetAnyOpaque(data[0], &id) else { return QJS_Undefined() }
+                        let runtime = Unmanaged<QuickJSRuntime>.fromOpaque(me).takeUnretainedValue()
+                        let function = Unmanaged<NativeFunction>.fromOpaque(body).takeUnretainedValue()
+                        let values = (0..<Int(count)).map { QuickJSValue(runtime, JS_DupValue(ctx, arguments![$0])) }
+                        return runtime.enter { runtime.makeValue(function.body(values)) }
+                    }, 0, 0, 1, &holder))
         }
     }
 }

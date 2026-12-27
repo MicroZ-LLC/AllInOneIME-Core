@@ -71,7 +71,7 @@ public struct EventStreamDecoder: Sendable {
         let total = readUInt32(at: start)
         let headersLength = readUInt32(at: start + 4)
         guard total >= Self.minimumLength, total <= Self.maximumLength,
-              Int(headersLength) <= Int(total) - Self.minimumLength
+            Int(headersLength) <= Int(total) - Self.minimumLength
         else {
             throw EventStreamError.invalidLength(total: total, headers: headersLength)
         }
@@ -138,8 +138,12 @@ public struct EventStreamDecoder: Sendable {
             case 8: value = .timestamp(Int64(bitPattern: try integer(8)))
             case 9:
                 let b = Array(try take(16))
-                value = .uuid(UUID(uuid: (b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7],
-                                          b[8], b[9], b[10], b[11], b[12], b[13], b[14], b[15])))
+                value = .uuid(
+                    UUID(
+                        uuid: (
+                            b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7],
+                            b[8], b[9], b[10], b[11], b[12], b[13], b[14], b[15]
+                        )))
             default:
                 throw EventStreamError.malformedHeaders
             }

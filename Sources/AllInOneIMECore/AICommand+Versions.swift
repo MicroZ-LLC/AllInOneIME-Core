@@ -3,7 +3,10 @@ import Foundation
 extension AICommand {
     static func versionsAsked(by prompt: String) -> Int? {
         let ownLines = prompt.components(separatedBy: .newlines).compactMap { line -> Int? in
-            guard line.range(of: #"^\s*(Give [0-9]{1,3} versions?|给\s?[0-9]{1,3}\s?种说法|給\s?[0-9]{1,3}\s?種說法)[.:。：]?\s*$"#, options: .regularExpression) != nil
+            guard
+                line.range(
+                    of: #"^\s*(Give [0-9]{1,3} versions?|给\s?[0-9]{1,3}\s?种说法|給\s?[0-9]{1,3}\s?種說法)[.:。：]?\s*$"#,
+                    options: .regularExpression) != nil
             else { return nil }
             return Int(line.filter(\.isNumber))
         }
@@ -15,7 +18,10 @@ extension AICommand {
         let tag = QuestionChat.Drafts.tag, separator = QuestionChat.Drafts.separator
         let places = ["first", "second", "third", "fourth", "fifth", "sixth"].prefix(spec.versionsAsked ?? 2)
         let slots = places.map { "label: <a short label for the \($0) version>\n<the \($0) version>" }.joined(separator: "\n\(separator)\n")
-        let count = spec.versionsAsked.map { $0 == 1 ? "Give the 1 version the instructions ask for" : "Give all \($0) versions the instructions ask for" }
+        let count =
+            spec.versionsAsked.map {
+                $0 == 1 ? "Give the 1 version the instructions ask for" : "Give all \($0) versions the instructions ask for"
+            }
             ?? "Give as many versions as the instructions ask for (one when they ask for one result), at most \(limit)"
         return """
             Reply with the versions only, in one block and nothing else:
@@ -36,7 +42,8 @@ extension AICommand {
     }
 
     static func jargonPart(_ spec: Spec) -> String {
-        let use = spec.asksForJargon
+        let use =
+            spec.asksForJargon
             ? "Where the instructions ask for jargon, prefer terms from the user's own jargon list below wherever they "
                 + "fit the text naturally (meanings in parentheses); never force in a term that doesn't fit."
             : "The user's own terms are listed below (meanings in parentheses). Where the text already speaks of one of them, "

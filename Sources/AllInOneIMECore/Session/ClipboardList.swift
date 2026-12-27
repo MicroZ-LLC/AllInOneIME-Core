@@ -27,8 +27,10 @@ public final class ClipboardList {
     private let held = Held()
     private var inCommand = false
 
-    public init(services history: ClipboardHistoryServices, loadSettings: @escaping () -> Config,
-                deliver: @escaping @Sendable (SessionEvent) -> Void) {
+    public init(
+        services history: ClipboardHistoryServices, loadSettings: @escaping () -> Config,
+        deliver: @escaping @Sendable (SessionEvent) -> Void
+    ) {
         var services = SessionServices(loadSettings: loadSettings)
         services.clipboardHistory = history
         services.clipboardHistory.takesHeldKeys = { [held] in held.keys += $0 }

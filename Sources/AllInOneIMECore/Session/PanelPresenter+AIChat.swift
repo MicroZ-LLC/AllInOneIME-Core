@@ -16,14 +16,16 @@ extension PanelPresenter {
     }
 
     func aiRows(_ composer: Composer) -> AIRows {
-        AIRows(original: composer.refinements.isEmpty ? composer.originalText : nil,
-               targets: aiTargets(composer).map { t.name($0, typing: config.typedChinese) }, places: composer.chatVersionPlaces)
+        AIRows(
+            original: composer.refinements.isEmpty ? composer.originalText : nil,
+            targets: aiTargets(composer).map { t.name($0, typing: config.typedChinese) }, places: composer.chatVersionPlaces)
     }
 
     func aiTargets(_ composer: Composer) -> [OutputLanguage] {
         guard let command = composer.activeCommand, let preset = command.preset else { return [] }
-        var (mode, text) = WritingMode.parse(command, composer.sentText, trigger: config.triggerWhileOn,
-                                             offered: Command.preset(preset.other, in: composer.commands)?.name)
+        var (mode, text) = WritingMode.parse(
+            command, composer.sentText, trigger: config.triggerWhileOn,
+            offered: Command.preset(preset.other, in: composer.commands)?.name)
         if mode == .improve, config.improveTranslates { mode = .both }
         guard mode != .improve else { return [] }
         return AICommand.targets(mode, text: composer.askedSelectionInUse ?? text, config: config)
@@ -37,7 +39,8 @@ extension PanelPresenter {
         let what: String?
         switch command.preset {
         case .improve? where targets.isEmpty: what = command.presetSummary ?? t.tr("润色", "Polish")
-        case .some: what = targets.isEmpty ? nil : t.tr("翻译成\(targets.joined(separator: "、"))", "Translate into \(targets.joined(separator: ", "))")
+        case .some:
+            what = targets.isEmpty ? nil : t.tr("翻译成\(targets.joined(separator: "、"))", "Translate into \(targets.joined(separator: ", "))")
         case nil: what = command.custom?.summary
         }
         return what.flatMap { $0.isEmpty ? nil : name + " · " + $0 } ?? name

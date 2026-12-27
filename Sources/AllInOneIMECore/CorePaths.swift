@@ -123,13 +123,15 @@ public enum CorePaths {
 
     #if os(Windows)
     private static func windows(_ variable: String) -> URL {
-        let base = ProcessInfo.processInfo.environment[variable].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0, isDirectory: true) }
+        let base =
+            ProcessInfo.processInfo.environment[variable].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0, isDirectory: true) }
             ?? home.appendingPathComponent("AppData/" + (variable == "APPDATA" ? "Roaming" : "Local"), isDirectory: true)
         return base.appendingPathComponent("AllInOneIME", isDirectory: true)
     }
     #elseif !os(macOS)
     private static func xdg(_ variable: String, _ fallback: String) -> URL {
-        let base = ProcessInfo.processInfo.environment[variable].flatMap { $0.hasPrefix("/") ? URL(fileURLWithPath: $0, isDirectory: true) : nil }
+        let base =
+            ProcessInfo.processInfo.environment[variable].flatMap { $0.hasPrefix("/") ? URL(fileURLWithPath: $0, isDirectory: true) : nil }
             ?? home.appendingPathComponent(fallback, isDirectory: true)
         return base.appendingPathComponent("allinoneime", isDirectory: true)
     }

@@ -39,8 +39,10 @@ public struct LastTyped: Equatable, Sendable {
 
     public init() {}
 
-    public mutating func answered(_ key: KeyEvent, passedOn: Bool, inserted: String?, at time: TimeInterval,
-                                  told: FieldContext.BeforeCaret = .unknown, staleHost: Bool = false) {
+    public mutating func answered(
+        _ key: KeyEvent, passedOn: Bool, inserted: String?, at time: TimeInterval,
+        told: FieldContext.BeforeCaret = .unknown, staleHost: Bool = false
+    ) {
         defer { if passedOn, inserted == nil, Self.deletesBackward(key) { deletedAt = time } }
         if passedOn || inserted != nil { deletedAt = nil }
         runStartUnknown = false
@@ -57,7 +59,8 @@ public struct LastTyped: Equatable, Sendable {
             self.time = time
         } else if passedOn {
             guard let typed, !typed.isEmpty else {
-                let paste = !key.modifiers.intersection([.command, .control]).isEmpty
+                let paste =
+                    !key.modifiers.intersection([.command, .control]).isEmpty
                     && key.charactersIgnoringModifiers.lowercased() == "v"
                 if paste { pasted(at: time) } else { forget(); self.time = time }
                 return
@@ -181,7 +184,8 @@ public struct LastTyped: Equatable, Sendable {
     }
 
     public mutating func awaitBeforeRun(composing: Bool = false, at time: TimeInterval = 0) -> Int? {
-        let caret = composing && run.isEmpty && taken.isEmpty && beforeRun == nil && !behindUnseen && !caretAsked
+        let caret =
+            composing && run.isEmpty && taken.isEmpty && beforeRun == nil && !behindUnseen && !caretAsked
             && beforeRunAwaited == nil
         guard runStartUnknown || caret else { return nil }
         (runStartUnknown, caretAsked, beforeRunReads) = (false, caret, beforeRunReads + 1)

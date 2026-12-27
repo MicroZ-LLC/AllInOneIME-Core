@@ -56,7 +56,8 @@ public enum AWSProcessRunner {
 
     public static func run(_ request: AWSProcessRequest) async throws -> AWSProcessResult {
         guard let program = request.arguments.first,
-              let url = resolve(program, path: CommandRunner.searchPath(request.environment), directory: request.directory) else {
+            let url = resolve(program, path: CommandRunner.searchPath(request.environment), directory: request.directory)
+        else {
             throw AWSProcessError.notFound(request.arguments.first ?? "")
         }
         let run = Run(argv: request.arguments)
@@ -107,7 +108,9 @@ public enum AWSProcessRunner {
                         }
                         lock.lock()
                         if isOutput {
-                            if output.count < AWSProcessRunner.maxOutput { output.append(chunk.prefix(AWSProcessRunner.maxOutput - output.count)) }
+                            if output.count < AWSProcessRunner.maxOutput {
+                                output.append(chunk.prefix(AWSProcessRunner.maxOutput - output.count))
+                            }
                         } else if errors.count < AWSProcessRunner.maxOutput {
                             errors.append(chunk.prefix(AWSProcessRunner.maxOutput - errors.count))
                         }
@@ -115,9 +118,11 @@ public enum AWSProcessRunner {
                     } while handle.hasMoreToRead
                 }
             }
-            let spec = LaunchSpec(executable: url, arguments: Array(request.arguments.dropFirst()), environment: request.environment,
-                                  directory: request.directory, standardInput: .null, standardOutput: .pipe(stdout),
-                                  standardError: .pipe(stderr)) { [self] process in
+            let spec = LaunchSpec(
+                executable: url, arguments: Array(request.arguments.dropFirst()), environment: request.environment,
+                directory: request.directory, standardInput: .null, standardOutput: .pipe(stdout),
+                standardError: .pipe(stderr)
+            ) { [self] process in
                 DispatchQueue.global().async { [self] in
                     _ = pipes.wait(timeout: .now() + 1)
                     finish(nil, status: process.terminationStatus)

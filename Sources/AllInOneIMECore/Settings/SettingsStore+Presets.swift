@@ -29,7 +29,11 @@ extension SettingsStore {
     }
 
     private func setPreset(_ preset: PresetCommand, _ entry: PresetOverride?) {
-        if let entry, !entry.isEmpty { config.presetCommands[preset.rawValue] = entry } else { config.presetCommands[preset.rawValue] = nil }
+        if let entry, !entry.isEmpty {
+            config.presetCommands[preset.rawValue] = entry
+        } else {
+            config.presetCommands[preset.rawValue] = nil
+        }
         save()
     }
 }

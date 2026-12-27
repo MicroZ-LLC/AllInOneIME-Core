@@ -106,8 +106,9 @@ extension ComposerSession {
 
     private func autocompleteField() -> AutocompleteLine.Field? {
         guard let context, !field.keepsNothing else { return nil }
-        return AutocompleteLine.Field(before: context.before, after: context.after, selection: context.selection,
-                                      selects: !context.selText.isEmpty)
+        return AutocompleteLine.Field(
+            before: context.before, after: context.after, selection: context.selection,
+            selects: !context.selText.isEmpty)
     }
 
     private func autocompleteStands() -> [Output] {

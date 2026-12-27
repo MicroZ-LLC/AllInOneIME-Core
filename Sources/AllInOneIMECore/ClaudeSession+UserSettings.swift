@@ -1,10 +1,14 @@
 import Foundation
 
 extension ClaudeSession {
-    public static func userSettingsFile(environment: [String: String] = ProcessInfo.processInfo.environment,
-                                        home: URL = CorePaths.home) -> URL {
+    public static func userSettingsFile(
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        home: URL = CorePaths.home
+    ) -> URL {
         let configured = environment["CLAUDE_CONFIG_DIR"].map { ($0 as NSString).expandingTildeInPath } ?? ""
-        let directory = configured.isEmpty ? home.appendingPathComponent(".claude", isDirectory: true)
+        let directory =
+            configured.isEmpty
+            ? home.appendingPathComponent(".claude", isDirectory: true)
             : URL(fileURLWithPath: configured, isDirectory: true)
         return directory.appendingPathComponent("settings.json")
     }

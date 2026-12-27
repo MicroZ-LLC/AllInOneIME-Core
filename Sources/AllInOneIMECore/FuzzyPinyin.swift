@@ -56,7 +56,9 @@ public enum FuzzyPinyin {
         let fuzzy = pairs.filter { ids.contains($0.id) }.flatMap(\.rules)
         let own = algebra(ofSchema: schema)
         guard !fuzzy.isEmpty, !own.isEmpty else { return nil }
-        let quote = { (rule: String) in "\"" + rule.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\"" }
+        let quote = { (rule: String) in
+            "\"" + rule.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
+        }
         return ([marker, "patch:", "  speller/algebra:"] + (fuzzy + own).map { "    - " + quote($0) }).joined(separator: "\n") + "\n"
     }
 
@@ -67,9 +69,12 @@ public enum FuzzyPinyin {
         case userFile
     }
 
-    public static func apply(_ ids: [String], characters: ChineseCharacters = .simplified, scheme: PinyinScheme = .full,
-                             shapeCode: ShapeCode? = nil, schema schemaURL: URL, userDir: URL) throws -> Outcome {
-        try PersonalDictionaryStore(userDirectory: userDir, schema: schemaURL).applyFuzzyPinyin(ids, characters: characters, scheme: scheme,
-                                                                                                 shapeCode: shapeCode)
+    public static func apply(
+        _ ids: [String], characters: ChineseCharacters = .simplified, scheme: PinyinScheme = .full,
+        shapeCode: ShapeCode? = nil, schema schemaURL: URL, userDir: URL
+    ) throws -> Outcome {
+        try PersonalDictionaryStore(userDirectory: userDir, schema: schemaURL).applyFuzzyPinyin(
+            ids, characters: characters, scheme: scheme,
+            shapeCode: shapeCode)
     }
 }

@@ -8,9 +8,12 @@ extension SettingsSchema {
         added.apps.removeAll { app in config.profile(for: app) != nil }
         let apps = (Array(config.appProfiles.keys) + added.apps)
             .sorted { Self.appName($0).localizedCaseInsensitiveCompare(Self.appName($1)) == .orderedAscending }
-        var list = Field(id: "apps.profiles", kind: .items, label: tr("按 App 设置", "Per-App Settings"),
-                         help: tr("在不同的 App 里用不同的设置：比如 Slack 里用英文开始，某个 App 里完全不用 AI。没设的跟全局设置一样。",
-                                  "Different settings in different apps: say Slack starts in English, and one app gets no AI at all. Anything not set follows the settings for every app."))
+        var list = Field(
+            id: "apps.profiles", kind: .items, label: tr("按 App 设置", "Per-App Settings"),
+            help: tr(
+                "在不同的 App 里用不同的设置：比如 Slack 里用英文开始，某个 App 里完全不用 AI。没设的跟全局设置一样。",
+                "Different settings in different apps: say Slack starts in English, and one app gets no AI at all. Anything not set follows the settings for every app."
+            ))
         (list.actions, list.textActions) = ([SettingsAction.add], [SettingsAction.add])
         list.placeholder = platform == .windows ? tr("程序名，比如 notepad.exe", "Its program, e.g. notepad.exe") : "com.apple.Safari"
         let offered = recentApps.filter { app in
@@ -18,8 +21,9 @@ extension SettingsSchema {
         }
         if !offered.isEmpty { list.choices = offered.map { Choice($0, Self.appName($0)) } }
         list.items = apps.map { app in
-            SettingsDocument.Item(id: app, title: Self.appName(app), detail: summary(config.profile(for: app) ?? AppProfile()),
-                                  actions: [SettingsAction.remove], fields: appFields(app))
+            SettingsDocument.Item(
+                id: app, title: Self.appName(app), detail: summary(config.profile(for: app) ?? AppProfile()),
+                actions: [SettingsAction.remove], fields: appFields(app))
         }
         add(list, to: &fields)
         let platform = platform
@@ -27,8 +31,10 @@ extension SettingsSchema {
             switch action.name {
             case SettingsAction.add:
                 guard let app = action.value?.string.flatMap({ Self.appID($0, platform: platform) }) else {
-                    return .failure(SettingsProblem(.badValue, field: action.field,
-                                                    message: tr("写上 App 的程序名，不带空格", "Write the app's program name, without spaces")))
+                    return .failure(
+                        SettingsProblem(
+                            .badValue, field: action.field,
+                            message: tr("写上 App 的程序名，不带空格", "Write the app's program name, without spaces")))
                 }
                 if store.config.profile(for: app) == nil, !added.apps.contains(where: { $0.lowercased() == app.lowercased() }) {
                     added.apps.append(app)
@@ -60,37 +66,54 @@ extension SettingsSchema {
         }
         let prefix = "apps." + app + "."
         let everywhere = Self.inputName(.language(config.defaultInput), config)
-        var starts = choice(prefix + "inputLanguage", tr("开始的输入语言", "Starts in"),
-                            value: profile.startingInput.map { .string($0.rawValue) } ?? .null,
-                            choices: [(Choice(nil, tr("跟全局一样（\(everywhere)）", "Same as everywhere (\(everywhere))")), nil)]
-                                + config.inputs.map { (Choice($0.rawValue, Self.inputName($0, config)), nil) })
+        var starts = choice(
+            prefix + "inputLanguage", tr("开始的输入语言", "Starts in"),
+            value: profile.startingInput.map { .string($0.rawValue) } ?? .null,
+            choices: [(Choice(nil, tr("跟全局一样（\(everywhere)）", "Same as everywhere (\(everywhere))")), nil)]
+                + config.inputs.map { (Choice($0.rawValue, Self.inputName($0, config)), nil) })
         if let own = profile.startingInput, !config.inputs.contains(own) {
             starts.choices?.append(Choice(value: .string(own.rawValue), label: Self.inputName(own, config), disabled: true))
         }
         add(starts, to: &fields, set: change { $0.startingInput = $1.string.flatMap(Input.init(rawValue:)) })
         let typed = config.typeOut ? tr("跟全局一样（开）", "Same as everywhere (on)") : tr("跟全局一样（关）", "Same as everywhere (off)")
-        add(choice(prefix + "typeOut", tr("逐字上屏", "Type results out"), value: profile.typeOut.map(JSON.bool) ?? .null,
-                   choices: [(Choice(value: .null, label: typed), nil), (Choice(value: .bool(true), label: tr("开", "On")), nil),
-                             (Choice(value: .bool(false), label: tr("关", "Off")), nil)],
-                   platforms: [.mac]),
+        add(
+            choice(
+                prefix + "typeOut", tr("逐字上屏", "Type results out"), value: profile.typeOut.map(JSON.bool) ?? .null,
+                choices: [
+                    (Choice(value: .null, label: typed), nil), (Choice(value: .bool(true), label: tr("开", "On")), nil),
+                    (Choice(value: .bool(false), label: tr("关", "Off")), nil),
+                ],
+                platforms: [.mac]),
             to: &fields, set: change { $0.typeOut = $1.bool })
-        add(toggle(prefix + "noAI", tr("这个 App 里不用 AI", "No AI in this app"),
-                   triggered(tr("@improve、@translate、@question、@agent 等不会发给 AI，打字和别的命令照常。",
-                      "@improve, @translate, @question, @agent and the like send nothing to the AI; typing and the other commands work.")),
-                   profile.noAI == true),
+        add(
+            toggle(
+                prefix + "noAI", tr("这个 App 里不用 AI", "No AI in this app"),
+                triggered(
+                    tr(
+                        "@improve、@translate、@question、@agent 等不会发给 AI，打字和别的命令照常。",
+                        "@improve, @translate, @question, @agent and the like send nothing to the AI; typing and the other commands work.")),
+                profile.noAI == true),
             to: &fields, set: change { $0.noAI = Self.bool($1) ? true : nil })
-        add(toggle(prefix + "translateAlways", tr("总是边打边译", "Always Translate as You Type"), nil, profile.translateAlways == true,
-                   platforms: [.mac]),
+        add(
+            toggle(
+                prefix + "translateAlways", tr("总是边打边译", "Always Translate as You Type"), nil, profile.translateAlways == true,
+                platforms: [.mac]),
             to: &fields, set: change { $0.translateAlways = Self.bool($1) ? true : nil })
-        let suggestions = config.suggestions != false ? tr("跟全局一样（开）", "Same as everywhere (on)") : tr("跟全局一样（关）", "Same as everywhere (off)")
-        add(choice(prefix + "suggestions", tr("建议", "Suggestions"), value: profile.suggestions == false ? .bool(false) : .null,
-                   choices: [(Choice(value: .null, label: suggestions), nil), (Choice(value: .bool(false), label: tr("关", "Off")), nil)]),
+        let suggestions =
+            config.suggestions != false ? tr("跟全局一样（开）", "Same as everywhere (on)") : tr("跟全局一样（关）", "Same as everywhere (off)")
+        add(
+            choice(
+                prefix + "suggestions", tr("建议", "Suggestions"), value: profile.suggestions == false ? .bool(false) : .null,
+                choices: [(Choice(value: .null, label: suggestions), nil), (Choice(value: .bool(false), label: tr("关", "Off")), nil)]),
             to: &fields, set: change { $0.suggestions = $1.bool == false ? false : nil })
         let inserted = (config.suggestionsInsert ?? .source).label
-        add(choice(prefix + "suggestionsInsert", tr("插入", "Insert"), SuggestionsInsert.help,
-                   value: profile.insertChoice.map { .string($0.rawValue) } ?? .null,
-                   choices: Self.insertChoices(unset: tr("跟全局一样（\(inserted)）", "Same as everywhere (\(inserted))"),
-                                               now: profile.insertChoice, off: true)),
+        add(
+            choice(
+                prefix + "suggestionsInsert", tr("插入", "Insert"), SuggestionsInsert.help,
+                value: profile.insertChoice.map { .string($0.rawValue) } ?? .null,
+                choices: Self.insertChoices(
+                    unset: tr("跟全局一样（\(inserted)）", "Same as everywhere (\(inserted))"),
+                    now: profile.insertChoice, off: true)),
             to: &fields, set: change { $0.insertChoice = $1.string.flatMap(AppInsertChoice.init(rawValue:)) })
         return fields
     }
@@ -119,8 +142,9 @@ extension SettingsSchema {
     }
 
     static func inputName(_ input: Input, _ config: Config) -> String {
-        SessionText.inputName(input, language: UIText.language, coding: config.codingLanguage.map { CodingLanguagePack.title(of: $0) },
-                              chinese: config.typedChinese)
+        SessionText.inputName(
+            input, language: UIText.language, coding: config.codingLanguage.map { CodingLanguagePack.title(of: $0) },
+            chinese: config.typedChinese)
     }
 
     static func appName(_ app: String) -> String {

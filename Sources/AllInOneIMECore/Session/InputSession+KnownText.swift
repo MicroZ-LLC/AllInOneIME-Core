@@ -32,7 +32,8 @@ extension InputSession {
 
     func caretTextWants(for key: KeyEvent, given context: FieldContext, mayRead: Bool) -> FieldContext.Parts {
         guard composer.input == .language(.chinese), !composer.isComposing, let typed = key.printableText,
-              services.learned.mixedSpacingUnderWay, mixedSpacingApplies else { return [] }
+            services.learned.mixedSpacingUnderWay, mixedSpacingApplies
+        else { return [] }
         if Self.startsWord(typed) {
             return mayRead && !(context.field ?? field).textStaysHere ? [.selectedRange, .text] : .selectedRange
         }

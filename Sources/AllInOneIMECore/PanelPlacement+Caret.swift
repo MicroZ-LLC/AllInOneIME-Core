@@ -22,16 +22,22 @@ extension PanelPlacement {
         atCaret(panel, caret: caret, screens: screens).frame
     }
 
-    public static func atCaret(_ size: CGSize, caret: CGRect, screens: [ScreenInfo], textInset: CGFloat = 0,
-                               keeping kept: Side? = nil, pointer: CGPoint? = nil) -> (frame: CGRect, side: Side) {
+    public static func atCaret(
+        _ size: CGSize, caret: CGRect, screens: [ScreenInfo], textInset: CGFloat = 0,
+        keeping kept: Side? = nil, pointer: CGPoint? = nil
+    ) -> (frame: CGRect, side: Side) {
         let anchor = usable(caret, screens: screens, pointer: pointer)
         let visible = screen(for: anchor, among: screens)?.visibleFrame ?? assumedScreen
         let below = anchor.minY - caretGap - size.height, above = anchor.maxY + caretGap
         let roomBelow = below >= visible.minY, roomAbove = above + size.height <= visible.maxY
-        let side: Side = kept == .above && roomAbove ? .above
-            : roomBelow ? .below
-            : roomAbove ? .above
-            : anchor.minY - visible.minY >= visible.maxY - anchor.maxY ? .below : .above
+        let side: Side =
+            kept == .above && roomAbove
+            ? .above
+            : roomBelow
+                ? .below
+                : roomAbove
+                    ? .above
+                    : anchor.minY - visible.minY >= visible.maxY - anchor.maxY ? .below : .above
         let x = min(max(anchor.minX - textInset, visible.minX), visible.maxX - size.width)
         let y = min(max(side == .below ? below : above, visible.minY), visible.maxY - size.height)
         return (CGRect(origin: CGPoint(x: x, y: y), size: size), side)

@@ -122,26 +122,34 @@ extension InputSession {
                 guard !approvals.isEmpty, let script = plugin.scriptURL, let sha = store.sha256(of: script) else { continue }
                 for source in plugin.manifest.completions where source.inactiveReason(config) == nil {
                     guard !settings.off.contains(CompletionSourceKey(plugin: plugin.name, source: source.name)),
-                          let approval = approvals.first(where: { $0.holds(for: source, hosts: plugin.manifest.hosts, scriptSHA256: sha) })
+                        let approval = approvals.first(where: { $0.holds(for: source, hosts: plugin.manifest.hosts, scriptSHA256: sha) })
                     else { continue }
-                    active.append(ActiveSource(origin: .plugin(plugin, hosts: approval.hosts, scriptSHA256: approval.scriptSHA256),
-                                               source: source, key: CompletionSourceKey(plugin: plugin.name, source: source.name)))
+                    active.append(
+                        ActiveSource(
+                            origin: .plugin(plugin, hosts: approval.hosts, scriptSHA256: approval.scriptSHA256),
+                            source: source, key: CompletionSourceKey(plugin: plugin.name, source: source.name)))
                 }
             }
         }
-        if settings.enabled.contains(where: { $0.plugin == CompletionSourceKey.scriptExtensions }) || extensionSourcesOnByDefault(settings) {
+        if settings.enabled.contains(where: { $0.plugin == CompletionSourceKey.scriptExtensions }) || extensionSourcesOnByDefault(settings)
+        {
             let index = services.loadExtensions(config, false)
             for command in index.enabled(config.disabledExtensions) {
                 guard case let .success(source)? = command.completion, source.inactiveReason(config) == nil else { continue }
                 let key = CompletionSourceKey(extension: command)
                 guard !settings.off.contains(key) else { continue }
                 let pin = extensionPin(command, config: config)
-                guard let approval = settings.enabled.first(where: { $0.plugin == key.plugin && $0.source == key.source })
+                guard
+                    let approval = settings.enabled.first(where: { $0.plugin == key.plugin && $0.source == key.source })
                         ?? CompletionSourceApproval.byDefault(source, of: command, follows: pin.follows),
-                      approval.holds(forScript: source, of: command, digest: pin.digest, follows: pin.follows) else { continue }
-                active.append(ActiveSource(origin: .script(command, bundle: index.bundle(of: command), scriptSHA256: approval.scriptSHA256,
-                                                           follows: pin.follows),
-                                           source: source, key: key))
+                    approval.holds(forScript: source, of: command, digest: pin.digest, follows: pin.follows)
+                else { continue }
+                active.append(
+                    ActiveSource(
+                        origin: .script(
+                            command, bundle: index.bundle(of: command), scriptSHA256: approval.scriptSHA256,
+                            follows: pin.follows),
+                        source: source, key: key))
             }
         }
         for command in settings.commands where !(command.argv?.first ?? "").isEmpty {
@@ -173,7 +181,8 @@ extension InputSession {
         let config = services.loadSettings()
         let on = services.loadExtensions(config, false).enabled(config.disabledExtensions).contains { command in
             guard case let .success(source)? = command.completion, source.inactiveReason(config) == nil,
-                  !settings.off.contains(CompletionSourceKey(extension: command)) else { return false }
+                !settings.off.contains(CompletionSourceKey(extension: command))
+            else { return false }
             return extensionPin(command, config: config).follows
         }
         suggesting.extensionsOnByDefault = on
@@ -311,7 +320,8 @@ extension InputSession {
         guard pause == suggesting.wordsReading else { return }
         suggesting.wordsReading = nil
         guard context.read.contains(.secure), !context.secure, codeReadsTheField(), context.read.contains(.text),
-              let text = context.text else { return }
+            let text = context.text
+        else { return }
         (suggesting.words, suggesting.indent) = (CodingRows.words(text), CodingRows.indent(text.before))
         log.notice("suggestions: the field's words read (\(suggesting.words.count))")
         if !suggesting.token.isEmpty { suggestionsUpdate() }
@@ -346,8 +356,10 @@ extension InputSession {
 
     func suggestionsFieldWants(for key: KeyEvent) -> FieldContext.Parts {
         var wants: FieldContext.Parts = []
-        if suggesting.shown || !terminal && !suggesting.dead && (!suggesting.token.isEmpty || Self.typesTokenCharacter(key))
-            && suggestionsMayShow() {
+        if suggesting.shown
+            || !terminal && !suggesting.dead && (!suggesting.token.isEmpty || Self.typesTokenCharacter(key))
+                && suggestionsMayShow()
+        {
             wants.insert(.selectedRange)
         }
         if let row = suggestionsRowPut(by: key), row.insertion.contains(where: \.isNewline), codeReadsTheField() {
@@ -361,7 +373,9 @@ extension InputSession {
     }
 
     func suggestionsRowPut(by key: KeyEvent) -> SuggestionRow? {
-        guard suggesting.shown, !composesBesidesCodeWord, key.modifiers.subtracting(.capsLock).subtracting(.sides).isEmpty else { return nil }
+        guard suggesting.shown, !composesBesidesCodeWord, key.modifiers.subtracting(.capsLock).subtracting(.sides).isEmpty else {
+            return nil
+        }
         switch key.key {
         case .tab, .enter, .keypadEnter: return suggestionsChosenRow()
         default: return nil
@@ -382,12 +396,13 @@ extension InputSession {
         suggesting.ranges = suggesting.selected != nil
         suggesting.selectedComposing = composesBesidesCodeWord
         if context.read.contains(.text), let text = context.text, CodingRows.indent(text.before) != suggesting.indent,
-           codeReadsTheField() {
+            codeReadsTheField()
+        {
             suggesting.indent = CodingRows.indent(text.before)
             if suggesting.shown { suggestionsUpdate() }
         }
         guard suggesting.shown, !suggesting.rows.isEmpty, !composesBesidesCodeWord,
-              event.modifiers.subtracting(.capsLock).subtracting(.sides).isEmpty, Self.rowsKeys.contains(event.key)
+            event.modifiers.subtracting(.capsLock).subtracting(.sides).isEmpty, Self.rowsKeys.contains(event.key)
         else { return nil }
         if caretMayHaveMoved(within: services.uptime() - suggesting.tokenAt) {
             log.notice("suggestions: the pointer was used since the token's last key: the token ends, the key is the app's")
@@ -421,8 +436,10 @@ extension InputSession {
 
     static let rowsKeys: [Key] = [.tab, .enter, .keypadEnter, .arrow(.down), .arrow(.up), .arrow(.right), .escape]
 
-    func suggestionsAfterKey(_ key: KeyEvent, handled: Bool, inserted: String, held: (before: String, after: String) = ("", ""),
-                             context: FieldContext) {
+    func suggestionsAfterKey(
+        _ key: KeyEvent, handled: Bool, inserted: String, held: (before: String, after: String) = ("", ""),
+        context: FieldContext
+    ) {
         guard !fieldIsPrivate(unknown: false), !PasswordManagers.contains(app) else { return suggestionsSecure() }
         let now = services.uptime()
         let mayShow = suggestionsMayShow()
@@ -472,7 +489,8 @@ extension InputSession {
         suggesting.tokenStart = nil
         guard let selected = suggesting.selected, !suggesting.selectedComposing, !suggesting.token.isEmpty else { return }
         let before = suggesting.selectedToken
-        let followed = typed.isEmpty
+        let followed =
+            typed.isEmpty
             ? key.key == .backspace && selected.isEmpty && before.count == suggesting.token.count + 1 && before.hasPrefix(suggesting.token)
             : suggesting.token == before + typed
         let start = selected.lowerBound.subtractingReportingOverflow(before.utf16.count)
@@ -505,7 +523,8 @@ extension InputSession {
         let appClass = SuggestionsAppClass(app: app, terminal: terminal)
         let settings = services.suggestions.settings()
         guard !suggesting.dead, appClass != .none, !fieldIsPrivate(unknown: true),
-              suggestionsSourcesMayBeOn(settings), suggestionsOn(settings) else { return false }
+            suggestionsSourcesMayBeOn(settings), suggestionsOn(settings)
+        else { return false }
         let start = SuggestionsToken.normalized(suggesting.token + typed).lowercased()
         let insert = settings.insert(for: app)
         return activeSources(settings).contains { active in
@@ -518,8 +537,9 @@ extension InputSession {
     func suggestionsBoundary() {
         if suggesting.showedRows {
             let normalized = SuggestionsToken.normalized(suggesting.token).lowercased()
-            suggesting.notLearned = Array((suggesting.notLearned + [normalized, SuggestionsToken.identifier(endingAt: normalized)])
-                .suffix(16))
+            suggesting.notLearned = Array(
+                (suggesting.notLearned + [normalized, SuggestionsToken.identifier(endingAt: normalized)])
+                    .suffix(16))
         }
         suggesting.token = ""
         suggesting.tokenStart = nil
@@ -569,7 +589,10 @@ extension InputSession {
             lastTyped.forget()
         }
         if let pick = row.pick { services.suggestions.recordPick(pick) }
-        log.notice(text.isEmpty ? "suggestions: a row put nothing in: \(suggestionsNothingPutIn(row))" : "suggestions: a row put in (\(rest.count) characters)")
+        log.notice(
+            text.isEmpty
+                ? "suggestions: a row put nothing in: \(suggestionsNothingPutIn(row))"
+                : "suggestions: a row put in (\(rest.count) characters)")
         suggesting.showedRows = true
         suggestionsBoundary()
         suggestionsUpdate()
@@ -586,7 +609,8 @@ extension InputSession {
         if rows.isEmpty {
             suggesting.chosen = nil
         } else if suggesting.moved {
-            suggesting.chosen = wasChosen.flatMap { row in rows.firstIndex { $0.isSame(as: row) } }
+            suggesting.chosen =
+                wasChosen.flatMap { row in rows.firstIndex { $0.isSame(as: row) } }
                 ?? suggesting.chosen.map { min($0, rows.count - 1) }
         } else {
             suggesting.chosen = rows.firstIndex { !$0.rest(ranges: suggesting.ranges).isEmpty }
@@ -616,7 +640,8 @@ extension InputSession {
 
     func suggestionsRows(askAgain: Bool) -> [SuggestionRow] {
         guard !suggesting.token.isEmpty, !suggesting.dead, suggesting.hiddenFor != suggesting.token,
-              !composesBesidesCodeWord, !composer.wantsPanel, !fieldIsPrivate(unknown: true) else { return [] }
+            !composesBesidesCodeWord, !composer.wantsPanel, !fieldIsPrivate(unknown: true)
+        else { return [] }
         let appClass = SuggestionsAppClass(app: app, terminal: terminal)
         let s = services.suggestions
         let settings = s.settings()
@@ -630,7 +655,7 @@ extension InputSession {
         let replacing = suggestionsReplace
         for active in activeSources(settings) {
             guard let after = PluginRows.afterPrefix(token, active.source),
-                  PluginRows.templates(active.source, appClass, insert: insert) != nil
+                PluginRows.templates(active.source, appClass, insert: insert) != nil
             else { continue }
             s.store.markUsed(active.key, now: now)
             if active.source.list { suggestionsLoadIfDue(active, settings: settings, now: now) }
@@ -638,9 +663,10 @@ extension InputSession {
             let lowered = after.lowercased()
             let answers = active.source.query && active.source.prefix != nil ? s.store.answers(active.key, for: lowered, now: now) : []
             let picked = Set(scores.keys.filter { $0.plugin == active.key.plugin && $0.source == active.key.source }.map(\.match))
-            rows += PluginRows.rows(token, key: active.key, source: active.source,
-                                    lists: (list.map { [$0.items] } ?? []) + answers.map(\.items), madeAt: list?.madeAt, appClass: appClass,
-                                    insert: insert, replacing: replacing, picked: picked, limit: Self.maxSuggestionRows, in: t)
+            rows += PluginRows.rows(
+                token, key: active.key, source: active.source,
+                lists: (list.map { [$0.items] } ?? []) + answers.map(\.items), madeAt: list?.madeAt, appClass: appClass,
+                insert: insert, replacing: replacing, picked: picked, limit: Self.maxSuggestionRows, in: t)
             if active.source.query, active.source.prefix != nil, after.count >= active.source.queryMinChars {
                 suggestionsQuery(active, text: after, answers: answers, askAgain: askAgain, now: now)
             }
@@ -648,9 +674,11 @@ extension InputSession {
         rows = Frecency.ordered(rows, scores: scores)
         if composer.coding {
             let identifier = SuggestionsToken.identifier(endingAt: SuggestionsToken.normalized(token))
-            rows += Frecency.ordered(CodingRows.rows(identifier, pack: codePack(services.loadSettings()),
-                                                     words: terminal ? [] : suggesting.words, indent: suggesting.indent,
-                                                     appClass: appClass, in: t), scores: scores)
+            rows += Frecency.ordered(
+                CodingRows.rows(
+                    identifier, pack: codePack(services.loadSettings()),
+                    words: terminal ? [] : suggesting.words, indent: suggesting.indent,
+                    appClass: appClass, in: t), scores: scores)
         }
         return Array(rows.prefix(Self.maxSuggestionRows))
     }
@@ -688,12 +716,15 @@ extension InputSession {
         let settings = s.settings()
         let plugins = services.plugins(false)
         let active = activeSources(settings, plugins: plugins)
-        let committed = s.store.commit(now: s.now(), folder: s.cacheFolder,
-                                       versions: Dictionary(active.map { ($0.key, $0.version) }, uniquingKeysWith: { a, _ in a }))
+        let committed = s.store.commit(
+            now: s.now(), folder: s.cacheFolder,
+            versions: Dictionary(active.map { ($0.key, $0.version) }, uniquingKeysWith: { a, _ in a }))
         if !committed.cached.isEmpty { log.notice("suggestions: \(committed.cached.count) list(s) read from the cache") }
         for key in committed.statusChanged {
             if let status = s.store.status(plugin: key.plugin, source: key.source) {
-                log.notice("suggestions: a list \(status.error == nil ? "loaded (\(status.items) items)" : "failed\(status.paused ? ", paused" : "")")")
+                log.notice(
+                    "suggestions: a list \(status.error == nil ? "loaded (\(status.items) items)" : "failed\(status.paused ? ", paused" : "")")"
+                )
                 s.reportStatus(status)
             }
         }
@@ -703,16 +734,21 @@ extension InputSession {
             s.store.prune(keeping: settings.sourceKeys(extensions: declared), folder: s.cacheFolder)
             var lapsed = CompletionSourceApproval.lapsed(settings.enabled, plugins: plugins, sha256: s.store.sha256)
             if settings.enabled.contains(where: { $0.plugin == CompletionSourceKey.scriptExtensions }) {
-                let (follows, digest) = ({ self.extensionPin($0, config: config).follows }, { self.extensionPin($0, config: config).digest })
+                let (follows, digest) = (
+                    { self.extensionPin($0, config: config).follows }, { self.extensionPin($0, config: config).digest }
+                )
                 lapsed += CompletionSourceApproval.lapsed(settings.enabled, extensions: declared, follows: follows, digest: digest)
                 let followed = CompletionSourceApproval.followed(settings.enabled, extensions: declared, follows: follows)
                 if !followed.isEmpty {
-                    log.notice("suggestions: \(followed.count) script extension source(s) changed, kept on (their own, or a trusted source's)")
+                    log.notice(
+                        "suggestions: \(followed.count) script extension source(s) changed, kept on (their own, or a trusted source's)")
                     s.approvalsFollowed(followed)
                 }
             }
             if !lapsed.isEmpty {
-                log.notice("suggestions: \(lapsed.count) source(s) no longer approved (their plugin or extension changed): off until enabled again")
+                log.notice(
+                    "suggestions: \(lapsed.count) source(s) no longer approved (their plugin or extension changed): off until enabled again"
+                )
                 s.approvalsLapsed(lapsed)
             }
         }
@@ -729,10 +765,13 @@ extension InputSession {
 
     func suggestionsLoadIfDue(_ active: ActiveSource, settings: SuggestionsSettings, now: Date) {
         let s = services.suggestions
-        if let folder = s.cacheFolder { _ = s.store.readCache(active.key, in: folder, from: ObjectIdentifier(self), starter: tasks.deliver) }
+        if let folder = s.cacheFolder {
+            _ = s.store.readCache(active.key, in: folder, from: ObjectIdentifier(self), starter: tasks.deliver)
+        }
         let request = settings.refreshes.last { $0.plugin == active.key.plugin && $0.source == active.key.source }
-        let plan = s.store.plan(active.key, refresh: active.source.refresh, timeout: active.timeout,
-                                version: active.version, request: request, now: now)
+        let plan = s.store.plan(
+            active.key, refresh: active.source.refresh, timeout: active.timeout,
+            version: active.version, request: request, now: now)
         if plan.resumed, let status = s.store.status(active.key) { s.reportStatus(status) }
         guard plan.load else { return }
         let id = s.store.startLoad(active.key, now: now)
@@ -754,8 +793,10 @@ extension InputSession {
         }
     }
 
-    func suggestionsQuery(_ active: ActiveSource, text: String, answers: [(text: String, items: CompletionItems)],
-                          askAgain: Bool, now: Date) {
+    func suggestionsQuery(
+        _ active: ActiveSource, text: String, answers: [(text: String, items: CompletionItems)],
+        askAgain: Bool, now: Date
+    ) {
         let s = services.suggestions
         let lowered = text.lowercased()
         guard answers.first?.text != lowered, !s.store.queriesRest(active.key, now: now) else { return }
@@ -763,7 +804,8 @@ extension InputSession {
         if let inFlight, lowered.hasPrefix(inFlight) { return }
         if let longest = answers.first {
             let token = SuggestionsToken.normalized(suggesting.token).lowercased()
-            guard PluginRows.count(longest.items, answering: token, active.source, upTo: Self.shownSuggestionRows) < Self.shownSuggestionRows
+            guard
+                PluginRows.count(longest.items, answering: token, active.source, upTo: Self.shownSuggestionRows) < Self.shownSuggestionRows
             else { return }
             guard askAgain else {
                 if suggesting.queryWaitFor != suggesting.token {
@@ -785,8 +827,9 @@ extension InputSession {
             do {
                 if case let .success(list) = active.read(try await fetch()) { items = CompletionItems(list.items) }
             } catch {}
-            store.deposit(key, .query(id: id, text: lowered, items: items, cancelled: Task.isCancelled), from: session,
-                          starter: deliver)
+            store.deposit(
+                key, .query(id: id, text: lowered, items: items, cancelled: Task.isCancelled), from: session,
+                starter: deliver)
         }
         s.store.setQueryTask(active.key, id: id, task: task)
     }
@@ -802,17 +845,20 @@ extension InputSession {
             return {
                 let values = bundle.map { preferences($0, config) } ?? [:]
                 if let missing = bundle?.missing(values).first { throw ExtensionCompletionError.missingPreference(missing.title) }
-                let environment = command.completionEnvironment(query == nil ? .load : .query, base: processes.environment,
-                                                                language: language, preferences: values)
-                let call = ExtensionCompletionCall(command: command, environment: environment, timeout: timeout, scriptSHA256: sha,
-                                                   followsChanges: follows, sourcesFolder: root, sha256: { store.sha256(of: $0) })
+                let environment = command.completionEnvironment(
+                    query == nil ? .load : .query, base: processes.environment,
+                    language: language, preferences: values)
+                let call = ExtensionCompletionCall(
+                    command: command, environment: environment, timeout: timeout, scriptSHA256: sha,
+                    followsChanges: follows, sourcesFolder: root, sha256: { store.sha256(of: $0) })
                 if let query { return try await runtime.query(query, call) }
                 return try await runtime.load(call)
             }
         case let .plugin(plugin, hosts, sha):
-            let call = CompletionCall(plugin: plugin, source: active.source,
-                                      context: CompletionContext(source: active.source.name, preferences: [:], language: UIText.pluginLanguage),
-                                      timeout: query == nil ? active.timeout : active.queryTimeout, hosts: hosts, scriptSHA256: sha)
+            let call = CompletionCall(
+                plugin: plugin, source: active.source,
+                context: CompletionContext(source: active.source.name, preferences: [:], language: UIText.pluginLanguage),
+                timeout: query == nil ? active.timeout : active.queryTimeout, hosts: hosts, scriptSHA256: sha)
             let (runtime, preferences) = (s.runtime, completionPreferences(plugin))
             return {
                 var call = call
