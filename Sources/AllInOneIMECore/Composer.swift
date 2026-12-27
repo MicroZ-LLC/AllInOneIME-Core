@@ -503,8 +503,7 @@ public final class Composer {
     public var hangulTables: HangulTables? {
         didSet {
             guard hangulTables != oldValue else { return }
-            let typed = hangul.flush()
-            if !typed.isEmpty, !draft.isEmpty { insertIntoDraft(typed) }
+            keepTypedHangul()
             hangul = HangulComposer(tables: hangulTables ?? .none)
             if hangulTables == nil, inputLanguage == .korean { enter(fallbackLanguage(for: .korean)) }
             if !isLevelTwo { setLevelOnePhase() }

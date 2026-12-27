@@ -136,6 +136,15 @@ extension Composer {
         hangulWord = nil
     }
 
+    func keepTypedHangul() {
+        settleHangulWord()
+        if isLevelTwo {
+            _ = finishSyllable()
+        } else if !draft.isEmpty, !hangul.isEmpty {
+            insertIntoDraft(hangul.flush())
+        }
+    }
+
     func finishHangul() -> [Effect] {
         settleHangulWord()
         return finishSyllable()

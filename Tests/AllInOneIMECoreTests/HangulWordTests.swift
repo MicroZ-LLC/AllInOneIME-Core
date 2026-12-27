@@ -110,4 +110,17 @@ struct HangulWordTests {
         _ = closed.backToDraft()
         #expect(closed.hangul.isEmpty)
     }
+
+    @Test func newTablesLeaveWhatWasTypedWhereItWasTyped() throws {
+        let c = try answered(), draft = c.draft
+        type("dkssud", c)
+        c.hangulTables = HangulTables.none
+        #expect(c.refineText == "안녕" && c.draft == draft && c.hangul.isEmpty)
+        let word = composer("dusck")
+        word.hangulTables = nil
+        #expect(word.draft == "@연차" && word.hangulWord == nil)
+        let line = composer("dusck wha")
+        line.hangulTables = HangulTables.none
+        #expect(line.draft == "@연차 좀")
+    }
 }
