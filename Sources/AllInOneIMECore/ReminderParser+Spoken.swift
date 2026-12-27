@@ -14,6 +14,7 @@ extension ReminderParser {
     private struct Day {
         var phrase: Phrase
         var isBareWeekday = false
+        var isBareDate = false
         var needsClock = false
     }
 
@@ -85,13 +86,14 @@ extension ReminderParser {
         guard let found = moment(of: reading, now: now, night: false) else { return nil }
         func isOwn(_ range: Range<String.Index>?) -> Bool { range.map { !words.letters.all(in: String(source[$0])).isEmpty } ?? false }
         let repeats = !words.repeats.all(in: source).isEmpty
+        let date = repeats ? comingRepeat(of: found.date, hasTime: found.hasTime, in: source, words, now: now) : found.date
         func place(_ index: String.Index) -> String.Index {
             text.index(text.startIndex, offsetBy: source.distance(from: source.startIndex, to: index))
         }
         let taken = repeats ? [] : ranges.map { place($0.lowerBound)..<place($0.upperBound) }
         let title = Self.title(text, without: taken)
         return Spoken(
-            draft: draft(title, date: found.date, hasTime: found.hasTime, repeating: repeats),
+            draft: draft(title, date: date, hasTime: found.hasTime, repeating: repeats),
             isKorean: words.hourWord == SpokenTimes.korean.hourWord,
             namesDay: namesDay, hasOwnDay: isOwn(dayRange), hasOwnClock: isOwn(clockRange))
     }
@@ -125,11 +127,11 @@ extension ReminderParser {
         }
         (both.time, both.part) = (clock.time, clock.part)
         if isLate { both.time?.hour += 24 }
-        guard day.isBareWeekday, let written = both.day.flatMap(calendar.date), var time = both.time else { return both }
+        guard day.isBareWeekday || day.isBareDate, let written = both.day.flatMap(calendar.date), var time = both.time else { return both }
         if time.ambiguous, time.hour < 6 { time.hour += 12 }
         time.ambiguous = false
         guard calendar.isDate(written, inSameDayAs: now), let moment = moment(time, on: written, now: now, night: false), moment <= now,
-            let next = calendar.date(byAdding: .day, value: 7, to: written)
+            let next = day.isBareWeekday ? calendar.date(byAdding: .day, value: 7, to: written) : sameDayNextMonth(written)
         else { return both }
         both.day = calendar.dateComponents([.year, .month, .day], from: next)
         return both
@@ -140,7 +142,9 @@ extension ReminderParser {
     private func afterAWhile(in source: String, _ words: SpokenTimes, now: Date) -> (Phrase, [Range<String.Index>])? {
         for found in words.durations.all(in: source) {
             var unit = (found["unit"] ?? found["unit2"] ?? found["unit3"]).map { words.units[$0] ?? .month } ?? .day
-            var amount = (found["n"] ?? found["sino"] ?? found["w"] ?? found["name"]).flatMap(words.number).map(Double.init) ?? 0
+            var amount =
+                (found["n"] ?? found["sino"] ?? found["w"] ?? found["name"]).flatMap { Double($0) ?? words.number($0).map(Double.init) }
+                ?? 0
             if found["half"] != nil || found["plus"] != nil { amount += 0.5 }
             if let hours = (found["hours"] ?? found["nativehours"]).flatMap(words.number) {
                 guard unit == .minute else { continue }
@@ -173,6 +177,7 @@ extension ReminderParser {
             guard let day = date(of: found, words, now: now) else { continue }
             return Day(
                 phrase: Phrase(range: found.range, day: day), isBareWeekday: found["weekday"] != nil && found["week"] == nil,
+                isBareDate: found["only"] != nil,
                 needsClock: found["slashday"] != nil)
         }
         return nil

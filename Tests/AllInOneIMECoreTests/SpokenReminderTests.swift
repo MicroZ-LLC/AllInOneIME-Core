@@ -162,4 +162,25 @@ struct SpokenReminderTests {
     func namesAndNumbersOfAnotherLanguageLeaveTheTimeAlone(text: String, expected: String) throws {
         #expect(try parse(text) == expected)
     }
+
+    @Test func whatIsPastTodayComesTheNextTime() throws {
+        for (text, title) in [("매달 26일 오전 9시 회의", "매달 26일 오전 9시 회의"), ("毎月26日の午前9時に会議", "毎月26日の午前9時に会議")] {
+            #expect(try parse(text, at: (10, 0)) == "\(title)|1/26 9:0|repeats")
+            #expect(try parse(text, at: (8, 0)) == "\(title)|12/26 9:0|repeats")
+        }
+        #expect(try parse("26일에 오전 9시 회의", at: (10, 0)) == "회의|1/26 9:0")
+        #expect(try parse("26日の午前9時に会議", at: (10, 0)) == "会議|1/26 9:0")
+        #expect(try parse("26日の午後9時に会議", at: (10, 0)) == "会議|12/26 21:0")
+        #expect(try parse("매일 오전 9시 운동", at: (10, 0)) == "매일 오전 9시 운동|12/27 9:0|repeats")
+        #expect(try parse("매주 토요일 오전 9시 운동", at: (10, 0)) == "매주 토요일 오전 9시 운동|1/2 9:0|repeats")
+        #expect(try parse("毎年12月26日の午前9時に電話", at: (10, 0)) == "毎年12月26日の午前9時に電話|12/26 9:0|repeats")
+        #expect(try parse("매일 오늘 오전 9시 약", at: (10, 0)) == "매일 오늘 오전 9시 약|12/27 9:0|repeats")
+    }
+
+    @Test(arguments: [
+        "1.5時間後に会議": "会議|12/26 22:0", "1.5시간 뒤 회의": "회의|12/26 22:0", "2.5日後に会議": "会議|12/29 8:30", "0.5시간 뒤 회의": "회의|12/26 21:0",
+    ])
+    func decimalsAreReadWhole(text: String, expected: String) throws {
+        #expect(try parse(text) == expected)
+    }
 }

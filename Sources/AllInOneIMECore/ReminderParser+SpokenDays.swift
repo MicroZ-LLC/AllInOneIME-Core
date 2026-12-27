@@ -41,4 +41,31 @@ extension ReminderParser {
         else { return nil }
         return calendar.dateComponents([.year, .month, .day], from: date)
     }
+
+    func sameDayNextMonth(_ date: Date) -> Date? {
+        let day = calendar.component(.day, from: date), start = calendar.dateComponents([.year, .month], from: date)
+        return (1...12).lazy.compactMap { step -> Date? in
+            guard let month = calendar.date(from: start).flatMap({ calendar.date(byAdding: .month, value: step, to: $0) }) else {
+                return nil
+            }
+            let parts = calendar.dateComponents([.year, .month], from: month)
+            return valid(DateComponents(year: parts.year, month: parts.month, day: day)).flatMap(calendar.date)
+        }.first
+    }
+
+    func comingRepeat(of date: Date, hasTime: Bool, in source: String, _ words: SpokenTimes, now: Date) -> Date {
+        let isPast = hasTime ? date <= now : date < calendar.startOfDay(for: now)
+        func says(_ pattern: String) -> Bool { source.range(of: pattern, options: .regularExpression) != nil }
+        guard isPast else { return date }
+        if says(words.everyMonth) {
+            let time = calendar.dateComponents([.hour, .minute], from: date)
+            return sameDayNextMonth(date).flatMap {
+                calendar.date(bySettingHour: time.hour ?? 0, minute: time.minute ?? 0, second: 0, of: $0)
+            } ?? date
+        }
+        let step = says("毎年|매년") ? DateComponents(year: 1) : DateComponents(day: says(words.everyWeeks) ? 7 : 1)
+        return (1...31).lazy.compactMap { count in
+            calendar.date(byAdding: DateComponents(year: (step.year ?? 0) * count, day: (step.day ?? 0) * count), to: date)
+        }.first { hasTime ? $0 > now : $0 >= calendar.startOfDay(for: now) } ?? date
+    }
 }

@@ -15,6 +15,8 @@ struct SpokenTimes: Sendable {
     var units: [String: ReminderParser.Duration.Unit]
     var numbers: [String: Int]
     var hourWord: String
+    var everyMonth: String
+    var everyWeeks: String
 
     static let hours = ["早上": 9, "午前": 9, "中午": 12, "下午": 15, "傍晚": 18, "晚上": 18]
 
@@ -62,7 +64,7 @@ extension SpokenTimes {
         "(?:前後に|前後|までには|までに|までの|まで|前までに|頃に|頃|ごろに|ごろ|以降に|以降|からの|から|には|に(?![んぎほわ])|の(?![りびど])|は(?=[\\s\\p{Han}\\p{Katakana}]))?"
 
     static let japanese: SpokenTimes = {
-        let n = "(?:[0-9]{1,2}|[〇零一二三四五六七八九十]{1,3})", start = "(?<![0-9〇零一二三四五六七八九十第])"
+        let n = "(?:[0-9]{1,2}|[〇零一二三四五六七八九十]{1,3})", start = "(?<![0-9〇零一二三四五六七八九十第])(?<![0-9]\\.)"
         let part = "午前|午後|早朝|明け方|未明|今朝|朝|お?昼|夕方|今夜|今晩|夜中|深夜|(?<!平安|昨)夜|晩|[AP]\\.?M\\.?"
         let hour = "時(?![間代点期給差短限計刻報停的預帰])", half = "半(?![分数導期額年日])"
         let until =
@@ -75,7 +77,7 @@ extension SpokenTimes {
             letters: ReminderPattern("[\\p{Han}\\p{Hiragana}\\p{Katakana}]", groups: []),
             durations: ReminderPattern(
                 start
-                    + "(?:(?:(?<days>\(n))日(?:間)?と?\\s*)?(?:(?<hours>\(n))\\s*時間と?\\s*)?(?<n>[0-9]{1,4}|[一二三四五六七八九十]{1,3})\\s*(?<unit>分|時間|日|週間|[かカヶケヵ箇個]月)"
+                    + "(?:(?:(?<days>\(n))日(?:間)?と?\\s*)?(?:(?<hours>\(n))\\s*時間と?\\s*)?(?<n>[0-9]{1,4}(?:\\.[0-9]+)?|[一二三四五六七八九十]{1,3})\\s*(?<unit>分|時間|日|週間|[かカヶケヵ箇個]月)"
                     + "(?<plus>半)?|(?<half>半)(?<unit2>時間|日))後(?:に(?!ん)|の|(?=[^ろ]|$))",
                 groups: ["days", "hours", "n", "unit", "plus", "half", "unit2"]),
             dates: japaneseDates(n, start: start, end: end),
@@ -97,7 +99,8 @@ extension SpokenTimes {
                 "午前": "午前", "午前中": "午前", "AM": "午前", "午後": "下午", "PM": "下午", "早朝": "早上", "明け方": "凌晨", "未明": "凌晨", "今朝": "早上",
                 "朝": "早上", "昼": "中午", "夕方": "傍晚", "今夜": "晚上", "今晩": "晚上", "夜": "晚上", "晩": "晚上", "夜中": "半夜", "深夜": "半夜",
             ],
-            units: ["分": .minute, "時間": .hour, "日": .day, "週間": .week], numbers: [:], hourWord: "時")
+            units: ["分": .minute, "時間": .hour, "日": .day, "週間": .week], numbers: [:], hourWord: "時", everyMonth: "毎月|隔月|月ごと|月おき",
+            everyWeeks: "毎週|隔週|週(?:間)?(?:ごと|おき)|曜")
     }()
 
     private static func japaneseDates(_ n: String, start: String, end: String) -> ReminderPattern {
@@ -122,7 +125,7 @@ extension SpokenTimes {
     private static let koreanEnd = "(?:까지는|까지|부터|에는|에|의|쯤에|쯤|경에|경|전까지|은|는)?"
 
     static let korean: SpokenTimes = {
-        let n = "[0-9]{1,2}", start = "(?<![0-9])", word = "(?<![가-힣])",
+        let n = "[0-9]{1,2}", start = "(?<![0-9])(?<![0-9]\\.)", word = "(?<![가-힣])",
             sino = "(?<![일이삼사오육칠팔구십백천])(?:[일이삼사오육칠팔구]?십[일이삼사오육칠팔구]?|[일이삼사오육칠팔구])",
             stop = "시(?!간|즌|리즈|나리오|험|작|선)"
         let part = "오전|오후|아침|점심|저녁|오늘\\s*밤|밤|새벽|낮|[AP]\\.?M\\.?"
@@ -134,7 +137,7 @@ extension SpokenTimes {
             letters: ReminderPattern("[가-힣]", groups: []),
             durations: ReminderPattern(
                 "(?:(?:(?:\(start)(?<days>\(n))\\s*일|\(word)(?<dayname>하루|이틀|사흘|나흘))(?:과|하고)?\\s*)?"
-                    + "(?:(?:(?:\(start)(?<hours>\(n))|(?:\(word)|(?<=하루|이틀|사흘|나흘|과|고))(?<nativehours>\(native)))\\s*시간\\s*)?(?:\(start)(?<n>[0-9]{1,4})|(?<sino>\(sino))(?=\\s*분))\\s*(?<unit>분|시간|일|주일|주|개월|달)"
+                    + "(?:(?:(?:\(start)(?<hours>\(n))|(?:\(word)|(?<=하루|이틀|사흘|나흘|과|고))(?<nativehours>\(native)))\\s*시간\\s*)?(?:\(start)(?<n>[0-9]{1,4}(?:\\.[0-9]+)?)|(?<sino>\(sino))(?=\\s*분))\\s*(?<unit>분|시간|일|주일|주|개월|달)"
                     + "|(?:\(word)|(?<=하루|이틀|사흘|나흘|과|고))(?<w>\(native)|일)\\s*(?<unit3>시간|주일|주|달))"
                     + "|\(word)(?<name>하루|이틀|사흘|나흘)|\(word)(?<half>반)\\s*(?<unit2>시간))(?:\\s*(?<plus>반))?\\s*(?:뒤|후|있다가)(?:에|쯤에|쯤)?(?=[^가-힣]|$)",
                 groups: ["days", "dayname", "hours", "nativehours", "n", "sino", "unit", "w", "unit3", "name", "half", "unit2", "plus"]),
@@ -162,7 +165,7 @@ extension SpokenTimes {
             numbers: [
                 "한": 1, "두": 2, "세": 3, "네": 4, "다섯": 5, "여섯": 6, "일곱": 7, "여덟": 8, "아홉": 9, "열": 10, "열한": 11, "열두": 12, "일": 1,
                 "하루": 1, "이틀": 2, "사흘": 3, "나흘": 4,
-            ], hourWord: "시")
+            ], hourWord: "시", everyMonth: "매달|매월|격월|달마다|월마다", everyWeeks: "매주|격주|주마다|요일")
     }()
 
     private static func koreanDates(_ n: String, start: String, word: String) -> ReminderPattern {
