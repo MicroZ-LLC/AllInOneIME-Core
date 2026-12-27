@@ -216,6 +216,15 @@ struct ComposerClipboardListTests {
         #expect(app.host.effects.contains { ComposerSession.kind(of: $0) == "recognizeText" }, "\(app.host.effects)")
     }
 
+    @Test func inACommandTheListCarriesTheCommandsPanel() throws {
+        let alone = ClipboardApp(), app = ClipboardApp()
+        #expect(alone.open() && alone.session.clipboardPanel()?.commandPanel == nil)
+        app.type("@improve ")
+        #expect(app.open())
+        let command = try #require(app.session.clipboardPanel()?.commandPanel)
+        #expect(command.input != nil && command.highlighted == nil && command.footerHints.hints.isEmpty, "\(command)")
+    }
+
     @Test func aCommandGetsTheChosenTextAndControlVAgainPastesIntoIt() {
         let app = ClipboardApp()
         app.type("@improve ")
