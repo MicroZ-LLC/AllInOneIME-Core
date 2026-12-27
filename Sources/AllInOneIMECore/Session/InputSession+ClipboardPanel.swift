@@ -12,16 +12,18 @@ extension InputSession {
         let selected = selection.count > 1 ? Set(texts) : []
         let now = services.clipboardHistory.now()
         let passes = clipboard.command || clipboard.passesPasteKey
+        let command = clipboardCommandPanel()
+        let length = command == nil ? Self.clipboardRowLength : Self.clipboardRowLengthBeside
         let rows = window.map { index in
             let row = clipboardShownRow(clipboard.rows[index])
-            let (text, comment) = Self.clipboardRowText(row, now: now, passesPasteKey: passes, in: t)
+            let (text, comment) = Self.clipboardRowText(row, now: now, passesPasteKey: passes, length: length, in: t)
             var shown = PanelModel.Row(
                 label: selected.contains(index) ? "✓" : "", text: text, comment: comment, kind: .candidate,
                 icon: Self.clipboardRowIcon(row), pickable: row != .permission, choice: index,
                 fullText: row.fullText)
             shown.previewsOriginal =
                 clipboard.rows[index].fullText.map {
-                    ClipboardTextPreview.goesBeyondRow($0, rowLength: Self.clipboardRowLength)
+                    ClipboardTextPreview.goesBeyondRow($0, rowLength: length)
                 } ?? false
             return shown
         }
@@ -41,7 +43,16 @@ extension InputSession {
         var model = PanelModel(rows: rows, highlighted: highlighted, input: input, footer: footer, detail: notice ?? detail)
         model.said = clipboard.cleanSaid
         model.keepsWidth = clipboardKeepsWidth(window)
+        model.beside = command.map { [$0] } ?? []
         return keyHinted(model)
+    }
+
+    private func clipboardCommandPanel() -> PanelModel? {
+        guard clipboard.command, composer.wantsPanel else { return nil }
+        var panel = panelPresenter().model(for: composer).withoutKeyHints
+        if panel.input == nil { panel.input = SessionText.panelInput(composer) }
+        panel.highlighted = nil
+        return panel
     }
 
     private func clipboardKeepsWidth(_ window: Range<Int>) -> Bool {
@@ -72,10 +83,11 @@ extension InputSession {
     }
 
     static let clipboardRowLength = 80
+    static let clipboardRowLengthBeside = 28
 
     static func clipboardRowText(
         _ row: ClipboardHistoryField.Row, now: Date, passesPasteKey: Bool,
-        in t: InterfaceWords
+        length: Int = clipboardRowLength, in t: InterfaceWords
     ) -> (text: String, comment: String) {
         let terms = Platform.current.terms
         switch row {
@@ -103,7 +115,7 @@ extension InputSession {
                 $0.isWhitespace || $0.unicodeScalars.contains { $0.properties.generalCategory == .control } ? " " : String($0)
             }
             .joined().trimmingCharacters(in: .whitespaces)
-            let shown = first.count > clipboardRowLength ? String(first.prefix(clipboardRowLength)) + "…" : first
+            let shown = first.count > length ? String(first.prefix(length)) + "…" : first
             let more = lines.count - 1
             let size =
                 more == 1
