@@ -20,10 +20,18 @@ public struct AgentPlace: Equatable, Sendable {
         nothing else: plain text, in the language of the chat, with no introduction and no remarks about it.
         """
 
+    static let requestAnywhere = """
+        I asked this from a text field. If I asked for text to put there, reply with only that text: plain text without \
+        Markdown, at the length I asked for, with no introduction and no remarks. If you would have to guess a fact in it, \
+        tell me what is missing instead. If I asked for anything else, such as an explanation or a change, answer as usual.
+        """
+
     public static func asked(_ prompt: String) -> String { prompt + "\n\n" + request }
 
+    static func askedAnywhere(_ prompt: String) -> String { prompt + "\n\n" + requestAnywhere }
+
     public static func question(in prompt: String) -> String {
-        prompt.hasSuffix("\n\n" + request) ? String(prompt.dropLast(request.count + 2)) : prompt
+        [request, requestAnywhere].first { prompt.hasSuffix("\n\n" + $0) }.map { String(prompt.dropLast($0.count + 2)) } ?? prompt
     }
 
     static var started: String { tr("已交给 Claude，做完会放回这个输入框", "Claude is on it; the result comes back to this box") }

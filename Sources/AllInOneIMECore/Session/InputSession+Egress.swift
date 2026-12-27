@@ -30,7 +30,8 @@ extension InputSession {
                     if let returned { return self.runReturningAgent(sent, page: page, verdict: verdict, start, returned) }
                     if verdict.hiddenCount > 0, let page { self.say(self.composer.messages.startedInBackground + UIText.withPage(page)) }
                     self.tasks.startAgent(
-                        sent, page: verdict.hiddenCount > 0 ? nil : page, with: self.keepingHidden(verdict.restore, of: start))
+                        AgentPlace.askedAnywhere(sent), page: verdict.hiddenCount > 0 ? nil : page,
+                        with: self.keepingHidden(verdict.restore, of: start))
                     self.sayHidden(verdict)
                 }
             }

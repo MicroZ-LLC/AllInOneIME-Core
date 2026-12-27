@@ -28,11 +28,13 @@ struct AgentReturnsSessionAcceptanceTests {
         let asked = Asked()
         let rig: KRRig
         var places: [AgentPlace] = []
-        var inTerminal = 0
+        var terminalPrompts: [String] = []
+        var inTerminal: Int { terminalPrompts.count }
 
-        init(app: String, inBackground: Bool = true, starts: Bool = true, holdsBoxes: Bool = true) {
+        init(app: String, inBackground: Bool = true, starts: Bool = true, holdsBoxes: Bool = true, redaction: RedactionSettings? = nil) {
             let world = KRWorld(language: "en")
             world.config.claudeInBackground = inBackground
+            if let redaction { world.config.redaction = redaction }
             rig = KRRig(world, app: app)
             let asked = asked
             rig.host.session.services.startAgent = { prompt in
@@ -45,7 +47,7 @@ struct AgentReturnsSessionAcceptanceTests {
                 places.append(place)
                 return holdsBoxes ? kept : nil
             }
-            rig.host.session.services.runInTerminal = { [unowned self] _, _ in inTerminal += 1 }
+            rig.host.session.services.runInTerminal = { [unowned self] _, prompt in terminalPrompts.append(prompt) }
         }
 
         var host: FakeHost { rig.host }
@@ -61,6 +63,26 @@ struct AgentReturnsSessionAcceptanceTests {
             #expect(host.document.isEmpty && host.typedOut.isEmpty && host.copied.isEmpty, sourceLocation: sourceLocation)
             #expect(!host.composer.isComposing && host.preedit.isEmpty, sourceLocation: sourceLocation)
         }
+    }
+
+    static func sent(asking text: String = question, from app: String, in place: FieldPlace? = ann,
+                     redaction: RedactionSettings? = nil) throws -> String {
+        let shell = Shell(app: app, redaction: redaction)
+        shell.ask(text, in: place)
+        #expect(shell.host.settle { !shell.asked.prompts.isEmpty }, "nothing asked in \(app)")
+        return try #require(shell.asked.prompts.first)
+    }
+
+    static func paragraph(behind text: String, in prompt: String) throws -> String {
+        try #require(prompt.hasPrefix(text + "\n\n"), "not the question, then an empty line: \(prompt.debugDescription)")
+        let paragraph = String(prompt.dropFirst(text.count + 2))
+        #expect(!paragraph.isEmpty && paragraph == paragraph.trimmingCharacters(in: .whitespacesAndNewlines), "\(paragraph.debugDescription)")
+        #expect(!paragraph.contains("\n\n"), "more than one paragraph: \(paragraph.debugDescription)")
+        return paragraph
+    }
+
+    static func paragraphElsewhere() throws -> String {
+        try paragraph(behind: question, in: sent(from: "com.apple.Notes"))
     }
 
     @Test func askingInSlackRunsInTheBackgroundAndKeepsTheBox() throws {
@@ -85,27 +107,31 @@ struct AgentReturnsSessionAcceptanceTests {
     }
 
     @Test(arguments: otherApps)
-    func everyOtherAppAsksAsBefore(app: String) {
+    func everyOtherAppAsksForTextThatCanGoInAndKeepsNoPlace(app: String) throws {
         #expect(AgentPlace(app: app, place: Self.ann) == nil)
         let shell = Shell(app: app)
         shell.ask(Self.question, in: Self.ann)
         #expect(shell.host.settle { !shell.asked.prompts.isEmpty })
-        #expect(shell.asked.prompts == [Self.question] && shell.places.isEmpty && shell.asked.ids.isEmpty)
+        #expect(shell.asked.prompts.count == 1 && shell.places.isEmpty && shell.asked.ids.isEmpty)
+        let paragraph = try Self.paragraph(behind: Self.question, in: #require(shell.asked.prompts.first))
+        for words in ["text field", "only", "Markdown", "as usual"] {
+            #expect(paragraph.contains(words), "\(words) isn't in \(paragraph)")
+        }
     }
 
     @Test(arguments: [nil, FieldPlace(), FieldPlace(window: ann.window), FieldPlace(window: "", label: "")])
-    func slackAsksAsBeforeWhereTheBoxCannotBeTold(place: FieldPlace?) {
+    func slackAsksLikeEveryOtherAppWhereTheBoxCannotBeTold(place: FieldPlace?) throws {
         let shell = Shell(app: Self.slack)
         shell.ask(Self.question, in: place)
         #expect(shell.host.settle { !shell.asked.prompts.isEmpty })
-        #expect(shell.asked.prompts == [Self.question] && shell.places.isEmpty)
+        #expect(try shell.asked.prompts == [Self.question + "\n\n" + Self.paragraphElsewhere()] && shell.places.isEmpty)
     }
 
-    @Test func slackAsksAsBeforeWhereTheBoxCannotBeHeld() {
+    @Test func slackAsksLikeEveryOtherAppWhereTheBoxCannotBeHeld() throws {
         let shell = Shell(app: Self.slack, holdsBoxes: false)
         shell.ask(Self.question, in: Self.ann)
         #expect(shell.host.settle { !shell.asked.prompts.isEmpty })
-        #expect(shell.asked.prompts == [Self.question] && shell.asked.ids.isEmpty)
+        #expect(try shell.asked.prompts == [Self.question + "\n\n" + Self.paragraphElsewhere()] && shell.asked.ids.isEmpty)
     }
 
     @Test func anAgentInTheTerminalPutsNothingBack() {
@@ -115,7 +141,7 @@ struct AgentReturnsSessionAcceptanceTests {
         #expect(shell.asked.prompts.isEmpty && shell.places.isEmpty)
     }
 
-    @Test func slackSendsWhatEveryOtherAppSends() throws {
+    @Test func slackSendsTheSameQuestionAsEveryOtherApp() throws {
         let question = "is the key AKIAIOSFODNN7EXAMPLE still in use"
         let (inSlack, elsewhere) = (Shell(app: Self.slack), Shell(app: "com.apple.Notes"))
         for shell in [inSlack, elsewhere] {
@@ -123,7 +149,8 @@ struct AgentReturnsSessionAcceptanceTests {
             #expect(shell.host.settle { !shell.asked.prompts.isEmpty })
         }
         let (slack, notes) = try (#require(inSlack.asked.prompts.first), #require(elsewhere.asked.prompts.first))
-        #expect(slack.hasPrefix(notes), "\(slack) isn't \(notes)")
+        let gap = try #require(notes.range(of: "\n\n", options: .backwards), "no paragraph behind the question: \(notes)")
+        #expect(slack.hasPrefix(notes[..<gap.upperBound]), "\(slack) isn't \(notes) up to its paragraph")
     }
 
     static let results = ["It broke at noon.", "First.\n\nSecond.", "会议十点开始", "Done 👍"]
