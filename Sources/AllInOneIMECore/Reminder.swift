@@ -865,11 +865,11 @@ public struct ReminderParser: Sendable {
 
     static func withoutMeal(_ range: Range<String.Index>, in source: String) -> Range<String.Index> {
         var lower = range.lowerBound, upper = range.upperBound
-        let window = (source.index(lower, offsetBy: -longestMeal, limitedBy: source.startIndex) ?? source.startIndex)
-            ..< (source.index(upper, offsetBy: longestMeal, limitedBy: source.endIndex) ?? source.endIndex)
+        let start = source.index(lower, offsetBy: -longestMeal, limitedBy: source.startIndex) ?? source.startIndex
+        let end = source.index(upper, offsetBy: longestMeal, limitedBy: source.endIndex) ?? source.endIndex
         for meal in meals {
-            var from = window.lowerBound
-            while lower < upper, let found = source.range(of: meal, options: .caseInsensitive, range: from..<window.upperBound) {
+            var from = start
+            while lower < upper, let found = source.range(of: meal, options: .caseInsensitive, range: from..<end) {
                 from = found.upperBound
                 guard found.lowerBound < upper else { break }
                 guard found.upperBound > lower, isWord(found, in: source) else { continue }
