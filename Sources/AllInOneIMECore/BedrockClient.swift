@@ -120,18 +120,25 @@ public struct BedrockClient: Sendable {
         self.init(session: session, temperatureSupport: TemperatureSupport(file: nil))
     }
 
-    init(session: URLSession, temperatureSupport: TemperatureSupport, warmOrigins: WarmOrigins = WarmOrigins(file: nil),
-         streaming: StreamingSupport = StreamingSupport()) {
-        self.init(sessions: RenewingSession(session), temperatureSupport: temperatureSupport, warmth: ConnectionWarmth(succeeded: warmOrigins),
-                  streaming: streaming)
+    init(
+        session: URLSession, temperatureSupport: TemperatureSupport, warmOrigins: WarmOrigins = WarmOrigins(file: nil),
+        streaming: StreamingSupport = StreamingSupport()
+    ) {
+        self.init(
+            sessions: RenewingSession(session), temperatureSupport: temperatureSupport, warmth: ConnectionWarmth(succeeded: warmOrigins),
+            streaming: streaming)
     }
 
     init(session: URLSession, warmth: ConnectionWarmth) {
-        self.init(sessions: RenewingSession(session), temperatureSupport: TemperatureSupport(file: nil), warmth: warmth, streaming: StreamingSupport())
+        self.init(
+            sessions: RenewingSession(session), temperatureSupport: TemperatureSupport(file: nil), warmth: warmth,
+            streaming: StreamingSupport())
     }
 
-    init(sessions: RenewingSession, temperatureSupport: TemperatureSupport = TemperatureSupport(file: nil),
-         warmth: ConnectionWarmth = ConnectionWarmth(), streaming: StreamingSupport = StreamingSupport()) {
+    init(
+        sessions: RenewingSession, temperatureSupport: TemperatureSupport = TemperatureSupport(file: nil),
+        warmth: ConnectionWarmth = ConnectionWarmth(), streaming: StreamingSupport = StreamingSupport()
+    ) {
         self.sessions = sessions
         self.temperatureSupport = temperatureSupport
         self.warmth = warmth
@@ -201,14 +208,16 @@ public struct BedrockClient: Sendable {
         let (session, warmth) = (session, warmth)
         warmth.sending(to: try? Self.origin(region: region))
         guard body.inferenceConfig.temperature != nil else {
-            return Self.converseStream(body, modelId: modelId, region: region, credentials: credentials, timeout: timeout,
-                                       session: session, warmth: warmth, masking: masking)
+            return Self.converseStream(
+                body, modelId: modelId, region: region, credentials: credentials, timeout: timeout,
+                session: session, warmth: warmth, masking: masking)
         }
         let adapted = temperatureSupport.adapting(.bedrock, model: modelId) { withoutTemperature in
             var body = body
             if withoutTemperature { body.inferenceConfig.temperature = nil }
-            return Self.converseStream(body, modelId: modelId, region: region, credentials: credentials, timeout: timeout,
-                                       session: session, warmth: warmth, masking: false)
+            return Self.converseStream(
+                body, modelId: modelId, region: region, credentials: credentials, timeout: timeout,
+                session: session, warmth: warmth, masking: false)
         }
         return masking ? CredentialMask(credentials.accessKeyId, credentials.sessionToken).hiding(adapted) : adapted
     }
@@ -222,8 +231,9 @@ public struct BedrockClient: Sendable {
         return taskStream(hiding: carried, cappingLater: true) { continuation in
             let request = try Self.makeRequest(
                 body, modelId: modelId, region: region, credentials: credentials, timeout: timeout)
-            let (bytes, response) = try await HTTPStream.bytes(for: request, session: session,
-                                                   redirect: { _ in nil }, refusesAuthentication: true)
+            let (bytes, response) = try await HTTPStream.bytes(
+                for: request, session: session,
+                redirect: { _ in nil }, refusesAuthentication: true)
             guard let http = response as? HTTPURLResponse else {
                 throw BedrockError.invalidResponse("not an HTTP response")
             }
@@ -320,9 +330,11 @@ public struct BedrockClient: Sendable {
 
     static func httpError(status: Int, typeHeader: String?, body: [UInt8]) -> BedrockError {
         let parsed = try? JSONDecoder().decode(ErrorPayload.self, from: Data(body))
-        let type = (typeHeader?.split(separator: ":").first.map(String.init))
+        let type =
+            (typeHeader?.split(separator: ":").first.map(String.init))
             ?? parsed?.__type.flatMap { $0.split(separator: "#").last.map(String.init) }
-        let message = parsed?.message ?? parsed?.Message
+        let message =
+            parsed?.message ?? parsed?.Message
             ?? String(decoding: body.prefix(rawBytes), as: UTF8.self)
         return .http(status: status, type: type.map { capped($0, 100) }, message: capped(message))
     }

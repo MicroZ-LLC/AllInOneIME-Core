@@ -42,7 +42,8 @@ extension SettingsStore {
         return { [config, configURL, readFrom] in
             do {
                 if config != written {
-                    try AIConfig.writing(config, from: written, keys: AIConfig.changedKeys(written, config), at: configURL, readFrom: readFrom)
+                    try AIConfig.writing(
+                        config, from: written, keys: AIConfig.changedKeys(written, config), at: configURL, readFrom: readFrom)
                 }
                 if let words {
                     let current = SettingsStore(configURL: configURL)

@@ -38,10 +38,13 @@ public enum ReportOutcome: Equatable, Sendable {
 public enum ReportDelivery {
     public typealias Send = @Sendable (ReportMessage) async throws -> Void
 
-    public static func send(_ message: ReportMessage, baseURL: String = HostedService.baseURL,
-                            session: URLSession = .shared) async throws {
-        _ = try await HostedAccount.call("/report", method: "POST", body: try JSONEncoder().encode(message), token: nil,
-                                         baseURL: baseURL, session: session)
+    public static func send(
+        _ message: ReportMessage, baseURL: String = HostedService.baseURL,
+        session: URLSession = .shared
+    ) async throws {
+        _ = try await HostedAccount.call(
+            "/report", method: "POST", body: try JSONEncoder().encode(message), token: nil,
+            baseURL: baseURL, session: session)
     }
 
     public static func deliver(_ report: IssueReport, keepingUnsentIn unsent: UnsentReport, with send: Send) async -> ReportOutcome {

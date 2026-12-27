@@ -111,8 +111,9 @@ extension Composer {
         let text = frontRequest
         let bareReply = text.isEmpty && draftCommand == .reply
         guard frontTaken, replyState.frontPaused != text,
-              bareReply || !text.isEmpty && !pointsAtFront(text, final: false) && pointsAtFront(text, final: true),
-              replyState.frontAside != nil || frontWanted(final: false, paused: true) else {
+            bareReply || !text.isEmpty && !pointsAtFront(text, final: false) && pointsAtFront(text, final: true),
+            replyState.frontAside != nil || frontWanted(final: false, paused: true)
+        else {
             replyState.frontPause = nil
             return []
         }
@@ -170,11 +171,13 @@ extension Composer {
 
     func frontWanted(final: Bool, paused: Bool = false, text: String? = nil, untold: Bool = false) -> Bool {
         guard !draft.isEmpty, !replyState.frontDone, !replyState.frontRefused, attachment == nil, selection == nil,
-              !selectionMayCome, !isLevelTwo, voice == .off, frontTaken else { return false }
+            !selectionMayCome, !isLevelTwo, voice == .off, frontTaken
+        else { return false }
         let text = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? frontRequest
         let replyPaused = paused || replyState.frontPaused == text
         guard !text.isEmpty || (final || replyPaused) && draftCommand == .reply,
-              pointsAtFront(text, final: final || paused) else { return false }
+            pointsAtFront(text, final: final || paused)
+        else { return false }
         return (untold ? frontFieldUntold() : readsFrontContext()) && aiAllowed() && !secureInputActive()
     }
 

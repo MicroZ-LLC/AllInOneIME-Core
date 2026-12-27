@@ -19,7 +19,7 @@ public struct CompletionSourceKey: Hashable, Sendable, Codable {
     init?(fileName: String) {
         let parts = fileName.split(separator: ".", omittingEmptySubsequences: false)
         guard parts.count == 3, parts[2] == "json", CompletionDeclaration.isName(String(parts[1])),
-              parts[0] == Self.customCommands
+            parts[0] == Self.customCommands
                 || PluginLibrary.isValidName(String(parts[0]))
         else { return nil }
         self.init(plugin: String(parts[0]), source: String(parts[1]))
@@ -132,20 +132,25 @@ public final class SuggestionsStore: @unchecked Sendable {
     public func status(_ key: CompletionSourceKey) -> CompletionSourceStatus? { status(plugin: key.plugin, source: key.source) }
 
     public func status(plugin: String, source: String) -> CompletionSourceStatus? {
-        state.withLock { state in state.sources[CompletionSourceKey(plugin: plugin, source: source)].map {
-            Self.status(CompletionSourceKey(plugin: plugin, source: source), $0)
-        } }
+        state.withLock { state in
+            state.sources[CompletionSourceKey(plugin: plugin, source: source)].map {
+                Self.status(CompletionSourceKey(plugin: plugin, source: source), $0)
+            }
+        }
     }
 
     static func status(_ key: CompletionSourceKey, _ source: Source) -> CompletionSourceStatus {
-        CompletionSourceStatus(plugin: key.plugin, source: key.source, items: source.list?.count ?? 0, refreshed: source.loadedAt,
-                               error: source.error, paused: source.pausedAt != nil)
+        CompletionSourceStatus(
+            plugin: key.plugin, source: key.source, items: source.list?.count ?? 0, refreshed: source.loadedAt,
+            error: source.error, paused: source.pausedAt != nil)
     }
 
     public func sha256(of url: URL) -> String? { hashes.sha256(of: url) }
 
-    func deposit(_ key: CompletionSourceKey, _ result: Pending, from session: ObjectIdentifier,
-                 starter: @escaping @Sendable (SessionEvent) -> Void) {
+    func deposit(
+        _ key: CompletionSourceKey, _ result: Pending, from session: ObjectIdentifier,
+        starter: @escaping @Sendable (SessionEvent) -> Void
+    ) {
         let listeners = state.withLock { state -> [@Sendable (SessionEvent) -> Void] in
             state.sources[key, default: Source()].pending.append(result)
             return Array(state.listeners.values) + (state.listeners[session] == nil ? [starter] : [])
@@ -203,10 +208,13 @@ public final class SuggestionsStore: @unchecked Sendable {
                         } else {
                             source.queryFailures += 1
                             source.answers[text] = Answer(items: CompletionItems([]), at: now)
-                            if source.queryFailures >= Self.queryFailuresToRest { source.queryRestUntil = now.addingTimeInterval(Self.queryRest) }
+                            if source.queryFailures >= Self.queryFailuresToRest {
+                                source.queryRestUntil = now.addingTimeInterval(Self.queryRest)
+                            }
                         }
                         if source.answers.count > Self.maxAnswers,
-                           let oldest = source.answers.min(by: { $0.value.at < $1.value.at })?.key {
+                            let oldest = source.answers.min(by: { $0.value.at < $1.value.at })?.key
+                        {
                             source.answers[oldest] = nil
                         }
                     case let .cache(cached):
@@ -236,8 +244,10 @@ public final class SuggestionsStore: @unchecked Sendable {
         var resumed: Bool
     }
 
-    func plan(_ key: CompletionSourceKey, refresh interval: TimeInterval, timeout: TimeInterval, version: String,
-              request: CompletionSourceRefresh?, now: Date) -> Plan {
+    func plan(
+        _ key: CompletionSourceKey, refresh interval: TimeInterval, timeout: TimeInterval, version: String,
+        request: CompletionSourceRefresh?, now: Date
+    ) -> Plan {
         with(key) { source in
             guard source.cache != .reading else { return Plan(load: false, resumed: false) }
             if let loading = source.loading {
@@ -246,7 +256,8 @@ public final class SuggestionsStore: @unchecked Sendable {
             }
             var resumed = false
             if let request, request.requested != source.refreshDone,
-               source.attemptAt.map({ request.requested > $0 }) ?? true {
+                source.attemptAt.map({ request.requested > $0 }) ?? true
+            {
                 source.refreshDone = request.requested
                 resumed = source.pausedAt != nil || source.failures > 0
                 (source.failures, source.failedAt, source.pausedAt) = (0, nil, nil)
@@ -260,12 +271,14 @@ public final class SuggestionsStore: @unchecked Sendable {
                 return Plan(load: true, resumed: true)
             }
             if source.failures > 0, let failedAt = source.failedAt,
-               now.timeIntervalSince(failedAt) < Self.backOff[min(source.failures, Self.backOff.count) - 1] {
+                now.timeIntervalSince(failedAt) < Self.backOff[min(source.failures, Self.backOff.count) - 1]
+            {
                 return Plan(load: false, resumed: false)
             }
             if source.list == nil { return Plan(load: true, resumed: resumed) }
             guard let loadedAt = source.loadedAt, now.timeIntervalSince(loadedAt) >= interval,
-                  let used = source.lastUsed, now.timeIntervalSince(used) < Self.unusedAfter else { return Plan(load: false, resumed: false) }
+                let used = source.lastUsed, now.timeIntervalSince(used) < Self.unusedAfter
+            else { return Plan(load: false, resumed: false) }
             return Plan(load: true, resumed: false)
         }
     }
@@ -350,19 +363,28 @@ public final class SuggestionsStore: @unchecked Sendable {
         if stale { task.cancel() }
     }
 
-    func readCache(_ key: CompletionSourceKey, in folder: URL, from session: ObjectIdentifier,
-                   starter: @escaping @Sendable (SessionEvent) -> Void) -> Bool {
-        guard with(key, { source -> Bool in
-            guard source.cache == .unread else { return false }
-            source.cache = source.list == nil ? .reading : .read
-            return source.list == nil
-        }) else { return false }
+    func readCache(
+        _ key: CompletionSourceKey, in folder: URL, from session: ObjectIdentifier,
+        starter: @escaping @Sendable (SessionEvent) -> Void
+    ) -> Bool {
+        guard
+            with(
+                key,
+                { source -> Bool in
+                    guard source.cache == .unread else { return false }
+                    source.cache = source.list == nil ? .reading : .read
+                    return source.list == nil
+                })
+        else { return false }
         let url = folder.appendingPathComponent(key.fileName)
         Self.disk.async {
             let cached = (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode(CachedList.self, from: $0) }
-            self.deposit(key, .cache(cached.map {
-                CachedLoad(items: CompletionItems($0.items), fetchedAt: $0.fetchedAt, loadedAt: $0.loadedAt, lastUsed: $0.lastUsed)
-            }), from: session, starter: starter)
+            self.deposit(
+                key,
+                .cache(
+                    cached.map {
+                        CachedLoad(items: CompletionItems($0.items), fetchedAt: $0.fetchedAt, loadedAt: $0.loadedAt, lastUsed: $0.lastUsed)
+                    }), from: session, starter: starter)
         }
         return true
     }
@@ -380,18 +402,21 @@ public final class SuggestionsStore: @unchecked Sendable {
 
     static func write(_ source: Source, of key: CompletionSourceKey, in folder: URL) {
         guard let items = source.list, let loadedAt = source.loadedAt else { return }
-        let cached = CachedList(items: items.items, fetchedAt: source.madeAt?.timeIntervalSince1970, loadedAt: loadedAt.timeIntervalSince1970,
-                                lastUsed: source.lastUsed?.timeIntervalSince1970)
+        let cached = CachedList(
+            items: items.items, fetchedAt: source.madeAt?.timeIntervalSince1970, loadedAt: loadedAt.timeIntervalSince1970,
+            lastUsed: source.lastUsed?.timeIntervalSince1970)
         disk.async {
             guard let data = try? JSONEncoder().encode(cached) else { return }
             do {
                 #if os(Windows)
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 #else
-                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true,
-                                                        attributes: [.posixPermissions: 0o700])
+                try FileManager.default.createDirectory(
+                    at: folder, withIntermediateDirectories: true,
+                    attributes: [.posixPermissions: 0o700])
                 #endif
-                try Platform.current.files.writePrivate(data, to: folder.appendingPathComponent(key.fileName), stagingIn: staging(for: folder))
+                try Platform.current.files.writePrivate(
+                    data, to: folder.appendingPathComponent(key.fileName), stagingIn: staging(for: folder))
             } catch {
                 SuggestionsStore.log.error("suggestions: a list couldn't be cached (\(type(of: error)))")
             }
@@ -472,22 +497,25 @@ public final class FileHashes: @unchecked Sendable {
         #if canImport(Darwin)
         var info = stat()
         guard stat(path, &info) == 0 else { return nil }
-        return Stamp(size: Int(info.st_size), seconds: Int(info.st_mtimespec.tv_sec), nanoseconds: Int(info.st_mtimespec.tv_nsec),
-                     inode: UInt64(info.st_ino), changedSeconds: Int(info.st_ctimespec.tv_sec),
-                     changedNanoseconds: Int(info.st_ctimespec.tv_nsec))
+        return Stamp(
+            size: Int(info.st_size), seconds: Int(info.st_mtimespec.tv_sec), nanoseconds: Int(info.st_mtimespec.tv_nsec),
+            inode: UInt64(info.st_ino), changedSeconds: Int(info.st_ctimespec.tv_sec),
+            changedNanoseconds: Int(info.st_ctimespec.tv_nsec))
         #elseif canImport(Glibc) || canImport(Musl)
         var info = stat()
         guard stat(path, &info) == 0 else { return nil }
-        return Stamp(size: Int(info.st_size), seconds: Int(info.st_mtim.tv_sec), nanoseconds: Int(info.st_mtim.tv_nsec),
-                     inode: UInt64(info.st_ino), changedSeconds: Int(info.st_ctim.tv_sec),
-                     changedNanoseconds: Int(info.st_ctim.tv_nsec))
+        return Stamp(
+            size: Int(info.st_size), seconds: Int(info.st_mtim.tv_sec), nanoseconds: Int(info.st_mtim.tv_nsec),
+            inode: UInt64(info.st_ino), changedSeconds: Int(info.st_ctim.tv_sec),
+            changedNanoseconds: Int(info.st_ctim.tv_nsec))
         #else
         let resolved = URL(fileURLWithPath: path).resolvingSymlinksInPath().path
         let attributes = try? FileManager.default.attributesOfItem(atPath: resolved)
         guard let size = (attributes?[.size] as? NSNumber)?.intValue else { return nil }
         let time = (attributes?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
-        return Stamp(size: size, seconds: Int(time.rounded(.down)), nanoseconds: Int((time - time.rounded(.down)) * 1_000_000_000),
-                     inode: (attributes?[.systemFileNumber] as? NSNumber)?.uint64Value ?? 0)
+        return Stamp(
+            size: size, seconds: Int(time.rounded(.down)), nanoseconds: Int((time - time.rounded(.down)) * 1_000_000_000),
+            inode: (attributes?[.systemFileNumber] as? NSNumber)?.uint64Value ?? 0)
         #endif
     }
 }

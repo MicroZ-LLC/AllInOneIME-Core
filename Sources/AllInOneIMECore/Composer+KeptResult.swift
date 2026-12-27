@@ -39,13 +39,16 @@ extension Composer {
 
     var shownResult: (summary: KeptResult.Summary, state: ResultState)? {
         guard phase == .choosing, !modeTranslating, recalled == nil, let command = activeCommand,
-              command.kind == .convert || command.kind == .generate, let request = refineRequest,
-              !result.versions.isEmpty, result.versions.allSatisfy(\.isComplete) else { return nil }
-        let state = ResultState(draft: draft, selection: replyState.kept.reopened.map(\.selection)
-                                    ?? (selectionInUse == nil ? nil : selection),
-                                original: originalText, command: command, request: request, refinements: refinements,
-                                result: result, conversation: questionConversation, providerAnswered: providerAnswered,
-                                attachment: attachment, context: replyState.context, escapedPrompt: replyState.escapedPrompt)
+            command.kind == .convert || command.kind == .generate, let request = refineRequest,
+            !result.versions.isEmpty, result.versions.allSatisfy(\.isComplete)
+        else { return nil }
+        let state = ResultState(
+            draft: draft,
+            selection: replyState.kept.reopened.map(\.selection)
+                ?? (selectionInUse == nil ? nil : selection),
+            original: originalText, command: command, request: request, refinements: refinements,
+            result: result, conversation: questionConversation, providerAnswered: providerAnswered,
+            attachment: attachment, context: replyState.context, escapedPrompt: replyState.escapedPrompt)
         return (summary(of: command), state)
     }
 
@@ -81,7 +84,8 @@ extension Composer {
 
     func handleReopenedKey(_ event: KeyEvent) -> Response? {
         guard showsReopenedResult, !handoffRequested, event.key == .escape,
-              event.modifiers.subtracting(.capsLock).isEmpty else { return nil }
+            event.modifiers.subtracting(.capsLock).isEmpty
+        else { return nil }
         return .consumed(finish(committing: "", selection: .kept))
     }
 }

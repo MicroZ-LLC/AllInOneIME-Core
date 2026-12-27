@@ -15,10 +15,12 @@ public struct AWSCredentialContext: Sendable {
     public var now: @Sendable () -> Date
     public var processTimeout: TimeInterval
 
-    public init(environment: @escaping @Sendable () -> [String: String], files: AWSFileLocations? = nil,
-                processEnvironment: @escaping @Sendable () -> [String: String], runProcess: @escaping RunProcess = AWSProcessRunner.run,
-                send: @escaping Send = AWSCredentialContext.offline, now: @escaping @Sendable () -> Date = { Date() },
-                processTimeout: TimeInterval = 60) {
+    public init(
+        environment: @escaping @Sendable () -> [String: String], files: AWSFileLocations? = nil,
+        processEnvironment: @escaping @Sendable () -> [String: String], runProcess: @escaping RunProcess = AWSProcessRunner.run,
+        send: @escaping Send = AWSCredentialContext.offline, now: @escaping @Sendable () -> Date = { Date() },
+        processTimeout: TimeInterval = 60
+    ) {
         self.environment = environment
         self.files = files
         self.processEnvironment = processEnvironment
@@ -28,19 +30,24 @@ public struct AWSCredentialContext: Sendable {
         self.processTimeout = processTimeout
     }
 
-    public init(environment: [String: String] = [:], files: AWSFileLocations? = nil, processEnvironment: [String: String]? = nil,
-                runProcess: @escaping RunProcess = AWSProcessRunner.run, send: @escaping Send = AWSCredentialContext.offline,
-                now: @escaping @Sendable () -> Date = { Date() }, processTimeout: TimeInterval = 60) {
+    public init(
+        environment: [String: String] = [:], files: AWSFileLocations? = nil, processEnvironment: [String: String]? = nil,
+        runProcess: @escaping RunProcess = AWSProcessRunner.run, send: @escaping Send = AWSCredentialContext.offline,
+        now: @escaping @Sendable () -> Date = { Date() }, processTimeout: TimeInterval = 60
+    ) {
         let home = (files ?? AWSFileLocations(environment: environment)).home.path
         let process = processEnvironment ?? ["PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "HOME": home]
-        self.init(environment: { environment }, files: files, processEnvironment: { process }, runProcess: runProcess, send: send,
-                  now: now, processTimeout: processTimeout)
+        self.init(
+            environment: { environment }, files: files, processEnvironment: { process }, runProcess: runProcess, send: send,
+            now: now, processTimeout: processTimeout)
     }
 
     public var locations: AWSFileLocations { files ?? AWSFileLocations(environment: environment()) }
 
     public static let live = AWSCredentialContext(
-        environment: { AWSEnvironment.merged(own: ProcessInfo.processInfo.environment, login: Platform.current.processes.loginEnvironment) },
+        environment: {
+            AWSEnvironment.merged(own: ProcessInfo.processInfo.environment, login: Platform.current.processes.loginEnvironment)
+        },
         processEnvironment: {
             var environment = Platform.current.processes.environment
             let aws = AWSEnvironment.merged(own: ProcessInfo.processInfo.environment, login: Platform.current.processes.loginEnvironment)
@@ -89,8 +96,9 @@ public struct AWSProfileStatus: Equatable, Sendable {
         }
         var label = kind.label(language: language)
         if let until = signedInUntil, until > now {
-            label += t.tr("（登录有效至 \(Self.time(until, now: now, language: "zh-Hans", timeZone: timeZone))）",
-                          " (signed in until \(Self.time(until, now: now, language: language, timeZone: timeZone)))")
+            label += t.tr(
+                "（登录有效至 \(Self.time(until, now: now, language: "zh-Hans", timeZone: timeZone))）",
+                " (signed in until \(Self.time(until, now: now, language: language, timeZone: timeZone)))")
         }
         var detail: String
         if let expiration, hasCredentials, expiration > now {
@@ -114,14 +122,16 @@ public struct AWSProfileStatus: Equatable, Sendable {
     public func credentials(language: String, now: Date = Date(), timeZone: TimeZone = .current) -> String {
         let t = InterfaceWords(language: language)
         if let expiration, hasCredentials, expiration > now {
-            return t.tr("凭证 \(Self.time(expiration, now: now, language: "zh-Hans", timeZone: timeZone)) 到期",
-                      "credentials expire at \(Self.time(expiration, now: now, language: language, timeZone: timeZone))")
+            return t.tr(
+                "凭证 \(Self.time(expiration, now: now, language: "zh-Hans", timeZone: timeZone)) 到期",
+                "credentials expire at \(Self.time(expiration, now: now, language: language, timeZone: timeZone))")
         }
         switch kind {
         case .staticKeys?: return t.tr("已找到这个 profile 的密钥", "found the keys for this profile")
         case .environment?: return t.tr("已找到 shell 里的 AWS_ACCESS_KEY_ID", "found AWS_ACCESS_KEY_ID in your shell")
         case .credentialProcess?:
-            return hasCredentials ? t.tr("凭证一直用到 AWS 不再接受", "credentials kept until AWS stops taking them")
+            return hasCredentials
+                ? t.tr("凭证一直用到 AWS 不再接受", "credentials kept until AWS stops taking them")
                 : t.tr("需要凭证时才运行", "runs when a request needs credentials")
         case .role?: return t.tr("需要时才切换角色", "assumed when a request needs it")
         case .sso?: return t.tr("需要时才取凭证", "credentials fetched when a request needs them")
@@ -134,7 +144,8 @@ public struct AWSProfileStatus: Equatable, Sendable {
     }
 
     public func secondsUntilChange(now: Date = Date()) -> TimeInterval {
-        let next = [hasCredentials ? expiration : nil, signedInUntil].compactMap { $0 }.filter { $0 > now }
+        let next =
+            [hasCredentials ? expiration : nil, signedInUntil].compactMap { $0 }.filter { $0 > now }
             .map { $0.timeIntervalSince(now) + 0.5 }.min() ?? 60
         return max(1, min(60, next))
     }
@@ -218,7 +229,9 @@ public final class AWSCredentialResolver: Sendable {
 
     public func invalidate(profile: String? = nil) {
         state.withLock { state in
-            if let profile { state.entries[Self.name(profile)]?.value = nil } else {
+            if let profile {
+                state.entries[Self.name(profile)]?.value = nil
+            } else {
                 for name in state.entries.keys { state.entries[name]?.value = nil }
             }
         }
@@ -241,7 +254,8 @@ public final class AWSCredentialResolver: Sendable {
     }
 
     private func credentials(_ name: String, chain: [String] = [], force: Bool, asSource: Bool = false)
-        async throws -> (fetched: Fetched, plan: AWSProfilePlan, region: String?, key: String) {
+        async throws -> (fetched: Fetched, plan: AWSProfilePlan, region: String?, key: String)
+    {
         let files = AWSProfileFiles.read(context.locations)
         if let start = chain.firstIndex(of: name), !(asSource && chain.last == name && files.hasStaticKeys(name)) {
             throw AWSCredentialError.sourceProfileLoop(Array(chain[start...]) + [name])
@@ -254,7 +268,8 @@ public final class AWSCredentialResolver: Sendable {
             return (Fetched(credentials: keys, expiration: nil), plan, region, name)
         case .process, .role, .sso:
             if let loop = Self.sourceLoop(name, plan: plan, chain: chain, files: files, environment: environment) { throw loop }
-            let key = asSource && (try? AWSProfilePlan.make(name, files: files, environment: environment)) != plan ? name + " (source)" : name
+            let key =
+                asSource && (try? AWSProfilePlan.make(name, files: files, environment: environment)) != plan ? name + " (source)" : name
             let fingerprint = AWSProfilePlan.fingerprint(name, files: files)
             let fetched = try await cached(key, fingerprint: fingerprint, force: force) { [self] in
                 try await fetch(plan, profile: name, chain: chain + [name], force: force)
@@ -267,8 +282,10 @@ public final class AWSCredentialResolver: Sendable {
         AWSEnvironment.region(environment) ?? files.region(name)
     }
 
-    static func sourceLoop(_ name: String, plan: AWSProfilePlan, chain: [String], files: AWSProfileFiles,
-                           environment: [String: String]) -> AWSCredentialError? {
+    static func sourceLoop(
+        _ name: String, plan: AWSProfilePlan, chain: [String], files: AWSProfileFiles,
+        environment: [String: String]
+    ) -> AWSCredentialError? {
         var chain = chain + [name], plan = plan
         while case let .role(role) = plan, case let .profile(source) = role.source {
             if let start = chain.firstIndex(of: source), !(source == chain.last && files.hasStaticKeys(source)) {
@@ -286,8 +303,10 @@ public final class AWSCredentialResolver: Sendable {
         case wait(Task<Fetched, Error>)
     }
 
-    private func cached(_ name: String, fingerprint: String, force: Bool,
-                        fetch: @escaping @Sendable () async throws -> Fetched) async throws -> Fetched {
+    private func cached(
+        _ name: String, fingerprint: String, force: Bool,
+        fetch: @escaping @Sendable () async throws -> Fetched
+    ) async throws -> Fetched {
         let now = context.now()
         let next: Next = state.withLock { state in
             var entry = state.entries[name] ?? Entry(fingerprint: fingerprint)
@@ -295,7 +314,8 @@ public final class AWSCredentialResolver: Sendable {
             defer { state.entries[name] = entry }
             if !force, let value = entry.value, Self.isFresh(value, now: now) {
                 if let expiration = value.expiration, expiration.timeIntervalSince(now) < Self.backgroundWindow, entry.task == nil,
-                   entry.lastBackgroundFailure.map({ now.timeIntervalSince($0) >= Self.backgroundRetryDelay }) ?? true {
+                    entry.lastBackgroundFailure.map({ now.timeIntervalSince($0) >= Self.backgroundRetryDelay }) ?? true
+                {
                     let task = start(name, &state, &entry, background: true, fetch: fetch)
                     entry.task = task
                 }
@@ -312,8 +332,10 @@ public final class AWSCredentialResolver: Sendable {
         }
     }
 
-    private func start(_ name: String, _ state: inout State, _ entry: inout Entry, background: Bool,
-                       fetch: @escaping @Sendable () async throws -> Fetched) -> Task<Fetched, Error> {
+    private func start(
+        _ name: String, _ state: inout State, _ entry: inout Entry, background: Bool,
+        fetch: @escaping @Sendable () async throws -> Fetched
+    ) -> Task<Fetched, Error> {
         state.nextID += 1
         let id = state.nextID
         entry.taskID = id
@@ -374,8 +396,9 @@ public final class AWSCredentialResolver: Sendable {
             throw AWSCredentialError.invalidCommand(profile: profile, reason: error.reason)
         }
         let program = URL(fileURLWithPath: arguments[0]).lastPathComponent
-        let request = AWSProcessRequest(arguments: arguments, environment: context.processEnvironment(), directory: context.locations.home,
-                                        timeout: context.processTimeout)
+        let request = AWSProcessRequest(
+            arguments: arguments, environment: context.processEnvironment(), directory: context.locations.home,
+            timeout: context.processTimeout)
         let result: AWSProcessResult
         do {
             result = try await context.runProcess(request)
@@ -388,19 +411,22 @@ public final class AWSCredentialResolver: Sendable {
         } catch let error as AWSCredentialError {
             throw error
         } catch {
-            throw AWSCredentialError.processFailed(profile: profile, program: program, status: -1,
-                                                   stderr: AIConfig.maskingKeys(String(describing: error), with: "[KEY]"))
+            throw AWSCredentialError.processFailed(
+                profile: profile, program: program, status: -1,
+                stderr: AIConfig.maskingKeys(String(describing: error), with: "[KEY]"))
         }
         guard result.status == 0 else {
-            throw AWSCredentialError.processFailed(profile: profile, program: program, status: result.status,
-                                                   stderr: AWSCredentialProcess.lastLines(result.standardError))
+            throw AWSCredentialError.processFailed(
+                profile: profile, program: program, status: result.status,
+                stderr: AWSCredentialProcess.lastLines(result.standardError))
         }
         do {
             let parsed = try AWSCredentialProcess.parse(result.standardOutput)
             return Fetched(credentials: parsed.credentials, expiration: parsed.expiration)
         } catch let error as AWSCredentialProcess.OutputError {
-            throw AWSCredentialError.processOutputInvalid(profile: profile, program: program, reason: error.reason,
-                                                          stderr: AWSCredentialProcess.lastLines(result.standardError))
+            throw AWSCredentialError.processOutputInvalid(
+                profile: profile, program: program, reason: error.reason,
+                stderr: AWSCredentialProcess.lastLines(result.standardError))
         }
     }
 
@@ -423,17 +449,19 @@ public final class AWSCredentialResolver: Sendable {
         func call(_ credentials: AWSCredentials) async throws -> Fetched {
             let request: URLRequest
             do {
-                request = try AWSSTS.assumeRoleRequest(roleArn: role.roleArn, sessionName: sessionName, externalId: role.externalId,
-                                                       durationSeconds: role.durationSeconds, region: region, credentials: credentials,
-                                                       date: context.now())
+                request = try AWSSTS.assumeRoleRequest(
+                    roleArn: role.roleArn, sessionName: sessionName, externalId: role.externalId,
+                    durationSeconds: role.durationSeconds, region: region, credentials: credentials,
+                    date: context.now())
             } catch {
                 throw AWSCredentialError.invalidProfile(profile: profile, reason: "region \(region) isn't a valid region")
             }
             let (data, response) = try await send(request, profile: profile)
             guard response.statusCode == 200 else {
                 let error = AWSSTS.parseError(data)
-                throw AWSCredentialError.stsFailed(profile: profile, code: error.code,
-                                                   message: Self.shown(error.message ?? "HTTP \(response.statusCode)"))
+                throw AWSCredentialError.stsFailed(
+                    profile: profile, code: error.code,
+                    message: Self.shown(error.message ?? "HTTP \(response.statusCode)"))
             }
             guard let parsed = AWSSTS.parseAssumeRole(data) else {
                 throw AWSCredentialError.invalidResponse(profile: profile, detail: "no credentials in the AssumeRole response")
@@ -444,7 +472,8 @@ public final class AWSCredentialResolver: Sendable {
             return try await call(source)
         } catch let error as AWSCredentialError {
             guard case let .stsFailed(_, code?, _) = error, AWSSTS.expiredCodes.contains(code), case let .profile(name) = role.source,
-                  let key = sourceKey else {
+                let key = sourceKey
+            else {
                 throw error
             }
             let failed = source
@@ -462,8 +491,9 @@ public final class AWSCredentialResolver: Sendable {
         guard token.expiresAt > context.now() else { throw AWSCredentialError.ssoExpired(profile: profile) }
         let request: URLRequest
         do {
-            request = try AWSSSO.roleCredentialsRequest(region: sso.region, accountId: sso.accountId, roleName: sso.roleName,
-                                                        token: token.accessToken)
+            request = try AWSSSO.roleCredentialsRequest(
+                region: sso.region, accountId: sso.accountId, roleName: sso.roleName,
+                token: token.accessToken)
         } catch {
             throw AWSCredentialError.invalidProfile(profile: profile, reason: "sso_region \(sso.region) isn't a valid region")
         }
@@ -479,8 +509,9 @@ public final class AWSCredentialResolver: Sendable {
         default:
             let type = response.value(forHTTPHeaderField: "x-amzn-ErrorType")?.split(separator: ":").first.map(String.init)
             let message = AWSSSO.errorMessage(data) ?? "no message"
-            throw AWSCredentialError.ssoFailed(profile: profile, status: response.statusCode,
-                                               message: Self.shown((type.map { "\($0): " } ?? "") + message))
+            throw AWSCredentialError.ssoFailed(
+                profile: profile, status: response.statusCode,
+                message: Self.shown((type.map { "\($0): " } ?? "") + message))
         }
     }
 
@@ -535,14 +566,16 @@ public final class AWSCredentialResolver: Sendable {
 
     private static func summaries(_ files: AWSProfileFiles, environment: [String: String]) -> [AWSProfileSummary] {
         files.names.map { name in
-            AWSProfileSummary(name: name, region: files.region(name), kind: kind(name, files: files, environment: environment) ?? .noCredentials)
+            AWSProfileSummary(
+                name: name, region: files.region(name), kind: kind(name, files: files, environment: environment) ?? .noCredentials)
         }
     }
 
     public func region(profile: String) -> String? {
         let name = Self.name(profile)
         let files = AWSProfileFiles.read(context.locations), environment = context.environment()
-        return Self.region(name, plan: try? AWSProfilePlan.make(name, files: files, environment: environment), files: files, environment: environment)
+        return Self.region(
+            name, plan: try? AWSProfilePlan.make(name, files: files, environment: environment), files: files, environment: environment)
     }
 
     public func status(profile: String) -> AWSProfileStatus {
@@ -551,8 +584,9 @@ public final class AWSCredentialResolver: Sendable {
         let environment = context.environment()
         var status = AWSProfileStatus(profile: name)
         status.kind = Self.kind(name, files: files, environment: environment)
-        status.region = Self.region(name, plan: try? AWSProfilePlan.make(name, files: files, environment: environment), files: files,
-                                    environment: environment)
+        status.region = Self.region(
+            name, plan: try? AWSProfilePlan.make(name, files: files, environment: environment), files: files,
+            environment: environment)
         let now = context.now()
         do {
             let plan = try AWSProfilePlan.make(name, files: files, environment: environment)
@@ -580,16 +614,20 @@ public final class AWSCredentialResolver: Sendable {
         return status
     }
 
-    private func check(_ plan: AWSProfilePlan, profile: String, chain: [String], files: AWSProfileFiles, environment: [String: String],
-                       now: Date) -> (problem: AWSCredentialError?, signedInUntil: Date?) {
+    private func check(
+        _ plan: AWSProfilePlan, profile: String, chain: [String], files: AWSProfileFiles, environment: [String: String],
+        now: Date
+    ) -> (problem: AWSCredentialError?, signedInUntil: Date?) {
         switch plan {
         case .staticKeys, .environment:
             return (nil, nil)
         case let .process(command):
             do {
                 let arguments = try AWSCredentialProcess.arguments(command)
-                if AWSProcessRunner.resolve(arguments[0], path: CommandRunner.searchPath(context.processEnvironment()),
-                                            directory: context.locations.home) == nil {
+                if AWSProcessRunner.resolve(
+                    arguments[0], path: CommandRunner.searchPath(context.processEnvironment()),
+                    directory: context.locations.home) == nil
+                {
                     return (.processNotFound(profile: profile, program: URL(fileURLWithPath: arguments[0]).lastPathComponent), nil)
                 }
                 return (nil, nil)
@@ -628,7 +666,8 @@ public final class AWSCredentialResolver: Sendable {
         guard let settings = files.settings(name) else { return nil }
         func has(_ key: String) -> Bool { AWSProfileFiles.value(settings[key]) != nil }
         if has("role_arn") {
-            return .role(source: AWSProfileFiles.value(settings["source_profile"]) ?? AWSProfileFiles.value(settings["credential_source"]) ?? "?")
+            return .role(
+                source: AWSProfileFiles.value(settings["source_profile"]) ?? AWSProfileFiles.value(settings["credential_source"]) ?? "?")
         }
         if has("sso_account_id") || has("sso_role_name") || has("sso_session") || has("sso_start_url") { return .sso }
         if has("aws_access_key_id") { return .staticKeys }

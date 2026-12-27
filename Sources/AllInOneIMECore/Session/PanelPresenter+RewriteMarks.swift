@@ -20,7 +20,8 @@ extension PanelPresenter {
     static let rewriteNotesShown = 2
 
     func markingRewrites(_ model: PanelModel, _ composer: Composer) -> PanelModel {
-        guard composer.activeCommand?.preset == .improve || composer.activeCommand == .edit, composer.isLevelTwo, !composer.showsSavedAnswer else { return model }
+        guard composer.activeCommand?.preset == .improve || composer.activeCommand == .edit, composer.isLevelTwo, !composer.showsSavedAnswer
+        else { return model }
         let chat = composer.isQuestionChat
         let choices = chat ? composer.chatPicks : composer.choices
         let typed = composer.activeCommand == .edit
@@ -28,7 +29,8 @@ extension PanelPresenter {
         for (place, row) in model.rows.enumerated() {
             let index = chat ? row.choice : place
             guard !chat || row.chatLine == .version && !row.compact, let index, choices.indices.contains(index),
-                  choices[index].isComplete, choices[index].kind.isMarked || typed && choices[index].kind != .original else { continue }
+                choices[index].isComplete, choices[index].kind.isMarked || typed && choices[index].kind != .original
+            else { continue }
             model.rows[place].marks = marks(of: choices[index].text, shown: row.text, composer)
         }
         return model
@@ -36,13 +38,15 @@ extension PanelPresenter {
 
     private func marks(of version: String, shown: String, _ composer: Composer) -> PanelModel.RowMarks? {
         let asked = composer.askedSelectionText != nil && !composer.sentWords.isEmpty ? [composer.sentWords] : []
-        let result = composer.rewriteCheck(original: composer.originalText, rewrite: version,
-                                           instructions: asked + composer.refinements.map(\.instruction))
+        let result = composer.rewriteCheck(
+            original: composer.originalText, rewrite: version,
+            instructions: asked + composer.refinements.map(\.instruction))
         let visible = shown.hasPrefix(version) ? version.count : zip(shown, version).prefix { $0 == $1 }.count
         let inside = { (range: Range<Int>) in range.upperBound <= visible }
-        let marks = PanelModel.RowMarks(changed: result.changed.filter(inside),
-                                        warned: result.warnings.compactMap(\.range).filter(inside),
-                                        note: note(result.warnings), spoken: spoken(result.warnings))
+        let marks = PanelModel.RowMarks(
+            changed: result.changed.filter(inside),
+            warned: result.warnings.compactMap(\.range).filter(inside),
+            note: note(result.warnings), spoken: spoken(result.warnings))
         return marks.changed.isEmpty && result.warnings.isEmpty ? nil : marks
     }
 

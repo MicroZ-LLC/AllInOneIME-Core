@@ -111,10 +111,11 @@ public enum FileSearchRanking {
     }
 
     public static func isNoise(_ path: String) -> Bool {
-        path.hasSuffix(".pyc") || path.split(separator: "/").dropLast().contains { folder in
-            let folder = folder.lowercased()
-            return folder.hasSuffix("_files") || noiseFolders.contains(folder)
-        }
+        path.hasSuffix(".pyc")
+            || path.split(separator: "/").dropLast().contains { folder in
+                let folder = folder.lowercased()
+                return folder.hasSuffix("_files") || noiseFolders.contains(folder)
+            }
     }
 
     static let noiseFolders: Set<String> = ["__pycache__", "site-packages", "venv", ".venv", "build", "dist"]
@@ -158,7 +159,8 @@ public enum FileSearchRanking {
 
     static func date(_ text: UnsafeBufferPointer<UInt8>) -> Date? {
         guard text.count == 25, text[4] == 45, text[7] == 45, text[10] == 32, text[13] == 58, text[16] == 58, text[19] == 32,
-              text[20] == 43 || text[20] == 45 else { return nil }
+            text[20] == 43 || text[20] == 45
+        else { return nil }
         func number(_ from: Int, _ digits: Int) -> Int? {
             var value = 0
             for index in from..<(from + digits) {
@@ -168,8 +170,9 @@ public enum FileSearchRanking {
             return value
         }
         guard let year = number(0, 4), let month = number(5, 2), let day = number(8, 2), let hour = number(11, 2),
-              let minute = number(14, 2), let second = number(17, 2), let offsetHours = number(21, 2),
-              let offsetMinutes = number(23, 2), (1...12).contains(month), (1...31).contains(day) else { return nil }
+            let minute = number(14, 2), let second = number(17, 2), let offsetHours = number(21, 2),
+            let offsetMinutes = number(23, 2), (1...12).contains(month), (1...31).contains(day)
+        else { return nil }
         let offset = (offsetHours * 3600 + offsetMinutes * 60) * (text[20] == 45 ? -1 : 1)
         let seconds = daysSince1970(year: year, month: month, day: day) * 86400 + hour * 3600 + minute * 60 + second - offset
         return Date(timeIntervalSince1970: TimeInterval(seconds))
@@ -192,8 +195,10 @@ public enum FileSearchRanking {
         return first != second ? first < second : (a.length, a.index) < (b.length, b.index)
     }
 
-    public static func rank(_ files: [Found], keywords: [String], history: OpenHistory, limit: Int = .max,
-                            oneOfEachName: Bool = false) -> [Found] {
+    public static func rank(
+        _ files: [Found], keywords: [String], history: OpenHistory, limit: Int = .max,
+        oneOfEachName: Bool = false
+    ) -> [Found] {
         let opened = history.lastOpened
         var seen = Set<String>()
         var keyed: [(file: Found, key: Key)] = []
@@ -236,22 +241,27 @@ public enum FileSearchRanking {
         }
         score(name)
         file.names.forEach(score)
-        return (opened: opened[file.path].map { -$0.timeIntervalSinceReferenceDate } ?? .infinity,
-                app: file.ranksAsApp ? 0 : 1,
-                date: file.latest.map { -$0.timeIntervalSinceReferenceDate } ?? .infinity,
-                inName: -inName,
-                startsWith: startsWith ? 0 : 1,
-                depth: file.path.utf8.reduce(0) { $0 + ($1 == UInt8(ascii: "/") ? 1 : 0) },
-                length: name.count,
-                index: index)
+        return (
+            opened: opened[file.path].map { -$0.timeIntervalSinceReferenceDate } ?? .infinity,
+            app: file.ranksAsApp ? 0 : 1,
+            date: file.latest.map { -$0.timeIntervalSinceReferenceDate } ?? .infinity,
+            inName: -inName,
+            startsWith: startsWith ? 0 : 1,
+            depth: file.path.utf8.reduce(0) { $0 + ($1 == UInt8(ascii: "/") ? 1 : 0) },
+            length: name.count,
+            index: index
+        )
     }
 
-    public static func search(_ query: String, limit: Int, history: OpenHistory, apps: [Found] = [],
-                              isCandidate: (String) -> Bool,
-                              byName: ([String]) -> [Found],
-                              byContent: (String) -> [Found],
-                              namesFound: (([(path: String, matchedContent: Bool)]) -> Void)? = nil)
-        -> [(path: String, matchedContent: Bool)] {
+    public static func search(
+        _ query: String, limit: Int, history: OpenHistory, apps: [Found] = [],
+        isCandidate: (String) -> Bool,
+        byName: ([String]) -> [Found],
+        byContent: (String) -> [Found],
+        namesFound: (([(path: String, matchedContent: Bool)]) -> Void)? = nil
+    )
+        -> [(path: String, matchedContent: Bool)]
+    {
         let words = keywords(in: query)
         let searched = nameSearches(words)
         guard !searched.isEmpty else { return [] }
@@ -264,14 +274,16 @@ public enum FileSearchRanking {
                 named[at].lastUsed = named[at].lastUsed ?? file.lastUsed
                 named[at].modified = named[at].modified ?? file.modified
             } else if !indexed.contains(file.path),
-                      words.count == 1 ? !onlyByExtension(file.path, words[0]) : matches(file.path, keywords: words, places: places) {
+                words.count == 1 ? !onlyByExtension(file.path, words[0]) : matches(file.path, keywords: words, places: places)
+            {
                 position[file.path] = named.count
                 named.append(file)
             }
         }
         var listed = rank(named, keywords: words, history: history, limit: limit).map { (path: $0.path, matchedContent: false) }
         guard named.count <= maxNamesForContent, !named.contains(where: \.ranksAsApp), listed.count < limit,
-              SearchResult.web(query) == nil, let predicate = contentPredicate(words) else { return listed }
+            SearchResult.web(query) == nil, let predicate = contentPredicate(words)
+        else { return listed }
         namesFound?(listed)
         let contents = byContent(predicate).filter { isCandidate($0.path) && !isNoise($0.path) && position[$0.path] == nil }
         listed += rank(contents, keywords: words, history: history, limit: limit - listed.count, oneOfEachName: true)

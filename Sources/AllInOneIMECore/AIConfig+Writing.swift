@@ -1,19 +1,24 @@
 import Foundation
 
 extension AIConfig {
-    public static func writing(_ config: Config, from old: Config, keys: Set<String>, at url: URL, wholly: Set<[String]> = [],
-                               renamed: [String: [String: String]] = [:], readFrom source: SystemFileOps.LinkTarget? = nil) throws {
+    public static func writing(
+        _ config: Config, from old: Config, keys: Set<String>, at url: URL, wholly: Set<[String]> = [],
+        renamed: [String: [String: String]] = [:], readFrom source: SystemFileOps.LinkTarget? = nil
+    ) throws {
         fileLock.lock(); defer { fileLock.unlock() }
         guard source?.found == true || FileManager.default.fileExists(atPath: url.path) else {
             return try config.write(readFrom: source, to: url)
         }
-        try writing(encoded(config), from: encoded(old), keys: keys.union(wholly.compactMap(\.first)), at: url, wholly: wholly,
-                    renamed: renamed, readFrom: source)
+        try writing(
+            encoded(config), from: encoded(old), keys: keys.union(wholly.compactMap(\.first)), at: url, wholly: wholly,
+            renamed: renamed, readFrom: source)
     }
 
-    static func writing(_ values: [String: JSONValue], from before: [String: JSONValue], keys: Set<String>, at url: URL,
-                        wholly: Set<[String]> = [], renamed: [String: [String: String]] = [:],
-                        readFrom source: SystemFileOps.LinkTarget? = nil) throws {
+    static func writing(
+        _ values: [String: JSONValue], from before: [String: JSONValue], keys: Set<String>, at url: URL,
+        wholly: Set<[String]> = [], renamed: [String: [String: String]] = [:],
+        readFrom source: SystemFileOps.LinkTarget? = nil
+    ) throws {
         guard !keys.isEmpty else { return }
         try patchingFile(at: url, readFrom: source) { file in
             let written = keys.union(keys.flatMap { companions[$0] ?? [] })
@@ -28,8 +33,10 @@ extension AIConfig {
 
     static let itemIdentities = ["customCommands": "name", "extensionSources": "url"]
 
-    static func merged(file: JSONValue?, old: JSONValue?, new: JSONValue?, at path: [String] = [],
-                       wholly: Set<[String]> = [], renamed: [String: [String: String]] = [:]) -> JSONValue? {
+    static func merged(
+        file: JSONValue?, old: JSONValue?, new: JSONValue?, at path: [String] = [],
+        wholly: Set<[String]> = [], renamed: [String: [String: String]] = [:]
+    ) -> JSONValue? {
         if let list = syncedList(file: file, old: old, new: new, at: path, wholly: wholly, renamed: renamed) { return list }
         switch (file, new) {
         case let (.object(had)?, .object(newFields)?):
@@ -40,7 +47,8 @@ extension AIConfig {
                 fields[key] = merged(file: fields[key], old: oldFields[key], new: newFields[key], at: path + [key], wholly: wholly)
             }
             return .object(fields)
-        case (.object?, nil) where old == nil && wholly.contains(where: { $0.count > path.count && isWhole(Array($0.prefix(path.count)), in: [path]) }):
+        case (.object?, nil)
+        where old == nil && wholly.contains(where: { $0.count > path.count && isWhole(Array($0.prefix(path.count)), in: [path]) }):
             let left = merged(file: file, old: .object([:]), new: .object([:]), at: path, wholly: wholly)
             return left == .object([:]) ? nil : left
         case (.object?, nil):
@@ -55,22 +63,29 @@ extension AIConfig {
             guard path.count == 1, let identity = itemIdentities[path[0]] else { return new }
             let oldItems: [JSONValue]
             if case let .array(known)? = old { oldItems = known } else { oldItems = [] }
-            return .array(mergedItems(file: had, old: oldItems, new: items, by: identity, at: path, wholly: wholly,
-                                      renamed: renamed[path[0]] ?? [:]))
+            return .array(
+                mergedItems(
+                    file: had, old: oldItems, new: items, by: identity, at: path, wholly: wholly,
+                    renamed: renamed[path[0]] ?? [:]))
         default:
             return new
         }
     }
 
-    static func syncedList(file: JSONValue?, old: JSONValue?, new: JSONValue?, at path: [String],
-                           wholly: Set<[String]>, renamed: [String: [String: String]]) -> JSONValue?? {
+    static func syncedList(
+        file: JSONValue?, old: JSONValue?, new: JSONValue?, at path: [String],
+        wholly: Set<[String]>, renamed: [String: [String: String]]
+    ) -> JSONValue?? {
         let key = path.joined(separator: ".")
         guard ICloudSync.listItemKey(key) != nil else { return nil }
         var (old, new) = (old, new)
         if path.count == 1, let identity = itemIdentities[key], case let .array(had)? = file, case let .array(oldItems)? = old,
-           case let .array(items)? = new {
-            new = .array(mergedItems(file: had, old: oldItems, new: items, by: identity, at: path, wholly: wholly,
-                                     renamed: renamed[key] ?? [:]))
+            case let .array(items)? = new
+        {
+            new = .array(
+                mergedItems(
+                    file: had, old: oldItems, new: items, by: identity, at: path, wholly: wholly,
+                    renamed: renamed[key] ?? [:]))
             old = .array(asTheFileHas(oldItems, file: had, by: identity))
         }
         return ICloudSync.writersList(file: file, old: old, new: new, key: key, wholeOnReorder: key == ICloudSync.commandsKey, newer: new)
@@ -94,8 +109,10 @@ extension AIConfig {
         wholly.contains { $0.count == path.count && zip($0, path).allSatisfy { $0.caseInsensitiveCompare($1) == .orderedSame } }
     }
 
-    static func mergedItems(file: [JSONValue], old: [JSONValue], new: [JSONValue], by identity: String,
-                            at path: [String], wholly: Set<[String]> = [], renamed: [String: String] = [:]) -> [JSONValue] {
+    static func mergedItems(
+        file: [JSONValue], old: [JSONValue], new: [JSONValue], by identity: String,
+        at path: [String], wholly: Set<[String]> = [], renamed: [String: String] = [:]
+    ) -> [JSONValue] {
         func id(_ item: JSONValue) -> JSONValue? {
             guard case let .object(fields) = item else { return nil }
             return fields[identity]
@@ -112,12 +129,14 @@ extension AIConfig {
     }
 
     static func matched(_ items: [JSONValue], _ ids: [JSONValue?], in had: [JSONValue], _ hadIDs: [JSONValue?]) -> [Int?] {
-        var left = hadIDs.indices.reduce(into: [JSONValue: [Int]]()) { out, j in if let key = hadIDs[j] { out[key, default: []].append(j) } }
+        var left = hadIDs.indices.reduce(into: [JSONValue: [Int]]()) { out, j in if let key = hadIDs[j] { out[key, default: []].append(j) }
+        }
         var pairs = [Int?](repeating: nil, count: items.count)
         for pass in 0..<3 {
             for i in items.indices where pairs[i] == nil {
                 guard let key = ids[i], let free = left[key],
-                      let j = free.first(where: { pass == 2 || (pass == 0 ? had[$0] == items[i] : has(had[$0], items[i])) }) else { continue }
+                    let j = free.first(where: { pass == 2 || (pass == 0 ? had[$0] == items[i] : has(had[$0], items[i])) })
+                else { continue }
                 pairs[i] = j
                 left[key] = free.filter { $0 != j }
             }

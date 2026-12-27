@@ -5,7 +5,8 @@ extension Config {
 
     public static func commandTriggerProblem(_ value: String) -> CommandTriggerProblem? {
         guard value.unicodeScalars.count == 1, let scalar = value.unicodeScalars.first, (33...126).contains(scalar.value),
-              !CharacterSet.alphanumerics.contains(scalar) else { return .notASymbol }
+            !CharacterSet.alphanumerics.contains(scalar)
+        else { return .notASymbol }
         return typingSymbols.contains(Character(value)) ? .typingSymbol(value) : nil
     }
 
@@ -36,14 +37,17 @@ extension Config {
             let examples = t.tr("\(first[0])、\(first[1]) 或 \(first[2])", "\(first[0]), \(first[1]) or \(first[2])")
             switch self {
             case .notASymbol:
-                return t.tr("「\(typed)」不能用。请输入符号，如 \(examples)。",
-                            "“\(typed)” can't be used. Type a symbol, for example \(examples).")
+                return t.tr(
+                    "「\(typed)」不能用。请输入符号，如 \(examples)。",
+                    "“\(typed)” can't be used. Type a symbol, for example \(examples).")
             case .typingSymbol:
-                return t.tr("「\(typed)」打字时要用。请输入别的符号，如 \(examples)。",
-                            "“\(typed)” is needed for typing. Type another symbol, for example \(examples).")
+                return t.tr(
+                    "「\(typed)」打字时要用。请输入别的符号，如 \(examples)。",
+                    "“\(typed)” is needed for typing. Type another symbol, for example \(examples).")
             case .notOffered:
-                return t.tr("「\(typed)」不能再用了。请输入别的符号，如 \(examples)。",
-                            "“\(typed)” can't be used any more. Type another symbol, for example \(examples).")
+                return t.tr(
+                    "「\(typed)」不能再用了。请输入别的符号，如 \(examples)。",
+                    "“\(typed)” can't be used any more. Type another symbol, for example \(examples).")
             }
         }
 
@@ -51,14 +55,17 @@ extension Config {
             let t = InterfaceWords(language: language), these = Config.commandTriggers.joined(separator: " ")
             switch self {
             case .notASymbol:
-                return t.tr("魔法键的字符只能是一个符号，不能是字母、数字或空格。可以用：\(these)",
-                            "The magic key's character must be one symbol, not a letter, digit or space. These work: \(these)")
+                return t.tr(
+                    "魔法键的字符只能是一个符号，不能是字母、数字或空格。可以用：\(these)",
+                    "The magic key's character must be one symbol, not a letter, digit or space. These work: \(these)")
             case let .typingSymbol(symbol):
-                return t.tr("\(symbol) 打字时要用（拼音或中文标点），不能用来打开命令。可以用：\(these)",
-                            "\(symbol) is needed for typing (pinyin or Chinese punctuation), so it can't open commands. These work: \(these)")
+                return t.tr(
+                    "\(symbol) 打字时要用（拼音或中文标点），不能用来打开命令。可以用：\(these)",
+                    "\(symbol) is needed for typing (pinyin or Chinese punctuation), so it can't open commands. These work: \(these)")
             case let .notOffered(symbol):
-                return t.tr("\(symbol) 不能再选作魔法键了。可以用：\(these)",
-                            "\(symbol) can't be chosen as the magic key any more. These work: \(these)")
+                return t.tr(
+                    "\(symbol) 不能再选作魔法键了。可以用：\(these)",
+                    "\(symbol) can't be chosen as the magic key any more. These work: \(these)")
             }
         }
     }

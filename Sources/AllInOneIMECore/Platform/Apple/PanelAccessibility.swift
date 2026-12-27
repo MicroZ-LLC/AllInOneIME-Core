@@ -32,7 +32,8 @@ public final class PanelAccessibility {
         }
         var glyph = ""
         if case let .emoji(drawn, fallback: .command)? = row.icon?.glyph { glyph = drawn }
-        return [row.label, row.roundName ?? "", who, glyph, row.said, row.comment, row.marks?.spoken ?? ""].filter { !$0.isEmpty }.joined(separator: " ")
+        return [row.label, row.roundName ?? "", who, glyph, row.said, row.comment, row.marks?.spoken ?? ""].filter { !$0.isEmpty }.joined(
+            separator: " ")
     }
 
     public func changed(from old: PanelModel, to model: PanelModel, say: @escaping (String) -> Void) {
@@ -75,12 +76,18 @@ public final class PanelAccessibility {
             .joined(separator: "\n")
     }
 
-    public func children(_ model: PanelModel, rowFrame: (Int) -> NSRect?, headerFrame: NSRect? = nil, statusFrame: NSRect?,
-                         footerFrame: NSRect?, settings: (frame: NSRect, press: @MainActor @Sendable () -> Void)? = nil) -> [Any] {
+    public func children(
+        _ model: PanelModel, rowFrame: (Int) -> NSRect?, headerFrame: NSRect? = nil, statusFrame: NSRect?,
+        footerFrame: NSRect?, settings: (frame: NSRect, press: @MainActor @Sendable () -> Void)? = nil
+    ) -> [Any] {
         guard let view else { return [] }
         let button = (view as? PanelAccessibilityButton)?.accessibilityButton
         let rows = model.rows.indices.compactMap { index in rowFrame(index).map { (index, $0) } }
-        let key = rows.map(\.1) + [headerFrame ?? .zero, statusFrame ?? .zero, footerFrame ?? .zero, view.bounds, button?.frame ?? .zero, settings?.frame ?? .zero]
+        let key =
+            rows.map(\.1) + [
+                headerFrame ?? .zero, statusFrame ?? .zero, footerFrame ?? .zero, view.bounds, button?.frame ?? .zero,
+                settings?.frame ?? .zero,
+            ]
         if let elements, key == madeFor { return elements }
         var made: [NSAccessibilityElement] = []
         if let button, let shown = model.chat?.continueButton {
@@ -106,8 +113,10 @@ public final class PanelAccessibility {
         return made
     }
 
-    private func element(_ role: NSAccessibility.Role, _ label: String, frame: NSRect, in view: NSView, selected: Bool = false,
-                         enabled: Bool = true, made element: NSAccessibilityElement = NSAccessibilityElement()) -> NSAccessibilityElement {
+    private func element(
+        _ role: NSAccessibility.Role, _ label: String, frame: NSRect, in view: NSView, selected: Bool = false,
+        enabled: Bool = true, made element: NSAccessibilityElement = NSAccessibilityElement()
+    ) -> NSAccessibilityElement {
         element.setAccessibilityRole(role)
         element.setAccessibilityLabel(label)
         element.setAccessibilityParent(view)
@@ -130,8 +139,9 @@ public final class PanelAccessibility {
 
     public static func announce(_ text: String) {
         guard NSWorkspace.shared.isVoiceOverEnabled else { return }
-        NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
-                             userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.high.rawValue])
+        NSAccessibility.post(
+            element: NSApp as Any, notification: .announcementRequested,
+            userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.high.rawValue])
     }
 }
 #endif

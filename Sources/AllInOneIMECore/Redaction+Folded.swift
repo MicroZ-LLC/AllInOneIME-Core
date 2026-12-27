@@ -25,7 +25,9 @@ extension Redaction {
             return String(String.UnicodeScalarView(scalars)).precomposedStringWithCompatibilityMapping
         }
 
-        private static func isInvisible(_ scalar: Unicode.Scalar) -> Bool { !scalar.isASCII && scalar.properties.isDefaultIgnorableCodePoint }
+        private static func isInvisible(_ scalar: Unicode.Scalar) -> Bool {
+            !scalar.isASCII && scalar.properties.isDefaultIgnorableCodePoint
+        }
 
         static func hasInvisible(_ text: String) -> Bool { text.unicodeScalars.contains(where: isInvisible) }
 

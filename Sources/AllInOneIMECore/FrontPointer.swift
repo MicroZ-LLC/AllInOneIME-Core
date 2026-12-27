@@ -70,7 +70,8 @@ public enum FrontPointer {
             } else if character.isLetter || character.isNumber {
                 if start == nil { start = index }
             } else if start != nil, "-'’".contains(character), index + 1 < characters.count,
-                      characters[index + 1].isLetter, !isUnspaced(characters[index + 1]) {
+                characters[index + 1].isLetter, !isUnspaced(characters[index + 1])
+            {
                 continue
             } else {
                 endWord(index)

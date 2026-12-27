@@ -4,7 +4,8 @@ public enum ClipboardTextPreview {
     public static func body(_ text: String) -> String {
         let lines = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
         guard let first = lines.firstIndex(where: { !isBlank($0) }),
-              let last = lines.lastIndex(where: { !isBlank($0) }) else { return "" }
+            let last = lines.lastIndex(where: { !isBlank($0) })
+        else { return "" }
         var kept = Array(lines[first...last])
         while kept[kept.count - 1].last?.isWhitespace == true { kept[kept.count - 1].removeLast() }
         return kept.joined(separator: "\n")
@@ -18,11 +19,13 @@ public enum ClipboardTextPreview {
     public static func footer(lines: Int, hidden: Int, characters: Int, cut: Bool, language: String = UIText.language) -> String {
         let t = InterfaceWords(language: language)
         if cut, hidden > 0 {
-            return hidden == 1 ? t.tr("还有 1 行没显示 · 共 \(lines) 行", "1 more line not shown · \(lines) in all")
+            return hidden == 1
+                ? t.tr("还有 1 行没显示 · 共 \(lines) 行", "1 more line not shown · \(lines) in all")
                 : t.tr("还有 \(hidden) 行没显示 · 共 \(lines) 行", "\(hidden) more lines not shown · \(lines) in all")
         }
         if cut {
-            return characters == 1 ? t.tr("没有显示完 · 共 1 字", "Not all shown · 1 char")
+            return characters == 1
+                ? t.tr("没有显示完 · 共 1 字", "Not all shown · 1 char")
                 : t.tr("没有显示完 · 共 \(characters) 字", "Not all shown · \(characters) chars")
         }
         let count = lines == 1 ? t.tr("共 1 行", "1 line") : t.tr("共 \(lines) 行", "\(lines) lines")

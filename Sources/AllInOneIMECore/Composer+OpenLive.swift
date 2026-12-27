@@ -11,8 +11,9 @@ extension Composer {
         guard let query = liveQuery else { return [] }
         if live.query != query {
             let keywords = FileSearchRanking.keywords(in: query)
-            live.show(query, instant: live.knows(query) ? [] : folderFirst(instantResults(query), for: query),
-                      fits: { Self.stillMatches($0, keywords, for: query) })
+            live.show(
+                query, instant: live.knows(query) ? [] : folderFirst(instantResults(query), for: query),
+                fits: { Self.stillMatches($0, keywords, for: query) })
             if let completed = completedFolder, completed.query == query, live.rows.first?.path != completed.folder.path {
                 live.list(folderFirst(live.rows, for: query))
             }
@@ -29,8 +30,9 @@ extension Composer {
         let current = liveQuery
         if let current, query != current { _ = currentLiveResults }
         let keywords = FileSearchRanking.keywords(in: current ?? "")
-        let changed = live.receive(results, for: query, current: current, isFinal: isFinal,
-                                   fits: { Self.stillMatches($0, keywords, for: current ?? "") })
+        let changed = live.receive(
+            results, for: query, current: current, isFinal: isFinal,
+            fits: { Self.stillMatches($0, keywords, for: current ?? "") })
         if query == current, completedFolder?.query == query { live.list(folderFirst(live.rows, for: query)) }
         return changed ? [.showPanel] : []
     }

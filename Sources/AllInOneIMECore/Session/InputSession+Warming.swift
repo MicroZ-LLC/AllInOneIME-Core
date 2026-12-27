@@ -57,7 +57,8 @@ extension InputSession {
     func warmDue(_ head: WarmHead, target: WarmTarget, focus: Int) {
         let config = services.loadSettings()
         guard focus == fieldSession, services.warmsConnections, !secureInputActive(), config.allowsAI(in: app),
-              Converter.warmTarget(config.provider, config: config) == target else { return }
+            Converter.warmTarget(config.provider, config: config) == target
+        else { return }
         head.start()
     }
 
@@ -70,7 +71,8 @@ extension InputSession {
 
     func prewarmQuestionSession() {
         let typed = composer.oneAtHighlighted == 0 ? composer.oneAt?.text : nil
-        guard !composer.isLevelTwo, modelAhead == Command.question.name, Self.questionAhead(typed, selected: composer.selection != nil) else {
+        guard !composer.isLevelTwo, modelAhead == Command.question.name, Self.questionAhead(typed, selected: composer.selection != nil)
+        else {
             if questionSessionWarmed { tasks.cancel(.questionPrewarm) }
             questionSessionWarmed = false
             return

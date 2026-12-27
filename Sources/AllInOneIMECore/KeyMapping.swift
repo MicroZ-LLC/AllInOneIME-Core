@@ -61,7 +61,7 @@ public struct KeyEvent: Equatable, Sendable {
 
     public var printableText: String? {
         guard modifiers.isDisjoint(with: [.control, .command]), !characters.isEmpty,
-              characters.unicodeScalars.allSatisfy(Self.isPrintable)
+            characters.unicodeScalars.allSatisfy(Self.isPrintable)
         else { return nil }
         return characters
     }
@@ -170,7 +170,7 @@ public enum RimeKey {
             }
         }
         guard chars.unicodeScalars.count == 1, let scalar = chars.unicodeScalars.first,
-              (0x20...0x7E).contains(scalar.value)
+            (0x20...0x7E).contains(scalar.value)
         else { return nil }
         var value = scalar.value
         if !event.modifiers.isDisjoint(with: [.shift, .capsLock]), (0x61...0x7A).contains(value) {

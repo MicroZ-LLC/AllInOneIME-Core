@@ -51,7 +51,8 @@ extension Autocomplete {
         return isDayNumber(word) && (first?.isLowercase ?? true || germanMonths.contains { $0 == month || mayGrow && $0.hasPrefix(month) })
     }
 
-    private static let halfDays: Set<String> = ["a.m", "p.m"], wordsBeforeANumber: Set<String> = ["no", "nos", "p", "pp", "fig", "vol", "ca"]
+    private static let halfDays: Set<String> = ["a.m", "p.m"],
+        wordsBeforeANumber: Set<String> = ["no", "nos", "p", "pp", "fig", "vol", "ca"]
     private static let germanMonths: Set<String> = [
         "januar", "februar", "märz", "april", "mai", "juni", "juli", "august", "september", "oktober", "november", "dezember",
     ]
@@ -62,8 +63,10 @@ extension Autocomplete {
         guard let letter = text.last, letter.isLetter, !letter.isWide else { return false }
         if letter.lowercased() == "i", !(next.isEmpty || next.count == 1 && mayGrow || next.count == 2 && next.last == ".") { return false }
         let previous = text.dropLast().split(whereSeparator: \.isWhitespace).last ?? ""
-        guard letter.isUppercase || next.isEmpty || next.count == 1 && mayGrow
-                || [next, previous].contains(where: { $0.count == 2 && $0.last == "." }) else { return false }
+        guard
+            letter.isUppercase || next.isEmpty || next.count == 1 && mayGrow
+                || [next, previous].contains(where: { $0.count == 2 && $0.last == "." })
+        else { return false }
         return text.dropLast().last.map { $0.isWhitespace || ".(\"“'-".contains($0) } ?? true
     }
 }

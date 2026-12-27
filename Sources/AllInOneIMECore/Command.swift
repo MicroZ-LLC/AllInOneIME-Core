@@ -27,8 +27,10 @@ public struct Command: Hashable, Sendable {
         case snippet
     }
 
-    init(name: String, kind: Kind, custom: CustomCommand? = nil, plugin: InstalledPlugin? = nil, script: ScriptCommand? = nil,
-         bundle: String? = nil, preset: PresetCommand? = nil, presetSummary: String? = nil) {
+    init(
+        name: String, kind: Kind, custom: CustomCommand? = nil, plugin: InstalledPlugin? = nil, script: ScriptCommand? = nil,
+        bundle: String? = nil, preset: PresetCommand? = nil, presetSummary: String? = nil
+    ) {
         (self.name, self.kind, self.preset, self.presetSummary) = (name, kind, preset, presetSummary)
         (self.custom, self.plugin, self.script, self.bundle) = (custom, plugin, script, bundle)
         snippet = kind == .snippet ? SnippetTemplate.parse(custom?.text ?? "") : nil
@@ -69,8 +71,10 @@ public struct Command: Hashable, Sendable {
 
     public static let edit = Command(name: "edit", kind: .generate)
 
-    public static let builtins: [Command] = [.improve, .translate, .question, .agent, .open, .reply, .note, .reminder,
-                                             .js, .tasks, .settings, .imessage, .reportIssue, .stats]
+    public static let builtins: [Command] = [
+        .improve, .translate, .question, .agent, .open, .reply, .note, .reminder,
+        .js, .tasks, .settings, .imessage, .reportIssue, .stats,
+    ]
 
     public static let off: [Command] = []
 
@@ -94,9 +98,11 @@ public struct Command: Hashable, Sendable {
         return custom?.url ?? plugin?.manifest.url
     }
 
-    public static func catalog(_ custom: [CustomCommand], plugins: [InstalledPlugin] = [],
-                               scripts: [ScriptCommand] = [], snippets: [BundleSnippet] = [], hidden: [String] = [],
-                               presets: [String: PresetOverride] = [:], absent: Set<String> = []) -> [Command] {
+    public static func catalog(
+        _ custom: [CustomCommand], plugins: [InstalledPlugin] = [],
+        scripts: [ScriptCommand] = [], snippets: [BundleSnippet] = [], hidden: [String] = [],
+        presets: [String: PresetOverride] = [:], absent: Set<String> = []
+    ) -> [Command] {
         let builtins = withPresets(presets, custom: custom, plugins: plugins.map(\.name), absent: absent)
         let builtinNames = builtinNames.subtracting(absent)
         var taken = builtinNames.union(builtins.map(\.name))
@@ -110,42 +116,46 @@ public struct Command: Hashable, Sendable {
             case .script:
                 return Command(name: plugin.name, kind: .run, plugin: plugin)
             case .prompt:
-                let definition = CustomCommand(name: plugin.name, type: .prompt, summary: plugin.manifest.summary?.en,
-                                               prompt: plugin.manifest.prompt, ascii: plugin.manifest.ascii)
+                let definition = CustomCommand(
+                    name: plugin.name, type: .prompt, summary: plugin.manifest.summary?.en,
+                    prompt: plugin.manifest.prompt, ascii: plugin.manifest.ascii)
                 return Command(name: plugin.name, kind: .generate, custom: definition, plugin: plugin)
             case .link:
                 return Command(name: plugin.name, kind: .link, plugin: plugin)
             }
         }
-        let all = builtins + fromPlugins + custom.compactMap { definition in
-            let name = definition.name.lowercased()
-            guard definition.isValid, taken.insert(name).inserted else {
-                if definition.isValid, builtinNames.contains(name) { logHidden("custom command", name) }
-                return nil
-            }
-            let kind: Kind
-            switch definition.type {
-            case .prompt: kind = .generate
-            case .run: kind = .run
-            case .terminal: kind = .terminal
-            case .link: kind = .link
-            case .snippet: kind = .snippet
-            case .suggestions: return nil
-            }
-            return Command(name: name, kind: kind, custom: definition)
-        } + extensionTier(scripts, snippets).compactMap { item in
-            switch item {
-            case let .script(script):
-                guard let name = script.names.first(where: { taken.insert($0).inserted }), !script.hidesFromCommandList(hidden) else {
+        let all =
+            builtins + fromPlugins
+            + custom.compactMap { definition in
+                let name = definition.name.lowercased()
+                guard definition.isValid, taken.insert(name).inserted else {
+                    if definition.isValid, builtinNames.contains(name) { logHidden("custom command", name) }
                     return nil
                 }
-                return Command(name: name, kind: .run, script: script)
-            case let .snippet(snippet):
-                return snippet.names.first { taken.insert($0).inserted }.map {
-                    Command(name: $0, kind: .snippet, custom: snippet.definition, bundle: snippet.bundle)
+                let kind: Kind
+                switch definition.type {
+                case .prompt: kind = .generate
+                case .run: kind = .run
+                case .terminal: kind = .terminal
+                case .link: kind = .link
+                case .snippet: kind = .snippet
+                case .suggestions: return nil
+                }
+                return Command(name: name, kind: kind, custom: definition)
+            }
+            + extensionTier(scripts, snippets).compactMap { item in
+                switch item {
+                case let .script(script):
+                    guard let name = script.names.first(where: { taken.insert($0).inserted }), !script.hidesFromCommandList(hidden) else {
+                        return nil
+                    }
+                    return Command(name: name, kind: .run, script: script)
+                case let .snippet(snippet):
+                    return snippet.names.first { taken.insert($0).inserted }.map {
+                        Command(name: $0, kind: .snippet, custom: snippet.definition, bundle: snippet.bundle)
+                    }
                 }
             }
-        }
         return Platform.current.processes.canLaunch ? all : all.filter { !$0.needsChildProcess }
     }
 
@@ -174,19 +184,28 @@ public struct Command: Hashable, Sendable {
         isCode || kind == .run && (custom != nil || script != nil || plugin != nil)
     }
 
-    public static func hiddenScripts(_ scripts: [ScriptCommand], custom: [CustomCommand], plugins: [InstalledPlugin] = [],
-                                     snippets: [BundleSnippet] = [], absent: Set<String> = []) -> [(script: ScriptCommand, owner: ScriptCommand.Owner)] {
+    public static func hiddenScripts(
+        _ scripts: [ScriptCommand], custom: [CustomCommand], plugins: [InstalledPlugin] = [],
+        snippets: [BundleSnippet] = [], absent: Set<String> = []
+    ) -> [(script: ScriptCommand, owner: ScriptCommand.Owner)] {
         hiddenExtensions(scripts, custom: custom, plugins: plugins, snippets: snippets, absent: absent).scripts
     }
 
-    public static func hiddenSnippets(_ snippets: [BundleSnippet], scripts: [ScriptCommand], custom: [CustomCommand],
-                                      plugins: [InstalledPlugin] = [], absent: Set<String> = []) -> [(snippet: BundleSnippet, owner: ScriptCommand.Owner)] {
+    public static func hiddenSnippets(
+        _ snippets: [BundleSnippet], scripts: [ScriptCommand], custom: [CustomCommand],
+        plugins: [InstalledPlugin] = [], absent: Set<String> = []
+    ) -> [(snippet: BundleSnippet, owner: ScriptCommand.Owner)] {
         hiddenExtensions(scripts, custom: custom, plugins: plugins, snippets: snippets, absent: absent).snippets
     }
 
-    private static func hiddenExtensions(_ scripts: [ScriptCommand], custom: [CustomCommand], plugins: [InstalledPlugin],
-                                         snippets: [BundleSnippet], absent: Set<String>)
-        -> (scripts: [(script: ScriptCommand, owner: ScriptCommand.Owner)], snippets: [(snippet: BundleSnippet, owner: ScriptCommand.Owner)]) {
+    private static func hiddenExtensions(
+        _ scripts: [ScriptCommand], custom: [CustomCommand], plugins: [InstalledPlugin],
+        snippets: [BundleSnippet], absent: Set<String>
+    )
+        -> (
+            scripts: [(script: ScriptCommand, owner: ScriptCommand.Owner)], snippets: [(snippet: BundleSnippet, owner: ScriptCommand.Owner)]
+        )
+    {
         var owners: [String: ScriptCommand.Owner] = [:]
         for command in builtins where !absent.contains(command.name) { owners[command.name] = .builtIn }
         for plugin in plugins where owners[plugin.name] == nil { owners[plugin.name] = .plugin }
@@ -221,8 +240,10 @@ public struct Command: Hashable, Sendable {
         catalogLog.notice("\(kind) @\(name) is hidden: a built-in command has that name")
     }
 
-    public static func parse(_ draft: String, in commands: [Command] = builtins,
-                             trigger: String = "@") -> (command: Command, content: String)? {
+    public static func parse(
+        _ draft: String, in commands: [Command] = builtins,
+        trigger: String = "@"
+    ) -> (command: Command, content: String)? {
         guard draft.hasPrefix(trigger), let space = draft.firstIndex(of: " ") else { return nil }
         let name = draft[draft.index(after: draft.startIndex)..<space].lowercased()
         guard let command = commands.first(where: { $0.name == name }) else { return nil }
@@ -260,11 +281,13 @@ public struct CustomCommand: Codable, Hashable, Sendable {
     public var queryMinChars: Int?
     public var insert: AIConfig.JSONValue?
 
-    public init(name: String, type: CommandType, summary: String? = nil, prompt: String? = nil,
-                argv: [String]? = nil, stdin: String? = nil, ascii: Bool? = nil, timeoutSeconds: Double? = nil,
-                icon: String? = nil, color: String? = nil, url: String? = nil, text: String? = nil,
-                prefix: String? = nil, minChars: Int? = nil, compare: String? = nil, refresh: String? = nil,
-                query: Bool? = nil, queryMinChars: Int? = nil, insert: AIConfig.JSONValue? = nil) {
+    public init(
+        name: String, type: CommandType, summary: String? = nil, prompt: String? = nil,
+        argv: [String]? = nil, stdin: String? = nil, ascii: Bool? = nil, timeoutSeconds: Double? = nil,
+        icon: String? = nil, color: String? = nil, url: String? = nil, text: String? = nil,
+        prefix: String? = nil, minChars: Int? = nil, compare: String? = nil, refresh: String? = nil,
+        query: Bool? = nil, queryMinChars: Int? = nil, insert: AIConfig.JSONValue? = nil
+    ) {
         self.name = name
         self.type = type
         self.summary = summary
@@ -355,13 +378,16 @@ extension CustomCommand {
         case suggestions(String)
     }
 
-    public func problem(among others: [CustomCommand], plugins: [String] = [], unread: [String] = [],
-                        trigger: String? = "@", absent: Set<String> = []) -> Problem? {
+    public func problem(
+        among others: [CustomCommand], plugins: [String] = [], unread: [String] = [],
+        trigger: String? = "@", absent: Set<String> = []
+    ) -> Problem? {
         let name = name.lowercased()
         if name.isEmpty { return .emptyName }
         if !name.allSatisfy({ $0.isASCII && $0.isLetter }) || name.count > 24 { return .nameNotLetters }
         if Command.builtinNames.subtracting(absent).contains(name) || plugins.contains(name)
-            || others.contains(where: { $0.name.lowercased() == name }) || unread.contains(where: { $0.lowercased() == name }) {
+            || others.contains(where: { $0.name.lowercased() == name }) || unread.contains(where: { $0.lowercased() == name })
+        {
             return .nameTaken
         }
         switch type {
@@ -401,8 +427,10 @@ extension CustomCommand {
         return list.filter { $0.name.lowercased() != original }
     }
 
-    public static func saving(_ command: CustomCommand, as original: String?, in list: [CustomCommand],
-                              shown: CustomCommand? = nil) -> [CustomCommand]? {
+    public static func saving(
+        _ command: CustomCommand, as original: String?, in list: [CustomCommand],
+        shown: CustomCommand? = nil
+    ) -> [CustomCommand]? {
         let name = command.name.lowercased()
         guard !others(than: original, in: list).contains(where: { $0.name.lowercased() == name }) else { return nil }
         var out = list
@@ -442,7 +470,8 @@ extension CustomCommand {
             }.joined(separator: " ")
         }
         return argv.enumerated().map { index, arg in
-            let plain = !arg.isEmpty && !arg.unicodeScalars.contains { $0 == " " || $0 == "\t" || $0 == "\n" || $0 == "\u{0B}" || $0 == "\"" }
+            let plain =
+                !arg.isEmpty && !arg.unicodeScalars.contains { $0 == " " || $0 == "\t" || $0 == "\n" || $0 == "\u{0B}" || $0 == "\"" }
             if plain { return arg }
             if index == 0 { return "\"" + arg + "\"" }
             var out = "\""
@@ -581,8 +610,10 @@ public struct SearchResult: Equatable, Sendable {
     public var reveals: Bool
     public var bundleID: String?, note: String?
 
-    public init(name: String, path: String, isFolder: Bool = false, detail: String? = nil, matchedContent: Bool = false,
-                chineseName: String? = nil, reveals: Bool = false) {
+    public init(
+        name: String, path: String, isFolder: Bool = false, detail: String? = nil, matchedContent: Bool = false,
+        chineseName: String? = nil, reveals: Bool = false
+    ) {
         (self.name, self.path) = (name, path)
         self.isFolder = isFolder
         self.detail = detail

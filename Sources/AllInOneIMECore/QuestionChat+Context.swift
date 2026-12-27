@@ -42,7 +42,8 @@ extension QuestionChat {
         return out
     }
 
-    public static func fitting(_ request: ConverseRequest, contextSize: Int, answerRoom: Int) -> (request: ConverseRequest, shortened: Bool) {
+    public static func fitting(_ request: ConverseRequest, contextSize: Int, answerRoom: Int) -> (request: ConverseRequest, shortened: Bool)
+    {
         let budget = contextSize - answerRoom
         guard estimatedTokens(request) > budget, let question = request.messages.last, request.messages.count >= 3 else {
             return (request, false)
@@ -69,21 +70,28 @@ extension QuestionChat {
         return (out, true)
     }
 
-    public static func providerFit(_ request: ConverseRequest, contextSize: Int = defaultContextSize,
-                                   maxTokens: Int) -> (request: ConverseRequest, shortened: Bool) {
+    public static func providerFit(
+        _ request: ConverseRequest, contextSize: Int = defaultContextSize,
+        maxTokens: Int
+    ) -> (request: ConverseRequest, shortened: Bool) {
         fitting(request, contextSize: contextSize, answerRoom: min(maxTokens, contextSize / 4))
     }
 
-    public static func fit(_ request: ConverseRequest, provider: Provider, model: String = "", baseURL: String? = nil,
-                           appleContextSize: @autoclosure () -> Int, maxTokens: Int) -> (request: ConverseRequest, shortened: Bool) {
+    public static func fit(
+        _ request: ConverseRequest, provider: Provider, model: String = "", baseURL: String? = nil,
+        appleContextSize: @autoclosure () -> Int, maxTokens: Int
+    ) -> (request: ConverseRequest, shortened: Bool) {
         guard provider != .apple else { return fit(request, contextSize: appleContextSize(), maxTokens: maxTokens) }
         return providerFit(request, contextSize: contextSize(provider, model: model, baseURL: baseURL), maxTokens: maxTokens)
     }
 
     public static func fitting(_ missing: [Round], question: String, contextSize: Int) -> (rounds: [Round], shortened: Bool) {
-        let messages = missing.flatMap { [ConverseRequest.Message(role: "user", text: $0.question), .init(role: "assistant", text: $0.answer)] }
-        let request = ConverseRequest(system: [], messages: messages + [.init(role: "user", text: question)],
-                                      inferenceConfig: .init(maxTokens: nil, temperature: nil), additionalModelRequestFields: nil)
+        let messages = missing.flatMap {
+            [ConverseRequest.Message(role: "user", text: $0.question), .init(role: "assistant", text: $0.answer)]
+        }
+        let request = ConverseRequest(
+            system: [], messages: messages + [.init(role: "user", text: question)],
+            inferenceConfig: .init(maxTokens: nil, temperature: nil), additionalModelRequestFields: nil)
         let (fitted, shortened) = fitting(request, contextSize: contextSize, answerRoom: contextSize / 2)
         let kept = fitted.messages.dropLast().map { $0.content.map(\.text).joined() }
         let rounds = stride(from: 0, to: kept.count - 1, by: 2).map { Round(question: kept[$0], answer: kept[$0 + 1]) }

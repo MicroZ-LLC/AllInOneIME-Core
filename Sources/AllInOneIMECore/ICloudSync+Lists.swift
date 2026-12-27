@@ -29,10 +29,13 @@ extension ICloudSync {
         }
     }
 
-    static func listMerged(file: AIConfig.JSONValue?, old: AIConfig.JSONValue?, new: AIConfig.JSONValue?, key: String,
-                           wholeOnReorder: Bool = false, fileWins: @escaping (String) -> Bool = { _ in false }) -> AIConfig.JSONValue? {
+    static func listMerged(
+        file: AIConfig.JSONValue?, old: AIConfig.JSONValue?, new: AIConfig.JSONValue?, key: String,
+        wholeOnReorder: Bool = false, fileWins: @escaping (String) -> Bool = { _ in false }
+    ) -> AIConfig.JSONValue? {
         guard let itemKey = listItemKey(key), case let .array(fileItems)? = file, case let .array(oldItems)? = old,
-              case let .array(newItems)? = new else { return nil }
+            case let .array(newItems)? = new
+        else { return nil }
         if newItems == oldItems { return file }
         if fileItems == oldItems { return new }
         let change = ListChange(file: fileItems, old: oldItems, new: newItems, itemKey: itemKey, fileWins: fileWins)
@@ -42,12 +45,17 @@ extension ICloudSync {
 
     static let leftOutWhenEmpty: Set<String> = [englishWordsKey, addedEnglishWordsKey, removedCandidatesKey]
 
-    static func writersList(file: AIConfig.JSONValue?, old: AIConfig.JSONValue?, new: AIConfig.JSONValue?, key: String,
-                            wholeOnReorder: Bool = false, fileWins: @escaping (String) -> Bool = { _ in false },
-                            newer: AIConfig.JSONValue?) -> AIConfig.JSONValue?? {
+    static func writersList(
+        file: AIConfig.JSONValue?, old: AIConfig.JSONValue?, new: AIConfig.JSONValue?, key: String,
+        wholeOnReorder: Bool = false, fileWins: @escaping (String) -> Bool = { _ in false },
+        newer: AIConfig.JSONValue?
+    ) -> AIConfig.JSONValue?? {
         let empty = leftOutWhenEmpty.contains(key) ? AIConfig.JSONValue.array([]) : nil
-        guard let list = listMerged(file: file ?? empty, old: old ?? empty, new: new ?? empty, key: key,
-                                    wholeOnReorder: wholeOnReorder, fileWins: fileWins) else { return nil }
+        guard
+            let list = listMerged(
+                file: file ?? empty, old: old ?? empty, new: new ?? empty, key: key,
+                wholeOnReorder: wholeOnReorder, fileWins: fileWins)
+        else { return nil }
         let limit = ["outputLanguages": AIConfig.maxOutputLanguages, "inputLanguages": Config.maxInputLanguages][key]
         if let limit, Set(list.strings ?? []).count > limit { return .some(newer) }
         if key == "inputLanguages", list.strings?.isEmpty == true, newer?.strings?.isEmpty == false { return .some(newer) }

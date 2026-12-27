@@ -12,8 +12,10 @@ extension RewriteCheck {
         guard !new.isEmpty, old.count <= unitLimit, new.count <= unitLimit else { return ([], 0) }
         var changed = rewritten(old.map(\.text), new.map(\.text))
         let share = Double(changed.filter { $0 }.count) / Double(new.count)
-        for index in changed.indices.dropFirst().dropLast() where !changed[index] && new[index].isHan
-            && changed[index - 1] && changed[index + 1] && new[index - 1].isHan && new[index + 1].isHan {
+        for index in changed.indices.dropFirst().dropLast()
+        where !changed[index] && new[index].isHan
+            && changed[index - 1] && changed[index + 1] && new[index - 1].isHan && new[index + 1].isHan
+        {
             changed[index] = true
         }
         var ranges: [Range<Int>] = []
@@ -96,7 +98,9 @@ extension RewriteCheck {
         var length = Array(repeating: 0, count: (first.count + 1) * width)
         for i in stride(from: first.count - 1, through: 0, by: -1) {
             for j in stride(from: second.count - 1, through: 0, by: -1) {
-                length[i * width + j] = first[i] == second[j] ? length[(i + 1) * width + j + 1] + 1
+                length[i * width + j] =
+                    first[i] == second[j]
+                    ? length[(i + 1) * width + j + 1] + 1
                     : max(length[(i + 1) * width + j], length[i * width + j + 1])
             }
         }

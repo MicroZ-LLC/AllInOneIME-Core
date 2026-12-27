@@ -1,16 +1,22 @@
 import Foundation
 
 extension Converter {
-    func aiText(_ command: Command, _ text: String, mode: WritingMode?, config: Config, plugins: [String] = []) -> (mode: WritingMode?, text: String) {
+    func aiText(_ command: Command, _ text: String, mode: WritingMode?, config: Config, plugins: [String] = []) -> (
+        mode: WritingMode?, text: String
+    ) {
         guard let preset = command.preset else { return (nil, text) }
-        var (parsed, rest) = mode.map { ($0, text) }
-            ?? WritingMode.parse(command, text, trigger: config.triggerWhileOn, offered: config.offeredPresetName(preset.other, plugins: plugins))
+        var (parsed, rest) =
+            mode.map { ($0, text) }
+            ?? WritingMode.parse(
+                command, text, trigger: config.triggerWhileOn, offered: config.offeredPresetName(preset.other, plugins: plugins))
         if parsed == .improve, config.improveTranslates { parsed = .both }
         return (parsed, rest)
     }
 
-    func aiSpec(_ command: Command, _ text: String, mode: WritingMode?, config: Config, redaction: Redaction?,
-                plugins: [String] = []) -> AICommand.Spec {
+    func aiSpec(
+        _ command: Command, _ text: String, mode: WritingMode?, config: Config, redaction: Redaction?,
+        plugins: [String] = []
+    ) -> AICommand.Spec {
         guard command.preset != nil, let mode else { return AICommand.spec(command, text: text, config: config) }
         return AICommand.spec(mode, text: text, config: config, plugins: plugins) { [loadJargon] config in
             loadJargon(config).filter { redaction?.allows($0) ?? true }
@@ -22,15 +28,18 @@ extension Converter {
         return questionSession(config)
     }
 
-    static func commandRequest(_ command: Command, spec: AICommand.Spec?, input: String, turns: [Refinement.Turn], chat: Bool,
-                               guide: String?, config: Config) -> ConverseRequest {
+    static func commandRequest(
+        _ command: Command, spec: AICommand.Spec?, input: String, turns: [Refinement.Turn], chat: Bool,
+        guide: String?, config: Config
+    ) -> ConverseRequest {
         if let spec {
             guard chat else { return AICommand.request(spec, input: input, config: config) }
             let rounds = Array(QuestionChat.rounds(first: input, turns: turns, latest: nil).dropLast())
             return AICommand.request(spec, rounds: rounds, instruction: turns.last?.instruction ?? "", config: config)
         }
         if chat { return QuestionChat.request(first: input, turns: turns, config: config, guide: guide) }
-        return turns.isEmpty ? Prompt.commandRequest(command, input: input, config: config, guide: guide)
+        return turns.isEmpty
+            ? Prompt.commandRequest(command, input: input, config: config, guide: guide)
             : Prompt.commandRefineRequest(command, input: input, config: config, turns: turns)
     }
 

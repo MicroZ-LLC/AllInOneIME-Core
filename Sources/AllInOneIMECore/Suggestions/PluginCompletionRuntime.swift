@@ -6,16 +6,20 @@ extension PluginScript {
         case query
     }
 
-    public static func evaluateCompletion(source: String, function: CompletionFunction, text: String = "",
-                                          context: CompletionContext, fetcher: PluginFetcher,
-                                          engine: any ScriptEngine = Platform.current.scripts) throws -> String {
+    public static func evaluateCompletion(
+        source: String, function: CompletionFunction, text: String = "",
+        context: CompletionContext, fetcher: PluginFetcher,
+        engine: any ScriptEngine = Platform.current.scripts
+    ) throws -> String {
         guard let script = makeContext(engine, fetcher: fetcher) else { throw PluginScriptError.failed("JavaScript is not available") }
         var thrown: String? { script.exception.map { $0.toString() ?? "error" } }
         script.evaluate(source)
         if let thrown { throw PluginScriptError.failed(clean(thrown)) }
         guard let declared = script.global(function.rawValue), declared.isObject, !declared.isUndefined else {
-            throw PluginScriptError.failed(function == .load ? "The plugin has no load(ctx) function"
-                                                             : "The plugin has no query(text, ctx) function")
+            throw PluginScriptError.failed(
+                function == .load
+                    ? "The plugin has no load(ctx) function"
+                    : "The plugin has no query(text, ctx) function")
         }
         let ctx: [String: Any] = ["source": context.source, "preferences": context.preferences, "language": context.language.rawValue]
         script.setGlobal("__ctx", ctx)
@@ -31,10 +35,14 @@ extension PluginScript {
 }
 
 extension PluginHost {
-    public static func runCompletion(directory path: String, function: PluginScript.CompletionFunction,
-                                     appVersion: String = AppVersion.string) -> Int32 {
-        switch completion(directory: path, function: function, input: FileHandle.standardInput.readDataToEndOfFile(),
-                          appVersion: appVersion) {
+    public static func runCompletion(
+        directory path: String, function: PluginScript.CompletionFunction,
+        appVersion: String = AppVersion.string
+    ) -> Int32 {
+        switch completion(
+            directory: path, function: function, input: FileHandle.standardInput.readDataToEndOfFile(),
+            appVersion: appVersion)
+        {
         case let .success(json):
             FileHandle.standardOutput.write(Data(json.utf8))
             return 0
@@ -52,16 +60,19 @@ extension PluginHost {
         public init(stringLiteral message: String) { self.message = message }
     }
 
-    public static func completion(directory path: String, function: PluginScript.CompletionFunction, input: Data,
-                                  appVersion: String = AppVersion.string,
-                                  fetcher: ([String]) -> PluginFetcher = { URLSessionFetcher(hosts: $0) }) -> Result<String, CompletionFailure> {
+    public static func completion(
+        directory path: String, function: PluginScript.CompletionFunction, input: Data,
+        appVersion: String = AppVersion.string,
+        fetcher: ([String]) -> PluginFetcher = { URLSessionFetcher(hosts: $0) }
+    ) -> Result<String, CompletionFailure> {
         let manifest: PluginManifest, source: Data
         switch script(in: path, appVersion: appVersion) {
         case let .success(found): (manifest, source) = found
         case let .failure(failure): return .failure(failure)
         }
         guard let input = try? JSONDecoder().decode(CompletionInput.self, from: input),
-              let language = Language(rawValue: input.language) else { return .failure("No completion context on standard input") }
+            let language = Language(rawValue: input.language)
+        else { return .failure("No completion context on standard input") }
         guard let sha = input.scriptSHA256, PluginLibrary.sha256(source) == sha.lowercased() else {
             return .failure(.init(scriptChanged(manifest.name)))
         }
@@ -69,8 +80,10 @@ extension PluginHost {
         let hosts = manifest.hosts.filter { approved.contains($0.lowercased()) }
         let context = CompletionContext(source: input.source, preferences: input.preferences, language: language)
         do {
-            return .success(try PluginScript.evaluateCompletion(source: String(decoding: source, as: UTF8.self), function: function,
-                                                                text: input.text ?? "", context: context, fetcher: fetcher(hosts)))
+            return .success(
+                try PluginScript.evaluateCompletion(
+                    source: String(decoding: source, as: UTF8.self), function: function,
+                    text: input.text ?? "", context: context, fetcher: fetcher(hosts)))
         } catch {
             return .failure(.init((error as? LocalizedError)?.errorDescription ?? "\(error)"))
         }
@@ -127,11 +140,14 @@ public struct PluginCompletionRuntime: CompletionRuntime {
     private func run(_ function: PluginScript.CompletionFunction, text: String?, _ call: CompletionCall) async throws -> Data {
         switch mode {
         case let .childProcess(executable):
-            let input = try JSONEncoder().encode(PluginHost.CompletionInput(call.context, text: text, hosts: call.hosts,
-                                                                            scriptSHA256: call.scriptSHA256))
+            let input = try JSONEncoder().encode(
+                PluginHost.CompletionInput(
+                    call.context, text: text, hosts: call.hosts,
+                    scriptSHA256: call.scriptSHA256))
             let argv = [executable, "--run-plugin", call.plugin.directory.path, "--completion", function.rawValue]
-            let output = try await CommandRunner.output(argv, stdin: String(decoding: input, as: UTF8.self), timeout: call.timeout,
-                                                        maxOutput: Self.maxOutput)
+            let output = try await CommandRunner.output(
+                argv, stdin: String(decoding: input, as: UTF8.self), timeout: call.timeout,
+                maxOutput: Self.maxOutput)
             return Data(output.utf8)
         case let .inProcess(fetcher):
             guard let script = call.plugin.scriptURL, let data = try? Data(contentsOf: script) else {
@@ -145,8 +161,9 @@ public struct PluginCompletionRuntime: CompletionRuntime {
             return try await withCheckedThrowingContinuation { continuation in
                 Thread.detachNewThread {
                     do {
-                        let json = try PluginScript.evaluateCompletion(source: source, function: function, text: text ?? "",
-                                                                       context: call.context, fetcher: fetch)
+                        let json = try PluginScript.evaluateCompletion(
+                            source: source, function: function, text: text ?? "",
+                            context: call.context, fetcher: fetch)
                         continuation.resume(returning: Data(json.utf8))
                     } catch {
                         continuation.resume(throwing: error)

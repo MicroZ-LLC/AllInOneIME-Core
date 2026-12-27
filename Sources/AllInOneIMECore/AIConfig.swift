@@ -54,7 +54,8 @@ public enum AIConfig {
             guard path.hasPrefix("appProfiles.") else { return nil }
             let rest = path.dropFirst("appProfiles.".count)
             guard let dot = rest.lastIndex(of: "."), dot > rest.startIndex,
-                  let field = RemovedAppField(rawValue: String(rest[rest.index(after: dot)...])) else { return nil }
+                let field = RemovedAppField(rawValue: String(rest[rest.index(after: dot)...]))
+            else { return nil }
             let app = String(rest[..<dot])
             return app.trimmingCharacters(in: .whitespaces).isEmpty ? nil : (app, field)
         }
@@ -98,8 +99,11 @@ public enum AIConfig {
 
         static func looksSecret(_ path: String) -> Bool {
             path.lowercased().split(separator: ".").contains { part in
-                part == "key" || ["apikey", "api_key", "apikeys", "secret", "token", "password", "credential", "credentials", "keychain",
-                                  "access_key", "accesskey", "access_key_id", "secret_access_key"].contains { part == $0 || part.hasSuffix("_" + $0) }
+                part == "key"
+                    || [
+                        "apikey", "api_key", "apikeys", "secret", "token", "password", "credential", "credentials", "keychain",
+                        "access_key", "accesskey", "access_key_id", "secret_access_key",
+                    ].contains { part == $0 || part.hasSuffix("_" + $0) }
                     || part.hasSuffix("apikey") || part.hasSuffix("secret") || part.hasSuffix("password") || part.hasSuffix("token")
             }
         }
@@ -136,8 +140,10 @@ public enum AIConfig {
         }
 
         public var json: String {
-            guard let data = try? JSONSerialization.data(withJSONObject: foundation,
-                                                         options: [.fragmentsAllowed, .sortedKeys, .withoutEscapingSlashes])
+            guard
+                let data = try? JSONSerialization.data(
+                    withJSONObject: foundation,
+                    options: [.fragmentsAllowed, .sortedKeys, .withoutEscapingSlashes])
             else { return "null" }
             return String(decoding: data, as: UTF8.self)
         }
@@ -181,9 +187,10 @@ public enum AIConfig {
     public static func parse(_ text: String) throws -> Proposal {
         let body = unfenced(text)
         guard let data = body.data(using: .utf8),
-              let object = (try? OutsideJSON.object(with: data)) as? [String: Any],
-              Set(object.keys).isSubset(of: ["changes", "note"]),
-              let list = object["changes"] as? [Any] else { throw ParseError.unreadable }
+            let object = (try? OutsideJSON.object(with: data)) as? [String: Any],
+            Set(object.keys).isSubset(of: ["changes", "note"]),
+            let list = object["changes"] as? [Any]
+        else { throw ParseError.unreadable }
         var note: String?
         switch object["note"] {
         case nil, is NSNull: note = nil
@@ -193,7 +200,7 @@ public enum AIConfig {
         var changes: [Change] = []
         for item in list {
             guard let fields = item as? [String: Any], Set(fields.keys) == ["key", "value"],
-                  let path = fields["key"] as? String, let raw = fields["value"], let value = JSONValue(raw)
+                let path = fields["key"] as? String, let raw = fields["value"], let value = JSONValue(raw)
             else { throw ParseError.unreadable }
             guard let key = Key.parse(path) else { throw ParseError.unknownKey(path) }
             changes.removeAll { $0.key.path.caseInsensitiveCompare(key.path) == .orderedSame }
@@ -341,10 +348,13 @@ public enum AIConfig {
             self.written = written
         }
 
-        public func canUndo(at now: Date) -> Bool { now.timeIntervalSince(date) <= AIConfig.undoWindow && now >= date.addingTimeInterval(-1) }
+        public func canUndo(at now: Date) -> Bool {
+            now.timeIntervalSince(date) <= AIConfig.undoWindow && now >= date.addingTimeInterval(-1)
+        }
     }
 
-    public static func applying(_ edits: [Edit], at url: URL = Config.defaultURL, now: Date = Platform.current.clock.now) throws -> Applied {
+    public static func applying(_ edits: [Edit], at url: URL = Config.defaultURL, now: Date = Platform.current.clock.now) throws -> Applied
+    {
         fileLock.lock(); defer { fileLock.unlock() }
         let before = try Config.load(from: url)
         var config = before
@@ -358,7 +368,9 @@ public enum AIConfig {
         public var skipped: [Edit]
     }
 
-    public static func undoing(_ applied: Applied, at url: URL = Config.defaultURL, now: Date = Platform.current.clock.now) throws -> UndoReport? {
+    public static func undoing(_ applied: Applied, at url: URL = Config.defaultURL, now: Date = Platform.current.clock.now) throws
+        -> UndoReport?
+    {
         guard applied.canUndo(at: now) else { return nil }
         fileLock.lock(); defer { fileLock.unlock() }
         let before = try Config.load(from: url)
@@ -393,8 +405,10 @@ public enum AIConfig {
     public static let fileLock = NSRecursiveLock()
 
     static func encoded(_ config: Config) -> [String: JSONValue] {
-        guard let data = try? JSONEncoder().encode(config), case let .object(object)? = (try? OutsideJSON.object(with: data))
-            .flatMap(JSONValue.init) else { return [:] }
+        guard let data = try? JSONEncoder().encode(config),
+            case let .object(object)? = (try? OutsideJSON.object(with: data))
+                .flatMap(JSONValue.init)
+        else { return [:] }
         return object
     }
 

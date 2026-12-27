@@ -18,12 +18,18 @@ extension Doctor {
     static func iCloudSync(_ facts: Facts, _ t: Words) -> [Finding] {
         let sync = facts.iCloudSync
         guard sync.enabled else {
-            return [Finding(area: .iCloudSync, status: .ok, title: t.tr("没有开「通过 iCloud 同步」", "Sync through iCloud is off"),
-                            detail: t.tr("在设置 →「更多设置」→「界面与同步」里打开", "Settings → More Settings → Interface and sync turns it on"))]
+            return [
+                Finding(
+                    area: .iCloudSync, status: .ok, title: t.tr("没有开「通过 iCloud 同步」", "Sync through iCloud is off"),
+                    detail: t.tr("在设置 →「更多设置」→「界面与同步」里打开", "Settings → More Settings → Interface and sync turns it on"))
+            ]
         }
         guard sync.available else {
-            return [Finding(area: .iCloudSync, status: .problem, title: t.tr("iCloud 云盘不可用", "iCloud Drive isn't available"),
-                            detail: ICloudSync.turnOnDrive(language: t.language))]
+            return [
+                Finding(
+                    area: .iCloudSync, status: .problem, title: t.tr("iCloud 云盘不可用", "iCloud Drive isn't available"),
+                    detail: ICloudSync.turnOnDrive(language: t.language))
+            ]
         }
         var out: [Finding] = []
         let now = sync.checked ?? Platform.current.clock.now
@@ -32,25 +38,34 @@ extension Doctor {
             return t.tr("上次同步：\(ago)", "last synced \(ago)")
         }
         if let error = sync.lastError {
-            out.append(Finding(area: .iCloudSync, status: .warning, title: t.tr("通过 iCloud 同步出错了", "Sync through iCloud failed"),
-                               detail: [error, last].compactMap { $0 }.joined(separator: t.tr("；", "; "))))
+            out.append(
+                Finding(
+                    area: .iCloudSync, status: .warning, title: t.tr("通过 iCloud 同步出错了", "Sync through iCloud failed"),
+                    detail: [error, last].compactMap { $0 }.joined(separator: t.tr("；", "; "))))
         } else if sync.waiting {
-            out.append(Finding(area: .iCloudSync, status: .warning, title: t.tr("正在等 iCloud…", "Waiting for iCloud…"),
-                               detail: [t.tr("别的 Mac 同步的文件还在下载", "files another Mac synced are still downloading"), last]
-                                   .compactMap { $0 }.joined(separator: t.tr("；", "; "))))
+            out.append(
+                Finding(
+                    area: .iCloudSync, status: .warning, title: t.tr("正在等 iCloud…", "Waiting for iCloud…"),
+                    detail: [t.tr("别的 Mac 同步的文件还在下载", "files another Mac synced are still downloading"), last]
+                        .compactMap { $0 }.joined(separator: t.tr("；", "; "))))
         } else if let lastSync = sync.lastSync {
             let ago = RelativeTime.ago(lastSync, now: now, language: t.language, style: .shortThenDate)
             out.append(Finding(area: .iCloudSync, status: .ok, title: t.tr("已通过 iCloud 同步（\(ago)）", "Synced through iCloud \(ago)")))
         } else {
-            out.append(Finding(area: .iCloudSync, status: .warning, title: t.tr("还没有通过 iCloud 同步过", "Not synced through iCloud yet"),
-                               detail: t.tr("在设置 →「更多设置」→「界面与同步」里点「立即同步」", "Settings → More Settings → Interface and sync → Sync Now")))
+            out.append(
+                Finding(
+                    area: .iCloudSync, status: .warning, title: t.tr("还没有通过 iCloud 同步过", "Not synced through iCloud yet"),
+                    detail: t.tr("在设置 →「更多设置」→「界面与同步」里点「立即同步」", "Settings → More Settings → Interface and sync → Sync Now")))
         }
         if !sync.refused.isEmpty {
             let list = sync.refused.sorted { $0.key < $1.key }.map { "\($0.key) (\($0.value.text(language: t.language)))" }
-            out.append(Finding(area: .iCloudSync, status: .warning,
-                               title: list.count == 1 ? t.tr("iCloud 里的 1 项设置没有用在这台 Mac 上", "1 setting from iCloud isn't used on this Mac")
-                                   : t.tr("iCloud 里的 \(list.count) 项设置没有用在这台 Mac 上", "\(list.count) settings from iCloud aren't used on this Mac"),
-                               detail: list.joined(separator: t.tr("、", ", "))))
+            out.append(
+                Finding(
+                    area: .iCloudSync, status: .warning,
+                    title: list.count == 1
+                        ? t.tr("iCloud 里的 1 项设置没有用在这台 Mac 上", "1 setting from iCloud isn't used on this Mac")
+                        : t.tr("iCloud 里的 \(list.count) 项设置没有用在这台 Mac 上", "\(list.count) settings from iCloud aren't used on this Mac"),
+                    detail: list.joined(separator: t.tr("、", ", "))))
         }
         return out
     }
@@ -58,8 +73,9 @@ extension Doctor {
 
 extension ICloudSync {
     public static func turnOnDrive(language: String) -> String {
-        InterfaceWords(language: language).tr("在系统设置 → Apple 账户 → iCloud 里打开 iCloud 云盘",
-                                              "Turn on iCloud Drive in System Settings → Apple Account → iCloud")
+        InterfaceWords(language: language).tr(
+            "在系统设置 → Apple 账户 → iCloud 里打开 iCloud 云盘",
+            "Turn on iCloud Drive in System Settings → Apple Account → iCloud")
     }
 
 }
@@ -69,8 +85,12 @@ extension AIConfig {
         let label = text.iCloudSyncLabel, path = Key.iCloudSync.path
         guard case let .bool(on) = value else { return Row(key: path, label: label, status: .refused(text.notValid)) }
         guard on != config.iCloudSync.enabled else { return nil }
-        if on, !env.iCloudDriveAvailable() { return Row(key: path, label: label, status: .refused(ICloudSync.turnOnDrive(language: env.language))) }
-        return Row(key: path, label: label, old: text.onOff(config.iCloudSync.enabled), new: text.onOff(on), status: .change, edit: .iCloudSync(on))
+        if on, !env.iCloudDriveAvailable() {
+            return Row(key: path, label: label, status: .refused(ICloudSync.turnOnDrive(language: env.language)))
+        }
+        return Row(
+            key: path, label: label, old: text.onOff(config.iCloudSync.enabled), new: text.onOff(on), status: .change, edit: .iCloudSync(on)
+        )
     }
 }
 

@@ -13,8 +13,10 @@ public enum ActionKey: Hashable, Sendable, CaseIterable {
         recorded(KeyShortcut(keyCode: keyCode, usage: usage, modifiers: modifiers, name: name), key: MacKeyCodes.key(keyCode))
     }
 
-    public static func recorded(key: Key, usage: UInt16, modifiers: Modifiers, name: String,
-                                roles: ModifierRoles = .mac) -> ActionKey? {
+    public static func recorded(
+        key: Key, usage: UInt16, modifiers: Modifiers, name: String,
+        roles: ModifierRoles = .mac
+    ) -> ActionKey? {
         recorded(KeyShortcut(usage: usage, modifiers: roles.swappingPrimary(modifiers), name: name), key: key)
     }
 
@@ -97,7 +99,8 @@ public struct KeyShortcut: Hashable, Codable, Sendable {
         case let (keyCode?, nil): self.init(keyCode: keyCode, modifiers: modifiers, name: name)
         case let (nil, usage?): self.init(usage: usage, modifiers: modifiers, name: name)
         case (nil, nil):
-            throw DecodingError.keyNotFound(CodingKeys.keyCode, .init(codingPath: c.codingPath, debugDescription: "neither keyCode nor usage"))
+            throw DecodingError.keyNotFound(
+                CodingKeys.keyCode, .init(codingPath: c.codingPath, debugDescription: "neither keyCode nor usage"))
         }
     }
 

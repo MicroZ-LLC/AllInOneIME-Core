@@ -46,7 +46,9 @@ public enum MagicChord {
         return chord.usage == recommended.usage && chord.modifiers.intersection(KeyShortcut.kinds) == .option
     }
 
-    public static func suggestion(actionKey: ActionKey?, takers: [MagicChordTaker], current: KeyShortcut?, shown: KeyShortcut?) -> KeyShortcut? {
+    public static func suggestion(actionKey: ActionKey?, takers: [MagicChordTaker], current: KeyShortcut?, shown: KeyShortcut?)
+        -> KeyShortcut?
+    {
         guard !isRecommended(current), !isRecommended(shown) else { return nil }
         return check(recommended, actionKey: actionKey, takers: takers) == .free ? recommended : nil
     }
@@ -60,7 +62,9 @@ public enum MagicChord {
         guard terms.keyStyle == .symbols else {
             let kinds = terms.roles.swappingPrimary(chord.modifiers.intersection(KeyShortcut.kinds))
             let held = [Key.ModifierKind.control, .option, .shift, .command].filter { kinds.contains(Modifiers.kind($0)) }
-            let named = key(of: chord) == .character ? label(chord, language: language, spoken: true)
+            let named =
+                key(of: chord) == .character
+                ? label(chord, language: language, spoken: true)
                 : terms.key(of: chord, space: InterfaceWords(language: language).tr("空格", "Space"))
             return held.map { terms.name($0) + "+" } + [named]
         }
@@ -134,7 +138,8 @@ public enum MagicChord {
 
     private static func printable(_ text: String) -> String? {
         guard let first = text.unicodeScalars.first, text.count == 1,
-              !CharacterSet.controlCharacters.union(.whitespacesAndNewlines).contains(first), first.value != 0xA0 else { return nil }
+            !CharacterSet.controlCharacters.union(.whitespacesAndNewlines).contains(first), first.value != 0xA0
+        else { return nil }
         return text
     }
 

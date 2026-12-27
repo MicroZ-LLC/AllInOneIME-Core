@@ -5,9 +5,11 @@ extension PageContext {
     static let threadGrowth = 1.25
     static let labelsAtMost = 40
     static let headingsAtMost = 150
-    static let paneSubroles: Set = ["AXLandmarkNavigation", "AXLandmarkBanner", "AXLandmarkSearch", "AXLandmarkComplementary",
-                                    "AXLandmarkContentInfo", "AXLandmarkMain", "AXTabPanel", "AXApplicationDialog",
-                                    "AXApplicationAlertDialog"]
+    static let paneSubroles: Set = [
+        "AXLandmarkNavigation", "AXLandmarkBanner", "AXLandmarkSearch", "AXLandmarkComplementary",
+        "AXLandmarkContentInfo", "AXLandmarkMain", "AXTabPanel", "AXApplicationDialog",
+        "AXApplicationAlertDialog",
+    ]
     static let dialogSubroles: Set = ["AXApplicationDialog", "AXApplicationAlertDialog"]
     static let tableRoles: Set = ["AXTable", "AXGrid"]
 
@@ -28,7 +30,8 @@ extension PageContext {
         var nodes = [page]
         for index in way { nodes.append(nodes[nodes.count - 1].children[index]) }
         guard let box = nodes.last, box.role == "AXTextArea", !box.isPassword, box.subrole != "AXSearchField",
-              !nodes.contains(where: { $0.subrole == "AXLandmarkSearch" }) else { return nil }
+            !nodes.contains(where: { $0.subrole == "AXLandmarkSearch" })
+        else { return nil }
         return Climb(nodes: nodes, way: way, viewport: viewport)
     }
 
@@ -47,12 +50,13 @@ extension PageContext {
             let levels = nodes.indices.dropLast()
             if let form = levels.first(where: { nodes[$0].subrole == "AXLandmarkForm" }) { return form }
             let region = levels.last { level in
-                nodes[level].subrole == "AXLandmarkRegion" && !(level..<nodes.count - 1).contains { inner in
-                    nodes[inner].children.indices.contains { index in
-                        let child = nodes[inner].children[index]
-                        return index != way[inner] && (isListPane(child, viewport) || isTable(child))
+                nodes[level].subrole == "AXLandmarkRegion"
+                    && !(level..<nodes.count - 1).contains { inner in
+                        nodes[inner].children.indices.contains { index in
+                            let child = nodes[inner].children[index]
+                            return index != way[inner] && (isListPane(child, viewport) || isTable(child))
+                        }
                     }
-                }
             }
             return region ?? nodes.count
         }
@@ -71,8 +75,10 @@ extension PageContext {
                 visible += counts.reduce(0, +)
                 if let thread = found {
                     guard !web, !beside, !others.contains(where: { isListPane($0, viewport) }) else { break }
-                    guard Double(visible) <= Double(thread.visible) * threadGrowth || labelsOnly(others, viewport)
-                          || (level == above && earlierMessages(level, counts: counts)) else { break }
+                    guard
+                        Double(visible) <= Double(thread.visible) * threadGrowth || labelsOnly(others, viewport)
+                            || (level == above && earlierMessages(level, counts: counts))
+                    else { break }
                     found = (level, thread.visible)
                     continue
                 }
@@ -134,7 +140,8 @@ extension PageContext {
         func earlierMessages(_ level: Int, counts: [Int]) -> Bool {
             let node = nodes[level], at = way[level], branch = nodes[level + 1]
             guard !counts[(at + 1)...].contains(where: { $0 > 0 }),
-                  let header = messageHeader(branch.children[..<way[level + 1]]) else { return false }
+                let header = messageHeader(branch.children[..<way[level + 1]])
+            else { return false }
             var expanded = false, labels = 0
             for index in 0..<at where counts[index] > 0 {
                 let child = node.children[index]
@@ -177,8 +184,9 @@ extension PageContext {
                 landmarks(in: node.children[index], "AXLandmarkMain", viewport).map { (index: index, node: $0) }
             }
             guard mains.count == 1, let main = mains.first, main.index < at,
-                  main.node.children.reduce(0, { $0 + (isPane($1, viewport) ? 0 : visibleCount($1, viewport, panes: false)) })
-                    >= threadBefore else { return nil }
+                main.node.children.reduce(0, { $0 + (isPane($1, viewport) ? 0 : visibleCount($1, viewport, panes: false)) })
+                    >= threadBefore
+            else { return nil }
             return main.node
         }
     }

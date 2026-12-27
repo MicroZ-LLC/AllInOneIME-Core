@@ -131,8 +131,9 @@ public struct WeekStatsText: Equatable, Sendable {
         if let comparison { parts.append(comparison) }
         parts.append(activity)
         if let charactersTyped { parts.append(charactersTyped) }
-        parts.append(week.shareCommands(hideOwnCommandNames: forShare && hideOwnCommandNames, language: language)
-            .map { "\($0.displayName) \($0.count)" }.joined(separator: ", "))
+        parts.append(
+            week.shareCommands(hideOwnCommandNames: forShare && hideOwnCommandNames, language: language)
+                .map { "\($0.displayName) \($0.count)" }.joined(separator: ", "))
         parts.append(sourceSummary)
         parts.append(aiSummary)
         parts.append(clipboardPastes)
@@ -196,96 +197,135 @@ struct WeekStatsWords: Sendable {
     }
 
     var thisWeek: String { pick(["本周", "This Week", "本週", "今週", "이번 주", "Diese Woche", "Cette semaine", "Esta semana", "Esta semana"]) }
-    var lastWeek: String { pick(["上周", "Last Week", "上週", "先週", "지난주", "Letzte Woche", "Semaine dernière", "Semana pasada", "Semana passada"]) }
+    var lastWeek: String {
+        pick(["上周", "Last Week", "上週", "先週", "지난주", "Letzte Woche", "Semaine dernière", "Semana pasada", "Semana passada"])
+    }
     var pageTitle: String {
-        pick(["本周统计", "This Week's Stats", "本週統計", "今週の統計", "이번 주 통계", "Diese Woche in Zahlen",
-              "Statistiques de la semaine", "Estadísticas de la semana", "Estatísticas da semana"])
+        pick([
+            "本周统计", "This Week's Stats", "本週統計", "今週の統計", "이번 주 통계", "Diese Woche in Zahlen",
+            "Statistiques de la semaine", "Estadísticas de la semana", "Estatísticas da semana",
+        ])
     }
 
     var headlineYou: String {
-        pick(["这周你用了", "This week you used", "這週你用了", "今週あなたが使ったコマンド", "이번 주에 사용한 명령",
-              "Diese Woche hast du genutzt", "Cette semaine, vous avez utilisé", "Esta semana usaste", "Esta semana você usou"])
+        pick([
+            "这周你用了", "This week you used", "這週你用了", "今週あなたが使ったコマンド", "이번 주에 사용한 명령",
+            "Diese Woche hast du genutzt", "Cette semaine, vous avez utilisé", "Esta semana usaste", "Esta semana você usou",
+        ])
     }
     var headlineI: String {
-        pick(["这周我用了", "This week I used", "這週我用了", "今週わたしが使ったコマンド", "이번 주에 내가 사용한 명령",
-              "Diese Woche habe ich genutzt", "Cette semaine, j’ai utilisé", "Esta semana usé", "Esta semana eu usei"])
+        pick([
+            "这周我用了", "This week I used", "這週我用了", "今週わたしが使ったコマンド", "이번 주에 내가 사용한 명령",
+            "Diese Woche habe ich genutzt", "Cette semaine, j’ai utilisé", "Esta semana usé", "Esta semana eu usei",
+        ])
     }
     var lastHeadlineYou: String {
-        pick(["上周你用了", "Last week you used", "上週你用了", "先週あなたが使ったコマンド", "지난주에 사용한 명령",
-              "Letzte Woche hast du genutzt", "La semaine dernière, vous avez utilisé", "La semana pasada usaste",
-              "Na semana passada você usou"])
+        pick([
+            "上周你用了", "Last week you used", "上週你用了", "先週あなたが使ったコマンド", "지난주에 사용한 명령",
+            "Letzte Woche hast du genutzt", "La semaine dernière, vous avez utilisé", "La semana pasada usaste",
+            "Na semana passada você usou",
+        ])
     }
     var lastHeadlineI: String {
-        pick(["上周我用了", "Last week I used", "上週我用了", "先週わたしが使ったコマンド", "지난주에 내가 사용한 명령",
-              "Letzte Woche habe ich genutzt", "La semaine dernière, j’ai utilisé", "La semana pasada usé",
-              "Na semana passada eu usei"])
+        pick([
+            "上周我用了", "Last week I used", "上週我用了", "先週わたしが使ったコマンド", "지난주에 내가 사용한 명령",
+            "Letzte Woche habe ich genutzt", "La semaine dernière, j’ai utilisé", "La semana pasada usé",
+            "Na semana passada eu usei",
+        ])
     }
     func unit(_ count: Int) -> String {
         let single = ["fr", "pt-BR"].contains(code) ? count == 0 || count == 1 : count == 1
-        return pick(single ? ["次指令", "command", "次指令", "回", "회", "Befehl", "commande", "comando", "comando"]
-                    : ["次指令", "commands", "次指令", "回", "회", "Befehle", "commandes", "comandos", "comandos"])
+        return pick(
+            single
+                ? ["次指令", "command", "次指令", "回", "회", "Befehl", "commande", "comando", "comando"]
+                : ["次指令", "commands", "次指令", "回", "회", "Befehle", "commandes", "comandos", "comandos"])
     }
 
     func percent(_ number: String) -> String {
         fill(["%@%%", "%@%%", "%@%%", "%@%%", "%@%%", "%@\u{00A0}%%", "%@\u{00A0}%%", "%@\u{00A0}%%", "%@%%"], number)
     }
     var againstLastWeek: String {
-        pick(["比上周同期", "vs. the same days last week", "比上週同期", "先週の同じ時点と比べて", "지난주 같은 기간 대비",
-              "ggü. denselben Tagen der Vorwoche", "par rapport aux mêmes jours la semaine dernière",
-              "frente a los mismos días de la semana pasada", "em relação aos mesmos dias da semana passada"])
+        pick([
+            "比上周同期", "vs. the same days last week", "比上週同期", "先週の同じ時点と比べて", "지난주 같은 기간 대비",
+            "ggü. denselben Tagen der Vorwoche", "par rapport aux mêmes jours la semaine dernière",
+            "frente a los mismos días de la semana pasada", "em relação aos mesmos dias da semana passada",
+        ])
     }
     var againstWeekBefore: String {
-        pick(["比前一周", "vs. the week before", "比前一週", "前の週と比べて", "그 전 주 대비", "ggü. der Woche davor",
-              "par rapport à la semaine précédente", "frente a la semana anterior", "em relação à semana anterior"])
+        pick([
+            "比前一周", "vs. the week before", "比前一週", "前の週と比べて", "그 전 주 대비", "ggü. der Woche davor",
+            "par rapport à la semaine précédente", "frente a la semana anterior", "em relação à semana anterior",
+        ])
     }
     func moreThanLastWeek(_ number: String) -> String {
-        fill(["比上周同期多 %@%%", "%@%% more than the same days last week", "比上週同期多 %@%%", "先週の同じ時点より %@%% 多い",
-              "지난주 같은 기간보다 %@%% 많음", "%@\u{00A0}%% mehr als an denselben Tagen der Vorwoche",
-              "%@\u{00A0}%% de plus que les mêmes jours la semaine dernière",
-              "un %@\u{00A0}%% más que los mismos días de la semana pasada", "%@%% a mais que nos mesmos dias da semana passada"],
-             number)
+        fill(
+            [
+                "比上周同期多 %@%%", "%@%% more than the same days last week", "比上週同期多 %@%%", "先週の同じ時点より %@%% 多い",
+                "지난주 같은 기간보다 %@%% 많음", "%@\u{00A0}%% mehr als an denselben Tagen der Vorwoche",
+                "%@\u{00A0}%% de plus que les mêmes jours la semaine dernière",
+                "un %@\u{00A0}%% más que los mismos días de la semana pasada", "%@%% a mais que nos mesmos dias da semana passada",
+            ],
+            number)
     }
     func fewerThanLastWeek(_ number: String) -> String {
-        fill(["比上周同期少 %@%%", "%@%% fewer than the same days last week", "比上週同期少 %@%%", "先週の同じ時点より %@%% 少ない",
-              "지난주 같은 기간보다 %@%% 적음", "%@\u{00A0}%% weniger als an denselben Tagen der Vorwoche",
-              "%@\u{00A0}%% de moins que les mêmes jours la semaine dernière",
-              "un %@\u{00A0}%% menos que los mismos días de la semana pasada", "%@%% a menos que nos mesmos dias da semana passada"],
-             number)
+        fill(
+            [
+                "比上周同期少 %@%%", "%@%% fewer than the same days last week", "比上週同期少 %@%%", "先週の同じ時点より %@%% 少ない",
+                "지난주 같은 기간보다 %@%% 적음", "%@\u{00A0}%% weniger als an denselben Tagen der Vorwoche",
+                "%@\u{00A0}%% de moins que les mêmes jours la semaine dernière",
+                "un %@\u{00A0}%% menos que los mismos días de la semana pasada", "%@%% a menos que nos mesmos dias da semana passada",
+            ],
+            number)
     }
     var sameAsLastWeek: String {
-        pick(["和上周同期一样多", "The same as the same days last week", "和上週同期一樣多", "先週の同じ時点と同じ",
-              "지난주 같은 기간과 같음", "Genauso viele wie an denselben Tagen der Vorwoche",
-              "Autant que les mêmes jours la semaine dernière", "Igual que los mismos días de la semana pasada",
-              "O mesmo que nos mesmos dias da semana passada"])
+        pick([
+            "和上周同期一样多", "The same as the same days last week", "和上週同期一樣多", "先週の同じ時点と同じ",
+            "지난주 같은 기간과 같음", "Genauso viele wie an denselben Tagen der Vorwoche",
+            "Autant que les mêmes jours la semaine dernière", "Igual que los mismos días de la semana pasada",
+            "O mesmo que nos mesmos dias da semana passada",
+        ])
     }
     func moreThanWeekBefore(_ number: String) -> String {
-        fill(["比前一周多 %@%%", "%@%% more than the week before", "比前一週多 %@%%", "前の週より %@%% 多い", "그 전 주보다 %@%% 많음",
-              "%@\u{00A0}%% mehr als in der Woche davor", "%@\u{00A0}%% de plus que la semaine précédente",
-              "un %@\u{00A0}%% más que la semana anterior", "%@%% a mais que na semana anterior"], number)
+        fill(
+            [
+                "比前一周多 %@%%", "%@%% more than the week before", "比前一週多 %@%%", "前の週より %@%% 多い", "그 전 주보다 %@%% 많음",
+                "%@\u{00A0}%% mehr als in der Woche davor", "%@\u{00A0}%% de plus que la semaine précédente",
+                "un %@\u{00A0}%% más que la semana anterior", "%@%% a mais que na semana anterior",
+            ], number)
     }
     func fewerThanWeekBefore(_ number: String) -> String {
-        fill(["比前一周少 %@%%", "%@%% fewer than the week before", "比前一週少 %@%%", "前の週より %@%% 少ない", "그 전 주보다 %@%% 적음",
-              "%@\u{00A0}%% weniger als in der Woche davor", "%@\u{00A0}%% de moins que la semaine précédente",
-              "un %@\u{00A0}%% menos que la semana anterior", "%@%% a menos que na semana anterior"], number)
+        fill(
+            [
+                "比前一周少 %@%%", "%@%% fewer than the week before", "比前一週少 %@%%", "前の週より %@%% 少ない", "그 전 주보다 %@%% 적음",
+                "%@\u{00A0}%% weniger als in der Woche davor", "%@\u{00A0}%% de moins que la semaine précédente",
+                "un %@\u{00A0}%% menos que la semana anterior", "%@%% a menos que na semana anterior",
+            ], number)
     }
     var sameAsWeekBefore: String {
-        pick(["和前一周一样多", "The same as the week before", "和前一週一樣多", "前の週と同じ", "그 전 주와 같음",
-              "Genauso viele wie in der Woche davor", "Autant que la semaine précédente", "Igual que la semana anterior",
-              "O mesmo que na semana anterior"])
+        pick([
+            "和前一周一样多", "The same as the week before", "和前一週一樣多", "前の週と同じ", "그 전 주와 같음",
+            "Genauso viele wie in der Woche davor", "Autant que la semaine précédente", "Igual que la semana anterior",
+            "O mesmo que na semana anterior",
+        ])
     }
     var firstWeek: String {
-        pick(["下周起会和上周比较", "Compared with last week from next week", "下週起會和上週比較", "来週から前の週と比べます",
-              "다음 주부터 지난주와 비교해요", "Vergleich mit der Vorwoche ab nächster Woche",
-              "Comparaison dès la semaine prochaine", "Comparación desde la próxima semana",
-              "Comparação a partir da próxima semana"])
+        pick([
+            "下周起会和上周比较", "Compared with last week from next week", "下週起會和上週比較", "来週から前の週と比べます",
+            "다음 주부터 지난주와 비교해요", "Vergleich mit der Vorwoche ab nächster Woche",
+            "Comparaison dès la semaine prochaine", "Comparación desde la próxima semana",
+            "Comparação a partir da próxima semana",
+        ])
     }
 
     func through(_ weekday: String) -> String {
         fill(["截至%@", "through %@", "截至%@", "%@まで", "%@까지", "bis %@", "jusqu’à %@", "hasta el %@", "até %@"], weekday)
     }
     func countingSince(_ weekday: String) -> String {
-        fill(["从%@开始统计", "counting since %@", "從%@開始統計", "%@から集計", "%@부터 집계", "gezählt ab %@", "compté depuis %@",
-              "contando desde el %@", "contando desde %@"], weekday)
+        fill(
+            [
+                "从%@开始统计", "counting since %@", "從%@開始統計", "%@から集計", "%@부터 집계", "gezählt ab %@", "compté depuis %@",
+                "contando desde el %@", "contando desde %@",
+            ], weekday)
     }
 
     func weekday(_ date: Date, _ calendar: Calendar) -> String {
@@ -353,50 +393,90 @@ struct WeekStatsWords: Sendable {
     }
 
     func daysUsed(_ count: Int) -> String {
-        plural(count, ["%@ 天都用了", "Used on %@ day", "%@ 天都用了", "%@ 日間使用", "%@일 사용", "An %@ Tag genutzt",
-                       "Utilisé %@ jour", "Usado %@ día", "Usado em %@ dia"],
-               ["%@ 天都用了", "Used on %@ days", "%@ 天都用了", "%@ 日間使用", "%@일 사용", "An %@ Tagen genutzt",
-                "Utilisé %@ jours", "Usado %@ días", "Usado em %@ dias"])
+        plural(
+            count,
+            [
+                "%@ 天都用了", "Used on %@ day", "%@ 天都用了", "%@ 日間使用", "%@일 사용", "An %@ Tag genutzt",
+                "Utilisé %@ jour", "Usado %@ día", "Usado em %@ dia",
+            ],
+            [
+                "%@ 天都用了", "Used on %@ days", "%@ 天都用了", "%@ 日間使用", "%@일 사용", "An %@ Tagen genutzt",
+                "Utilisé %@ jours", "Usado %@ días", "Usado em %@ dias",
+            ])
     }
     func apps(_ count: Int) -> String {
-        plural(count, ["在 %@ 个 App 里", "in %@ app", "在 %@ 個 App 裡", "%@ 個のアプリで", "앱 %@개에서", "in %@ App",
-                       "dans %@ app", "en %@ app", "em %@ app"],
-               ["在 %@ 个 App 里", "in %@ apps", "在 %@ 個 App 裡", "%@ 個のアプリで", "앱 %@개에서", "in %@ Apps",
-                "dans %@ apps", "en %@ apps", "em %@ apps"])
+        plural(
+            count,
+            [
+                "在 %@ 个 App 里", "in %@ app", "在 %@ 個 App 裡", "%@ 個のアプリで", "앱 %@개에서", "in %@ App",
+                "dans %@ app", "en %@ app", "em %@ app",
+            ],
+            [
+                "在 %@ 个 App 里", "in %@ apps", "在 %@ 個 App 裡", "%@ 個のアプリで", "앱 %@개에서", "in %@ Apps",
+                "dans %@ apps", "en %@ apps", "em %@ apps",
+            ])
     }
 
     func charactersTyped(_ count: Int) -> String {
-        plural(count, ["打了 %@ 个字", "%@ character typed", "打了 %@ 個字", "%@ 文字を入力", "%@자 입력", "%@ Zeichen getippt",
-                       "%@ caractère saisi", "%@ carácter escrito", "%@ caractere digitado"],
-               ["打了 %@ 个字", "%@ characters typed", "打了 %@ 個字", "%@ 文字を入力", "%@자 입력", "%@ Zeichen getippt",
-                "%@ caractères saisis", "%@ caracteres escritos", "%@ caracteres digitados"], number: grouped(count))
+        plural(
+            count,
+            [
+                "打了 %@ 个字", "%@ character typed", "打了 %@ 個字", "%@ 文字を入力", "%@자 입력", "%@ Zeichen getippt",
+                "%@ caractère saisi", "%@ carácter escrito", "%@ caractere digitado",
+            ],
+            [
+                "打了 %@ 个字", "%@ characters typed", "打了 %@ 個字", "%@ 文字を入力", "%@자 입력", "%@ Zeichen getippt",
+                "%@ caractères saisis", "%@ caracteres escritos", "%@ caracteres digitados",
+            ], number: grouped(count))
     }
 
     var mostUsed: String {
-        pick(["常用指令", "Most Used", "常用指令", "よく使うコマンド", "자주 쓰는 명령", "Meistgenutzt", "Les plus utilisées",
-              "Los más usados", "Mais usados"])
+        pick([
+            "常用指令", "Most Used", "常用指令", "よく使うコマンド", "자주 쓰는 명령", "Meistgenutzt", "Les plus utilisées",
+            "Los más usados", "Mais usados",
+        ])
     }
     func others(_ commands: Int, _ runs: Int) -> String {
-        let first = plural(commands, ["另外 %@ 个指令", "%@ more command", "另外 %@ 個指令", "ほか %@ 個のコマンドで",
-                                      "명령 %@개 더", "%@ weiterer Befehl", "%@ autre commande", "%@ comando más", "mais %@ comando"],
-                           ["另外 %@ 个指令", "%@ more commands", "另外 %@ 個指令", "ほか %@ 個のコマンドで", "명령 %@개 더",
-                            "%@ weitere Befehle", "%@ autres commandes", "%@ comandos más", "mais %@ comandos"])
-        let second = plural(runs, ["共 %@ 次", ", %@ run in all", "共 %@ 次", "計 %@ 回", ", 모두 %@회", ", zusammen %@-mal",
-                                   ", %@ fois au total", ", %@ vez en total", ", %@ vez no total"],
-                            ["共 %@ 次", ", %@ runs in all", "共 %@ 次", "計 %@ 回", ", 모두 %@회", ", zusammen %@-mal",
-                             ", %@ fois au total", ", %@ veces en total", ", %@ vezes no total"])
+        let first = plural(
+            commands,
+            [
+                "另外 %@ 个指令", "%@ more command", "另外 %@ 個指令", "ほか %@ 個のコマンドで",
+                "명령 %@개 더", "%@ weiterer Befehl", "%@ autre commande", "%@ comando más", "mais %@ comando",
+            ],
+            [
+                "另外 %@ 个指令", "%@ more commands", "另外 %@ 個指令", "ほか %@ 個のコマンドで", "명령 %@개 더",
+                "%@ weitere Befehle", "%@ autres commandes", "%@ comandos más", "mais %@ comandos",
+            ])
+        let second = plural(
+            runs,
+            [
+                "共 %@ 次", ", %@ run in all", "共 %@ 次", "計 %@ 回", ", 모두 %@회", ", zusammen %@-mal",
+                ", %@ fois au total", ", %@ vez en total", ", %@ vez no total",
+            ],
+            [
+                "共 %@ 次", ", %@ runs in all", "共 %@ 次", "計 %@ 回", ", 모두 %@회", ", zusammen %@-mal",
+                ", %@ fois au total", ", %@ veces en total", ", %@ vezes no total",
+            ])
         return first + second
     }
     var hint: String {
-        UIText.magicChord.map { MagicKeyText.weekHint(chord: $0, language: language) } ?? UIText.triggered(InterfaceWords(language: language).tr("在行首打 @，可以看到全部命令", "Type @ at the start of a line to see every command"))
+        UIText.magicChord.map { MagicKeyText.weekHint(chord: $0, language: language) }
+            ?? UIText.triggered(
+                InterfaceWords(language: language).tr("在行首打 @，可以看到全部命令", "Type @ at the start of a line to see every command"))
     }
 
     var from: String { pick(["来自", "From", "來自", "内訳", "출처", "Herkunft", "Provenance", "Origen", "Origem"]) }
     func usedAI(_ count: Int) -> String {
-        plural(count, ["其中 %@ 次用到 AI", "%@ of them used AI", "其中 %@ 次用到 AI", "うち %@ 回は AI を使用", "그중 %@회는 AI 사용",
-                       "davon %@ mit KI", "dont %@ avec l’IA", "%@ de ellos con IA", "%@ deles com IA"],
-               ["其中 %@ 次用到 AI", "%@ of them used AI", "其中 %@ 次用到 AI", "うち %@ 回は AI を使用", "그중 %@회는 AI 사용",
-                "davon %@ mit KI", "dont %@ avec l’IA", "%@ de ellos con IA", "%@ deles com IA"])
+        plural(
+            count,
+            [
+                "其中 %@ 次用到 AI", "%@ of them used AI", "其中 %@ 次用到 AI", "うち %@ 回は AI を使用", "그중 %@회는 AI 사용",
+                "davon %@ mit KI", "dont %@ avec l’IA", "%@ de ellos con IA", "%@ deles com IA",
+            ],
+            [
+                "其中 %@ 次用到 AI", "%@ of them used AI", "其中 %@ 次用到 AI", "うち %@ 回は AI を使用", "그중 %@회는 AI 사용",
+                "davon %@ mit KI", "dont %@ avec l’IA", "%@ de ellos con IA", "%@ deles com IA",
+            ])
     }
     var own: String {
         pick(["我的命令", "My commands", "我的命令", "自分のコマンド", "내 명령", "Eigene", "Mes commandes", "Mis comandos", "Meus comandos"])
@@ -406,124 +486,172 @@ struct WeekStatsWords: Sendable {
     }
     var plugins: String { pick(["插件", "Plugins", "外掛", "プラグイン", "플러그인", "Plug-ins", "Plug-ins", "Plugins", "Plug-ins"]) }
     func sourceSummary(_ own: String, _ builtIn: String, _ plugins: String) -> String {
-        fill(["我的命令 %1$@ · 内置 %2$@ · 插件 %3$@", "%1$@ yours · %2$@ built-in · %3$@ from plugins",
-              "我的命令 %1$@ · 內建 %2$@ · 外掛 %3$@", "自分のコマンド %1$@ · 組み込み %2$@ · プラグイン %3$@",
-              "내 명령 %1$@ · 기본 제공 %2$@ · 플러그인 %3$@", "Eigene %1$@ · Integriert %2$@ · Plug-ins %3$@",
-              "Mes commandes %1$@ · Intégrées %2$@ · Plug-ins %3$@", "Mis comandos %1$@ · Integrados %2$@ · Plugins %3$@",
-              "Meus comandos %1$@ · Integrados %2$@ · Plug-ins %3$@"], own, builtIn, plugins)
+        fill(
+            [
+                "我的命令 %1$@ · 内置 %2$@ · 插件 %3$@", "%1$@ yours · %2$@ built-in · %3$@ from plugins",
+                "我的命令 %1$@ · 內建 %2$@ · 外掛 %3$@", "自分のコマンド %1$@ · 組み込み %2$@ · プラグイン %3$@",
+                "내 명령 %1$@ · 기본 제공 %2$@ · 플러그인 %3$@", "Eigene %1$@ · Integriert %2$@ · Plug-ins %3$@",
+                "Mes commandes %1$@ · Intégrées %2$@ · Plug-ins %3$@", "Mis comandos %1$@ · Integrados %2$@ · Plugins %3$@",
+                "Meus comandos %1$@ · Integrados %2$@ · Plug-ins %3$@",
+            ], own, builtIn, plugins)
     }
 
     func pastes(_ count: Int) -> String {
-        plural(count, ["另外，从剪贴板历史粘贴了 %@ 次", "Also, %@ paste from clipboard history", "另外，從剪貼簿歷史貼上了 %@ 次",
-                       "また、クリップボード履歴から %@ 回ペースト", "또한 클립보드 기록에서 %@회 붙여넣음",
-                       "Außerdem %@-mal aus dem Verlauf der Zwischenablage eingesetzt",
-                       "Et %@ collage depuis l’historique du presse-papiers", "Además, %@ pegado desde el historial del portapapeles",
-                       "Além disso, %@ colagem do histórico da área de transferência"],
-               ["另外，从剪贴板历史粘贴了 %@ 次", "Also, %@ pastes from clipboard history", "另外，從剪貼簿歷史貼上了 %@ 次",
+        plural(
+            count,
+            [
+                "另外，从剪贴板历史粘贴了 %@ 次", "Also, %@ paste from clipboard history", "另外，從剪貼簿歷史貼上了 %@ 次",
+                "また、クリップボード履歴から %@ 回ペースト", "또한 클립보드 기록에서 %@회 붙여넣음",
+                "Außerdem %@-mal aus dem Verlauf der Zwischenablage eingesetzt",
+                "Et %@ collage depuis l’historique du presse-papiers", "Además, %@ pegado desde el historial del portapapeles",
+                "Além disso, %@ colagem do histórico da área de transferência",
+            ],
+            [
+                "另外，从剪贴板历史粘贴了 %@ 次", "Also, %@ pastes from clipboard history", "另外，從剪貼簿歷史貼上了 %@ 次",
                 "また、クリップボード履歴から %@ 回ペースト", "또한 클립보드 기록에서 %@회 붙여넣음",
                 "Außerdem %@-mal aus dem Verlauf der Zwischenablage eingesetzt",
                 "Et %@ collages depuis l’historique du presse-papiers", "Además, %@ pegados desde el historial del portapapeles",
-                "Além disso, %@ colagens do histórico da área de transferência"])
+                "Além disso, %@ colagens do histórico da área de transferência",
+            ])
     }
     var countsOnly: String {
-        pick(["只记次数，不记内容", "Counts only, never the contents", "只記次數，不記內容", "回数だけを記録し、内容は記録しません",
-              "횟수만 기록하고 내용은 기록하지 않아요", "Nur die Anzahl, nie der Inhalt", "Le nombre seulement, jamais le contenu",
-              "Solo la cantidad, nunca el contenido", "Só a contagem, nunca o conteúdo"])
+        pick([
+            "只记次数，不记内容", "Counts only, never the contents", "只記次數，不記內容", "回数だけを記録し、内容は記録しません",
+            "횟수만 기록하고 내용은 기록하지 않아요", "Nur die Anzahl, nie der Inhalt", "Le nombre seulement, jamais le contenu",
+            "Solo la cantidad, nunca el contenido", "Só a contagem, nunca o conteúdo",
+        ])
     }
 
     var hideNames: String {
-        pick(["复制时隐藏我的命令名", "Hide my command names in the image", "複製時隱藏我的命令名稱", "画像では自分のコマンド名を隠す",
-              "이미지에서 내 명령 이름 숨기기", "Eigene Befehlsnamen im Bild ausblenden", "Masquer le nom de mes commandes dans l’image",
-              "Ocultar los nombres de mis comandos en la imagen", "Ocultar os nomes dos meus comandos na imagem"])
+        pick([
+            "复制时隐藏我的命令名", "Hide my command names in the image", "複製時隱藏我的命令名稱", "画像では自分のコマンド名を隠す",
+            "이미지에서 내 명령 이름 숨기기", "Eigene Befehlsnamen im Bild ausblenden", "Masquer le nom de mes commandes dans l’image",
+            "Ocultar los nombres de mis comandos en la imagen", "Ocultar os nomes dos meus comandos na imagem",
+        ])
     }
     func hideNamesNote(_ name: String, _ shown: String) -> String {
-        InterfaceText.fill(pick(["%1$@ 会显示成「%2$@」", "%1$@ shows as “%2$@”", "%1$@ 會顯示成「%2$@」", "%1$@ は「%2$@」と表示されます",
-                                 "%1$@은(는) ‘%2$@’(으)로 표시돼요", "%1$@ erscheint als „%2$@“", "%1$@ apparaît comme «\u{00A0}%2$@\u{00A0}»",
-                                 "%1$@ aparece como «%2$@»", "%1$@ aparece como “%2$@”"]), [name, shown]) ?? name
+        InterfaceText.fill(
+            pick([
+                "%1$@ 会显示成「%2$@」", "%1$@ shows as “%2$@”", "%1$@ 會顯示成「%2$@」", "%1$@ は「%2$@」と表示されます",
+                "%1$@은(는) ‘%2$@’(으)로 표시돼요", "%1$@ erscheint als „%2$@“", "%1$@ apparaît comme «\u{00A0}%2$@\u{00A0}»",
+                "%1$@ aparece como «%2$@»", "%1$@ aparece como “%2$@”",
+            ]), [name, shown]) ?? name
     }
     var hideNamesNoteGeneric: String {
-        pick(["你的命令会显示成「我的命令 1」「我的命令 2」…", "Yours show as “My command 1”, “My command 2” …",
-              "你的命令會顯示成「我的命令 1」「我的命令 2」…", "自分のコマンドは「自分のコマンド 1」「自分のコマンド 2」…と表示されます",
-              "내 명령은 ‘내 명령 1’, ‘내 명령 2’ …로 표시돼요", "Eigene erscheinen als „Eigener Befehl 1“, „Eigener Befehl 2“ …",
-              "Les vôtres apparaissent comme «\u{00A0}Ma commande 1\u{00A0}», «\u{00A0}Ma commande 2\u{00A0}» …",
-              "Los tuyos aparecen como «Mi comando 1», «Mi comando 2» …", "Os seus aparecem como “Meu comando 1”, “Meu comando 2” …"])
+        pick([
+            "你的命令会显示成「我的命令 1」「我的命令 2」…", "Yours show as “My command 1”, “My command 2” …",
+            "你的命令會顯示成「我的命令 1」「我的命令 2」…", "自分のコマンドは「自分のコマンド 1」「自分のコマンド 2」…と表示されます",
+            "내 명령은 ‘내 명령 1’, ‘내 명령 2’ …로 표시돼요", "Eigene erscheinen als „Eigener Befehl 1“, „Eigener Befehl 2“ …",
+            "Les vôtres apparaissent comme «\u{00A0}Ma commande 1\u{00A0}», «\u{00A0}Ma commande 2\u{00A0}» …",
+            "Los tuyos aparecen como «Mi comando 1», «Mi comando 2» …", "Os seus aparecem como “Meu comando 1”, “Meu comando 2” …",
+        ])
     }
     func ownCommand(_ number: Int) -> String {
-        fill(["我的命令 %@", "My command %@", "我的命令 %@", "自分のコマンド %@", "내 명령 %@", "Eigener Befehl %@", "Ma commande %@",
-              "Mi comando %@", "Meu comando %@"], "\(number)")
+        fill(
+            [
+                "我的命令 %@", "My command %@", "我的命令 %@", "自分のコマンド %@", "내 명령 %@", "Eigener Befehl %@", "Ma commande %@",
+                "Mi comando %@", "Meu comando %@",
+            ], "\(number)")
     }
     var saveImage: String {
-        pick(["存为图片…", "Save as Image…", "存成圖片…", "画像として保存…", "이미지로 저장…", "Als Bild sichern …",
-              "Enregistrer l’image…", "Guardar como imagen…", "Salvar como imagem…"])
+        pick([
+            "存为图片…", "Save as Image…", "存成圖片…", "画像として保存…", "이미지로 저장…", "Als Bild sichern …",
+            "Enregistrer l’image…", "Guardar como imagen…", "Salvar como imagem…",
+        ])
     }
     var copyImage: String {
-        pick(["复制图片", "Copy Image", "拷貝圖片", "画像をコピー", "이미지 복사", "Bild kopieren", "Copier l’image", "Copiar imagen",
-              "Copiar imagem"])
+        pick([
+            "复制图片", "Copy Image", "拷貝圖片", "画像をコピー", "이미지 복사", "Bild kopieren", "Copier l’image", "Copiar imagen",
+            "Copiar imagem",
+        ])
     }
     var imageCopied: String {
-        pick(["已复制图片", "Image copied", "已拷貝圖片", "画像をコピーしました", "이미지를 복사했어요", "Bild kopiert", "Image copiée",
-              "Imagen copiada", "Imagem copiada"])
+        pick([
+            "已复制图片", "Image copied", "已拷貝圖片", "画像をコピーしました", "이미지를 복사했어요", "Bild kopiert", "Image copiée",
+            "Imagen copiada", "Imagem copiada",
+        ])
     }
     var imageNotCopied: String {
-        pick(["无法复制图片", "Couldn't copy the image", "無法拷貝圖片", "画像をコピーできませんでした", "이미지를 복사하지 못했어요",
-              "Bild konnte nicht kopiert werden", "Impossible de copier l’image", "No se pudo copiar la imagen",
-              "Não foi possível copiar a imagem"])
+        pick([
+            "无法复制图片", "Couldn't copy the image", "無法拷貝圖片", "画像をコピーできませんでした", "이미지를 복사하지 못했어요",
+            "Bild konnte nicht kopiert werden", "Impossible de copier l’image", "No se pudo copiar la imagen",
+            "Não foi possível copiar a imagem",
+        ])
     }
     var privacyNote: String {
-        pick(["统计只存在这台 Mac 上，不同步，也不上传。", "These stats stay on this Mac: never synced, never uploaded.",
-              "統計只存在這台 Mac 上，不同步，也不上傳。", "統計はこの Mac にだけ保存され、同期もアップロードもされません。",
-              "통계는 이 Mac에만 저장되며, 동기화하거나 업로드하지 않아요.",
-              "Die Statistik bleibt auf diesem Mac: nie synchronisiert, nie hochgeladen.",
-              "Ces statistiques restent sur ce Mac\u{00A0}: jamais synchronisées, jamais envoyées.",
-              "Estas estadísticas se quedan en este Mac: nunca se sincronizan ni se suben.",
-              "Estas estatísticas ficam neste Mac: nunca são sincronizadas nem enviadas."])
+        pick([
+            "统计只存在这台 Mac 上，不同步，也不上传。", "These stats stay on this Mac: never synced, never uploaded.",
+            "統計只存在這台 Mac 上，不同步，也不上傳。", "統計はこの Mac にだけ保存され、同期もアップロードもされません。",
+            "통계는 이 Mac에만 저장되며, 동기화하거나 업로드하지 않아요.",
+            "Die Statistik bleibt auf diesem Mac: nie synchronisiert, nie hochgeladen.",
+            "Ces statistiques restent sur ce Mac\u{00A0}: jamais synchronisées, jamais envoyées.",
+            "Estas estadísticas se quedan en este Mac: nunca se sincronizan ni se suben.",
+            "Estas estatísticas ficam neste Mac: nunca são sincronizadas nem enviadas.",
+        ])
     }
 
     var keptNote: String {
-        pick(["只记次数和命令名，不记你打的字。", "Only counts and command names are kept, never what you type.",
-              "只記次數和命令名稱，不記你打的字。", "記録するのは回数とコマンド名だけで、入力した文字は記録しません。",
-              "횟수와 명령 이름만 기록하고, 입력한 내용은 기록하지 않아요.",
-              "Gespeichert werden nur Anzahlen und Befehlsnamen, nie der getippte Text.",
-              "Seuls les nombres et les noms de commandes sont gardés, jamais le texte saisi.",
-              "Solo se guardan cantidades y nombres de comandos, nunca lo que escribes.",
-              "Só são guardadas contagens e nomes de comandos, nunca o que você digita."])
+        pick([
+            "只记次数和命令名，不记你打的字。", "Only counts and command names are kept, never what you type.",
+            "只記次數和命令名稱，不記你打的字。", "記録するのは回数とコマンド名だけで、入力した文字は記録しません。",
+            "횟수와 명령 이름만 기록하고, 입력한 내용은 기록하지 않아요.",
+            "Gespeichert werden nur Anzahlen und Befehlsnamen, nie der getippte Text.",
+            "Seuls les nombres et les noms de commandes sont gardés, jamais le texte saisi.",
+            "Solo se guardan cantidades y nombres de comandos, nunca lo que escribes.",
+            "Só são guardadas contagens e nomes de comandos, nunca o que você digita.",
+        ])
     }
 
     func thisWeekCount(_ count: Int) -> String {
-        plural(count, ["本周 %@ 次指令", "%@ command this week", "本週 %@ 次指令", "今週 %@ 回のコマンド", "이번 주 명령 %@회",
-                       "%@ Befehl diese Woche", "%@ commande cette semaine", "%@ comando esta semana", "%@ comando esta semana"],
-               ["本周 %@ 次指令", "%@ commands this week", "本週 %@ 次指令", "今週 %@ 回のコマンド", "이번 주 명령 %@회",
-                "%@ Befehle diese Woche", "%@ commandes cette semaine", "%@ comandos esta semana", "%@ comandos esta semana"])
+        plural(
+            count,
+            [
+                "本周 %@ 次指令", "%@ command this week", "本週 %@ 次指令", "今週 %@ 回のコマンド", "이번 주 명령 %@회",
+                "%@ Befehl diese Woche", "%@ commande cette semaine", "%@ comando esta semana", "%@ comando esta semana",
+            ],
+            [
+                "本周 %@ 次指令", "%@ commands this week", "本週 %@ 次指令", "今週 %@ 回のコマンド", "이번 주 명령 %@회",
+                "%@ Befehle diese Woche", "%@ commandes cette semaine", "%@ comandos esta semana", "%@ comandos esta semana",
+            ])
     }
     var openStats: String {
-        pick(["打开本周统计", "open this week's stats", "打開本週統計", "今週の統計を開く", "이번 주 통계 열기", "Wochenstatistik öffnen",
-              "ouvrir les statistiques", "abrir las estadísticas", "abrir as estatísticas"])
+        pick([
+            "打开本周统计", "open this week's stats", "打開本週統計", "今週の統計を開く", "이번 주 통계 열기", "Wochenstatistik öffnen",
+            "ouvrir les statistiques", "abrir las estadísticas", "abrir as estatísticas",
+        ])
     }
     var copyImageHint: String {
-        pick(["复制图片", "copy image", "拷貝圖片", "画像をコピー", "이미지 복사", "Bild kopieren", "copier l’image", "copiar imagen",
-              "copiar imagem"])
+        pick([
+            "复制图片", "copy image", "拷貝圖片", "画像をコピー", "이미지 복사", "Bild kopieren", "copier l’image", "copiar imagen",
+            "copiar imagem",
+        ])
     }
     var cancel: String { pick(["取消", "cancel", "取消", "キャンセル", "취소", "abbrechen", "annuler", "cancelar", "cancelar"]) }
     var open: String { pick(["打开", "open", "打開", "開く", "열기", "öffnen", "ouvrir", "abrir", "abrir"]) }
 
     var commandSummary: String {
-        pick(["本周用了多少次指令，可以复制成图片", "How much you used AllInOneIME this week, as a picture to share",
-              "本週用了多少次指令，可以拷貝成圖片", "今週のコマンドの利用回数（画像で共有できます）",
-              "이번 주 명령 사용 횟수 (이미지로 공유할 수 있어요)", "Wie oft du AllInOneIME diese Woche genutzt hast, als Bild zum Teilen",
-              "Votre usage d’AllInOneIME cette semaine, en image à partager",
-              "Cuánto usaste AllInOneIME esta semana, como imagen para compartir",
-              "Quanto você usou o AllInOneIME esta semana, como imagem para compartilhar"])
+        pick([
+            "本周用了多少次指令，可以复制成图片", "How much you used AllInOneIME this week, as a picture to share",
+            "本週用了多少次指令，可以拷貝成圖片", "今週のコマンドの利用回数（画像で共有できます）",
+            "이번 주 명령 사용 횟수 (이미지로 공유할 수 있어요)", "Wie oft du AllInOneIME diese Woche genutzt hast, als Bild zum Teilen",
+            "Votre usage d’AllInOneIME cette semaine, en image à partager",
+            "Cuánto usaste AllInOneIME esta semana, como imagen para compartir",
+            "Quanto você usou o AllInOneIME esta semana, como imagem para compartilhar",
+        ])
     }
 
     func kept(weeks: Int) -> String {
-        fill(["本周统计：最近 %@ 周用了多少次指令、打了多少字（只记次数和命令名，不记你打的字）",
-              "This week's stats: how much you used it and how many characters you typed over the last %@ weeks (counts and command names, never what you typed)",
-              "本週統計：最近 %@ 週用了多少次指令、打了多少字（只記次數和命令名稱，不記你打的字）",
-              "今週の統計：過去 %@ 週間の利用回数と入力文字数（回数とコマンド名のみ。入力した文字は記録しません）",
-              "이번 주 통계: 최근 %@주 동안의 사용 횟수와 입력한 글자 수(횟수와 명령 이름만, 입력한 내용은 기록하지 않아요)",
-              "Wochenstatistik: Nutzung und getippte Zeichen der letzten %@ Wochen (nur Anzahlen und Befehlsnamen, nie der getippte Text)",
-              "Statistiques de la semaine\u{00A0}: usage et caractères saisis des %@ dernières semaines (nombres et noms de commandes seulement, jamais le texte saisi)",
-              "Estadísticas de la semana: uso y caracteres escritos de las últimas %@ semanas (solo cantidades y nombres de comandos, nunca lo que escribiste)",
-              "Estatísticas da semana: uso e caracteres digitados das últimas %@ semanas (só contagens e nomes de comandos, nunca o que você digitou)"], "\(weeks)")
+        fill(
+            [
+                "本周统计：最近 %@ 周用了多少次指令、打了多少字（只记次数和命令名，不记你打的字）",
+                "This week's stats: how much you used it and how many characters you typed over the last %@ weeks (counts and command names, never what you typed)",
+                "本週統計：最近 %@ 週用了多少次指令、打了多少字（只記次數和命令名稱，不記你打的字）",
+                "今週の統計：過去 %@ 週間の利用回数と入力文字数（回数とコマンド名のみ。入力した文字は記録しません）",
+                "이번 주 통계: 최근 %@주 동안의 사용 횟수와 입력한 글자 수(횟수와 명령 이름만, 입력한 내용은 기록하지 않아요)",
+                "Wochenstatistik: Nutzung und getippte Zeichen der letzten %@ Wochen (nur Anzahlen und Befehlsnamen, nie der getippte Text)",
+                "Statistiques de la semaine\u{00A0}: usage et caractères saisis des %@ dernières semaines (nombres et noms de commandes seulement, jamais le texte saisi)",
+                "Estadísticas de la semana: uso y caracteres escritos de las últimas %@ semanas (solo cantidades y nombres de comandos, nunca lo que escribiste)",
+                "Estatísticas da semana: uso e caracteres digitados das últimas %@ semanas (só contagens e nomes de comandos, nunca o que você digitou)",
+            ], "\(weeks)")
     }
 }

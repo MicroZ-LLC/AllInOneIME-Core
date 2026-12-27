@@ -107,7 +107,7 @@ enum JSONFileText {
             skipSpace()
             let keyStart = i
             guard let keyEnd = skipValue(bytes, from: i), bytes[keyStart] == UInt8(ascii: "\""),
-                  let key = (try? OutsideJSON.object(with: Data(bytes[keyStart..<keyEnd]), options: .fragmentsAllowed)) as? String
+                let key = (try? OutsideJSON.object(with: Data(bytes[keyStart..<keyEnd]), options: .fragmentsAllowed)) as? String
             else { return nil }
             i = keyEnd
             skipSpace()
@@ -199,7 +199,7 @@ enum JSONFileText {
             if object {
                 skipSpace()
                 guard let end = skipValue(bytes, from: i), bytes[i] == UInt8(ascii: "\""),
-                      let name = (try? OutsideJSON.object(with: Data(bytes[i..<end]), options: .fragmentsAllowed)) as? String
+                    let name = (try? OutsideJSON.object(with: Data(bytes[i..<end]), options: .fragmentsAllowed)) as? String
                 else { return nil }
                 (key, i) = (name, end)
                 skipSpace()
@@ -208,8 +208,11 @@ enum JSONFileText {
             }
             var again: [[String]: String] = [:]
             let first = keys.insert(key).inserted
-            guard let end = first ? skipValue(bytes, from: i, at: path + [key], numbers: &numbers)
-                : skipValue(bytes, from: i, at: path + [key], numbers: &again) else { return nil }
+            guard
+                let end = first
+                    ? skipValue(bytes, from: i, at: path + [key], numbers: &numbers)
+                    : skipValue(bytes, from: i, at: path + [key], numbers: &again)
+            else { return nil }
             i = end
             index += 1
             skipSpace()

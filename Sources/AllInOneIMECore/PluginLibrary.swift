@@ -29,9 +29,11 @@ public struct PluginIndex: Decodable, Equatable, Sendable {
 
         public var id: String { name + "@" + version }
 
-        public init(name: String, version: String, api: Int = 1, minAppVersion: String? = nil, type: String = "script",
-                    summary: LocalizedText? = nil, hosts: [String] = [], author: String? = nil, homepage: String? = nil,
-                    icon: String? = nil, color: String? = nil, url: String? = nil, base: String, files: [String: String]) {
+        public init(
+            name: String, version: String, api: Int = 1, minAppVersion: String? = nil, type: String = "script",
+            summary: LocalizedText? = nil, hosts: [String] = [], author: String? = nil, homepage: String? = nil,
+            icon: String? = nil, color: String? = nil, url: String? = nil, base: String, files: [String: String]
+        ) {
             self.name = name
             self.version = version
             self.api = api
@@ -149,8 +151,10 @@ public struct PluginLibrary: Sendable {
     public var appVersion: String
     public var directory: URL
 
-    public init(baseURL: URL = PluginLibrary.defaultBaseURL, publicKey: Data = PluginLibrary.publicKey, session: URLSession? = nil,
-                appVersion: String = AppVersion.string, directory: URL = PluginStore.directory) {
+    public init(
+        baseURL: URL = PluginLibrary.defaultBaseURL, publicKey: Data = PluginLibrary.publicKey, session: URLSession? = nil,
+        appVersion: String = AppVersion.string, directory: URL = PluginStore.directory
+    ) {
         self.baseURL = baseURL.absoluteString.hasSuffix("/") ? baseURL : URL(string: baseURL.absoluteString + "/")!
         self.publicKey = publicKey
         self.session = session ?? Self.makeSession()
@@ -190,16 +194,19 @@ public struct PluginLibrary: Sendable {
         let text = String(decoding: signature, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { throw PluginLibraryError.missingSignature }
         guard let raw = Data(base64Encoded: text),
-              let key = try? Curve25519.Signing.PublicKey(rawRepresentation: publicKey),
-              key.isValidSignature(raw, for: data) else { throw PluginLibraryError.badSignature }
+            let key = try? Curve25519.Signing.PublicKey(rawRepresentation: publicKey),
+            key.isValidSignature(raw, for: data)
+        else { throw PluginLibraryError.badSignature }
     }
 
     public func available(_ index: PluginIndex) -> [PluginIndex.Entry] {
         var newest: [String: PluginIndex.Entry] = [:]
-        for entry in index.plugins where Self.isValidName(entry.name)
+        for entry in index.plugins
+        where Self.isValidName(entry.name)
             && entry.api <= PluginManifest.supportedAPI
             && PluginManifest.PluginType(rawValue: entry.type) != nil
-            && (entry.minAppVersion.map { SemVer.compare(appVersion, $0) >= 0 } ?? true) {
+            && (entry.minAppVersion.map { SemVer.compare(appVersion, $0) >= 0 } ?? true)
+        {
             if let other = newest[entry.name], SemVer.compare(other.version, entry.version) >= 0 { continue }
             newest[entry.name] = entry
         }
@@ -266,25 +273,33 @@ public struct PluginLibrary: Sendable {
         }
         let allowed = Set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-/")
         let parts = entry.base.split(separator: "/", omittingEmptySubsequences: false).dropLast()
-        guard entry.base.hasSuffix("/"), !entry.base.hasPrefix("/"), entry.base.unicodeScalars.allSatisfy({ allowed.contains(Character($0)) }),
-              !parts.isEmpty, parts.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." }),
-              let url = URL(string: entry.base, relativeTo: baseURL)?.absoluteURL,
-              url.absoluteString.hasPrefix(baseURL.absoluteString) else {
+        guard entry.base.hasSuffix("/"), !entry.base.hasPrefix("/"),
+            entry.base.unicodeScalars.allSatisfy({ allowed.contains(Character($0)) }),
+            !parts.isEmpty, parts.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." }),
+            let url = URL(string: entry.base, relativeTo: baseURL)?.absoluteURL,
+            url.absoluteString.hasPrefix(baseURL.absoluteString)
+        else {
             throw PluginLibraryError.invalidFile(entry.base)
         }
         return url
     }
 
     static func checkManifest(in folder: URL, for entry: PluginIndex.Entry, appVersion: String) throws -> PluginManifest {
-        guard let manifest = try? JSONDecoder().decode(PluginManifest.self, from: Data(contentsOf: folder.appendingPathComponent("plugin.json"))) else {
+        guard
+            let manifest = try? JSONDecoder().decode(
+                PluginManifest.self, from: Data(contentsOf: folder.appendingPathComponent("plugin.json")))
+        else {
             throw PluginLibraryError.invalidManifest("can't be read")
         }
         guard manifest.name == entry.name, manifest.version == entry.version, Set(manifest.hosts) == Set(entry.hosts),
-              manifest.url == entry.url else {
+            manifest.url == entry.url
+        else {
             throw PluginLibraryError.invalidManifest("doesn't match the index")
         }
         if let problem = manifest.problem(appVersion: appVersion) { throw PluginLibraryError.incompatible(problem) }
-        if let script = manifest.script, entry.files[script] == nil { throw PluginLibraryError.invalidManifest("names a file the index doesn't list") }
+        if let script = manifest.script, entry.files[script] == nil {
+            throw PluginLibraryError.invalidManifest("names a file the index doesn't list")
+        }
         return manifest
     }
 

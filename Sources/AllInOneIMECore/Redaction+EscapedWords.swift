@@ -110,9 +110,10 @@ extension Redaction {
         }
     }
 
-    private static let wrappedKey = try? NSRegularExpression(pattern: #"(?<![A-Za-z0-9_\-])(?:sk-|(?:sk|pk|rk)_|gh[pousr]_"#
-        + #"|github_pat_|xox[abposr]-|AIza|A(?:KI|SI|GP|ID|RO|NP|NV|IP)A|glpat-|hf_)[A-Za-z0-9_\-]*+(?:[ \t]*\r?\n[ \t]*|[ \t]+)"#
-        + #"[A-Za-z0-9_\-]++(?![A-Za-z0-9_\-=])"#)
+    private static let wrappedKey = try? NSRegularExpression(
+        pattern: #"(?<![A-Za-z0-9_\-])(?:sk-|(?:sk|pk|rk)_|gh[pousr]_"#
+            + #"|github_pat_|xox[abposr]-|AIza|A(?:KI|SI|GP|ID|RO|NP|NV|IP)A|glpat-|hf_)[A-Za-z0-9_\-]*+(?:[ \t]*\r?\n[ \t]*|[ \t]+)"#
+            + #"[A-Za-z0-9_\-]++(?![A-Za-z0-9_\-=])"#)
 
     static func wrappedKeys(_ text: String) -> [Found] {
         guard let wrappedKey else { return [] }
@@ -133,7 +134,8 @@ extension Redaction {
     static func isWrappedKey(_ text: String) -> Bool {
         let parts = text.split(whereSeparator: \.isWhitespace).map(String.init)
         func whole(_ s: String) -> Bool {
-            keyPrefixes.firstMatch(in: s, range: NSRange(location: 0, length: (s as NSString).length))?.range.length == (s as NSString).length
+            keyPrefixes.firstMatch(in: s, range: NSRange(location: 0, length: (s as NSString).length))?.range.length
+                == (s as NSString).length
         }
         return parts.count == 2 && whole(parts.joined()) && isKey(parts[1]) && !whole(parts[1])
     }

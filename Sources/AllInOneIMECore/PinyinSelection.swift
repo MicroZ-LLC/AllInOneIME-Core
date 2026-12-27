@@ -2,12 +2,12 @@ import Foundation
 
 public struct PinyinSelection: Equatable, Sendable {
     public static let maxLetters = 100
-    public static let commonPinyin: Set<String> = Set((
-        "anguiding baba boke buchu buda bugan buran bushi chandi chufa conger dada dade dailing dali daren daying dele "
-        + "duole faming faner fanying fuze ganga ganggang geming guanche guding guige hainan haole haoma helide heping jiner "
-        + "jiti jixie kande kending lipin manxing mima mimi nandu nide niming pubian raner reqing sheding shide shimei "
-        + "shita sida tabu tade teding tupian tuxing wode yali yiding yiner youer yulan zanting zeling"
-    ).split(separator: " ").map(String.init))
+    public static let commonPinyin: Set<String> = Set(
+        ("anguiding baba boke buchu buda bugan buran bushi chandi chufa conger dada dade dailing dali daren daying dele "
+            + "duole faming faner fanying fuze ganga ganggang geming guanche guding guige hainan haole haoma helide heping jiner "
+            + "jiti jixie kande kending lipin manxing mima mimi nandu nide niming pubian raner reqing sheding shide shimei "
+            + "shita sida tabu tade teding tupian tuxing wode yali yiding yiner youer yulan zanting zeling").split(separator: " ").map(
+                String.init))
     public let typed: String
     public let syllables: ClosedRange<Int>
 

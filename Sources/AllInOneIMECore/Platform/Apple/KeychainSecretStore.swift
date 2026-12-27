@@ -13,12 +13,16 @@ extension APIKeys.Keychain {
 
     static let quietLogin = legacyKeychain(asking: false)
 
-    public static func dataProtection(group: String, service: String = APIKeys.service,
-                                      synchronizable: Bool = true) -> APIKeys.Keychain {
+    public static func dataProtection(
+        group: String, service: String = APIKeys.service,
+        synchronizable: Bool = true
+    ) -> APIKeys.Keychain {
         @Sendable func query(_ account: String?) -> [String: Any] {
-            var query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
-                                        kSecUseDataProtectionKeychain as String: true, kSecAttrAccessGroup as String: group,
-                                        kSecAttrSynchronizable as String: synchronizable ? kCFBooleanTrue! : kCFBooleanFalse!]
+            var query: [String: Any] = [
+                kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
+                kSecUseDataProtectionKeychain as String: true, kSecAttrAccessGroup as String: group,
+                kSecAttrSynchronizable as String: synchronizable ? kCFBooleanTrue! : kCFBooleanFalse!,
+            ]
             if let account { query[kSecAttrAccount as String] = account }
             return query
         }
@@ -29,8 +33,9 @@ extension APIKeys.Keychain {
             attributes: { account in attributes(query(account)) },
             read: { account in try? readKey(query(account)) },
             write: { account, key, label, comment, ending, saved in
-                write(query(account), key: key, label: label, comment: comment, ending: ending, saved: saved,
-                      adding: [kSecAttrAccessible as String: accessible])
+                write(
+                    query(account), key: key, label: label, comment: comment, ending: ending, saved: saved,
+                    adding: [kSecAttrAccessible as String: accessible])
             },
             setComment: { account, comment in
                 keychainStatus(SecItemUpdate(query(account) as CFDictionary, [kSecAttrComment as String: comment] as CFDictionary))
@@ -38,7 +43,8 @@ extension APIKeys.Keychain {
             delete: { account in keychainStatus(SecItemDelete(query(account) as CFDictionary)) },
             message: { code in SecCopyErrorMessageString(code, nil) as String? },
             add: { account, key, label, comment, ending, saved in
-                add(query(account), key: key, label: label, comment: comment, ending: ending, saved: saved,
+                add(
+                    query(account), key: key, label: label, comment: comment, ending: ending, saved: saved,
                     adding: [kSecAttrAccessible as String: accessible])
             },
             listing: { try accounts(query(nil)) },
@@ -48,7 +54,7 @@ extension APIKeys.Keychain {
     public static let processIsEntitled: Bool = {
         #if os(macOS)
         guard let task = SecTaskCreateFromSelf(nil),
-              let value = SecTaskCopyValueForEntitlement(task, "keychain-access-groups" as CFString, nil)
+            let value = SecTaskCopyValueForEntitlement(task, "keychain-access-groups" as CFString, nil)
         else { return false }
         return (value as? [String])?.contains(KeySync.accessGroup) == true
         #else
@@ -57,10 +63,12 @@ extension APIKeys.Keychain {
     }()
 
     public static func storedAttributes(service: String, account: String, group: String, eitherSync: Bool) -> [String: Any]? {
-        var query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
-                                    kSecAttrAccount as String: account, kSecUseDataProtectionKeychain as String: true,
-                                    kSecAttrAccessGroup as String: group, kSecReturnAttributes as String: true,
-                                    kSecMatchLimit as String: kSecMatchLimitOne]
+        var query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
+            kSecAttrAccount as String: account, kSecUseDataProtectionKeychain as String: true,
+            kSecAttrAccessGroup as String: group, kSecReturnAttributes as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+        ]
         if eitherSync { query[kSecAttrSynchronizable as String] = kSecAttrSynchronizableAny }
         var item: CFTypeRef?
         guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess else { return nil }
@@ -68,10 +76,14 @@ extension APIKeys.Keychain {
     }
 
     public static func deleteEitherSync(service: String, account: String, group: String) -> APIKeys.KeychainStatus {
-        keychainStatus(SecItemDelete([kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
-                                      kSecAttrAccount as String: account, kSecUseDataProtectionKeychain as String: true,
-                                      kSecAttrAccessGroup as String: group,
-                                      kSecAttrSynchronizable as String: kSecAttrSynchronizableAny] as CFDictionary))
+        keychainStatus(
+            SecItemDelete(
+                [
+                    kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
+                    kSecAttrAccount as String: account, kSecUseDataProtectionKeychain as String: true,
+                    kSecAttrAccessGroup as String: group,
+                    kSecAttrSynchronizable as String: kSecAttrSynchronizableAny,
+                ] as CFDictionary))
     }
 
     public static func legacyKeychain(service: String = APIKeys.service, asking: Bool) -> APIKeys.Keychain {
@@ -102,7 +114,8 @@ extension APIKeys.Keychain {
                 keychainStatus(SecItemUpdate(query(account) as CFDictionary, [kSecAttrComment as String: comment] as CFDictionary))
             },
             delete: { account in
-                asking ? keychainStatus(SecItemDelete(query(account) as CFDictionary))
+                asking
+                    ? keychainStatus(SecItemDelete(query(account) as CFDictionary))
                     : withoutAsking { keychainStatus(SecItemDelete(query(account) as CFDictionary)) }
             },
             message: { code in SecCopyErrorMessageString(code, nil) as String? },
@@ -141,12 +154,13 @@ extension APIKeys.Keychain {
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         var item: CFTypeRef?
         guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess, let found = item as? [String: Any] else { return nil }
-        return APIKeys.ItemAttributes(created: found[kSecAttrCreationDate as String] as? Date,
-                                      modified: found[kSecAttrModificationDate as String] as? Date,
-                                      comment: found[kSecAttrComment as String] as? String,
-                                      ending: APIKeys.ending(fromAttribute: found[kSecAttrGeneric as String] as? Data),
-                                      label: found[kSecAttrLabel as String] as? String,
-                                      saved: APIKeys.saved(fromAttribute: found[kSecAttrDescription as String] as? String))
+        return APIKeys.ItemAttributes(
+            created: found[kSecAttrCreationDate as String] as? Date,
+            modified: found[kSecAttrModificationDate as String] as? Date,
+            comment: found[kSecAttrComment as String] as? String,
+            ending: APIKeys.ending(fromAttribute: found[kSecAttrGeneric as String] as? Data),
+            label: found[kSecAttrLabel as String] as? String,
+            saved: APIKeys.saved(fromAttribute: found[kSecAttrDescription as String] as? String))
     }
 
     private static func readKey(_ query: [String: Any]) throws -> String? {
@@ -162,8 +176,10 @@ extension APIKeys.Keychain {
         return (item as? Data).flatMap { String(data: $0, encoding: .utf8) }
     }
 
-    private static func write(_ query: [String: Any], key: String, label: String, comment: String, ending: String?,
-                              saved: Date?, adding: [String: Any]) -> APIKeys.KeychainStatus {
+    private static func write(
+        _ query: [String: Any], key: String, label: String, comment: String, ending: String?,
+        saved: Date?, adding: [String: Any]
+    ) -> APIKeys.KeychainStatus {
         let values = values(key: key, label: label, comment: comment, ending: ending, saved: saved)
         let status = SecItemUpdate(query as CFDictionary, values as CFDictionary)
         guard status == errSecItemNotFound else { return keychainStatus(status) }
@@ -171,17 +187,21 @@ extension APIKeys.Keychain {
         return keychainStatus(SecItemAdd(item as CFDictionary, nil))
     }
 
-    private static func add(_ query: [String: Any], key: String, label: String, comment: String, ending: String?,
-                            saved: Date?, adding: [String: Any]) -> APIKeys.KeychainStatus {
+    private static func add(
+        _ query: [String: Any], key: String, label: String, comment: String, ending: String?,
+        saved: Date?, adding: [String: Any]
+    ) -> APIKeys.KeychainStatus {
         let item = query.merging(values(key: key, label: label, comment: comment, ending: ending, saved: saved)) { $1 }
             .merging(adding) { $1 }
         return keychainStatus(SecItemAdd(item as CFDictionary, nil))
     }
 
     private static func values(key: String, label: String, comment: String, ending: String?, saved: Date?) -> [String: Any] {
-        var values: [String: Any] = [kSecValueData as String: Data(key.utf8), kSecAttrLabel as String: label,
-                                     kSecAttrComment as String: comment,
-                                     kSecAttrGeneric as String: APIKeys.endingAttribute(ending)]
+        var values: [String: Any] = [
+            kSecValueData as String: Data(key.utf8), kSecAttrLabel as String: label,
+            kSecAttrComment as String: comment,
+            kSecAttrGeneric as String: APIKeys.endingAttribute(ending),
+        ]
         if let saved { values[kSecAttrDescription as String] = APIKeys.savedAttribute(saved) }
         return values
     }
@@ -197,10 +217,12 @@ extension APIKeys.Keychain {
 
 #if os(macOS)
 extension KeySync {
-    static let appleStores: Stores? = APIKeys.Keychain.processIsEntitled
-        ? Stores(login: .login, synced: .dataProtection(group: accessGroup),
-                 replaced: .legacyKeychain(service: replacedService, asking: true), quietLogin: .quietLogin,
-                 quietReplaced: .legacyKeychain(service: replacedService, asking: false))
+    static let appleStores: Stores? =
+        APIKeys.Keychain.processIsEntitled
+        ? Stores(
+            login: .login, synced: .dataProtection(group: accessGroup),
+            replaced: .legacyKeychain(service: replacedService, asking: true), quietLogin: .quietLogin,
+            quietReplaced: .legacyKeychain(service: replacedService, asking: false))
         : nil
 }
 #endif

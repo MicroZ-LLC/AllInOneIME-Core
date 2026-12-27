@@ -5,14 +5,18 @@ import WinSDK
 enum WindowsRecycleBin {
     static func trash(_ url: URL) throws {
         let path = url.withUnsafeFileSystemRepresentation { String(cString: $0!) }
-        guard FileManager.default.fileExists(atPath: path) || (try? FileManager.default.destinationOfSymbolicLink(atPath: path)) != nil else {
+        guard FileManager.default.fileExists(atPath: path) || (try? FileManager.default.destinationOfSymbolicLink(atPath: path)) != nil
+        else {
             throw CocoaError(.fileNoSuchFile, userInfo: [NSFilePathErrorKey: url.path])
         }
         guard driveType(of: path) == UINT(DRIVE_FIXED) else {
-            throw CocoaError(.featureUnsupported, userInfo: [
-                NSFilePathErrorKey: url.path,
-                NSLocalizedDescriptionKey: "\(url.lastPathComponent) is on a drive without a Recycle Bin (a network share or a removable drive)",
-            ])
+            throw CocoaError(
+                .featureUnsupported,
+                userInfo: [
+                    NSFilePathErrorKey: url.path,
+                    NSLocalizedDescriptionKey:
+                        "\(url.lastPathComponent) is on a drive without a Recycle Bin (a network share or a removable drive)",
+                ])
         }
         var from = Array(path.utf16) + [0, 0]
         let flags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_NOERRORUI | FOF_SILENT | FOF_NOCONFIRMMKDIR
@@ -24,8 +28,12 @@ enum WindowsRecycleBin {
             return SHFileOperationW(&operation)
         }
         guard result == 0, !operation.fAnyOperationsAborted.boolValue else {
-            throw CocoaError(.fileWriteUnknown, userInfo: [NSFilePathErrorKey: url.path,
-                                                           NSUnderlyingErrorKey: NSError(domain: "SHFileOperation", code: Int(result))])
+            throw CocoaError(
+                .fileWriteUnknown,
+                userInfo: [
+                    NSFilePathErrorKey: url.path,
+                    NSUnderlyingErrorKey: NSError(domain: "SHFileOperation", code: Int(result)),
+                ])
         }
     }
 

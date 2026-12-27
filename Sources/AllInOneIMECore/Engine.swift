@@ -86,8 +86,8 @@ extension String {
         for scalar in unicodeScalars {
             switch scalar.properties.generalCategory {
             case .connectorPunctuation, .dashPunctuation, .openPunctuation, .closePunctuation,
-                 .initialPunctuation, .finalPunctuation, .otherPunctuation,
-                 .spaceSeparator, .lineSeparator, .paragraphSeparator, .control, .format:
+                .initialPunctuation, .finalPunctuation, .otherPunctuation,
+                .spaceSeparator, .lineSeparator, .paragraphSeparator, .control, .format:
                 continue
             default:
                 scalars.append(scalar)

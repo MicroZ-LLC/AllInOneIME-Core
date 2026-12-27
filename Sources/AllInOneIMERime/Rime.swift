@@ -77,32 +77,34 @@ public final class RimeService {
         traits.user_data_dir = userDataDir.path.cStringLivingForTheProcess
         traits.distribution_name = "AllInOneIME".cStringLivingForTheProcess
         traits.distribution_code_name = "AllInOneIME".cStringLivingForTheProcess
-        traits.distribution_version = (
-            Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0").cStringLivingForTheProcess
+        traits.distribution_version =
+            (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0").cStringLivingForTheProcess
         traits.app_name = "rime.allinoneime".cStringLivingForTheProcess
         traits.min_log_level = 1
         traits.log_dir = (logDir?.path ?? "").cStringLivingForTheProcess
         trail.step("setup")
         api.pointee.setup(&traits)
         trail.step("notification handler")
-        api.pointee.set_notification_handler({ context, _, type, value in
-            guard let context, let type, let value, String(cString: type) == "deploy" else { return }
-            let service = Unmanaged<RimeService>.fromOpaque(context).takeUnretainedValue()
-            let status = String(cString: value)
-            RimeService.trail.step("deploy " + status)
-            switch status {
-            case "start": RimeService.markDeploymentThread(); service.setDeploymentStatus(.deploying)
-            case "success": service.setDeploymentStatus(.succeeded)
-            case "failure": service.setDeploymentStatus(.failed)
-            default: break
-            }
-        }, Unmanaged.passUnretained(self).toOpaque())
+        api.pointee.set_notification_handler(
+            { context, _, type, value in
+                guard let context, let type, let value, String(cString: type) == "deploy" else { return }
+                let service = Unmanaged<RimeService>.fromOpaque(context).takeUnretainedValue()
+                let status = String(cString: value)
+                RimeService.trail.step("deploy " + status)
+                switch status {
+                case "start": RimeService.markDeploymentThread(); service.setDeploymentStatus(.deploying)
+                case "success": service.setDeploymentStatus(.succeeded)
+                case "failure": service.setDeploymentStatus(.failed)
+                default: break
+                }
+            }, Unmanaged.passUnretained(self).toOpaque())
         trail.step("initialize")
         api.pointee.initialize(nil)
         _ = Self.endsAtExit
         let asked = Date()
-        do { try PersonalDictionaryStore.datePatches(userDirectory: userDataDir, since: nil) }
-        catch { Self.log.error("the Rime patches' times not set: \(type(of: error)), \(private: error.localizedDescription)") }
+        do { try PersonalDictionaryStore.datePatches(userDirectory: userDataDir, since: nil) } catch {
+            Self.log.error("the Rime patches' times not set: \(type(of: error)), \(private: error.localizedDescription)")
+        }
         deployedSince = asked
         trail.step("start maintenance")
         let deploying = api.pointee.start_maintenance(fullCheck ? 1 : 0) != 0
@@ -177,8 +179,7 @@ public final class RimeService {
         if let openCCDir, let userDataDir { Self.supplyOpenCC(from: openCCDir, userDataDir: userDataDir) }
         let asked = Date()
         if let userDataDir {
-            do { try PersonalDictionaryStore.datePatches(userDirectory: userDataDir, since: deployedSince, all: invalidateSchema) }
-            catch {
+            do { try PersonalDictionaryStore.datePatches(userDirectory: userDataDir, since: deployedSince, all: invalidateSchema) } catch {
                 setDeploymentStatus(.failed, error: error.localizedDescription)
                 return
             }
@@ -306,7 +307,10 @@ public final class RimeSession: PinyinEngine {
         guard !learns else { return api.pointee.process_key(id, keycode, mask) != 0 }
         if mask & RimeKey.releaseMask != 0 {
             if shift, shiftTap, let before = composition(), before.picked || typed?.isPinyin == false {
-                put(typed?.isPinyin == false ? before.preview : before.converted + before.lettersAfterThePick(input: rawInput, shuangpin: typed?.isShuangpin ?? false))
+                put(
+                    typed?.isPinyin == false
+                        ? before.preview
+                        : before.converted + before.lettersAfterThePick(input: rawInput, shuangpin: typed?.isShuangpin ?? false))
             }
             shiftTap = false
             return api.pointee.process_key(id, keycode, mask) != 0
@@ -317,7 +321,10 @@ public final class RimeSession: PinyinEngine {
         let editing = Self.editingKeys.contains(keycode) || mask & RimeKey.controlMask != 0 || zhuyin && keycode == RimeKey.space
         if let before = composition() {
             if keycode == RimeKey.returnKey, mask & RimeKey.controlMask == 0, before.picked || zhuyin {
-                put(zhuyin ? before.preview : before.converted + before.lettersAfterThePick(input: rawInput, shuangpin: typed?.isShuangpin ?? false))
+                put(
+                    zhuyin
+                        ? before.preview
+                        : before.converted + before.lettersAfterThePick(input: rawInput, shuangpin: typed?.isShuangpin ?? false))
                 return true
             }
             if before.isConfirmed, !editing {

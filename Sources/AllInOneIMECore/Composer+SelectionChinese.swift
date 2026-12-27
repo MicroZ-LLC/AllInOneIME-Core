@@ -17,7 +17,8 @@ public struct SelectionChinese {
 extension Composer {
     func chineseFirst(_ rows: [OneAt.Action], text: String, letters: String?) -> [OneAt.Action] {
         guard text.isEmpty, letters == nil, selectionFits, let selected = selection?.text,
-              let chinese = selectionChinese.chinese(for: selected) else { return rows }
+            let chinese = selectionChinese.chinese(for: selected)
+        else { return rows }
         return [.chinese(chinese)] + rows
     }
 

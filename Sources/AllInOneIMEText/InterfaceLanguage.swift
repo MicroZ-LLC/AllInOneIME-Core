@@ -22,7 +22,9 @@ public enum InterfaceLanguage {
                 if let match = shipped.first(where: { variant in
                     let other = Tag(variant)
                     return other.language == tag.language && (other.script == nil || tag.script == nil || other.script == tag.script)
-                }) { return match }
+                }) {
+                    return match
+                }
             }
         }
         return spelled("en", in: shipped) ?? "en"
@@ -45,8 +47,10 @@ public enum InterfaceLanguage {
         }
     }
 
-    public static func current(setting: String?, preferred: [String] = Locale.preferredLanguages,
-                               app: Bundle = .main) -> String {
+    public static func current(
+        setting: String?, preferred: [String] = Locale.preferredLanguages,
+        app: Bundle = .main
+    ) -> String {
         let shipped = shipped(in: app)
         return code(forSetting: setting, shipped: shipped) ?? pick(preferred: preferred, shipped: shipped)
     }

@@ -133,17 +133,20 @@ extension AIConfig {
         var notHere: String { tr("请到设置里对应的那一页改", "change it on its own page in Settings") }
         var secretRefused: String { tr("请在设置里填（不会发给 AI）", "enter it in Settings (never sent to the AI)") }
         func enterKey(_ provider: Provider) -> String {
-            provider == .hosted ? tr("在设置里登录", "sign in in Settings")
+            provider == .hosted
+                ? tr("在设置里登录", "sign in in Settings")
                 : tr("在设置里填（不会发给 AI）", "enter it in Settings (never sent to the AI)", key: "aiConfig.enterKey")
         }
         public func needsKey(_ provider: Provider) -> String {
             let name = self.provider(provider)
-            return provider == .hosted ? tr("\(name) 需要登录", "\(name) needs a sign-in")
+            return provider == .hosted
+                ? tr("\(name) 需要登录", "\(name) needs a sign-in")
                 : tr("\(name) 需要 API key", "\(name) needs an API key")
         }
         public func addKey(_ provider: Provider, choose: Bool) -> String {
             if provider == .hosted {
-                return choose ? tr("⏎ 打开设置，在那里选它并登录", "⏎ opens Settings: choose it there and sign in")
+                return choose
+                    ? tr("⏎ 打开设置，在那里选它并登录", "⏎ opens Settings: choose it there and sign in")
                     : tr("⏎ 打开设置去登录", "⏎ opens Settings to sign in")
             }
             let add = tr("⏎ 打开设置去填（不会发给 AI）", "⏎ opens Settings to add it (never sent to the AI)")
@@ -158,10 +161,12 @@ extension AIConfig {
         func tooMany(_ limit: Int) -> String { tr("最多 \(limit) 种", "at most \(limit)") }
         func needsPack(_ language: Language) -> String {
             Platform.current.terms.device == .mac
-                ? tr("需要\(language.displayName)语言包（在设置 →「常用」里下载）",
-                     "needs the \(language.englishName) language pack (download it in Settings → Common)")
-                : tr("需要\(language.displayName)语言包（在设置 →「常用」里下载）",
-                     "needs the \(language.englishName) language pack (download it in Settings → Common)")
+                ? tr(
+                    "需要\(language.displayName)语言包（在设置 →「常用」里下载）",
+                    "needs the \(language.englishName) language pack (download it in Settings → Common)")
+                : tr(
+                    "需要\(language.displayName)语言包（在设置 →「常用」里下载）",
+                    "needs the \(language.englishName) language pack (download it in Settings → Common)")
         }
         func notAnInputLanguage(_ language: Language) -> String {
             tr("\(language.displayName)还不是输入语言", "\(language.englishName) isn't one of your input languages")
@@ -177,18 +182,22 @@ extension AIConfig {
         var httpsOnly: String { tr("只能是 https:// 地址", "https:// addresses only") }
         var typeAddress: String { tr("请自己输入这个地址", "type the address yourself") }
         func wordsRefused(_ count: Int) -> String {
-            tr("另外 \(count) 个没加：一次最多 \(AIConfig.maxWordsAdded) 个，每个一行、不超过 \(AIConfig.maxWordLength) 个字",
-               "\(count) more not added: at most \(AIConfig.maxWordsAdded) at a time, each one line of at most \(AIConfig.maxWordLength) characters")
+            tr(
+                "另外 \(count) 个没加：一次最多 \(AIConfig.maxWordsAdded) 个，每个一行、不超过 \(AIConfig.maxWordLength) 个字",
+                "\(count) more not added: at most \(AIConfig.maxWordsAdded) at a time, each one line of at most \(AIConfig.maxWordLength) characters"
+            )
         }
         var unknownApp: String { tr("找不到这个 App", "no such app found") }
         func notPerApp(_ field: RemovedAppField, switchKey: SwitchKey = .shift) -> String {
             switch field {
             case .inputLanguage:
                 return switchKey == .capsLock
-                    ? tr("这是学出来的：在这个 App 里打字前用大写锁定键切换，连续两次就记住",
-                         "it's learned: in this app, switch with Caps Lock before typing, twice in a row")
-                    : tr("这是学出来的：在这个 App 里打字前用 Shift 切换，连续两次就记住",
-                         "it's learned: in this app, switch with Shift before typing, twice in a row")
+                    ? tr(
+                        "这是学出来的：在这个 App 里打字前用大写锁定键切换，连续两次就记住",
+                        "it's learned: in this app, switch with Caps Lock before typing, twice in a row")
+                    : tr(
+                        "这是学出来的：在这个 App 里打字前用 Shift 切换，连续两次就记住",
+                        "it's learned: in this app, switch with Shift before typing, twice in a row")
             case .rewriteStyles, .typeOut:
                 return tr("现在对所有 App 一起设置，不再按 App 设", "it's set for every app now, not per app")
             }
@@ -220,24 +229,29 @@ extension AIConfig {
         }
 
         public var tooLongNoProvider: String {
-            tr("这句话对本机的 Apple Intelligence 来说太长了：请说得短一些，或者在设置 → AI 里换一个 AI 服务",
-               "Too long for Apple Intelligence on this Mac: try a shorter request, or choose another AI provider in Settings → AI")
+            tr(
+                "这句话对本机的 Apple Intelligence 来说太长了：请说得短一些，或者在设置 → AI 里换一个 AI 服务",
+                "Too long for Apple Intelligence on this Mac: try a shorter request, or choose another AI provider in Settings → AI")
         }
 
         public func tooLong(notSetUp provider: Provider) -> String {
             let name = self.provider(provider)
-            return tr("这句话对本机的 Apple Intelligence 来说太长了，\(name) 也还没设置好：请说得短一些，或者在设置 → AI 里设置好 \(name)",
-                      "Too long for Apple Intelligence on this Mac, and \(name) isn't set up: try a shorter request, or set up \(name) in Settings → AI")
+            return tr(
+                "这句话对本机的 Apple Intelligence 来说太长了，\(name) 也还没设置好：请说得短一些，或者在设置 → AI 里设置好 \(name)",
+                "Too long for Apple Intelligence on this Mac, and \(name) isn't set up: try a shorter request, or set up \(name) in Settings → AI"
+            )
         }
 
         public func tooLong(provider: Provider, failed detail: String) -> String {
-            tr("这句话对本机的 Apple Intelligence 来说太长了，改问 \(self.provider(provider)) 也没成功：\(detail)",
-               "Too long for Apple Intelligence on this Mac, and \(self.provider(provider)) couldn't answer instead: \(detail)")
+            tr(
+                "这句话对本机的 Apple Intelligence 来说太长了，改问 \(self.provider(provider)) 也没成功：\(detail)",
+                "Too long for Apple Intelligence on this Mac, and \(self.provider(provider)) couldn't answer instead: \(detail)")
         }
 
         public func sentInstead(_ provider: Provider) -> String {
-            tr("这句话对本机的 Apple Intelligence 来说太长了，已改发给 \(self.provider(provider))",
-               "Too long for Apple Intelligence on this Mac: sent to \(self.provider(provider)) instead")
+            tr(
+                "这句话对本机的 Apple Intelligence 来说太长了，已改发给 \(self.provider(provider))",
+                "Too long for Apple Intelligence on this Mac: sent to \(self.provider(provider)) instead")
         }
 
         public var droppedKey: String {

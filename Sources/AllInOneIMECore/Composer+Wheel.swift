@@ -34,7 +34,8 @@ extension Composer {
 
     private func turnCandidatesPage(by page: Int) -> [Effect] {
         guard let engine, engine.language != .hindi,
-              page > 0 ? !engineState.isLastPage : engineState.pageNumber > 0 else { return [] }
+            page > 0 ? !engineState.isLastPage : engineState.pageNumber > 0
+        else { return [] }
         _ = engine.processKey(page > 0 ? RimeKey.pageDown : RimeKey.pageUp, mask: 0)
         engineState = engine.snapshot()
         return [.updateMarkedText, .showPanel]

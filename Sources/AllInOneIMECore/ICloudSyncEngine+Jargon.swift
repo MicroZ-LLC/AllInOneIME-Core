@@ -1,9 +1,11 @@
 import Foundation
 
 extension ICloudSyncEngine {
-    static func localJargon(at url: URL, in categories: Set<ICloudSync.Category>, waiting: inout Set<ICloudSync.Category>,
-                            theirs: inout [String: ICloudSync.Entry]?,
-                            known: inout [String: ICloudSync.Entry]) -> (Data?, SystemFileOps.LinkTarget) {
+    static func localJargon(
+        at url: URL, in categories: Set<ICloudSync.Category>, waiting: inout Set<ICloudSync.Category>,
+        theirs: inout [String: ICloudSync.Entry]?,
+        known: inout [String: ICloudSync.Entry]
+    ) -> (Data?, SystemFileOps.LinkTarget) {
         var file = SystemFileOps.LinkTarget((try? SystemFileOps.linkedFile(url)) ?? url)
         guard categories.contains(.jargon) else { return (nil, file) }
         let found: StoreFile.Found<Data>
@@ -35,7 +37,9 @@ extension ICloudSyncEngine {
         }
 
         func merged(_ file: Data, with icloud: Data, of entry: ICloudSync.Entry) -> Data {
-            guard let base = sides.versions.first(where: { entry.contains($0.upload) }) else { return ICloudSync.joinedJargon(icloud, file) }
+            guard let base = sides.versions.first(where: { entry.contains($0.upload) }) else {
+                return ICloudSync.joinedJargon(icloud, file)
+            }
             let list = ICloudSync.jargonMerged(file: file, old: base.text, new: icloud)
             return sides.isUnchangedHere && file == read && ICloudSync.sameJargonLines(list, icloud) ? icloud : list
         }
@@ -56,7 +60,8 @@ extension ICloudSyncEngine {
         if let entry = plan.incoming[key] ?? plan.merges[key] {
             let found = try? folder.read(ICloudSync.jargonFile)
             if case let .data(data)? = found, ICloudSync.fileValue(data) == entry.value,
-               ICloudSync.problem(key, entry.value, environment: environment) == nil {
+                ICloudSync.problem(key, entry.value, environment: environment) == nil
+            {
                 run.cloud = data
                 return try takeJargon(data, entry: entry, run: &run, plan: &plan)
             }
@@ -123,7 +128,9 @@ extension ICloudSyncEngine {
                 (list, expected, source) = (icloud, nil, SystemFileOps.LinkTarget(source.url))
                 record(list)
             case let .value(file):
-                list = merging ? run.merged(file, with: icloud, of: entry)
+                list =
+                    merging
+                    ? run.merged(file, with: icloud, of: entry)
                     : ICloudSync.jargonMerged(file: file, old: run.read ?? Data(), new: icloud)
                 record(list)
                 if list == file { return false }
@@ -160,7 +167,8 @@ extension ICloudSyncEngine {
     }
 
     func keepAgreedJargon(_ run: JargonRun, record: ICloudSync.Entry?) {
-        guard let record, let text = [run.out, run.read, run.cloud].compactMap({ $0 }).first(where: { ICloudSync.fileValue($0) == record.value })
+        guard let record,
+            let text = [run.out, run.read, run.cloud].compactMap({ $0 }).first(where: { ICloudSync.fileValue($0) == record.value })
         else { return }
         let version = ICloudSync.JargonVersion(record, text: text), known = run.sides.versions
         let taken = run.taken.flatMap { $0 == version ? nil : $0 }
@@ -176,15 +184,19 @@ extension ICloudSyncEngine {
         try? FileManager.default.removeItem(at: jargonCopyURL)
     }
 
-    static func planJoinedCommands(_ plan: inout ICloudSync.Plan, state: ICloudSync.State, categories: Set<ICloudSync.Category>,
-                                   local: [String: AIConfig.JSONValue], known: [String: ICloudSync.Entry],
-                                   remote: [String: ICloudSync.Entry]?, now: Date, changedAt: Date?) {
+    static func planJoinedCommands(
+        _ plan: inout ICloudSync.Plan, state: ICloudSync.State, categories: Set<ICloudSync.Category>,
+        local: [String: AIConfig.JSONValue], known: [String: ICloudSync.Entry],
+        remote: [String: ICloudSync.Entry]?, now: Date, changedAt: Date?
+    ) {
         let key = ICloudSync.commandsKey
         guard categories.contains(.jargon), !state.joined.contains(.jargon), known[key] != nil else { return }
-        let apart = ICloudSync.plan(local: local.filter { $0.key == key }, known: known.filter { $0.key == key },
-                                    remote: remote.map { $0.filter { $0.key == key } }, categories: [.jargon],
-                                    modes: [.jargon: state.paused.contains(.jargon) ? .rejoining : .normal], mac: state.macID, now: now, changedAt: { _ in changedAt },
-                                    refused: state.rejected.mapValues(\.stamp).filter { $0.key == key })
+        let apart = ICloudSync.plan(
+            local: local.filter { $0.key == key }, known: known.filter { $0.key == key },
+            remote: remote.map { $0.filter { $0.key == key } }, categories: [.jargon],
+            modes: [.jargon: state.paused.contains(.jargon) ? .rejoining : .normal], mac: state.macID, now: now,
+            changedAt: { _ in changedAt },
+            refused: state.rejected.mapValues(\.stamp).filter { $0.key == key })
         (plan.incoming[key], plan.outgoing[key], plan.entries[key]) = (apart.incoming[key], apart.outgoing[key], apart.entries[key])
         (plan.kept[key], plan.merges[key], plan.listMerged[key]) = (apart.kept[key], apart.merges[key], apart.listMerged[key])
         plan.replaced = apart.replaced

@@ -37,7 +37,8 @@ struct AgentBoxLine {
 
     func shows(_ written: AgentBoxLine) -> Bool {
         words == written.words && (number == nil || written.number == nil || number == written.number)
-            && images.count == written.images.count && zip(images, written.images).allSatisfy { seen, own in
+            && images.count == written.images.count
+            && zip(images, written.images).allSatisfy { seen, own in
                 seen.lettersBefore == own.lettersBefore && (seen.picture == String(AgentBoxContent.image) || seen.picture == own.picture)
             }
     }

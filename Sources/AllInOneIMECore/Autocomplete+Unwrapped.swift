@@ -38,13 +38,17 @@ extension Autocomplete {
 
     static func pastTheNaming(_ raw: String) -> String? {
         guard let first = raw.range(of: opening, options: .literal)?.lowerBound,
-              raw[..<first].split(whereSeparator: \.isNewline).contains(where: { line in
-                  !isFenceLine(line) && line.contains { $0.isLetter || $0.isNumber }
-              }) else { return raw }
+            raw[..<first].split(whereSeparator: \.isNewline).contains(where: { line in
+                !isFenceLine(line) && line.contains { $0.isLetter || $0.isNumber }
+            })
+        else { return raw }
         var rest = raw[first...]
         while let end = rest.range(of: closing, options: .literal) {
             if let start = rest[..<end.lowerBound].range(of: opening, options: [.literal, .backwards]),
-               !onlyJoins(String(rest[start.upperBound..<end.lowerBound])) { return String(rest[start.lowerBound...]) }
+                !onlyJoins(String(rest[start.upperBound..<end.lowerBound]))
+            {
+                return String(rest[start.lowerBound...])
+            }
             rest = rest[end.upperBound...]
         }
         return nil
@@ -56,7 +60,9 @@ extension Autocomplete {
         if inForm, !opens(raw) || holdsAThoughtsTag(raw) { return false }
         guard let told = Self.answer(in: raw), let text = behindTheEcho(told, before: before) else { return false }
         if text.contains(where: \.isNewline) { return true }
-        if let end = sentenceEnd(in: text), end < text.endIndex || begun(closing, atTheEndOf: raw[...]) > 0 || !mayGoOn(told) { return true }
+        if let end = sentenceEnd(in: text), end < text.endIndex || begun(closing, atTheEndOf: raw[...]) > 0 || !mayGoOn(told) {
+            return true
+        }
         return words(in: text) > maxWords || text.filter(\.isWide).count > maxWideCharacters
     }
 
@@ -84,7 +90,10 @@ extension Autocomplete {
     static func droppingEcho(_ line: String, before: String) -> String {
         let answer = line.drop { $0 == " " }, candidate = withoutOpeningQuote(answer)
         let tail = before.suffix(200).map(folded), said = candidate.prefix(tail.count).map(folded)
-        guard let length = (1...max(1, said.count)).reversed().first(where: { isEcho(said, $0, of: tail, next: candidate.dropFirst($0).first) })
+        guard
+            let length = (1...max(1, said.count)).reversed().first(where: {
+                isEcho(said, $0, of: tail, next: candidate.dropFirst($0).first)
+            })
         else { return line }
         return String(answer.count == candidate.count ? candidate.dropFirst(length) : withoutClosingQuote(candidate.dropFirst(length)))
     }
@@ -95,14 +104,17 @@ extension Autocomplete {
         guard length <= said.count, tail.suffix(length).elementsEqual(said.prefix(length)) else { return false }
         let text = said.prefix(length).joined()
         if length >= 8 || text.filter(\.isWide).count >= 3 || length == 2 && text.last.map("。！？".contains) == true { return true }
-        guard length >= 4, next == " ", text.allSatisfy({ $0.isASCII && $0.isLetter || $0 == "'" }), !doubled.contains(text) else { return false }
+        guard length >= 4, next == " ", text.allSatisfy({ $0.isASCII && $0.isLetter || $0 == "'" }), !doubled.contains(text) else {
+            return false
+        }
         return tail.dropLast(length).last?.last.map { !$0.isLetter && !$0.isNumber } ?? true
     }
 
     private static let doubled: Set<String> = ["that", "very", "really", "much", "long", "over", "again", "never"]
 
     static func behindRepeatedLines(_ text: String, before: String) -> String {
-        let said = text.drop(while: \.isWhitespace), rest = said.contains(where: \.isNewline) ? droppingEcho(String(said), before: before) : text
+        let said = text.drop(while: \.isWhitespace),
+            rest = said.contains(where: \.isNewline) ? droppingEcho(String(said), before: before) : text
         return said.dropLast(rest.count).contains(where: \.isNewline) ? rest : text
     }
 

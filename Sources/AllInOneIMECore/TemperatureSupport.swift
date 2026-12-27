@@ -72,9 +72,12 @@ public final class TemperatureSupport: Sendable {
         return Set(names)
     }
 
-    func adapting(_ provider: Provider, model: String, key: String? = nil,
-                  _ send: @escaping @Sendable (_ withoutTemperature: Bool) -> AsyncThrowingStream<BedrockStreamEvent, Error>)
-        -> AsyncThrowingStream<BedrockStreamEvent, Error> {
+    func adapting(
+        _ provider: Provider, model: String, key: String? = nil,
+        _ send: @escaping @Sendable (_ withoutTemperature: Bool) -> AsyncThrowingStream<BedrockStreamEvent, Error>
+    )
+        -> AsyncThrowingStream<BedrockStreamEvent, Error>
+    {
         if omits(provider, model: model) { return send(true) }
         return AsyncThrowingStream { continuation in
             let task = Task {
@@ -131,7 +134,8 @@ public final class TemperatureSupport: Sendable {
                 from = message.index(after: echo.lowerBound)
             }
         }
-        let words = message.split { !($0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_")) }.compactMap { (word: Substring) -> Substring? in
+        let words = message.split { !($0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_")) }.compactMap {
+            (word: Substring) -> Substring? in
             guard let start = word.firstIndex(where: { $0 != "_" }), let last = word.lastIndex(where: { $0 != "_" }) else { return nil }
             return word[start...last]
         }
@@ -139,7 +143,7 @@ public final class TemperatureSupport: Sendable {
             let word = words[index], lower = word.lowercased()
             if ["temperature", "top_p", "topp"].contains(lower) { return word.startIndex..<word.endIndex }
             guard lower == "top", index + 1 < words.count, case let next = words[index + 1], next.lowercased() == "p",
-                  message[word.endIndex...].hasPrefix("-"), message.index(after: word.endIndex) == next.startIndex
+                message[word.endIndex...].hasPrefix("-"), message.index(after: word.endIndex) == next.startIndex
             else { return nil }
             return word.startIndex..<next.endIndex
         }

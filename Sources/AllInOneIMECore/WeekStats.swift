@@ -34,8 +34,10 @@ public final class WeekStats: @unchecked Sendable {
     private let state: Locked<State>
     private let listener = Locked<Listener?>(initialState: nil)
 
-    public init(now: @escaping () -> Date = { Platform.current.clock.now }, calendar: Calendar = WeekStats.defaultCalendar(),
-                salt: Data? = nil) {
+    public init(
+        now: @escaping () -> Date = { Platform.current.clock.now }, calendar: Calendar = WeekStats.defaultCalendar(),
+        salt: Data? = nil
+    ) {
         self.now = now
         self.calendar = calendar
         state = Locked(initialState: State(salt: salt ?? Self.randomSalt()))
@@ -265,8 +267,9 @@ public final class WeekStats: @unchecked Sendable {
         return Snapshot(
             week: week,
             days: zip(dates, days).enumerated().map { index, pair in
-                Snapshot.Day(date: pair.0, commandCount: pair.1.runCount, isToday: index == todayIndex,
-                             isFuture: todayIndex.map { index > $0 } ?? false)
+                Snapshot.Day(
+                    date: pair.0, commandCount: pair.1.runCount, isToday: index == todayIndex,
+                    isFuture: todayIndex.map { index > $0 } ?? false)
             },
             commandCount: sources.total, aiCommandCount: ai, sourceCounts: sources, distinctAppCount: apps.count,
             topCommands: top, otherCommands: Snapshot.OtherCommands(count: rest.count, total: rest.reduce(0, +)),
@@ -481,12 +484,14 @@ extension WeekStats {
             let words = WeekStatsWords(language: language)
             return topCommands.map { command in
                 guard hideOwnCommandNames, command.source == .own else {
-                    return ShareCommand(id: command.id, source: command.source, count: command.count,
-                                        displayName: UIText.commandPrefix + command.id, isHidden: false)
+                    return ShareCommand(
+                        id: command.id, source: command.source, count: command.count,
+                        displayName: UIText.commandPrefix + command.id, isHidden: false)
                 }
                 own += 1
-                return ShareCommand(id: command.id, source: command.source, count: command.count,
-                                    displayName: words.ownCommand(own), isHidden: true)
+                return ShareCommand(
+                    id: command.id, source: command.source, count: command.count,
+                    displayName: words.ownCommand(own), isHidden: true)
             }
         }
     }

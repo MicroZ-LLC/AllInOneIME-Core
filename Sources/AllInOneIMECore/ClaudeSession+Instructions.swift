@@ -10,11 +10,13 @@ extension ClaudeSession {
 
         """
 
-    static let earlierInstructions = ["""
+    static let earlierInstructions = [
+        """
         You are the assistant inside an input method. Answer short, ready to paste, in the language of the question.
         Earlier messages in this session are earlier questions from the same user.
         Write plain text: your answer is inserted at the user's cursor as it is, so no Markdown (no headings, bold, tables \
         or code fences) and no preamble. When a question needs current facts, you may search the web (WebSearch, WebFetch).
 
-        """]
+        """
+    ]
 }

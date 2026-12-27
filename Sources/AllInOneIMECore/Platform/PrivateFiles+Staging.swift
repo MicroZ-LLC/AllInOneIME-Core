@@ -32,7 +32,9 @@ extension SystemFileOps {
         if fd < 0, [ENOTSUP, EOPNOTSUPP].contains(errno) { fd = open(path, flags, 0o600) }
         guard fd >= 0 else { return -1 }
         var opened = stat(), there = stat()
-        guard fstat(fd, &opened) == 0, fstatat(directory, made, &there, AT_SYMLINK_NOFOLLOW) == 0, FileIdentity(opened) == FileIdentity(there) else {
+        guard fstat(fd, &opened) == 0, fstatat(directory, made, &there, AT_SYMLINK_NOFOLLOW) == 0,
+            FileIdentity(opened) == FileIdentity(there)
+        else {
             close(fd)
             unlink(path)
             errno = EAGAIN

@@ -37,8 +37,10 @@ public struct AgentBoxContent: Equatable, Sendable {
         self.init(parts: parts)
     }
 
-    private static func parts<Element>(of holder: Element, left: inout Int, kind: (Element) -> Kind?,
-                                       inside: (Element) -> [Element]?) -> [Part]? {
+    private static func parts<Element>(
+        of holder: Element, left: inout Int, kind: (Element) -> Kind?,
+        inside: (Element) -> [Element]?
+    ) -> [Part]? {
         guard let elements = inside(holder), elements.count <= left else { return nil }
         left -= elements.count
         var parts: [Part] = []
@@ -90,6 +92,8 @@ public struct AgentBoxContent: Equatable, Sendable {
     }
 
     static func isShownAsImage(_ character: Character) -> Bool {
-        character == image || !AgentBoxLine.bullets.contains(character) && character.unicodeScalars.contains { $0.properties.isEmoji && !$0.isASCII || $0 == "\u{20E3}" }
+        character == image
+            || !AgentBoxLine.bullets.contains(character)
+                && character.unicodeScalars.contains { $0.properties.isEmoji && !$0.isASCII || $0 == "\u{20E3}" }
     }
 }

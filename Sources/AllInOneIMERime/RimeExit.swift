@@ -46,7 +46,8 @@ extension RimeService {
     private static var otherThreadsAreGone: Bool {
         #if os(Windows)
         guard let system = "ntdll.dll".withCString(encodedAs: UTF16.self, { GetModuleHandleW($0) }),
-              let found = GetProcAddress(system, "RtlDllShutdownInProgress") else { return false }
+            let found = GetProcAddress(system, "RtlDllShutdownInProgress")
+        else { return false }
         typealias Question = @convention(c) () -> UInt8
         return unsafeBitCast(found, to: Question.self)() != 0
         #else
@@ -122,8 +123,10 @@ extension RimeService {
 
     private static func finishTimedOut(_ waitedFor: String, since began: Date, exitOnTimeout: Bool) {
         exitState.withLock { $0 = .timedOut }
-        log.error(String(format: "exit: %@ still running after %.2f s: ended without librime ended first", waitedFor,
-                         Date().timeIntervalSince(began)))
+        log.error(
+            String(
+                format: "exit: %@ still running after %.2f s: ended without librime ended first", waitedFor,
+                Date().timeIntervalSince(began)))
         if exitOnTimeout { _exit(0) }
     }
 }

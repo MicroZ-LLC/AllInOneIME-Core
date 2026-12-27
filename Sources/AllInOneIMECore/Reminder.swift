@@ -7,8 +7,10 @@ public struct ReminderDraft: Equatable, Sendable {
     public var date: Date?
     public var writtenAsRepeating: Bool
 
-    public init(title: String, due: DateComponents? = nil, hasTime: Bool = false, date: Date? = nil,
-                writtenAsRepeating: Bool = false) {
+    public init(
+        title: String, due: DateComponents? = nil, hasTime: Bool = false, date: Date? = nil,
+        writtenAsRepeating: Bool = false
+    ) {
         self.title = title
         self.due = due
         self.hasTime = hasTime
@@ -22,8 +24,10 @@ public struct ReminderDraft: Equatable, Sendable {
         return hasTime ? day < now : calendar.startOfDay(for: day) < calendar.startOfDay(for: now)
     }
 
-    public func when(now: Date, calendar: Calendar = ReminderParser.localCalendar, language: String,
-                     clock24: Bool = ReminderDraft.systemUses24HourClock) -> String {
+    public func when(
+        now: Date, calendar: Calendar = ReminderParser.localCalendar, language: String,
+        clock24: Bool = ReminderDraft.systemUses24HourClock
+    ) -> String {
         let t = InterfaceWords(language: language)
         guard let due, let date = calendar.date(from: due) else { return t.tr("未设时间", "no date") }
         let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: date)).day ?? 0
@@ -35,16 +39,20 @@ public struct ReminderDraft: Equatable, Sendable {
         case -1: text = t.tr("昨天", "yesterday")
         default:
             let weekday = calendar.component(.weekday, from: date) - 1
-            let (year, month, day) = (calendar.component(.year, from: date), calendar.component(.month, from: date),
-                                      calendar.component(.day, from: date))
+            let (year, month, day) = (
+                calendar.component(.year, from: date), calendar.component(.month, from: date),
+                calendar.component(.day, from: date)
+            )
             let otherYear = year != calendar.component(.year, from: now)
             if t.chinese {
-                let weekdays = InterfaceLanguage.isSimplifiedChinese(language)
+                let weekdays =
+                    InterfaceLanguage.isSimplifiedChinese(language)
                     ? ["周日", "周一", "周二", "周三", "周四", "周五", "周六"] : ["週日", "週一", "週二", "週三", "週四", "週五", "週六"]
                 text = (otherYear ? "\(year)年" : "") + "\(month)月\(day)日 " + weekdays[weekday]
             } else if language == "en" {
                 let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-                text = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][weekday] + ", \(months[month - 1]) \(day)"
+                text =
+                    ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][weekday] + ", \(months[month - 1]) \(day)"
                     + (otherYear ? ", \(year)" : "")
             } else {
                 text = Self.formatted(date, template: otherYear ? "EEEMMMdy" : "EEEMMMd", language: language, calendar: calendar)
@@ -58,8 +66,10 @@ public struct ReminderDraft: Equatable, Sendable {
         return text
     }
 
-    public func when(now: Date, calendar: Calendar = ReminderParser.localCalendar, chinese: Bool,
-                     clock24: Bool = ReminderDraft.systemUses24HourClock) -> String {
+    public func when(
+        now: Date, calendar: Calendar = ReminderParser.localCalendar, chinese: Bool,
+        clock24: Bool = ReminderDraft.systemUses24HourClock
+    ) -> String {
         when(now: now, calendar: calendar, language: InterfaceLanguage.code(chinese: chinese), clock24: clock24)
     }
 
@@ -144,8 +154,10 @@ public struct ReminderParser: Sendable {
     public var detect: @Sendable (String) -> [Match]
     public var calendar: Calendar
 
-    public init(calendar: Calendar = ReminderParser.localCalendar,
-                detect: @escaping @Sendable (String) -> [Match] = ReminderParser.dataDetector) {
+    public init(
+        calendar: Calendar = ReminderParser.localCalendar,
+        detect: @escaping @Sendable (String) -> [Match] = ReminderParser.dataDetector
+    ) {
         self.calendar = calendar
         self.detect = detect
     }
@@ -174,16 +186,18 @@ public struct ReminderParser: Sendable {
             phrases.removeAll { phrase in
                 guard phrase.range.overlaps(duration.range) else { return false }
                 if duration.isDays, durations[index].time == nil, phrase.range.upperBound > duration.range.upperBound,
-                   let time = phrase.time {
+                    let time = phrase.time
+                {
                     durations[index].time = time
                     durations[index].extent = duration.range.lowerBound..<phrase.range.upperBound
                 }
                 return true
             }
             if duration.isDays, durations[index].time == nil,
-               let next = phrases.firstIndex(where: { $0.range.lowerBound >= duration.range.upperBound }),
-               phrases[next].day == nil, let time = phrases[next].time,
-               Self.onlyJoins(source[duration.range.upperBound..<phrases[next].range.lowerBound]) {
+                let next = phrases.firstIndex(where: { $0.range.lowerBound >= duration.range.upperBound }),
+                phrases[next].day == nil, let time = phrases[next].time,
+                Self.onlyJoins(source[duration.range.upperBound..<phrases[next].range.lowerBound])
+            {
                 durations[index].time = time
                 durations[index].extent = duration.range.lowerBound..<phrases[next].range.upperBound
                 phrases.remove(at: next)
@@ -219,8 +233,9 @@ public struct ReminderParser: Sendable {
 
     private func draft(_ title: String, date: Date, hasTime: Bool, repeating: Bool = false) -> ReminderDraft {
         let fields: Set<Calendar.Component> = hasTime ? [.year, .month, .day, .hour, .minute] : [.year, .month, .day]
-        return ReminderDraft(title: title, due: calendar.dateComponents(fields, from: date), hasTime: hasTime,
-                             date: hasTime ? date : nil, writtenAsRepeating: repeating)
+        return ReminderDraft(
+            title: title, due: calendar.dateComponents(fields, from: date), hasTime: hasTime,
+            date: hasTime ? date : nil, writtenAsRepeating: repeating)
     }
 
     private func reading(of duration: Duration, now: Date) -> Phrase {
@@ -235,8 +250,9 @@ public struct ReminderParser: Sendable {
         case .week: day = calendar.date(byAdding: .day, value: 7 * amount, to: today)
         case .month: day = calendar.date(byAdding: .month, value: amount, to: today)
         }
-        return Phrase(range: duration.time == nil ? duration.range : duration.extent,
-                      day: calendar.dateComponents([.year, .month, .day], from: day ?? today), time: duration.time)
+        return Phrase(
+            range: duration.time == nil ? duration.range : duration.extent,
+            day: calendar.dateComponents([.year, .month, .day], from: day ?? today), time: duration.time)
     }
 
     struct Phrase {
@@ -265,7 +281,8 @@ public struct ReminderParser: Sendable {
         let day = phrase.day.flatMap { calendar.date(from: $0) }
         guard let time = phrase.time else { return day.map { ($0, false) } }
         if let part = phrase.part, day.map({ calendar.isDate($0, inSameDayAs: now) }) ?? true,
-           let today = stillGoing(part, usually: time, now: now) {
+            let today = stillGoing(part, usually: time, now: now)
+        {
             return (today, false)
         }
         return moment(time, on: day, now: now, night: night).map { ($0, true) }
@@ -274,10 +291,12 @@ public struct ReminderParser: Sendable {
     private func stillGoing(_ part: String, usually time: Time, now: Date) -> Date? {
         let today = calendar.startOfDay(for: now)
         guard let end = Self.end(of: part), time.hour < 24,
-              let usual = calendar.date(bySettingHour: time.hour, minute: time.minute, second: 0, of: today), usual <= now,
-              let over = end < 24 ? calendar.date(bySettingHour: end, minute: 0, second: 0, of: today)
-                                  : calendar.date(byAdding: .day, value: 1, to: today),
-              now < over else { return nil }
+            let usual = calendar.date(bySettingHour: time.hour, minute: time.minute, second: 0, of: today), usual <= now,
+            let over = end < 24
+                ? calendar.date(bySettingHour: end, minute: 0, second: 0, of: today)
+                : calendar.date(byAdding: .day, value: 1, to: today),
+            now < over
+        else { return nil }
         return today
     }
 
@@ -335,7 +354,8 @@ public struct ReminderParser: Sendable {
 
     private func notPast(_ day: DateComponents, now: Date) -> DateComponents {
         guard let date = calendar.date(from: day), date < calendar.startOfDay(for: now),
-              let next = calendar.date(byAdding: .year, value: 1, to: date) else { return day }
+            let next = calendar.date(byAdding: .year, value: 1, to: date)
+        else { return day }
         return calendar.dateComponents([.year, .month, .day], from: next)
     }
 
@@ -362,11 +382,14 @@ public struct ReminderParser: Sendable {
             let word = years.first { Self.nextTo($0.range, written, in: source) }
             let year = calendar.component(.year, from: now) + (word?.years ?? 0)
             guard let date = calendar.date(from: DateComponents(year: year, month: month, day: day)),
-                  calendar.component(.day, from: date) == day else { return }
+                calendar.component(.day, from: date) == day
+            else { return }
             let components = calendar.dateComponents([.year, .month, .day], from: date)
             let range = word.map { min($0.range.lowerBound, written.lowerBound)..<max($0.range.upperBound, written.upperBound) }
-            found.append(Phrase(range: range ?? written, day: word == nil ? notPast(components, now: now) : components,
-                                dotted: dotted))
+            found.append(
+                Phrase(
+                    range: range ?? written, day: word == nil ? notPast(components, now: now) : components,
+                    dotted: dotted))
         }
         for written in Self.dottedDates(in: source) { add(month: written.month, day: written.day, at: written.range, dotted: true) }
         for match in Self.holidays.matches(in: source, range: NSRange(source.startIndex..., in: source)) {
@@ -396,8 +419,9 @@ public struct ReminderParser: Sendable {
                 last.day = last.day ?? phrase.day
                 if let time = phrase.time { (last.time, last.part) = (time, phrase.part) }
             } else if onlyJoins(source[last.range.upperBound..<phrase.range.lowerBound]),
-                      last.day != nil && last.time == nil && phrase.day == nil && phrase.time != nil
-                        || last.time != nil && last.day == nil && phrase.day != nil && phrase.time == nil {
+                last.day != nil && last.time == nil && phrase.day == nil && phrase.time != nil
+                    || last.time != nil && last.day == nil && phrase.day != nil && phrase.time == nil
+            {
                 last.range = last.range.lowerBound..<phrase.range.upperBound
                 last.day = last.day ?? phrase.day
                 if last.time == nil { (last.time, last.part) = (phrase.time, phrase.part) }
@@ -432,7 +456,8 @@ public struct ReminderParser: Sendable {
 
     static func isLooseClock(_ phrase: Phrase, in source: String) -> Bool {
         guard phrase.day == nil, phrase.part == nil, phrase.exact == nil, phrase.time?.ambiguous == true,
-              source[phrase.range].contains(where: { $0 == "点" || $0 == "點" }) else { return false }
+            source[phrase.range].contains(where: { $0 == "点" || $0 == "點" })
+        else { return false }
         return !endsClause(at: phrase.range.upperBound, in: source)
     }
 
@@ -447,8 +472,9 @@ public struct ReminderParser: Sendable {
 
     private func comingWeekday(in phrase: String, now: Date) -> DateComponents? {
         guard let match = Self.nextWeekday.firstMatch(in: phrase, range: NSRange(phrase.startIndex..., in: phrase)),
-              let range = Range(match.range(withName: "day"), in: phrase),
-              let offset = Self.weekdayIndex(phrase[range]) else { return nil }
+            let range = Range(match.range(withName: "day"), in: phrase),
+            let offset = Self.weekdayIndex(phrase[range])
+        else { return nil }
         let today = calendar.startOfDay(for: now)
         let weekday = calendar.component(.weekday, from: today)
         guard [6, 7, 1].contains(weekday), let date = calendar.date(byAdding: .day, value: (9 - weekday) % 7 + offset, to: today) else {
@@ -462,10 +488,13 @@ public struct ReminderParser: Sendable {
         var month = calendar.dateComponents([.year, .month], from: today)
         for _ in 0..<12 {
             if let date = calendar.date(from: DateComponents(year: month.year, month: month.month, day: number)),
-               calendar.component(.day, from: date) == number, date >= today {
+                calendar.component(.day, from: date) == number, date >= today
+            {
                 return calendar.dateComponents([.year, .month, .day], from: date)
             }
-            guard let next = calendar.date(from: DateComponents(year: month.year, month: (month.month ?? 1) + 1, day: 1)) else { return nil }
+            guard let next = calendar.date(from: DateComponents(year: month.year, month: (month.month ?? 1) + 1, day: 1)) else {
+                return nil
+            }
             month = calendar.dateComponents([.year, .month], from: next)
         }
         return nil
@@ -481,13 +510,15 @@ public struct ReminderParser: Sendable {
         var found: [Phrase] = []
         for match in Self.chineseWeekday.matches(in: source, range: whole) {
             guard let range = Range(match.range, in: source), let which = Range(match.range(withName: "which"), in: source),
-                  let weekday = Self.weekdayIndex(source[range]) else { continue }
+                let weekday = Self.weekdayIndex(source[range])
+            else { continue }
             let weeks = source[which] == "下下" ? 2 : source[which] == "下" ? 1 : 0
             if let day = day(7 * weeks + weekday - todayIndex) { found.append(Phrase(range: range, day: day)) }
         }
         for match in Self.repeatedWeekday.matches(in: source, range: whole) {
             guard let range = ["zh", "en"].lazy.compactMap({ Range(match.range(withName: $0), in: source) }).first,
-                  let weekday = Self.weekdayIndex(source[range]) else { continue }
+                let weekday = Self.weekdayIndex(source[range])
+            else { continue }
             if let day = day((weekday - todayIndex + 7) % 7) { found.append(Phrase(range: range, day: day)) }
         }
         return found
@@ -551,35 +582,46 @@ public struct ReminderParser: Sendable {
         return found
     }
 
-    private static let weekend = try! NSRegularExpression(pattern:
-        "(?:(?<![上下这本])|(?<=一下))(?<which>这个?|本|\(notInGlance)下下个?|\(notInGlance)下个?)?周末|\\b(?:(?<en>this|next)\\s+)?weekend\\b", options: .caseInsensitive)
-    private static let monthEnd = try! NSRegularExpression(pattern:
-        "(?<![0-9零〇一二两三四五六七八九十上])(?<!上个)(?<which>这个?|本|下个?)?月[底末]"
-        + "|\\b(?:the\\s+)?end\\s+of\\s+(?:(?<en>this|next|the)\\s+)?month\\b", options: .caseInsensitive)
-    private static let nextMonth = try! NSRegularExpression(pattern:
-        "(?:(?<![上这本每下])|(?<=一下))(?<which>\(notInGlance)下下|\(notInGlance)下)个?月(?:\\s*(?<d>[0-9]{1,2}|[一二三四五六七八九十]{1,3})\\s*[号號日](?![\(notADay)])"
-        + "|(?!\\s*[底末初中上下旬份0-9０-９零〇一二两三四五六七八九十号號日]))"
-        + "|\\bnext\\s+month(?:\\s+on\\s+the\\s+(?<ed>[0-9]{1,2})(?:st|nd|rd|th))?\\b"
-        + "|\\b(?:on\\s+)?the\\s+(?<ed2>[0-9]{1,2})(?:st|nd|rd|th)\\s+next\\s+month\\b", options: .caseInsensitive)
-    private static let monthStart = try! NSRegularExpression(pattern:
-        "(?<![0-9零〇一二两三四五六七八九十上正腊冬闰])(?<!上个)(?<which>这个?|本|下下个?|下个?)?月初")
-    private static let yearEnd = try! NSRegularExpression(pattern:
-        "(?<![0-9０-９零〇一二两三四五六七八九十去前上年])"
-        + "(?:(?<which>今|(?<![说声表证发光文分透聪标注阐查简])明|(?<![然之以最随而前先背落延往])后)年?|年)?年[底末]"
-        + "|\\b(?:the\\s+)?end\\s+of\\s+(?:(?<en>this|next|the)\\s+)?year\\b", options: .caseInsensitive)
-    private static let nextWeek = try! NSRegularExpression(pattern:
-        "(?:(?<![上这本每下])|(?<=一下))(?<which>\(notInGlance)下下|\(notInGlance)下)个?(?:周|星期|礼拜)(?![一二三四五六日天末])|\\bnext\\s+week\\b", options: .caseInsensitive)
+    private static let weekend = try! NSRegularExpression(
+        pattern:
+            "(?:(?<![上下这本])|(?<=一下))(?<which>这个?|本|\(notInGlance)下下个?|\(notInGlance)下个?)?周末|\\b(?:(?<en>this|next)\\s+)?weekend\\b",
+        options: .caseInsensitive)
+    private static let monthEnd = try! NSRegularExpression(
+        pattern:
+            "(?<![0-9零〇一二两三四五六七八九十上])(?<!上个)(?<which>这个?|本|下个?)?月[底末]"
+            + "|\\b(?:the\\s+)?end\\s+of\\s+(?:(?<en>this|next|the)\\s+)?month\\b", options: .caseInsensitive)
+    private static let nextMonth = try! NSRegularExpression(
+        pattern:
+            "(?:(?<![上这本每下])|(?<=一下))(?<which>\(notInGlance)下下|\(notInGlance)下)个?月(?:\\s*(?<d>[0-9]{1,2}|[一二三四五六七八九十]{1,3})\\s*[号號日](?![\(notADay)])"
+            + "|(?!\\s*[底末初中上下旬份0-9０-９零〇一二两三四五六七八九十号號日]))"
+            + "|\\bnext\\s+month(?:\\s+on\\s+the\\s+(?<ed>[0-9]{1,2})(?:st|nd|rd|th))?\\b"
+            + "|\\b(?:on\\s+)?the\\s+(?<ed2>[0-9]{1,2})(?:st|nd|rd|th)\\s+next\\s+month\\b", options: .caseInsensitive)
+    private static let monthStart = try! NSRegularExpression(
+        pattern:
+            "(?<![0-9零〇一二两三四五六七八九十上正腊冬闰])(?<!上个)(?<which>这个?|本|下下个?|下个?)?月初")
+    private static let yearEnd = try! NSRegularExpression(
+        pattern:
+            "(?<![0-9０-９零〇一二两三四五六七八九十去前上年])"
+            + "(?:(?<which>今|(?<![说声表证发光文分透聪标注阐查简])明|(?<![然之以最随而前先背落延往])后)年?|年)?年[底末]"
+            + "|\\b(?:the\\s+)?end\\s+of\\s+(?:(?<en>this|next|the)\\s+)?year\\b", options: .caseInsensitive)
+    private static let nextWeek = try! NSRegularExpression(
+        pattern:
+            "(?:(?<![上这本每下])|(?<=一下))(?<which>\(notInGlance)下下|\(notInGlance)下)个?(?:周|星期|礼拜)(?![一二三四五六日天末])|\\bnext\\s+week\\b",
+        options: .caseInsensitive)
 
-    private static let chineseWeekday = try! NSRegularExpression(pattern:
-        "(?:(?<![上这本下每])|(?<=一下))(?<which>这|本|\(notInGlance)下下|\(notInGlance)下)个?(?:周|星期|礼拜)[一二三四五六日天]")
-    private static let repeatedWeekday = try! NSRegularExpression(pattern:
-        "每\\s*个?\\s*(?<zh>(?:周|星期|礼拜)[一二三四五六日天])|\\b(?:every|each)\\s+(?:other\\s+)?(?<en>" + englishWeekday + ")\\b",
+    private static let chineseWeekday = try! NSRegularExpression(
+        pattern:
+            "(?:(?<![上这本下每])|(?<=一下))(?<which>这|本|\(notInGlance)下下|\(notInGlance)下)个?(?:周|星期|礼拜)[一二三四五六日天]")
+    private static let repeatedWeekday = try! NSRegularExpression(
+        pattern:
+            "每\\s*个?\\s*(?<zh>(?:周|星期|礼拜)[一二三四五六日天])|\\b(?:every|each)\\s+(?:other\\s+)?(?<en>" + englishWeekday + ")\\b",
         options: .caseInsensitive)
 
     static let englishWeekday =
         "(?:mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:r(?:s(?:day)?)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)"
-    private static let nextWeekday = try! NSRegularExpression(pattern: "\\bnext\\s+(?<day>" + englishWeekday + ")\\b",
-                                                              options: .caseInsensitive)
+    private static let nextWeekday = try! NSRegularExpression(
+        pattern: "\\bnext\\s+(?<day>" + englishWeekday + ")\\b",
+        options: .caseInsensitive)
     private static let chineseWeekdays: [Character: Int] = ["一": 0, "二": 1, "三": 2, "四": 3, "五": 4, "六": 5, "日": 6, "天": 6]
 
     static func weekdayIndex(_ name: Substring) -> Int? {
@@ -601,24 +643,30 @@ public struct ReminderParser: Sendable {
         }
     }
 
-    private static let chineseClock = try! NSRegularExpression(pattern:
-        "(?<![0-9.．:：第周期拜零〇一二两三四五六七八九十百千万])(?<h>[0-9]{1,2}|[零〇一二两三四五六七八九十]{1,3})\\s*[点點]"
-        + "(?:\\s*(?:(?<half>半)|(?<quarter>[一三])\\s*刻|(?<m>[0-9]{1,2}(?![0-9])|(?:(?!一(?:[定块塊边邊]|直(?![接播飞飛达達奔到])|起(?![床飞飛身跑])))[零〇一二三四五六七八九十]){1,3})\\s*分?|钟|整))?")
+    private static let chineseClock = try! NSRegularExpression(
+        pattern:
+            "(?<![0-9.．:：第周期拜零〇一二两三四五六七八九十百千万])(?<h>[0-9]{1,2}|[零〇一二两三四五六七八九十]{1,3})\\s*[点點]"
+            + "(?:\\s*(?:(?<half>半)|(?<quarter>[一三])\\s*刻|(?<m>[0-9]{1,2}(?![0-9])|(?:(?!一(?:[定块塊边邊]|直(?![接播飞飛达達奔到])|起(?![床飞飛身跑])))[零〇一二三四五六七八九十]){1,3})\\s*分?|钟|整))?"
+    )
     private static let latinClocks: [(NSRegularExpression, [String])] = [
         ("(?<![0-9:：.])(?<h>[0-9]{1,2})\\s*[:：]\\s*(?<m>[0-9]{2})(?![0-9])(?:\\s*(?<ampm>[ap])\\.?\\s*m\\b\\.?)?", ["h", "m", "ampm"]),
         ("(?<![0-9.])(?<h>[0-9]{1,2})\\s*[时時](?:\\s*(?<m>[0-9]{1,2})\\s*分)?(?![间候期代长差段])", ["h", "m"]),
-        ("\\bat\\s+(?<h>[0-9]{1,2})(?:[:.](?<m>[0-9]{2}))?(?![0-9%])(?:\\s*(?<ampm>[ap])\\.?\\s*m\\b\\.?)?(?!\\s*o['’]?clock)",
-         ["h", "m", "ampm"]),
+        (
+            "\\bat\\s+(?<h>[0-9]{1,2})(?:[:.](?<m>[0-9]{2}))?(?![0-9%])(?:\\s*(?<ampm>[ap])\\.?\\s*m\\b\\.?)?(?!\\s*o['’]?clock)",
+            ["h", "m", "ampm"]
+        ),
         ("\\b(?:at\\s+)?(?<h>[0-9]{1,2})\\s*o['’]?clock\\b", ["h"]),
         ("\\b(?<h>[0-9]{1,2})\\s*(?<ampm>[ap])\\.?\\s*m\\b\\.?", ["h", "ampm"]),
     ].map { (try! NSRegularExpression(pattern: $0.0, options: .caseInsensitive), $0.1) }
     private static let noon = try! NSRegularExpression(pattern: "\\b(?:at\\s+)?(?:noon|midday)\\b", options: .caseInsensitive)
 
     private static let wordsWithDian: Set<Character> = ["击", "赞", "评", "名", "菜", "单", "数", "子", "心", "滴", "缀", "播", "燃", "亮", "破", "头"]
-    private static let countedAfterDian = ["建议", "意见", "问题", "要求", "经验", "想法", "看法", "原因", "内容", "理由", "体会",
-                                           "收获", "注意事项", "要点", "事项", "措施", "原则", "好处", "优势", "优点", "缺点", "不足",
-                                           "区别", "疑问", "启示", "心得", "感想", "感受", "结论", "观点", "共识", "教训", "特点",
-                                           "意义", "作用", "变化", "差异", "需求", "规则", "顾虑", "思路", "目标", "反思"]
+    private static let countedAfterDian = [
+        "建议", "意见", "问题", "要求", "经验", "想法", "看法", "原因", "内容", "理由", "体会",
+        "收获", "注意事项", "要点", "事项", "措施", "原则", "好处", "优势", "优点", "缺点", "不足",
+        "区别", "疑问", "启示", "心得", "感想", "感受", "结论", "观点", "共识", "教训", "特点",
+        "意义", "作用", "变化", "差异", "需求", "规则", "顾虑", "思路", "目标", "反思",
+    ]
     private static let countedModifiers = ["小", "个人", "主要", "具体", "重要"]
 
     static func countsThings(_ rest: Substring) -> Bool {
@@ -638,7 +686,8 @@ public struct ReminderParser: Sendable {
                     names.contains(name) ? Range(match.range(withName: name), in: text).map { text[$0] } : nil
                 }
                 guard let range = Range(match.range, in: text), let hour = group("h").flatMap({ Int($0) }), hour <= 24,
-                      case let minute = group("m").flatMap({ Int($0) }) ?? 0, minute < 60 else { continue }
+                    case let minute = group("m").flatMap({ Int($0) }) ?? 0, minute < 60
+                else { continue }
                 let meridiem = group("ampm")?.lowercased().first
                 if meridiem != nil, !(1...12).contains(hour) { continue }
                 found.append(Clock(range: range, hour: hour, minute: minute, meridiem: meridiem))
@@ -666,7 +715,10 @@ public struct ReminderParser: Sendable {
         if let last = text[range].last, last == "点" || last == "點" {
             if let next = text[range.upperBound...].first, wordsWithDian.contains(next) { return nil }
             if countsThings(text[range.upperBound...]), partOfDay(before: range.lowerBound, in: text) == nil,
-               !dayBefore(range.lowerBound, in: text) { return nil }
+                !dayBefore(range.lowerBound, in: text)
+            {
+                return nil
+            }
             if written == "一" {
                 if let before = text[..<range.lowerBound].last, aLittleBefore.contains(before) { return nil }
                 if let after = text[range.upperBound...].first, aLittleAfter.contains(after) { return nil }
@@ -682,12 +734,15 @@ public struct ReminderParser: Sendable {
 
     static func saysHalfOfDay(_ phrase: String) -> Bool {
         if phrase.contains(where: { "早晚午夜晨".contains($0) }) { return true }
-        return phrase.range(of: "\\b(a\\.?m|p\\.?m|morning|afternoon|evening|night|tonight|noon|midday|midnight)\\b|[0-9]\\s*[ap]\\.?m\\b",
-                            options: [.regularExpression, .caseInsensitive]) != nil
+        return phrase.range(
+            of: "\\b(a\\.?m|p\\.?m|morning|afternoon|evening|night|tonight|noon|midday|midnight)\\b|[0-9]\\s*[ap]\\.?m\\b",
+            options: [.regularExpression, .caseInsensitive]) != nil
     }
 
-    private static let partsOfDay = ["早上", "早晨", "清晨", "上午", "中午", "正午", "下午", "傍晚", "晚上", "夜里", "夜间", "凌晨",
-                                     "半夜", "午夜", "今晚", "明晚", "今早", "明早", "早", "晚"]
+    private static let partsOfDay = [
+        "早上", "早晨", "清晨", "上午", "中午", "正午", "下午", "傍晚", "晚上", "夜里", "夜间", "凌晨",
+        "半夜", "午夜", "今晚", "明晚", "今早", "明早", "早", "晚",
+    ]
 
     static func partOfDay(before index: String.Index, in text: String) -> (word: String, start: String.Index)? {
         var end = index
@@ -715,14 +770,19 @@ public struct ReminderParser: Sendable {
         }
     }
 
-    private static let roughParts = ["早上", "早晨", "清晨", "上午", "中午", "下午", "傍晚", "晚上", "夜里", "夜间", "凌晨",
-                                     "今晚", "明晚", "今早", "明早", "afternoon", "morning", "evening", "tonight", "night",
-                                     "早", "晚", "夜"]
+    private static let roughParts = [
+        "早上", "早晨", "清晨", "上午", "中午", "下午", "傍晚", "晚上", "夜里", "夜间", "凌晨",
+        "今晚", "明晚", "今早", "明早", "afternoon", "morning", "evening", "tonight", "night",
+        "早", "晚", "夜",
+    ]
 
     static func part(in phrase: String) -> String? {
         let lower = phrase.lowercased()
         if ["半夜", "午夜", "正午"].contains(where: phrase.contains)
-            || lower.range(of: "\\b(noon|midday|midnight)\\b", options: .regularExpression) != nil { return nil }
+            || lower.range(of: "\\b(noon|midday|midnight)\\b", options: .regularExpression) != nil
+        {
+            return nil
+        }
         return roughParts.first(where: lower.contains)
     }
 
@@ -742,9 +802,10 @@ public struct ReminderParser: Sendable {
 
     private static let dayOfMonthPattern: NSRegularExpression = {
         let notAMonth = "(?<![0-9０-９零〇一二两三四五六七八九十]月)"
-        return try! NSRegularExpression(pattern:
-            "(?<![0-9０-９第./-])\(notAMonth)(?<d>[0-9]{1,2})\\s*[号號日](?![\(notADay)])"
-            + "|(?<![零〇一二两三四五六七八九十第])\(notAMonth)(?<c>[一二三四五六七八九十]{1,3})\\s*[号號](?![\(notADay)])")
+        return try! NSRegularExpression(
+            pattern:
+                "(?<![0-9０-９第./-])\(notAMonth)(?<d>[0-9]{1,2})\\s*[号號日](?![\(notADay)])"
+                + "|(?<![零〇一二两三四五六七八九十第])\(notAMonth)(?<c>[一二三四五六七八九十]{1,3})\\s*[号號](?![\(notADay)])")
     }()
 
     static func daysOfMonth(in text: String) -> [(Range<String.Index>, Int)] {
@@ -757,33 +818,40 @@ public struct ReminderParser: Sendable {
         }
     }
 
-    private static let ordinalDay = try! NSRegularExpression(pattern:
-        "\\b(?<the>the\\s+)?(?<d>[0-9]{1,2})(?:st|nd|rd|th)\\b(?!\\s+(?:of|floor|time|times|attempt|try|place|row|line|page|"
-        + "level|round|grade|step|item|one|century|anniversary|birthday|edition|chapter|season|episode|day|week|month|"
-        + "year|street|avenue|ave|generation|version|quarter|period|lesson|question|issue|game|option|point|hole|"
-        + "inning|seat|gate|door|house|stop|exit|lap|person|car|draft)\\b)", options: .caseInsensitive)
+    private static let ordinalDay = try! NSRegularExpression(
+        pattern:
+            "\\b(?<the>the\\s+)?(?<d>[0-9]{1,2})(?:st|nd|rd|th)\\b(?!\\s+(?:of|floor|time|times|attempt|try|place|row|line|page|"
+            + "level|round|grade|step|item|one|century|anniversary|birthday|edition|chapter|season|episode|day|week|month|"
+            + "year|street|avenue|ave|generation|version|quarter|period|lesson|question|issue|game|option|point|hole|"
+            + "inning|seat|gate|door|house|stop|exit|lap|person|car|draft)\\b)", options: .caseInsensitive)
 
     static func ordinalDays(in text: String) -> [(Range<String.Index>, Int)] {
         ordinalDay.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap { match in
             guard let range = Range(match.range, in: text), let digits = Range(match.range(withName: "d"), in: text),
-                  let day = Int(text[digits]), (1...31).contains(day) else { return nil }
+                let day = Int(text[digits]), (1...31).contains(day)
+            else { return nil }
             if match.range(withName: "the").location == NSNotFound,
-               text[..<range.lowerBound].suffix(24).range(of: "\\b(on|by)\\s+$", options: [.regularExpression, .caseInsensitive]) == nil {
+                text[..<range.lowerBound].suffix(24).range(of: "\\b(on|by)\\s+$", options: [.regularExpression, .caseInsensitive]) == nil
+            {
                 return nil
             }
             return (range, day)
         }
     }
 
-    private static let dottedDate = try! NSRegularExpression(pattern:
-        "(?<![0-9０-９.．,])(?<m>1[0-2]|0?[1-9])[.．](?<d>3[01]|[12][0-9]|0?[1-9])(?![0-9０-９%％]|[.．][0-9])")
+    private static let dottedDate = try! NSRegularExpression(
+        pattern:
+            "(?<![0-9０-９.．,])(?<m>1[0-2]|0?[1-9])[.．](?<d>3[01]|[12][0-9]|0?[1-9])(?![0-9０-９%％]|[.．][0-9])")
     private static let unitsAfterNumber: Set<Character> = Set("元块角毛分钱斤两克吨米寸尺升度倍折岁万亿千百个只件张本次秒天周年月级版星点镑磅刀%％¥￥$€£")
-    private static let wordUnitsAfterNumber = ["日元", "小时", "公里", "公斤", "厘米", "毫米", "毫升", "英寸", "英里", "美元",
-                                               "美金", "港币", "欧元", "英镑"]
+    private static let wordUnitsAfterNumber = [
+        "日元", "小时", "公里", "公斤", "厘米", "毫米", "毫升", "英寸", "英里", "美元",
+        "美金", "港币", "欧元", "英镑",
+    ]
     private static let beforeNumber: Set<Character> = Set("¥￥$€£₩₹+-±=×/")
-    private static let measuredBefore = try! NSRegularExpression(pattern:
-        "(?:(?<![0-9０-９零〇一二两三四五六七八九十百])分|数|率|价|价格|价钱|体温|气温|水温|室温|温度|血压|气压|胎压|血糖|体重|视力"
-        + "|成绩|绩点|版|版本|第)\\s*(?:[:：]|是|为)?$")
+    private static let measuredBefore = try! NSRegularExpression(
+        pattern:
+            "(?:(?<![0-9０-９零〇一二两三四五六七八九十百])分|数|率|价|价格|价钱|体温|气温|水温|室温|温度|血压|气压|胎压|血糖|体重|视力"
+            + "|成绩|绩点|版|版本|第)\\s*(?:[:：]|是|为)?$")
 
     private static func measures(_ lead: Substring) -> Bool {
         let tail = String(lead.suffix(12))
@@ -793,24 +861,31 @@ public struct ReminderParser: Sendable {
     static func dottedDates(in text: String) -> [(range: Range<String.Index>, month: Int, day: Int)] {
         dottedDate.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap { match in
             guard let range = Range(match.range, in: text),
-                  let month = Range(match.range(withName: "m"), in: text).flatMap({ Int(text[$0]) }),
-                  let day = Range(match.range(withName: "d"), in: text).flatMap({ Int(text[$0]) }) else { return nil }
+                let month = Range(match.range(withName: "m"), in: text).flatMap({ Int(text[$0]) }),
+                let day = Range(match.range(withName: "d"), in: text).flatMap({ Int(text[$0]) })
+            else { return nil }
             var lead = text[..<range.lowerBound], rest = text[range.upperBound...]
             while let last = lead.last, last.isWhitespace { lead = lead.dropLast() }
             while let first = rest.first, first.isWhitespace { rest = rest.dropFirst() }
             guard !lead.isEmpty || !rest.isEmpty else { return nil }
             if let before = lead.last, isLatin(before) || beforeNumber.contains(before) || measures(lead) { return nil }
-            if let after = rest.first, after.isASCII && after.isLetter || unitsAfterNumber.contains(after)
-                || wordUnitsAfterNumber.contains(where: rest.hasPrefix) { return nil }
+            if let after = rest.first,
+                after.isASCII && after.isLetter || unitsAfterNumber.contains(after)
+                    || wordUnitsAfterNumber.contains(where: rest.hasPrefix)
+            {
+                return nil
+            }
             if partOfDay(before: range.lowerBound, in: text) != nil || dayBefore(range.lowerBound, in: text) { return nil }
             return (range, month, day)
         }
     }
 
-    private static let dottedClock = try! NSRegularExpression(pattern:
-        "(?<![0-9０-９.．,])(?<h>[0-9]{1,2})[.．](?<m>[0-5][0-9])(?![0-9０-９%％]|[.．][0-9])")
-    private static let dayAtEnd = try! NSRegularExpression(pattern:
-        "(?:今天|明天|后天|今日|明日|[周期拜][一二三四五六日天]|[0-9零〇一二两三四五六七八九十][号號日])\\s*$")
+    private static let dottedClock = try! NSRegularExpression(
+        pattern:
+            "(?<![0-9０-９.．,])(?<h>[0-9]{1,2})[.．](?<m>[0-5][0-9])(?![0-9０-９%％]|[.．][0-9])")
+    private static let dayAtEnd = try! NSRegularExpression(
+        pattern:
+            "(?:今天|明天|后天|今日|明日|[周期拜][一二三四五六日天]|[0-9零〇一二两三四五六七八九十][号號日])\\s*$")
 
     static func dayBefore(_ index: String.Index, in text: String) -> Bool {
         let lead = String(text[..<index].suffix(12))
@@ -820,9 +895,10 @@ public struct ReminderParser: Sendable {
     static func dottedClocks(in text: String) -> [Clock] {
         dottedClock.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap { match in
             guard let range = Range(match.range, in: text),
-                  let hour = Range(match.range(withName: "h"), in: text).flatMap({ Int(text[$0]) }), hour <= 24,
-                  let minute = Range(match.range(withName: "m"), in: text).flatMap({ Int(text[$0]) }),
-                  partOfDay(before: range.lowerBound, in: text) != nil || dayBefore(range.lowerBound, in: text) else { return nil }
+                let hour = Range(match.range(withName: "h"), in: text).flatMap({ Int(text[$0]) }), hour <= 24,
+                let minute = Range(match.range(withName: "m"), in: text).flatMap({ Int(text[$0]) }),
+                partOfDay(before: range.lowerBound, in: text) != nil || dayBefore(range.lowerBound, in: text)
+            else { return nil }
             return Clock(range: range, hour: hour, minute: minute, meridiem: nil)
         }
     }
@@ -838,28 +914,34 @@ public struct ReminderParser: Sendable {
     }
 
     static func nextTo(_ a: Range<String.Index>, _ b: Range<String.Index>, in text: String) -> Bool {
-        let gap: Substring? = a.upperBound <= b.lowerBound ? text[a.upperBound..<b.lowerBound]
+        let gap: Substring? =
+            a.upperBound <= b.lowerBound
+            ? text[a.upperBound..<b.lowerBound]
             : b.upperBound <= a.lowerBound ? text[b.upperBound..<a.lowerBound] : nil
         return gap?.allSatisfy { $0.isWhitespace || $0 == "," || $0 == "，" } ?? false
     }
 
-    private static let monthAndDay = try! NSRegularExpression(pattern:
-        "[0-9零〇一二两三四五六七八九十]\\s*月\\s*[0-9零〇一二两三四五六七八九十]"
-        + "|\\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?\\s*[0-9]{1,2}(?![0-9:])"
-        + "|(?<![0-9:])[0-9]{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\b"
-        + "|(?<![0-9/:.])[0-9]{1,2}\\s*/\\s*[0-9]{1,2}(?![0-9/])", options: .caseInsensitive)
+    private static let monthAndDay = try! NSRegularExpression(
+        pattern:
+            "[0-9零〇一二两三四五六七八九十]\\s*月\\s*[0-9零〇一二两三四五六七八九十]"
+            + "|\\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?\\s*[0-9]{1,2}(?![0-9:])"
+            + "|(?<![0-9:])[0-9]{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\b"
+            + "|(?<![0-9/:.])[0-9]{1,2}\\s*/\\s*[0-9]{1,2}(?![0-9/])", options: .caseInsensitive)
 
     static func namesMonthAndDay(_ phrase: String) -> Bool {
         monthAndDay.firstMatch(in: phrase, range: NSRange(phrase.startIndex..., in: phrase)) != nil
     }
 
     static func namesYear(_ phrase: String) -> Bool {
-        phrase.range(of: "年|[0-9]{4}|\\byear\\b|[0-9]{1,2}\\s*[/.-]\\s*[0-9]{1,2}\\s*[/.-]\\s*[0-9]{2}",
-                     options: [.regularExpression, .caseInsensitive]) != nil
+        phrase.range(
+            of: "年|[0-9]{4}|\\byear\\b|[0-9]{1,2}\\s*[/.-]\\s*[0-9]{1,2}\\s*[/.-]\\s*[0-9]{2}",
+            options: [.regularExpression, .caseInsensitive]) != nil
     }
 
-    private static let meals = ["breakfast", "brunch", "lunch", "dinner", "supper", "下午茶", "早茶", "夜宵", "宵夜",
-                                "早饭", "早餐", "午饭", "午餐", "中饭", "晚饭", "晚餐"]
+    private static let meals = [
+        "breakfast", "brunch", "lunch", "dinner", "supper", "下午茶", "早茶", "夜宵", "宵夜",
+        "早饭", "早餐", "午饭", "午餐", "中饭", "晚饭", "晚餐",
+    ]
     private static let eveningMeals = ["dinner", "supper", "晚饭", "晚餐", "夜宵", "宵夜"]
     private static let longestMeal = meals.map(\.count).max() ?? 0
 
@@ -943,8 +1025,9 @@ public struct ReminderParser: Sendable {
         private static func simplified(_ chars: [Character]) -> [Character] {
             let text = String(chars)
             guard text.containsHan,
-                  let converted = text.applyingTransform(StringTransform(rawValue: "Hant-Hans"), reverse: false).map(Array.init),
-                  converted.count == chars.count else { return chars }
+                let converted = text.applyingTransform(StringTransform(rawValue: "Hant-Hans"), reverse: false).map(Array.init),
+                converted.count == chars.count
+            else { return chars }
             return converted
         }
 
@@ -952,10 +1035,13 @@ public struct ReminderParser: Sendable {
             let numerals = "零〇一二两三四五六七八九十"
             guard chars[start].isASCII && chars[start].isNumber || numerals.contains(chars[start]) else { return nil }
             if start > 0, case let before = chars[start - 1],
-               before.isASCII && before.isNumber || numerals.contains(before) || "第.．:：".contains(before) { return nil }
+                before.isASCII && before.isNumber || numerals.contains(before) || "第.．:：".contains(before)
+            {
+                return nil
+            }
             let rest = String(chars[start..<min(start + 24, chars.count)])
             guard let match = clockSpan.firstMatch(in: rest, range: NSRange(rest.startIndex..., in: rest)),
-                  let whole = Range(match.range, in: rest), let from = Range(match.range(withName: "start"), in: rest)
+                let whole = Range(match.range, in: rest), let from = Range(match.range(withName: "start"), in: rest)
             else { return nil }
             var word = String(rest[from])
             if !word.contains(where: { $0 == "点" || $0 == "點" }) { word += "点" }
@@ -965,8 +1051,9 @@ public struct ReminderParser: Sendable {
         private static let clockSpan: NSRegularExpression = {
             let n = "(?:[0-9]{1,2}|[零〇一二两三四五六七八九十]{1,3})"
             let minutes = "(?:半|一刻|三刻|[0-9]{1,2}分?|[零〇一二两三四五六七八九十]{1,3}分?)"
-            return try! NSRegularExpression(pattern:
-                "^(?<start>" + n + "(?:\\s*[点點]钟?" + minutes + "?)?)\\s*+[-–—~～到至]\\s*+" + n + "\\s*[点點]" + minutes + "?")
+            return try! NSRegularExpression(
+                pattern:
+                    "^(?<start>" + n + "(?:\\s*[点點]钟?" + minutes + "?)?)\\s*+[-–—~～到至]\\s*+" + n + "\\s*[点點]" + minutes + "?")
         }()
 
         private static func clockFollows(_ chars: [Character], from start: Int) -> Bool {
@@ -1005,10 +1092,11 @@ public struct ReminderParser: Sendable {
         var isDays: Bool { unit == .day || unit == .week || unit == .month }
     }
 
-    private static let chineseDuration = try! NSRegularExpression(pattern:
-        "(?:(?<n>(?<![0-9.])[0-9]++(?:\\.[0-9]++)?|(?<![零〇一二两三四五六七八九十])[零〇一二两三四五六七八九十]++)\\s*+(?:个\\s*+)?"
-        + "(?:(?<plushalf>半)\\s*+)?|(?<half>半)\\s*+(?:个\\s*+)?)"
-        + "(?<unit>分钟|小时|钟头|天|日|周|星期|礼拜|(?<=个)月)\\s*+(?:以后|之后|后)")
+    private static let chineseDuration = try! NSRegularExpression(
+        pattern:
+            "(?:(?<n>(?<![0-9.])[0-9]++(?:\\.[0-9]++)?|(?<![零〇一二两三四五六七八九十])[零〇一二两三四五六七八九十]++)\\s*+(?:个\\s*+)?"
+            + "(?:(?<plushalf>半)\\s*+)?|(?<half>半)\\s*+(?:个\\s*+)?)"
+            + "(?<unit>分钟|小时|钟头|天|日|周|星期|礼拜|(?<=个)月)\\s*+(?:以后|之后|后)")
     private static let englishAmount =
         "(?:(?<n>[0-9]+(?:\\.[0-9]+)?)\\s*|(?<w>an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|"
         + "twelve|fifteen|twenty|thirty|forty-five|forty|fifty|sixty|ninety)\\s+|(?<half>half\\s+an?)\\s+)"
@@ -1044,7 +1132,8 @@ public struct ReminderParser: Sendable {
                 if group("half") != nil {
                     amount = 0.5
                 } else if let n = group("n") ?? group("w"),
-                          let value = Double(n) ?? englishNumbers[n] ?? chineseNumber(n).map(Double.init) {
+                    let value = Double(n) ?? englishNumbers[n] ?? chineseNumber(n).map(Double.init)
+                {
                     amount = value + (group("plushalf") != nil ? 0.5 : 0)
                 } else {
                     return nil
@@ -1057,8 +1146,10 @@ public struct ReminderParser: Sendable {
     }
 
     static func chineseNumber(_ text: String) -> Int? {
-        let digits: [Character: Int] = ["零": 0, "〇": 0, "一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5,
-                                        "六": 6, "七": 7, "八": 8, "九": 9]
+        let digits: [Character: Int] = [
+            "零": 0, "〇": 0, "一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5,
+            "六": 6, "七": 7, "八": 8, "九": 9,
+        ]
         let chars = Array(text)
         guard let ten = chars.firstIndex(of: "十") else {
             if chars.count == 2, chars[0] == "零" || chars[0] == "〇" { return digits[chars[1]] }
@@ -1075,10 +1166,13 @@ public struct ReminderParser: Sendable {
 
     static func mentionsTime(_ phrase: String) -> Bool {
         let lower = phrase.lowercased()
-        let words = ["凌晨", "早上", "早晨", "上午", "中午", "正午", "下午", "傍晚", "晚", "夜", "早",
-                     "noon", "midnight", "morning", "afternoon", "evening", "tonight", "night"]
+        let words = [
+            "凌晨", "早上", "早晨", "上午", "中午", "正午", "下午", "傍晚", "晚", "夜", "早",
+            "noon", "midnight", "morning", "afternoon", "evening", "tonight", "night",
+        ]
         if words.contains(where: lower.contains) { return true }
-        let clock = "[0-9][\\s]*[:：][\\s]*[0-9]|[0-9零〇一二两三四五六七八九十][\\s]*[点點时時]|[0-9][\\s]*(am|pm|a\\.m\\.|p\\.m\\.)"
+        let clock =
+            "[0-9][\\s]*[:：][\\s]*[0-9]|[0-9零〇一二两三四五六七八九十][\\s]*[点點时時]|[0-9][\\s]*(am|pm|a\\.m\\.|p\\.m\\.)"
             + "|\\bat\\s+[0-9]|o'?clock"
         return lower.range(of: clock, options: .regularExpression) != nil
     }
@@ -1087,25 +1181,30 @@ public struct ReminderParser: Sendable {
         let chinese = ["今", "明", "昨", "后天", "前天", "周", "星期", "礼拜", "号", "日", "月", "年"]
         if chinese.contains(where: phrase.contains) { return true }
         let lower = phrase.lowercased()
-        let english = ["today", "tonight", "tomorrow", "yesterday", "this", "next", "last", "week", "month", "year",
-                       "mon", "tue", "wed", "thu", "fri", "sat", "sun",
-                       "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+        let english = [
+            "today", "tonight", "tomorrow", "yesterday", "this", "next", "last", "week", "month", "year",
+            "mon", "tue", "wed", "thu", "fri", "sat", "sun",
+            "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec",
+        ]
         let words = lower.split(whereSeparator: { !$0.isLetter })
         if words.contains(where: { word in english.contains(where: { word.hasPrefix($0) }) }) { return true }
-        return lower.range(of: "(?<![:0-9])[0-9]{1,4}\\s*[/-]\\s*[0-9]{1,2}(?![:0-9])|[0-9](st|nd|rd|th)\\b",
-                           options: .regularExpression) != nil
+        return lower.range(
+            of: "(?<![:0-9])[0-9]{1,4}\\s*[/-]\\s*[0-9]{1,2}(?![:0-9])|[0-9](st|nd|rd|th)\\b",
+            options: .regularExpression) != nil
     }
 
-    private static let repeatBefore = try! NSRegularExpression(pattern:
-        "每\\s*个?\\s*(?:天|日|晚上|晚|早上|早晨|早|夜里|夜|周末|周|星期|礼拜|月|年)?\\s*的?\\s*$"
-        + "|\\b(?:every|each)\\s+(?:other\\s+)?(?:(?:day|morning|afternoon|evening|night|week|weekday|month|year)\\s+)?"
-        + "(?:(?:at|on|in)\\s+)?(?:the\\s+)?$"
-        + "|\\b(?:daily|nightly|weekly|monthly|yearly|annually)\\s+(?:(?:at|on)\\s+)?(?:the\\s+)?$", options: .caseInsensitive)
+    private static let repeatBefore = try! NSRegularExpression(
+        pattern:
+            "每\\s*个?\\s*(?:天|日|晚上|晚|早上|早晨|早|夜里|夜|周末|周|星期|礼拜|月|年)?\\s*的?\\s*$"
+            + "|\\b(?:every|each)\\s+(?:other\\s+)?(?:(?:day|morning|afternoon|evening|night|week|weekday|month|year)\\s+)?"
+            + "(?:(?:at|on|in)\\s+)?(?:the\\s+)?$"
+            + "|\\b(?:daily|nightly|weekly|monthly|yearly|annually)\\s+(?:(?:at|on)\\s+)?(?:the\\s+)?$", options: .caseInsensitive)
 
     static func repeatMarker(before index: String.Index, in text: String) -> String? {
         let lead = String(text[..<index].suffix(40))
         guard let match = repeatBefore.firstMatch(in: lead, range: NSRange(lead.startIndex..., in: lead)),
-              let range = Range(match.range, in: lead) else { return nil }
+            let range = Range(match.range, in: lead)
+        else { return nil }
         return String(lead[range])
     }
 
@@ -1151,16 +1250,20 @@ public struct ReminderParser: Sendable {
             while let first = after.first, first.isWhitespace { after.removeFirst() }
         }
         trim()
-        if let dangling = before.range(of: "(^|\\s)(?:(?:at|on|by|around|before|over)\\s+the|at|on|by|around|before|the)$",
-                                       options: [.regularExpression, .caseInsensitive]) {
+        if let dangling = before.range(
+            of: "(^|\\s)(?:(?:at|on|by|around|before|over)\\s+the|at|on|by|around|before|the)$",
+            options: [.regularExpression, .caseInsensitive])
+        {
             before.removeSubrange(dangling)
         } else if let last = before.last, last == "在" || last == "于", standsAlone(before.dropLast()) {
             before.removeLast()
         }
         if let lead = ["之前", "以前", "之内", "以内", "左右", "的"].first(where: after.hasPrefix) {
             after.removeFirst(lead.count)
-        } else if after.hasPrefix("前"), verbsAfterQian.contains(where: after.dropFirst().hasPrefix)
-                    || !(after.dropFirst().first.map(wordsWithQian.contains) ?? false) {
+        } else if after.hasPrefix("前"),
+            verbsAfterQian.contains(where: after.dropFirst().hasPrefix)
+                || !(after.dropFirst().first.map(wordsWithQian.contains) ?? false)
+        {
             after.removeFirst()
         }
         trim()
@@ -1181,7 +1284,8 @@ public struct ReminderParser: Sendable {
         }
         var joint = ""
         if let last = before.last, let first = after.first, !first.isPunctuation, !"([（【「“".contains(last),
-           spaced || isLatin(last) && isLatin(first) {
+            spaced || isLatin(last) && isLatin(first)
+        {
             joint = " "
         }
         return before + joint + after

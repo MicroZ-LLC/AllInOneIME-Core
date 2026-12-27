@@ -7,7 +7,8 @@ extension EnglishWordsEngine {
 
     func englishFirst(_ entries: [Entry], _ snap: EngineSnapshot, raw: String) -> [Entry] {
         guard scheme == .full, snap.isComposing, !snap.isAsciiMode, snap.pageNumber == 0, !raw.isEmpty,
-              raw.allSatisfy({ $0.isASCII && $0.isLetter }), nothingPicked(snap, raw: raw), !snap.caretInside else { return entries }
+            raw.allSatisfy({ $0.isASCII && $0.isLetter }), nothingPicked(snap, raw: raw), !snap.caretInside
+        else { return entries }
         let typed = raw.lowercased()
         func isTyped(_ entry: Entry) -> Bool {
             let text = Self.text(of: entry, in: snap)

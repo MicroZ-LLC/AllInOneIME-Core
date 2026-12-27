@@ -5,15 +5,19 @@ extension SettingsSchema {
 
     var customCommandsFooter: String {
         if let chord = config.magicChord { return MagicKeyText.customCommandsFooter(chord: chord, language: UIText.language, terms: terms) }
-        return tr("保存后，在任意输入框开头打 @ 加名字就能用，和 @improve 一样。",
-                  "Once saved, type @ and its name at the start of any text field, like @improve.")
-            .replacingOccurrences(of: "@", with: config.commandTrigger)
+        return tr(
+            "保存后，在任意输入框开头打 @ 加名字就能用，和 @improve 一样。",
+            "Once saved, type @ and its name at the start of any text field, like @improve."
+        )
+        .replacingOccurrences(of: "@", with: config.commandTrigger)
     }
 
     var aiCommandsHelp: String {
         if let chord = config.magicChord { return MagicKeyText.aiCommandsHelp(chord: chord, language: UIText.language, terms: terms) }
-        return UIText.triggered(tr("打 @ 加名字使用。预设的也可以改名字和提示词，移除后还能加回来。",
-                                   "Type @ and the name to use one. The presets can be renamed and edited too, and added back once removed."))
+        return UIText.triggered(
+            tr(
+                "打 @ 加名字使用。预设的也可以改名字和提示词，移除后还能加回来。",
+                "Type @ and the name to use one. The presets can be renamed and edited too, and added back once removed."))
     }
 
     static let aiCommandsField = "ai.commands"
@@ -21,27 +25,38 @@ extension SettingsSchema {
 
     mutating func aiCommands() -> [Field] {
         var fields: [Field] = []
-        var list = Field(id: Self.aiCommandsField, kind: .items, label: triggered(tr("AI 命令", "AI commands")),
-                         help: aiCommandsHelp)
+        var list = Field(
+            id: Self.aiCommandsField, kind: .items, label: triggered(tr("AI 命令", "AI commands")),
+            help: aiCommandsHelp)
         list.actions = [SettingsAction.add]
         list.schema = Self.aiCommandSchema()
         let trigger = config.commandPrefix, language = UIText.language
         let plugins = PluginStore.load(from: library.directory).plugins.map(\.name)
-        list.items = PresetCommand.allCases.map { preset in
-            let resolved = config.preset(preset, language: language, plugins: plugins)
-            let value: JSON = .object(["name": .string(resolved.name), "summary": .string(resolved.summary), "prompt": .string(resolved.prompt)])
-            let actions = resolved.deleted ? [SettingsAction.add]
-                : [SettingsAction.save, SettingsAction.delete] + (resolved.edited ? [SettingsAction.restore] : [])
-            let detail = resolved.summary + " · " + tr("预设", "Preset") + (resolved.deleted ? " · " + tr("已移除", "Removed") : "")
-            return SettingsDocument.Item(id: Self.presetItemPrefix + preset.rawValue, title: trigger + resolved.name, detail: detail,
-                                         value: value, actions: actions)
-        } + config.customCommands.filter { $0.type == .prompt }.map { command in
-            let value: JSON = .object(["name": .string(command.name), "summary": .string(command.summary ?? ""),
-                                       "prompt": .string(command.prompt ?? "")])
-            return SettingsDocument.Item(id: command.name, title: command.shownName(trigger: trigger),
-                                         detail: command.summary ?? command.prompt.map { SessionText.preview($0, limit: 60) },
-                                         value: value, actions: [SettingsAction.save, SettingsAction.delete])
-        }
+        list.items =
+            PresetCommand.allCases.map { preset in
+                let resolved = config.preset(preset, language: language, plugins: plugins)
+                let value: JSON = .object([
+                    "name": .string(resolved.name), "summary": .string(resolved.summary), "prompt": .string(resolved.prompt),
+                ])
+                let actions =
+                    resolved.deleted
+                    ? [SettingsAction.add]
+                    : [SettingsAction.save, SettingsAction.delete] + (resolved.edited ? [SettingsAction.restore] : [])
+                let detail = resolved.summary + " · " + tr("预设", "Preset") + (resolved.deleted ? " · " + tr("已移除", "Removed") : "")
+                return SettingsDocument.Item(
+                    id: Self.presetItemPrefix + preset.rawValue, title: trigger + resolved.name, detail: detail,
+                    value: value, actions: actions)
+            }
+            + config.customCommands.filter { $0.type == .prompt }.map { command in
+                let value: JSON = .object([
+                    "name": .string(command.name), "summary": .string(command.summary ?? ""),
+                    "prompt": .string(command.prompt ?? ""),
+                ])
+                return SettingsDocument.Item(
+                    id: command.name, title: command.shownName(trigger: trigger),
+                    detail: command.summary ?? command.prompt.map { SessionText.preview($0, limit: 60) },
+                    value: value, actions: [SettingsAction.save, SettingsAction.delete])
+            }
         add(list, to: &fields)
         let store = store
         handlers[list.id] = { action in Self.aiCommandAction(action, store: store, plugins: plugins) }
@@ -58,20 +73,28 @@ extension SettingsSchema {
         return [name, summary, prompt]
     }
 
-    static func aiCommandAction(_ action: SettingsAction, store: SettingsStore,
-                                plugins: [String]) -> Result<SettingsActionOutcome, SettingsProblem> {
-        let preset = action.item.flatMap { $0.hasPrefix(presetItemPrefix) ? PresetCommand(rawValue: String($0.dropFirst(presetItemPrefix.count))) : nil }
+    static func aiCommandAction(
+        _ action: SettingsAction, store: SettingsStore,
+        plugins: [String]
+    ) -> Result<SettingsActionOutcome, SettingsProblem> {
+        let preset = action.item.flatMap {
+            $0.hasPrefix(presetItemPrefix) ? PresetCommand(rawValue: String($0.dropFirst(presetItemPrefix.count))) : nil
+        }
         var fields: [String: JSON] = [:]
         if case let .object(values)? = action.value { fields = values }
         let (name, summary, prompt) = (fields["name"]?.string ?? "", fields["summary"]?.string ?? "", fields["prompt"]?.string ?? "")
-        let row = action.item.flatMap { item in store.config.aiCommandRows(plugins: plugins).first { $0.id.lowercased() == item.lowercased() } }
+        let row = action.item.flatMap { item in
+            store.config.aiCommandRows(plugins: plugins).first { $0.id.lowercased() == item.lowercased() }
+        }
         switch (action.name, preset) {
         case let (SettingsAction.restore, preset?): store.restorePreset(preset)
         case let (SettingsAction.delete, preset?): store.setPresetDeleted(preset, true)
         case let (SettingsAction.add, preset?): store.setPresetDeleted(preset, false)
         case (SettingsAction.save, _), (SettingsAction.add, nil):
-            if let problem = store.saveAICommand(action.name == SettingsAction.save ? row : nil, name: name, summary: summary,
-                                                 prompt: prompt, plugins: plugins) {
+            if let problem = store.saveAICommand(
+                action.name == SettingsAction.save ? row : nil, name: name, summary: summary,
+                prompt: prompt, plugins: plugins)
+            {
                 return .failure(SettingsProblem(.badValue, field: action.field, message: UIText.describe(problem)))
             }
         case (SettingsAction.delete, nil):
@@ -82,6 +105,7 @@ extension SettingsSchema {
         default:
             return .failure(SettingsProblem(.notChangeable, field: action.field, message: SettingsService.notChangeable))
         }
-        return store.saveError.map { .failure(SettingsProblem(.failed, field: action.field, message: $0)) } ?? .success(SettingsActionOutcome())
+        return store.saveError.map { .failure(SettingsProblem(.failed, field: action.field, message: $0)) }
+            ?? .success(SettingsActionOutcome())
     }
 }

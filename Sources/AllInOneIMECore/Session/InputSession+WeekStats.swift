@@ -17,7 +17,7 @@ extension Composer.Effect {
     var startedRequest: Int? {
         switch self {
         case let .startConversion(_, id), let .startCommand(_, _, id), let .search(_, id), let .startRun(_, _, id),
-             let .startScript(_, _, _, id, _), let .startPlan(_, _, id), let .reask(_, _, id), let .listAgents(id):
+            let .startScript(_, _, _, id, _), let .startPlan(_, _, id), let .reask(_, _, id), let .listAgents(id):
             return id
         default:
             return nil
@@ -29,9 +29,10 @@ extension InputSession {
     func countRun(_ name: String, in effects: [Composer.Effect]) {
         guard name != Command.stats.name, !name.hasPrefix("insert:"), !nothingLeavesDevice() else { return }
         let command = composer.commands.first { $0.name == name } ?? ([Command.edit] + Command.builtins).first { $0.name == name }
-        let run = WeekStatsRuns.Run(id: name, source: command.map(WeekStats.CommandSource.init) ?? .own, app: app,
-                                    ai: command.map { $0.kind == .convert || $0.kind == .generate } ?? false,
-                                    era: services.weekStats.era)
+        let run = WeekStatsRuns.Run(
+            id: name, source: command.map(WeekStats.CommandSource.init) ?? .own, app: app,
+            ai: command.map { $0.kind == .convert || $0.kind == .generate } ?? false,
+            era: services.weekStats.era)
         guard let request = effects.lazy.compactMap(\.startedRequest).first else {
             record(run, fromCache: false)
             return
@@ -56,10 +57,12 @@ extension InputSession {
             return WeekStats.ownCommandNames(config).contains(run.id)
         case .plugin:
             let index = services.loadExtensions(config, false)
-            return Command.catalog(config.customCommands, plugins: services.plugins(false),
-                                   scripts: index.enabled(config.disabledExtensions),
-                                   snippets: index.enabledSnippets(config.disabledExtensions), absent: config.absentAddons)
-                .contains { $0.name == run.id && WeekStats.CommandSource($0) == .plugin }
+            return Command.catalog(
+                config.customCommands, plugins: services.plugins(false),
+                scripts: index.enabled(config.disabledExtensions),
+                snippets: index.enabledSnippets(config.disabledExtensions), absent: config.absentAddons
+            )
+            .contains { $0.name == run.id && WeekStats.CommandSource($0) == .plugin }
         }
     }
 
@@ -68,8 +71,9 @@ extension InputSession {
     }
 
     private func record(_ run: WeekStatsRuns.Run, fromCache: Bool) {
-        services.weekStats.recordCommand(id: run.id, source: run.source, bundleID: run.app, usedAI: run.ai && !fromCache,
-                                         era: run.era)
+        services.weekStats.recordCommand(
+            id: run.id, source: run.source, bundleID: run.app, usedAI: run.ai && !fromCache,
+            era: run.era)
     }
 
     func countClipboardPaste() {

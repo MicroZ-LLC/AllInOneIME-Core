@@ -34,8 +34,10 @@ public enum ChineseSetup: Equatable, Sendable {
     case chosen(ChineseTyping)
     case ask([ChineseTyping])
 
-    public static func propose(sources: [EnabledInputSource], systemLanguages: [String],
-                               shuangpin: PinyinScheme? = nil, ours: String) -> ChineseSetup {
+    public static func propose(
+        sources: [EnabledInputSource], systemLanguages: [String],
+        shuangpin: PinyinScheme? = nil, ours: String
+    ) -> ChineseSetup {
         let system = ChineseSystem(systemLanguages)
         let found = sources.compactMap { source -> ChineseSourceFamily? in
             source.id.lowercased().hasPrefix(ours.lowercased()) ? nil : ChineseSourceFamily(source)
@@ -81,7 +83,9 @@ extension ChineseTyping {
     }
 
     private var listingKey: [Int] {
-        [TypingWay.allCases.firstIndex(of: way) ?? 0, PinyinScheme.allCases.firstIndex(of: scheme) ?? 0,
-         ChineseCharacters.allCases.firstIndex(of: characters) ?? 0]
+        [
+            TypingWay.allCases.firstIndex(of: way) ?? 0, PinyinScheme.allCases.firstIndex(of: scheme) ?? 0,
+            ChineseCharacters.allCases.firstIndex(of: characters) ?? 0,
+        ]
     }
 }

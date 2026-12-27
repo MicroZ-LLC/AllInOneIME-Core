@@ -4,7 +4,9 @@ import Foundation
 enum WindowsCommandLine {
     static func make(_ argv: [String]) throws -> String {
         guard let program = argv.first else { return "" }
-        guard !program.contains("\""), !program.contains("\0") else { throw WindowsLaunchError.invalidArgument("a `\"` in the program's name") }
+        guard !program.contains("\""), !program.contains("\0") else {
+            throw WindowsLaunchError.invalidArgument("a `\"` in the program's name")
+        }
         var line = "\"" + program + "\""
         for argument in argv.dropFirst() {
             line += " "

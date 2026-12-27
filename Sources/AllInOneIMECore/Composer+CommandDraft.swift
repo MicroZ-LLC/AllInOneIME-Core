@@ -19,7 +19,8 @@ extension Composer {
 
     var isInsideWord: Bool {
         guard let before = textBeforeTyping else { return false }
-        let after = typesRefine ? refineText.dropFirst(refineEditor.selection?.upperBound ?? refineEditor.caret) : draft.suffix(cursorTailCount)
+        let after =
+            typesRefine ? refineText.dropFirst(refineEditor.selection?.upperBound ?? refineEditor.caret) : draft.suffix(cursorTailCount)
         return before == wordCut || AutoLanguage.spaceBefore(after: after.first.map(String.init))
     }
 
@@ -40,7 +41,8 @@ extension Composer {
     func returnForCommandDraft(_ event: KeyEvent) -> KeyEvent {
         let primary = Modifiers.kind(modifierRoles.primary)
         guard event.key == .enter || event.key == .keypadEnter, event.modifiers.subtracting(.capsLock) == primary,
-              isCommandDraft || oneAt != nil else { return event }
+            isCommandDraft || oneAt != nil
+        else { return event }
         var plain = event
         plain.modifiers.remove(primary)
         return plain

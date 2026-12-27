@@ -6,7 +6,8 @@ extension InlineAnswer {
         return dayPhrases.compactMap { phrase in
             var line = line
             guard let days = phrase.days(&line, today, calendar),
-                  let day = calendar.date(byAdding: .day, value: days, to: today) else { return nil }
+                let day = calendar.date(byAdding: .day, value: days, to: today)
+            else { return nil }
             return Match(length: line.length) { $0.added(written(day, in: $0, thisYear: today, calendar)) }
         }
     }
@@ -74,7 +75,8 @@ extension InlineAnswer {
         let isPlural = line.last?.lowercased() == "s"
         let spans = isPlural ? englishSpans : englishOneSpan
         guard let span = line.take(longestOf: spans.keys).flatMap({ spans[$0] }), line.skipSpaces(),
-              let count = line.takeWhole(farthest), isPlural == (count > 1) else { return nil }
+            let count = line.takeWhole(farthest), isPlural == (count > 1)
+        else { return nil }
         return count * span
     }
 

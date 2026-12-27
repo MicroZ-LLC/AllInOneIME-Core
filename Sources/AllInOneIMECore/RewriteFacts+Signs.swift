@@ -19,7 +19,8 @@ enum RewriteSigns {
         let start = found.range.lowerBound
         let before = String(text.masked[max(0, start - longest)..<start])
         guard let match = sign?.firstMatch(in: before, range: NSRange(before.startIndex..., in: before)),
-              let written = Range(match.range, in: before) else { return found }
+            let written = Range(match.range, in: before)
+        else { return found }
         var value = found
         value.meaning = .number("-" + number, percent: percent, currency: currency, unit: unit)
         value.range = start - before[written].count..<found.range.upperBound

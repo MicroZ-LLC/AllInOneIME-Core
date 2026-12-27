@@ -94,8 +94,10 @@ public struct ReplacementCheck: Equatable, Sendable {
     }
 
     @discardableResult
-    public func apply(_ text: String, range: Range<Int>, read: (Range<Int>) -> String?, replace: (String, Range<Int>) -> Void,
-                      insert: (String) -> Void) -> Bool {
+    public func apply(
+        _ text: String, range: Range<Int>, read: (Range<Int>) -> String?, replace: (String, Range<Int>) -> Void,
+        insert: (String) -> Void
+    ) -> Bool {
         guard read(range) == expected else {
             if !otherwise.isEmpty { insert(otherwise) }
             return false
@@ -213,9 +215,11 @@ public struct FieldContext: Equatable, Sendable {
     public var selectionFollows: Bool
     public var passwordFieldFollows = false
 
-    public init(read: Parts = [], field: FieldInfo? = nil, secure: Bool = false,
-                selectedRange: Range<Int>? = nil, selection: Composer.Selection? = nil, beforeCaret: BeforeCaret = .unknown,
-                text: FieldText? = nil, passwordFieldUnknown: Bool = false) {
+    public init(
+        read: Parts = [], field: FieldInfo? = nil, secure: Bool = false,
+        selectedRange: Range<Int>? = nil, selection: Composer.Selection? = nil, beforeCaret: BeforeCaret = .unknown,
+        text: FieldText? = nil, passwordFieldUnknown: Bool = false
+    ) {
         self.read = read
         self.field = field
         self.secure = secure

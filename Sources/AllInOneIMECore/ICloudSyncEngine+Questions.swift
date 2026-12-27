@@ -10,8 +10,10 @@ extension ICloudSyncEngine {
 
     public enum QuestionsCommit: Sendable { case local, upload, setAside }
 
-    func syncQuestions(remote: Bool, entry: ICloudSync.Entry?, state: inout ICloudSync.State, now: Date,
-                       report: inout Report) -> QuestionsResult {
+    func syncQuestions(
+        remote: Bool, entry: ICloudSync.Entry?, state: inout ICloudSync.State, now: Date,
+        report: inout Report
+    ) -> QuestionsResult {
         let url = questionsURL
         let found = QuestionHistory.fileLock.withLock { StoreFile.read(url) }
         afterQuestionsRead()
@@ -61,8 +63,9 @@ extension ICloudSyncEngine {
         let merged = QuestionHistory(entries: entries.sorted { $0.date > $1.date })
         let data = Self.encodedQuestions(merged, cleared: allCleared)
         let unchanged = icloud.map { $0.data == data } ?? (merged.entries.isEmpty && allCleared == nil && entry == nil)
-        return commitMerge((merged, allCleared), read: (found.value, history), upload: unchanged ? nil : data, state: &state,
-                           before: before)
+        return commitMerge(
+            (merged, allCleared), read: (found.value, history), upload: unchanged ? nil : data, state: &state,
+            before: before)
     }
 
     private func setAsideQuestions(read: Data?, state: inout ICloudSync.State, now: Date, report: inout Report) -> QuestionsResult {
@@ -85,15 +88,19 @@ extension ICloudSyncEngine {
         return .skipped
     }
 
-    private func commitMerge(_ merge: (history: QuestionHistory, cleared: Date?), read: (data: Data?, history: QuestionHistory),
-                             upload data: Data?, state: inout ICloudSync.State,
-                             before: (seen: [String: Date], cleared: Date?, marked: Bool)) -> QuestionsResult {
+    private func commitMerge(
+        _ merge: (history: QuestionHistory, cleared: Date?), read: (data: Data?, history: QuestionHistory),
+        upload data: Data?, state: inout ICloudSync.State,
+        before: (seen: [String: Date], cleared: Date?, marked: Bool)
+    ) -> QuestionsResult {
         let url = questionsURL, folder = folder, merged = merge.history
         var expected = read.data, record = (seen: before.seen, cleared: before.cleared), committed = false
         let seen = Dictionary(merged.entries.map { (Self.questionHash($0.question), $0.date) }, uniquingKeysWith: max)
         do {
             if merged != read.history {
-                switch try commitQuestions(.local, over: expected, { _ = try merged.writeHeld(to: url, queued: QuestionsSwitchOff.mergeTicket) }) {
+                switch try commitQuestions(
+                    .local, over: expected, { _ = try merged.writeHeld(to: url, queued: QuestionsSwitchOff.mergeTicket) })
+                {
                 case let .refused(remember): return refused(&state, record, forget: before.marked || remember == false)
                 case let .done(written): (expected, record, committed) = (written, (seen, merge.cleared), true)
                 }
@@ -116,8 +123,10 @@ extension ICloudSyncEngine {
         case refused(remember: Bool?)
     }
 
-    private func commitQuestions(_ commit: QuestionsCommit, over expected: Data?,
-                                 _ write: () throws -> Void) throws -> QuestionsCommitted {
+    private func commitQuestions(
+        _ commit: QuestionsCommit, over expected: Data?,
+        _ write: () throws -> Void
+    ) throws -> QuestionsCommitted {
         beforeQuestionsCommit(commit)
         let url = questionsURL, configURL = configURL
         return try QuestionHistory.fileLock.withLock {
@@ -157,8 +166,10 @@ extension ICloudSyncEngine {
         }
     }
 
-    private func refused(_ state: inout ICloudSync.State, _ record: (seen: [String: Date], cleared: Date?),
-                         forget: Bool) -> QuestionsResult {
+    private func refused(
+        _ state: inout ICloudSync.State, _ record: (seen: [String: Date], cleared: Date?),
+        forget: Bool
+    ) -> QuestionsResult {
         (state.questionsSeen, state.questionsCleared) = record
         if forget { state.questionsSeen = [:] }
         return .waiting
@@ -198,7 +209,8 @@ extension ICloudSyncEngine {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         guard let data = try? encoder.encode(history),
-              case var .object(fields)? = (try? OutsideJSON.object(with: data)).flatMap(AIConfig.JSONValue.init) else { return Data() }
+            case var .object(fields)? = (try? OutsideJSON.object(with: data)).flatMap(AIConfig.JSONValue.init)
+        else { return Data() }
         if let cleared { fields["cleared"] = .string(ICloudSync.dateText(cleared)) }
         let out = JSONEncoder()
         out.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]

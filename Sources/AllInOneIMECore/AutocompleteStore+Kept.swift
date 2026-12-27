@@ -12,19 +12,24 @@ extension AutocompleteStore {
         var held = Set<String>()
         let learning = kept(Autocomplete.Learning.self, learningKey, in: defaults, held: &held)
         let metrics = kept(Autocomplete.Metrics.self, metricsKey, in: defaults, held: &held)
-        return Found(learning: learning, metrics: metrics,
-                     defaults: held.isEmpty ? defaults : HoldingKeyValueStore(inner: defaults, held: held))
+        return Found(
+            learning: learning, metrics: metrics,
+            defaults: held.isEmpty ? defaults : HoldingKeyValueStore(inner: defaults, held: held))
     }
 
     static func kept<T: Decodable>(_ type: T.Type, _ key: String, in defaults: any KeyValueStore, held: inout Set<String>) -> T? {
         if let data = defaults.data(forKey: key) {
             if let value = try? JSONDecoder().decode(type, from: data) { return value }
             let aside = asideKey(key, data)
-            if defaults.data(forKey: aside) == nil, defaults.string(forKey: aside) == nil { copy(key) { defaults.set(data, forKey: aside) } }
+            if defaults.data(forKey: aside) == nil, defaults.string(forKey: aside) == nil {
+                copy(key) { defaults.set(data, forKey: aside) }
+            }
             if defaults.data(forKey: aside) != data { held.insert(key) }
         } else if let text = defaults.string(forKey: key) {
             let aside = asideKey(key, Data(text.utf8))
-            if defaults.data(forKey: aside) == nil, defaults.string(forKey: aside) == nil { copy(key) { defaults.set(text, forKey: aside) } }
+            if defaults.data(forKey: aside) == nil, defaults.string(forKey: aside) == nil {
+                copy(key) { defaults.set(text, forKey: aside) }
+            }
             if defaults.string(forKey: aside) != text { held.insert(key) }
         }
         if held.contains(key) { StoreFile.log.error("autocomplete: \(key) not decodable and not set aside; not written this run") }

@@ -20,7 +20,9 @@ extension Composer {
 
     func startInTerminal(_ command: Command, input: String) -> Response {
         guard !secureInputActive() else {
-            return .consumed([.updateMarkedText, .notice(command.custom == nil ? messages.secureInputTerminal : messages.secureInputCommand)])
+            return .consumed([
+                .updateMarkedText, .notice(command.custom == nil ? messages.secureInputTerminal : messages.secureInputCommand),
+            ])
         }
         if case .unreadable = sending([], to: .handOff) {
             return .consumed([.updateMarkedText, .notice(Egress.unreadable(language: messages.language))])
@@ -36,8 +38,11 @@ extension Composer {
             guard let sent = verdict.sent([text])?.first else {
                 return .consumed([.updateMarkedText, .notice(refusal(verdict, secure: messages.secureInputCommand))])
             }
-            return .consumed(finish(committing: "") + [.launchInTerminal(argv: custom.arguments(for: sent)),
-                                                       .notice(told(messages.ranInTerminal, verdict) ?? ""), usage])
+            return .consumed(
+                finish(committing: "") + [
+                    .launchInTerminal(argv: custom.arguments(for: sent)),
+                    .notice(told(messages.ranInTerminal, verdict) ?? ""), usage,
+                ])
         }
         if command == .agent, claudeInBackground {
             return .consumed(finish(committing: "") + [.notice(messages.startedInBackground), .startBackgroundAgent(prompt: input), usage])

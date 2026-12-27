@@ -27,9 +27,11 @@ public struct IssueReport: Equatable, Sendable {
         public var redaction: Bool
         public var inputScheme: String?
 
-        public init(appVersion: String, macOS: String, architecture: String, interfaceLanguage: String,
-                    inputLanguages: [String], languagePacks: [String], provider: String, model: String?, actionKey: String,
-                    customCommands: Int, plugins: Int, extensions: Int, redaction: Bool = false) {
+        public init(
+            appVersion: String, macOS: String, architecture: String, interfaceLanguage: String,
+            inputLanguages: [String], languagePacks: [String], provider: String, model: String?, actionKey: String,
+            customCommands: Int, plugins: Int, extensions: Int, redaction: Bool = false
+        ) {
             self.appVersion = appVersion
             self.macOS = macOS
             self.architecture = architecture
@@ -45,19 +47,23 @@ public struct IssueReport: Equatable, Sendable {
             self.redaction = redaction
         }
 
-        public init(config: Config, appVersion: String = AppVersion.string, macOS: String, architecture: String,
-                    interfaceLanguage: String, languagePacks: [String], plugins: Int, extensions: Int) {
+        public init(
+            config: Config, appVersion: String = AppVersion.string, macOS: String, architecture: String,
+            interfaceLanguage: String, languagePacks: [String], plugins: Int, extensions: Int
+        ) {
             let actionKey: String
             switch config.actionKey {
             case let .shortcut(key): actionKey = key.name.count <= 16 ? key.name : "shortcut"
             default: actionKey = config.actionKey.rawName ?? "-"
             }
-            self.init(appVersion: appVersion, macOS: macOS, architecture: architecture, interfaceLanguage: interfaceLanguage,
-                      inputLanguages: config.inputLanguages.map(\.rawValue), languagePacks: languagePacks,
-                      provider: config.provider.rawValue,
-                      model: config.provider == .hosted || config.provider == .apple ? nil : config.settings(for: config.provider).model.map { IssueReport.publicModel($0) ?? "custom" },
-                      actionKey: actionKey, customCommands: config.customCommands.count, plugins: plugins, extensions: extensions,
-                      redaction: config.redaction.enabled)
+            self.init(
+                appVersion: appVersion, macOS: macOS, architecture: architecture, interfaceLanguage: interfaceLanguage,
+                inputLanguages: config.inputLanguages.map(\.rawValue), languagePacks: languagePacks,
+                provider: config.provider.rawValue,
+                model: config.provider == .hosted || config.provider == .apple
+                    ? nil : config.settings(for: config.provider).model.map { IssueReport.publicModel($0) ?? "custom" },
+                actionKey: actionKey, customCommands: config.customCommands.count, plugins: plugins, extensions: extensions,
+                redaction: config.redaction.enabled)
             appProfiles = config.appProfiles.values.filter { !$0.isEmpty }.count
             inputScheme = Self.inputScheme(config)
         }
@@ -93,8 +99,10 @@ public struct IssueReport: Equatable, Sendable {
         self.init(title: title, sentence: title, diagnostics: diagnostics)
     }
 
-    public init(title: String, sentence: String, diagnostics: Diagnostics, written: String? = nil, facts: [String] = [],
-                trace: [String] = []) {
+    public init(
+        title: String, sentence: String, diagnostics: Diagnostics, written: String? = nil, facts: [String] = [],
+        trace: [String] = []
+    ) {
         self.title = Self.oneLine(title)
         self.sentence = sentence.trimmingCharacters(in: .whitespacesAndNewlines)
         self.diagnostics = diagnostics
@@ -104,7 +112,8 @@ public struct IssueReport: Equatable, Sendable {
     }
 
     public func filledIn(_ t: InterfaceWords) -> [String] {
-        let traced = trace.isEmpty ? [] : [t.tr("事件记录：\(trace.count) 条（只有种类，没有文字）", "Event trace: \(trace.count) lines (kinds only, no text)")]
+        let traced =
+            trace.isEmpty ? [] : [t.tr("事件记录：\(trace.count) 条（只有种类，没有文字）", "Event trace: \(trace.count) lines (kinds only, no text)")]
         return lines + facts + traced
     }
 
@@ -148,15 +157,19 @@ public struct IssueReport: Equatable, Sendable {
         if written == nil {
             sections = [
                 "### What happened\n\n" + (text.isEmpty ? Self.whatHappened : text),
-                "### Steps to reproduce\n\n" + (trace.isEmpty ? Self.howToSeeItAgain
-                    : trace.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: "\n")),
+                "### Steps to reproduce\n\n"
+                    + (trace.isEmpty
+                        ? Self.howToSeeItAgain
+                        : trace.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: "\n")),
                 "### What you expected\n\n" + Self.whatWasExpected,
             ]
         } else {
             sections = [text]
             if !cut.words.isEmpty, !IssueDraft.isEnglish(sentence) {
-                sections.append("### Reporter's words\n\n" + cut.words.split(separator: "\n", omittingEmptySubsequences: false)
-                    .map { "> " + $0 }.joined(separator: "\n") + (cut.words.count < sentence.count ? "…" : ""))
+                sections.append(
+                    "### Reporter's words\n\n"
+                        + cut.words.split(separator: "\n", omittingEmptySubsequences: false)
+                        .map { "> " + $0 }.joined(separator: "\n") + (cut.words.count < sentence.count ? "…" : ""))
             }
         }
         var diagnostics = (cut.lines + (cut.linesCut ? ["…"] : [])).map { "- " + $0 }
@@ -164,7 +177,8 @@ public struct IssueReport: Equatable, Sendable {
             diagnostics.append("- Event trace (oldest first, seconds before the report):")
             diagnostics += trace.map { "  - " + $0 }
         }
-        sections.append("""
+        sections.append(
+            """
             ### Diagnostics
 
             <!-- Added by AllInOneIME: no other text you typed, no paths, keys or names of your commands. -->
@@ -235,12 +249,18 @@ public struct IssueReport: Equatable, Sendable {
                 rest = rest[rest.index(rest.startIndex, offsetBy: parts[0].count + 1)...]
             }
         }
-        let tokens = rest.split(separator: "-", omittingEmptySubsequences: false).flatMap { $0.split(separator: "_", omittingEmptySubsequences: false) }
+        let tokens = rest.split(separator: "-", omittingEmptySubsequences: false).flatMap {
+            $0.split(separator: "_", omittingEmptySubsequences: false)
+        }
         guard let first = tokens.first, !tokens.contains(where: \.isEmpty),
-              let family = knownFamilies.filter({ first.hasPrefix($0) }).max(by: { $0.count < $1.count }) else { return nil }
+            let family = knownFamilies.filter({ first.hasPrefix($0) }).max(by: { $0.count < $1.count })
+        else { return nil }
         let version = first.dropFirst(family.count)
         guard version.isEmpty || isVersion(String(version)) else { return nil }
-        guard tokens.dropFirst().allSatisfy({ isVersion(String($0)) || $0.count == 1 && $0.first!.isLetter || modelWords.contains(String($0)) })
+        guard
+            tokens.dropFirst().allSatisfy({
+                isVersion(String($0)) || $0.count == 1 && $0.first!.isLetter || modelWords.contains(String($0))
+            })
         else { return nil }
         return value
     }

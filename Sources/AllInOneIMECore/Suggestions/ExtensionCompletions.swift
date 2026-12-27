@@ -7,7 +7,8 @@ extension CompletionDeclaration {
             .failure(CompletionRefusal(name: name, reason: reason))
         }
         guard let object = try? OutsideJSON.object(with: Data(json.utf8), options: [.fragmentsAllowed]),
-              case var .object(fields)? = JSON(object) else { return refuse(tr("completion 必须是 JSON 对象", "completion must be a JSON object")) }
+            case var .object(fields)? = JSON(object)
+        else { return refuse(tr("completion 必须是 JSON 对象", "completion must be a JSON object")) }
         fields["name"] = .string(name)
         fields["title"] = .string(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? name : title)
         let read = read(.array([.object(fields)]), type: .script, timeoutSeconds: nil)
@@ -36,8 +37,10 @@ public enum ExtensionDigest {
     public static let maxEntries = 10_000
     public static let tooLarge = "too-large"
 
-    public static func of(_ command: ScriptCommand, root: URL = ExtensionSources.directory,
-                          sha256: (URL) -> String? = PluginStore.sha256(of:)) -> String? {
+    public static func of(
+        _ command: ScriptCommand, root: URL = ExtensionSources.directory,
+        sha256: (URL) -> String? = PluginStore.sha256(of:)
+    ) -> String? {
         if let clone = repositoryFolder(of: command, root: root) { return repository(clone, sha256: sha256) }
         guard command.source.bundleName != nil else { return sha256(command.file) }
         return folder(command.extensionDirectory, sha256: sha256)
@@ -190,14 +193,18 @@ public enum ExtensionDigest {
         return errno == 0 ? true : nil
         #else
         let keys: [URLResourceKey] = [.isSymbolicLinkKey, .isDirectoryKey, .isRegularFileKey, .fileSizeKey]
-        guard let children = try? FileManager.default.contentsOfDirectory(at: URL(fileURLWithPath: folder, isDirectory: true),
-                                                                           includingPropertiesForKeys: keys, options: [])
+        guard
+            let children = try? FileManager.default.contentsOfDirectory(
+                at: URL(fileURLWithPath: folder, isDirectory: true),
+                includingPropertiesForKeys: keys, options: [])
         else { return nil }
         for child in children {
             let kind: Item.Kind
             var size = 0
             if let values = try? child.resourceValues(forKeys: Set(keys)) {
-                kind = values.isSymbolicLink == true ? .link : values.isDirectory == true ? .folder : values.isRegularFile == true ? .file : .other
+                kind =
+                    values.isSymbolicLink == true
+                    ? .link : values.isDirectory == true ? .folder : values.isRegularFile == true ? .file : .other
                 size = values.fileSize ?? 0
             } else {
                 kind = .unreadable
@@ -242,7 +249,8 @@ extension Config {
         let bundles = extensionSources.map { ($0, ExtensionSources.bundleFolder(for: $0, root: root).path) }
         let (written, resolved) = (ExtensionSources.asWritten(folder), ExtensionSources.comparable(folder))
         if let source = bundles.first(where: { ExtensionSources.asWritten($0.1) == written })?.0
-            ?? bundles.first(where: { ExtensionSources.comparable($0.1) == resolved })?.0 {
+            ?? bundles.first(where: { ExtensionSources.comparable($0.1) == resolved })?.0
+        {
             return ExtensionSources.sharingFolder(with: source.url, in: self) == nil ? .source(source) : .unknownSource
         }
         return ExtensionSources.isIn(folder, root: root) ? .unknownSource : .own
@@ -253,26 +261,34 @@ extension Config {
     }
 
     @discardableResult
-    public mutating func setTrustUpdates(_ on: Bool, of url: String, extensions commands: [ScriptCommand],
-                                         root: URL = ExtensionSources.directory,
-                                         sha256: (URL) -> String? = PluginStore.sha256(of:)) -> Bool {
+    public mutating func setTrustUpdates(
+        _ on: Bool, of url: String, extensions commands: [ScriptCommand],
+        root: URL = ExtensionSources.directory,
+        sha256: (URL) -> String? = PluginStore.sha256(of:)
+    ) -> Bool {
         guard extensionSources.contains(where: { $0.url == url && $0.trustUpdates != on }) else { return false }
-        return setTrustUpdates(on, of: url, pinning: on ? [] : pinsWithoutTrust(of: url, extensions: commands, root: root, sha256: sha256),
-                               extensions: commands, root: root)
+        return setTrustUpdates(
+            on, of: url, pinning: on ? [] : pinsWithoutTrust(of: url, extensions: commands, root: root, sha256: sha256),
+            extensions: commands, root: root)
     }
 
-    public func pinsWithoutTrust(of url: String, extensions commands: [ScriptCommand], root: URL = ExtensionSources.directory,
-                                 sha256: (URL) -> String? = PluginStore.sha256(of:)) -> [CompletionSourceApproval] {
+    public func pinsWithoutTrust(
+        of url: String, extensions commands: [ScriptCommand], root: URL = ExtensionSources.directory,
+        sha256: (URL) -> String? = PluginStore.sha256(of:)
+    ) -> [CompletionSourceApproval] {
         pinsWithoutTrust(of: url, extensions: commands, root: root, digest: { ExtensionDigest.of($0, root: root, sha256: sha256) })
     }
 
-    public func pinsWithoutTrust(of url: String, extensions commands: [ScriptCommand], root: URL = ExtensionSources.directory,
-                                 digest: (ScriptCommand) -> String?) -> [CompletionSourceApproval] {
+    public func pinsWithoutTrust(
+        of url: String, extensions commands: [ScriptCommand], root: URL = ExtensionSources.directory,
+        digest: (ScriptCommand) -> String?
+    ) -> [CompletionSourceApproval] {
         let own = extensions(from: url, in: commands, root: root)
         let defaults = own.compactMap { command -> CompletionSourceApproval? in
             guard case let .success(source)? = command.completion, approval(of: source, in: command) == nil,
-                  !turnedOff(CompletionSourceKey(extension: command)),
-                  let read = digest(command), read != ExtensionDigest.tooLarge else { return nil }
+                !turnedOff(CompletionSourceKey(extension: command)),
+                let read = digest(command), read != ExtensionDigest.tooLarge
+            else { return nil }
             return CompletionSourceApproval(source, of: command, digest: read)
         }
         return withoutActuallyEscaping(digest) { digest in
@@ -281,14 +297,18 @@ extension Config {
     }
 
     @discardableResult
-    public mutating func setTrustUpdates(_ on: Bool, of url: String, pinning followed: [CompletionSourceApproval],
-                                         extensions commands: [ScriptCommand] = [], root: URL = ExtensionSources.directory) -> Bool {
+    public mutating func setTrustUpdates(
+        _ on: Bool, of url: String, pinning followed: [CompletionSourceApproval],
+        extensions commands: [ScriptCommand] = [], root: URL = ExtensionSources.directory
+    ) -> Bool {
         guard let index = extensionSources.firstIndex(where: { $0.url == url }), extensionSources[index].trustUpdates != on
         else { return false }
         if !on {
             follow(followed)
-            for approval in followed where !completionSources.contains(where: { $0.plugin == approval.plugin && $0.source == approval.source })
-                && !turnedOff(CompletionSourceKey(plugin: approval.plugin, source: approval.source)) {
+            for approval in followed
+            where !completionSources.contains(where: { $0.plugin == approval.plugin && $0.source == approval.source })
+                && !turnedOff(CompletionSourceKey(plugin: approval.plugin, source: approval.source))
+            {
                 completionSources.append(approval)
             }
         }
@@ -302,7 +322,8 @@ extension Config {
         var changed = false
         for command in extensions(from: url, in: commands, root: root) {
             guard case let .success(source)? = command.completion, approval(of: source, in: command)?.lapsed == true,
-                  !turnedOff(CompletionSourceKey(extension: command)) else { continue }
+                !turnedOff(CompletionSourceKey(extension: command))
+            else { continue }
             setCompletionSource(source, of: command, enabled: true, digest: nil, root: root)
             changed = true
         }
@@ -310,12 +331,16 @@ extension Config {
     }
 
     func extensions(from url: String, in commands: [ScriptCommand], root: URL) -> [ScriptCommand] {
-        commands.filter { if case let .source(source) = extensionOrigin(of: $0, root: root) { return source.url == url } else { return false } }
+        commands.filter {
+            if case let .source(source) = extensionOrigin(of: $0, root: root) { return source.url == url } else { return false }
+        }
     }
 
     @discardableResult
-    public mutating func approveAddedSource(_ url: String, extensions commands: [ScriptCommand], root: URL = ExtensionSources.directory,
-                                            digest: (ScriptCommand) -> String?) -> Bool {
+    public mutating func approveAddedSource(
+        _ url: String, extensions commands: [ScriptCommand], root: URL = ExtensionSources.directory,
+        digest: (ScriptCommand) -> String?
+    ) -> Bool {
         let before = completionSources
         for command in extensions(from: url, in: commands, root: root) {
             let key = CompletionSourceKey(extension: command)
@@ -339,8 +364,10 @@ extension Config {
 }
 
 extension CompletionSourceApproval {
-    public init?(enabling source: CompletionSource, of command: ScriptCommand, root: URL = ExtensionSources.directory,
-                 sha256: (URL) -> String? = PluginStore.sha256(of:)) {
+    public init?(
+        enabling source: CompletionSource, of command: ScriptCommand, root: URL = ExtensionSources.directory,
+        sha256: (URL) -> String? = PluginStore.sha256(of:)
+    ) {
         guard let digest = ExtensionDigest.of(command, root: root, sha256: sha256), digest != ExtensionDigest.tooLarge else { return nil }
         self.init(source, of: command, digest: digest)
     }
@@ -364,8 +391,10 @@ extension CompletionSourceApproval {
         return holds(forScript: source, of: command, digest: digest, follows: false)
     }
 
-    public func holds(for source: CompletionSource, of command: ScriptCommand, follows: Bool,
-                      root: URL = ExtensionSources.directory) -> Bool {
+    public func holds(
+        for source: CompletionSource, of command: ScriptCommand, follows: Bool,
+        root: URL = ExtensionSources.directory
+    ) -> Bool {
         follows ? holds(forScript: source, of: command, digest: nil, follows: true) : holds(for: source, of: command, root: root)
     }
 
@@ -376,25 +405,31 @@ extension CompletionSourceApproval {
         return query == source.query && scriptSHA256 == digest && terms == Terms(source)
     }
 
-    public static func lapsed(_ enabled: [CompletionSourceApproval], extensions commands: [ScriptCommand],
-                              follows: (ScriptCommand) -> Bool = { _ in false },
-                              digest: (ScriptCommand) -> String? = { ExtensionDigest.of($0) }) -> [CompletionSourceApproval] {
+    public static func lapsed(
+        _ enabled: [CompletionSourceApproval], extensions commands: [ScriptCommand],
+        follows: (ScriptCommand) -> Bool = { _ in false },
+        digest: (ScriptCommand) -> String? = { ExtensionDigest.of($0) }
+    ) -> [CompletionSourceApproval] {
         let extensionApprovals = enabled.filter { !$0.lapsed && $0.plugin == CompletionSourceKey.scriptExtensions }
         guard !extensionApprovals.isEmpty else { return [] }
         return extensionApprovals.filter { approval in
             guard let command = commands.first(where: { $0.id == approval.source }), case let .success(source)? = command.completion,
-                  !follows(command) else { return false }
+                !follows(command)
+            else { return false }
             return !approval.holds(forScript: source, of: command, digest: digest(command), follows: false)
         }
     }
 
-    public static func followed(_ enabled: [CompletionSourceApproval], extensions commands: [ScriptCommand],
-                                follows: (ScriptCommand) -> Bool,
-                                digest: ((ScriptCommand) -> String?)? = nil) -> [CompletionSourceApproval] {
+    public static func followed(
+        _ enabled: [CompletionSourceApproval], extensions commands: [ScriptCommand],
+        follows: (ScriptCommand) -> Bool,
+        digest: ((ScriptCommand) -> String?)? = nil
+    ) -> [CompletionSourceApproval] {
         enabled.compactMap { approval in
             guard !approval.lapsed, approval.plugin == CompletionSourceKey.scriptExtensions,
-                  let command = commands.first(where: { $0.id == approval.source }), case let .success(source)? = command.completion,
-                  follows(command) else { return nil }
+                let command = commands.first(where: { $0.id == approval.source }), case let .success(source)? = command.completion,
+                follows(command)
+            else { return nil }
             var now = approval.scriptSHA256
             if let digest {
                 guard let read = digest(command), read != ExtensionDigest.tooLarge else { return nil }
@@ -412,16 +447,21 @@ extension Config {
         return completionSources.first { $0.plugin == key.plugin && $0.source == key.source }
     }
 
-    public mutating func setCompletionSource(_ source: CompletionSource, of command: ScriptCommand, enabled: Bool,
-                                             root: URL = ExtensionSources.directory,
-                                             sha256: (URL) -> String? = PluginStore.sha256(of:)) {
+    public mutating func setCompletionSource(
+        _ source: CompletionSource, of command: ScriptCommand, enabled: Bool,
+        root: URL = ExtensionSources.directory,
+        sha256: (URL) -> String? = PluginStore.sha256(of:)
+    ) {
         let read = enabled && !followsChanges(of: command, root: root)
-        setCompletionSource(source, of: command, enabled: enabled,
-                            digest: read ? ExtensionDigest.of(command, root: root, sha256: sha256) : nil, root: root)
+        setCompletionSource(
+            source, of: command, enabled: enabled,
+            digest: read ? ExtensionDigest.of(command, root: root, sha256: sha256) : nil, root: root)
     }
 
-    public mutating func setCompletionSource(_ source: CompletionSource, of command: ScriptCommand, enabled: Bool, digest: String?,
-                                             root: URL = ExtensionSources.directory) {
+    public mutating func setCompletionSource(
+        _ source: CompletionSource, of command: ScriptCommand, enabled: Bool, digest: String?,
+        root: URL = ExtensionSources.directory
+    ) {
         let key = CompletionSourceKey(extension: command)
         completionSources.removeAll { $0.plugin == key.plugin && $0.source == key.source }
         setTurnedOff(key, !enabled)
@@ -433,24 +473,31 @@ extension Config {
         }
     }
 
-    public func completionState(of source: CompletionSource, in command: ScriptCommand, root: URL = ExtensionSources.directory,
-                                sha256: (URL) -> String? = PluginStore.sha256(of:)) -> ScriptCompletionState {
+    public func completionState(
+        of source: CompletionSource, in command: ScriptCommand, root: URL = ExtensionSources.directory,
+        sha256: (URL) -> String? = PluginStore.sha256(of:)
+    ) -> ScriptCompletionState {
         let follows = followsChanges(of: command, root: root)
-        return completionState(of: source, in: command, follows: follows,
-                               digest: follows ? nil : ExtensionDigest.of(command, root: root, sha256: sha256))
+        return completionState(
+            of: source, in: command, follows: follows,
+            digest: follows ? nil : ExtensionDigest.of(command, root: root, sha256: sha256))
     }
 
-    public func completionState(of source: CompletionSource, in command: ScriptCommand, follows: Bool, digest: String?) -> ScriptCompletionState {
+    public func completionState(of source: CompletionSource, in command: ScriptCommand, follows: Bool, digest: String?)
+        -> ScriptCompletionState
+    {
         let tooLarge = !follows && digest == ExtensionDigest.tooLarge
         let unreadable = !follows && digest == nil
         guard !turnedOff(CompletionSourceKey(extension: command)) else {
             return ScriptCompletionState(on: false, changed: false, tooLarge: tooLarge, unreadable: unreadable, turnedOff: true)
         }
         let approval = approval(of: source, in: command)
-        let on = (approval ?? CompletionSourceApproval.byDefault(source, of: command, follows: follows))?
+        let on =
+            (approval ?? CompletionSourceApproval.byDefault(source, of: command, follows: follows))?
             .holds(forScript: source, of: command, digest: digest, follows: follows) ?? false
-        return ScriptCompletionState(on: on, changed: approval != nil && !on && !tooLarge && !unreadable, tooLarge: tooLarge,
-                                     unreadable: unreadable)
+        return ScriptCompletionState(
+            on: on, changed: approval != nil && !on && !tooLarge && !unreadable, tooLarge: tooLarge,
+            unreadable: unreadable)
     }
 
     @discardableResult
@@ -458,7 +505,8 @@ extension Config {
         var changed = false
         for approval in followed {
             guard let index = completionSources.firstIndex(where: { $0.plugin == approval.plugin && $0.source == approval.source }),
-                  !completionSources[index].lapsed, completionSources[index] != approval else { continue }
+                !completionSources[index].lapsed, completionSources[index] != approval
+            else { continue }
             completionSources[index] = approval
             changed = true
         }
@@ -507,13 +555,16 @@ extension CompletionSource {
     }
 
     public static var scriptChanged: String {
-        tr("打开以后它改过（仓库里的文件、前缀、实时查询或比较方式），已经关掉：要用的话再打开一次。",
-           "It changed since you turned it on (a file of its repository, its prefix, live query or how it compares), so it's off: turn it on again to use it.")
+        tr(
+            "打开以后它改过（仓库里的文件、前缀、实时查询或比较方式），已经关掉：要用的话再打开一次。",
+            "It changed since you turned it on (a file of its repository, its prefix, live query or how it compares), so it's off: turn it on again to use it."
+        )
     }
 
     public static var repositoryTooLarge: String {
-        tr("它的仓库太大，没法检查改动（超过 2,000 个文件或 20 MB）。",
-           "Its repository is too large to check for changes (over 2,000 files or 20 MB).")
+        tr(
+            "它的仓库太大，没法检查改动（超过 2,000 个文件或 20 MB）。",
+            "Its repository is too large to check for changes (over 2,000 files or 20 MB).")
     }
 
     public static var repositoryUnreadable: String {
@@ -522,8 +573,10 @@ extension CompletionSource {
 }
 
 extension ScriptCommand {
-    public func completionEnvironment(_ function: PluginScript.CompletionFunction, base: [String: String], language: String,
-                                      preferences: [String: String] = [:]) -> [String: String] {
+    public func completionEnvironment(
+        _ function: PluginScript.CompletionFunction, base: [String: String], language: String,
+        preferences: [String: String] = [:]
+    ) -> [String: String] {
         var environment = base.filter { !$0.key.uppercased().hasPrefix("ALLINONEIME_") }
         environment["ALLINONEIME_PROTOCOL"] = String(Self.protocolVersion)
         environment["ALLINONEIME_VERSION"] = AppVersion.string
@@ -546,9 +599,11 @@ public struct ExtensionCompletionCall: Sendable {
     public var sourcesFolder: URL
     public var sha256: @Sendable (URL) -> String?
 
-    public init(command: ScriptCommand, environment: [String: String], timeout: TimeInterval, scriptSHA256: String?,
-                followsChanges: Bool = false, sourcesFolder: URL = ExtensionSources.directory,
-                sha256: @escaping @Sendable (URL) -> String? = { PluginStore.sha256(of: $0) }) {
+    public init(
+        command: ScriptCommand, environment: [String: String], timeout: TimeInterval, scriptSHA256: String?,
+        followsChanges: Bool = false, sourcesFolder: URL = ExtensionSources.directory,
+        sha256: @escaping @Sendable (URL) -> String? = { PluginStore.sha256(of: $0) }
+    ) {
         self.command = command
         self.environment = environment
         self.timeout = timeout
@@ -585,12 +640,14 @@ public struct ExtensionCompletionRunner: ExtensionCompletionRuntime {
             try Task.checkCancellation()
             if !call.followsChanges {
                 guard let sha = call.scriptSHA256,
-                      ExtensionDigest.of(command, root: call.sourcesFolder, sha256: call.sha256) == sha.lowercased() else {
+                    ExtensionDigest.of(command, root: call.sourcesFolder, sha256: call.sha256) == sha.lowercased()
+                else {
                     throw ExtensionCompletionError.scriptChanged
                 }
             }
-            let output = try await CommandRunner.completionOutput(command, arguments: arguments, environment: call.environment,
-                                                                  timeout: call.timeout, maxOutput: Self.maxOutput)
+            let output = try await CommandRunner.completionOutput(
+                command, arguments: arguments, environment: call.environment,
+                timeout: call.timeout, maxOutput: Self.maxOutput)
             return Data(output.utf8)
         }
     }

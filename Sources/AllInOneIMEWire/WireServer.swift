@@ -10,10 +10,12 @@ public struct WireEnvironment: Sendable {
     public var makeComposer: @Sendable (_ field: WireField, _ peer: WirePeer) -> Composer
     public var log: @Sendable (String) -> Void
 
-    public init(host: WireHost, clock: WireClock = SystemClock(),
-                makeQueue: @escaping @Sendable (String) -> WireQueue = { DispatchWireQueue(label: $0) },
-                makeComposer: @escaping @Sendable (WireField, WirePeer) -> Composer = WireEnvironment.latinComposer,
-                log: @escaping @Sendable (String) -> Void = { _ in }) {
+    public init(
+        host: WireHost, clock: WireClock = SystemClock(),
+        makeQueue: @escaping @Sendable (String) -> WireQueue = { DispatchWireQueue(label: $0) },
+        makeComposer: @escaping @Sendable (WireField, WirePeer) -> Composer = WireEnvironment.latinComposer,
+        log: @escaping @Sendable (String) -> Void = { _ in }
+    ) {
         self.host = host
         self.clock = clock
         self.makeQueue = makeQueue
@@ -156,7 +158,8 @@ public final class WireServer: @unchecked Sendable {
             return refusing(WireFrame.Failure.badFrame("invalid JSON"), on: connection)
         }
         if frame.message.isSettings, let service = settings,
-           connection.queue.sync({ connection.settings && connection.version == frame.v }) {
+            connection.queue.sync({ connection.settings && connection.version == frame.v })
+        {
             return receiveSettings(frame, service: service, on: connection)
         }
         return connection.queue.sync { deliver(handle(frame, on: connection), on: connection) }
@@ -186,8 +189,10 @@ public final class WireServer: @unchecked Sendable {
         return []
     }
 
-    private func closing(_ connection: Connection, re: UInt32?, _ code: WireErrorCode, _ message: String,
-                         versions: [Int]? = nil) -> [Data] {
+    private func closing(
+        _ connection: Connection, re: UInt32?, _ code: WireErrorCode, _ message: String,
+        versions: [Int]? = nil
+    ) -> [Data] {
         environment.log("connection \(connection.id): \(code): \(message): closing")
         let data = encodeAll(connection, [connection.error(re: re, code, message, versions: versions)])
         shut(connection)
@@ -207,11 +212,13 @@ public final class WireServer: @unchecked Sendable {
             connection.version = common
             connection.capabilities = Set(hello.capabilities)
             connection.settings = hello.capabilities.contains(Hello.settings) && connection.peer.trusted && settings != nil
-            environment.log("connection \(connection.id): hello from \(hello.client.prefix(32)), v\(common)"
-                + (connection.settings ? ", settings" : ""))
-            let welcome = Welcome(version: common, engine: configuration.engineVersion, enginePid: configuration.enginePid,
-                                  capabilities: configuration.capabilities + (connection.settings ? [Hello.settings] : []),
-                                  limits: configuration.limits)
+            environment.log(
+                "connection \(connection.id): hello from \(hello.client.prefix(32)), v\(common)"
+                    + (connection.settings ? ", settings" : ""))
+            let welcome = Welcome(
+                version: common, engine: configuration.engineVersion, enginePid: configuration.enginePid,
+                capabilities: configuration.capabilities + (connection.settings ? [Hello.settings] : []),
+                limits: configuration.limits)
             return encodeAll(connection, [connection.frame(.welcome(re: id, welcome))])
         }
         guard frame.v == version else {
@@ -312,7 +319,8 @@ public final class WireServer: @unchecked Sendable {
             guard let session = connection.sessions[sent.sid]?.session else { return [] }
             session.applied(context: ctx, focus: sent.focus, read: sent.read ? re : nil)
             if !connection.unacked.values.contains(where: { $0.sid == sent.sid }),
-               let held = connection.held.removeValue(forKey: sent.sid) {
+                let held = connection.held.removeValue(forKey: sent.sid)
+            {
                 send(held, for: session, on: connection)
             }
             return []
@@ -349,8 +357,10 @@ public final class WireServer: @unchecked Sendable {
         }
     }
 
-    private func settingsAnswers(_ message: ClientMessage, id: UInt32, service: SettingsService,
-                                 on connection: Connection) -> [EngineMessage] {
+    private func settingsAnswers(
+        _ message: ClientMessage, id: UInt32, service: SettingsService,
+        on connection: Connection
+    ) -> [EngineMessage] {
         func answer(_ problem: SettingsProblem? = nil, message: String? = nil) -> EngineMessage {
             Self.settingsAnswer(service, re: id, problem: problem, message: message)
         }
@@ -395,8 +405,10 @@ public final class WireServer: @unchecked Sendable {
         }
     }
 
-    private static func settingsAnswer(_ service: SettingsService, re: UInt32, problem: SettingsProblem? = nil,
-                                       message: String? = nil) -> EngineMessage {
+    private static func settingsAnswer(
+        _ service: SettingsService, re: UInt32, problem: SettingsProblem? = nil,
+        message: String? = nil
+    ) -> EngineMessage {
         let (revision, document) = service.current()
         return .settings(re: re, SettingsAnswer(revision: revision, document: document, problem: problem, message: message))
     }
@@ -434,8 +446,9 @@ public final class WireServer: @unchecked Sendable {
             let url = folder.appendingPathComponent("config.json")
             try Data(config.utf8).write(to: url)
             let library = PluginLibrary(directory: folder.appendingPathComponent("plugins", isDirectory: true))
-            let service = SettingsService(store: SettingsStore(configURL: url), platform: .windows, library: library,
-                                          secrets: .inMemory())
+            let service = SettingsService(
+                store: SettingsStore(configURL: url), platform: .windows, library: library,
+                secrets: .inMemory())
             service.keySource = { APIKeys.hasKeychainKey(account: $0.rawValue) ? .keychain : .none }
             let previous = lock.guarded { () -> RemovedWhenReleased? in
                 defer { testSettingsFolder = RemovedWhenReleased(folder) }
@@ -527,7 +540,8 @@ public final class WireServer: @unchecked Sendable {
             guard data.count <= WireFrame.engineLimit else {
                 environment.log("a \(frame.message.type) frame of \(data.count) bytes is over the limit: not sent")
                 guard let re = frame.message.re, frame.message.type != "error" else { return nil }
-                let refused = EngineMessage.error(re: re, code: .internal, message: "the answer is over the frame limit (\(data.count) bytes)")
+                let refused = EngineMessage.error(
+                    re: re, code: .internal, message: "the answer is over the frame limit (\(data.count) bytes)")
                 return try? WireJSON.encode(EngineFrame(v: frame.v, id: frame.id, refused))
             }
             return data
@@ -590,8 +604,9 @@ public final class WireServer: @unchecked Sendable {
         } else {
             ok = perform(directive, on: connection.id) || testDirective(directive, test)
         }
-        let answer = TestFrame(v: connection.version ?? WireVersion.current, id: 0, re: test.id, type: TestFrame.type,
-                               directive: nil, ok: ok)
+        let answer = TestFrame(
+            v: connection.version ?? WireVersion.current, id: 0, re: test.id, type: TestFrame.type,
+            directive: nil, ok: ok)
         return (try? WireJSON.encode(answer)) ?? Data()
     }
 }
@@ -607,8 +622,10 @@ public struct TestFrame: Codable, Sendable {
     public var config: String?
     public var ok: Bool?
 
-    public init(v: Int? = WireVersion.current, id: UInt32 = 0, re: UInt32? = nil, type: String = TestFrame.type,
-                directive: String?, fixture: ScriptedProvider.Fixture? = nil, config: String? = nil, ok: Bool? = nil) {
+    public init(
+        v: Int? = WireVersion.current, id: UInt32 = 0, re: UInt32? = nil, type: String = TestFrame.type,
+        directive: String?, fixture: ScriptedProvider.Fixture? = nil, config: String? = nil, ok: Bool? = nil
+    ) {
         self.v = v
         self.id = id
         self.re = re

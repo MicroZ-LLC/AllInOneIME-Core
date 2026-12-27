@@ -9,7 +9,8 @@ enum RecordedSize {
         let real = file.resolvingSymlinksInPath()
         let record = real.deletingLastPathComponent().appendingPathComponent("install.json")
         guard let data = try? Data(contentsOf: record),
-              let recorded = (try? JSONDecoder().decode(LanguagePackRecord.self, from: data))?.size else { return false }
+            let recorded = (try? JSONDecoder().decode(LanguagePackRecord.self, from: data))?.size
+        else { return false }
         return of(real) == recorded
     }
 }

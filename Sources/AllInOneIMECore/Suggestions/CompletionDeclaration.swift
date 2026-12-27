@@ -8,7 +8,8 @@ enum CompletionDeclaration {
     static let refreshRange: ClosedRange<TimeInterval> = 300...604_800
 
     static func read(_ value: JSON?, type: PluginManifest.PluginType, timeoutSeconds: Double?)
-        -> (sources: [CompletionSource], refused: [CompletionRefusal]) {
+        -> (sources: [CompletionSource], refused: [CompletionRefusal])
+    {
         guard let value, value != .null else { return ([], []) }
         guard case let .array(entries) = value else {
             return ([], [CompletionRefusal(name: nil, reason: "completions must be a list")])
@@ -17,9 +18,14 @@ enum CompletionDeclaration {
             return ([], entries.map { CompletionRefusal(name: declaredName($0), reason: "only a script plugin can have completions") })
         }
         if let timeoutSeconds, timeoutSeconds > PluginManifest.maxTimeout {
-            return ([], entries.map {
-                CompletionRefusal(name: declaredName($0), reason: "timeoutSeconds is over \(Int(PluginManifest.maxTimeout)): a list must load within that")
-            })
+            return (
+                [],
+                entries.map {
+                    CompletionRefusal(
+                        name: declaredName($0),
+                        reason: "timeoutSeconds is over \(Int(PluginManifest.maxTimeout)): a list must load within that")
+                }
+            )
         }
         var sources: [CompletionSource] = []
         var refused: [CompletionRefusal] = []
@@ -101,15 +107,18 @@ enum CompletionDeclaration {
         case let .success(read): insert = read
         case let .failure(reason): return refuse(reason.reason)
         }
-        return .success(CompletionSource(name: name, title: title, prefix: prefix, minChars: minChars, compare: compare,
-                                         list: list, refresh: refresh, query: query, queryMinChars: queryMinChars,
-                                         insert: insert))
+        return .success(
+            CompletionSource(
+                name: name, title: title, prefix: prefix, minChars: minChars, compare: compare,
+                list: list, refresh: refresh, query: query, queryMinChars: queryMinChars,
+                insert: insert))
     }
 
     static func prefix(_ text: String) -> String? {
         let normalized = SuggestionsToken.normalized(text)
         guard !normalized.isEmpty, normalized.count <= maxPrefix, normalized.allSatisfy(SuggestionsToken.isTokenCharacter),
-              normalized.first != "@" else { return nil }
+            normalized.first != "@"
+        else { return nil }
         return normalized
     }
 
@@ -244,7 +253,8 @@ extension PluginPreference {
         for entry in entries {
             guard case let .object(fields) = entry else { return .failure(Problem(reason: "a preference must be an object")) }
             guard case let .string(name)? = fields["name"], (1...32).contains(name.count),
-                  name.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_" || $0 == "-") }) else {
+                name.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_" || $0 == "-") })
+            else {
                 return .failure(Problem(reason: "a preference needs a name of letters, digits, _ or -"))
             }
             guard case let .string(type)? = fields["type"], let kind = Kind(rawValue: type) else {
@@ -257,15 +267,19 @@ extension PluginPreference {
                 return .failure(Problem(reason: "the preference \(name) is there twice"))
             }
             func text(_ key: String) -> String? { if case let .string(text)? = fields[key] { text } else { nil } }
-            read.append(PluginPreference(name: name, kind: kind, title: title, placeholder: text("placeholder"),
-                                         defaultValue: kind == .password ? nil : text("default")))
+            read.append(
+                PluginPreference(
+                    name: name, kind: kind, title: title, placeholder: text("placeholder"),
+                    defaultValue: kind == .password ? nil : text("default")))
         }
         return .success(read)
     }
 
     var json: AIConfig.JSONValue {
-        var fields: [String: AIConfig.JSONValue] = ["name": .string(name), "type": .string(kind.rawValue),
-                                                    "title": CompletionDeclaration.title(title)]
+        var fields: [String: AIConfig.JSONValue] = [
+            "name": .string(name), "type": .string(kind.rawValue),
+            "title": CompletionDeclaration.title(title),
+        ]
         if let placeholder { fields["placeholder"] = .string(placeholder) }
         if let defaultValue { fields["default"] = .string(defaultValue) }
         return .object(fields)

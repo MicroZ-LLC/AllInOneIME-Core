@@ -63,7 +63,8 @@ public struct SnippetTemplate: Hashable, Sendable {
                 continue
             }
             if c == "{", let close = chars[(i + 1)...].firstIndex(where: { $0 == "}" || $0 == "{" || $0.isNewline }),
-               chars[close] == "}", let part = placeholder(String(chars[(i + 1)..<close]), labels: &labels) {
+                chars[close] == "}", let part = placeholder(String(chars[(i + 1)..<close]), labels: &labels)
+            {
                 add(part)
                 switch part {
                 case .input: needs.insert(.input)
@@ -146,14 +147,15 @@ public struct SnippetTemplate: Hashable, Sendable {
     }
 
     public func preview(_ values: SnippetValues) -> String {
-        let shown = SnippetTemplate(parts: parts.map { part in
-            switch part {
-            case .clipboard: return .text("{clipboard}")
-            case let .field(index) where index >= values.fields.count || values.fields[index].isEmpty:
-                return .text("{" + fieldLabels[index] + "?}")
-            default: return part
-            }
-        }, needs: needs, fieldLabels: fieldLabels)
+        let shown = SnippetTemplate(
+            parts: parts.map { part in
+                switch part {
+                case .clipboard: return .text("{clipboard}")
+                case let .field(index) where index >= values.fields.count || values.fields[index].isEmpty:
+                    return .text("{" + fieldLabels[index] + "?}")
+                default: return part
+                }
+            }, needs: needs, fieldLabels: fieldLabels)
         return shown.render(values).text
     }
 }
@@ -167,8 +169,10 @@ public struct SnippetValues: Equatable, Sendable {
     public var timeZone: TimeZone
     public var locale: Locale
 
-    public init(input: String = "", fields: [String] = [], clipboard: String = "", selection: String = "", now: Date = Platform.current.clock.now,
-                timeZone: TimeZone = .autoupdatingCurrent, locale: Locale = Locale(identifier: "en_US_POSIX")) {
+    public init(
+        input: String = "", fields: [String] = [], clipboard: String = "", selection: String = "", now: Date = Platform.current.clock.now,
+        timeZone: TimeZone = .autoupdatingCurrent, locale: Locale = Locale(identifier: "en_US_POSIX")
+    ) {
         self.input = input
         self.fields = fields
         self.clipboard = clipboard
@@ -190,8 +194,10 @@ public struct SnippetRender: Equatable, Sendable {
 }
 
 extension SnippetTemplate {
-    public static func expandInner(_ text: String, commands: [Command], values: SnippetValues,
-                                   trigger: Character = "@") -> String {
+    public static func expandInner(
+        _ text: String, commands: [Command], values: SnippetValues,
+        trigger: Character = "@"
+    ) -> String {
         let snippets = commands.filter { $0.kind == .snippet }
         guard !snippets.isEmpty, text.contains(trigger) else { return text }
         return CommandPlan.make(text, commands: snippets, trigger: trigger).fillingSnippets(values).plan.input(outputs: [])

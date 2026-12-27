@@ -46,7 +46,8 @@ extension RimeService {
         do {
             try prepareLunarDatabase(sharedDataDir: sharedDataDir, userDataDir: userDataDir)
         } catch {
-            log.error("lunar date database not copied into the Rime user folder: \(type(of: error)), \(private: error.localizedDescription)")
+            log.error(
+                "lunar date database not copied into the Rime user folder: \(type(of: error)), \(private: error.localizedDescription)")
         }
     }
 
@@ -100,8 +101,9 @@ extension RimeService {
         var copies = copied, failure: Error?
         for name in ChineseCharacters.openCCFiles {
             do {
-                copies[name] = try prepareCopy(of: bundled.appendingPathComponent(name).resolvingSymlinksInPath(),
-                                               to: folder.appendingPathComponent(name), recorded: copied[name])
+                copies[name] = try prepareCopy(
+                    of: bundled.appendingPathComponent(name).resolvingSymlinksInPath(),
+                    to: folder.appendingPathComponent(name), recorded: copied[name])
             } catch {
                 failure = failure ?? error
             }
@@ -116,7 +118,8 @@ extension RimeService {
     public static func providedOpenCC(userDataDir: URL, for characters: ChineseCharacters) -> Date? {
         let folder = userDataDir.appendingPathComponent("opencc", isDirectory: true)
         guard !characters.openCCData.isEmpty, let data = try? Data(contentsOf: folder.appendingPathComponent(openCCRecord)),
-              let copied = try? JSONDecoder().decode(OpenCCCopies.self, from: data) else { return nil }
+            let copied = try? JSONDecoder().decode(OpenCCCopies.self, from: data)
+        else { return nil }
         var newest = -Double.infinity
         for name in characters.openCCData {
             guard let copy = copied[name]?.copy, LunarCopy.Stamp(folder.appendingPathComponent(name), type: .typeRegular) == copy

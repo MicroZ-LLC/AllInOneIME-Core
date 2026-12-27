@@ -13,9 +13,11 @@ extension RewriteCheck {
         let passes: [(RewriteValue, RewriteValue) -> Bool] = [{ $0.meaning == $1.meaning }, { $0.isKept(by: $1) }]
         for matches in passes {
             open = open.filter { number in
-                guard let index = others.indices.first(where: {
-                    others[$0].isNumber && !claimed.contains($0) && matches(number, others[$0])
-                }) else { return true }
+                guard
+                    let index = others.indices.first(where: {
+                        others[$0].isNumber && !claimed.contains($0) && matches(number, others[$0])
+                    })
+                else { return true }
                 claimed.insert(index)
                 return false
             }

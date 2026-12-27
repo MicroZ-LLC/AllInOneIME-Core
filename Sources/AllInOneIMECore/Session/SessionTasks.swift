@@ -133,7 +133,8 @@ public final class SessionTasks {
 
     @discardableResult
     func start(_ slot: TaskID.Slot?, _ work: @escaping @Sendable (_ post: @escaping @Sendable (TaskUpdate) -> Void) async -> Void)
-        -> TaskID {
+        -> TaskID
+    {
         if let slot { cancel(slot) }
         serial += 1
         let id = TaskID(slot: slot, serial: serial)
@@ -149,8 +150,10 @@ public final class SessionTasks {
         return id
     }
 
-    func asTyped(_ slot: TaskID.Slot, key: String?, pause: Double, firstWithoutPause: Bool = false, now: Bool = false,
-                 _ make: () -> (@Sendable (_ post: @escaping @Sendable (TaskUpdate) -> Void) async -> Void)) {
+    func asTyped(
+        _ slot: TaskID.Slot, key: String?, pause: Double, firstWithoutPause: Bool = false, now: Bool = false,
+        _ make: () -> (@Sendable (_ post: @escaping @Sendable (TaskUpdate) -> Void) async -> Void)
+    ) {
         let before = typedKeys[slot]
         let pausing = pastPause[slot]?.withLock { !$0 } ?? false
         guard key != before || now && pausing else { return }
@@ -177,8 +180,10 @@ public final class SessionTasks {
         public var commandTrigger: String
         public var pluginLanguage: Language
 
-        public init(app: String?, terminal: Bool, pastesInTerminal: Bool, improveTranslates: Bool,
-                    pluginLanguage: Language, commandTrigger: String = "@") {
+        public init(
+            app: String?, terminal: Bool, pastesInTerminal: Bool, improveTranslates: Bool,
+            pluginLanguage: Language, commandTrigger: String = "@"
+        ) {
             self.app = app
             self.terminal = terminal
             self.pastesInTerminal = pastesInTerminal
@@ -193,8 +198,11 @@ public final class SessionTasks {
     }
 
     public static func stream(for request: Request, in place: Place, services: SessionServices)
-        -> AsyncThrowingStream<ConversionUpdate, Error> {
-        let (runPlugin, runProgram, converter, plugins) = (services.runPlugin, services.runProgram, services.converter, services.plugins(false).map(\.name))
+        -> AsyncThrowingStream<ConversionUpdate, Error>
+    {
+        let (runPlugin, runProgram, converter, plugins) = (
+            services.runPlugin, services.runProgram, services.converter, services.plugins(false).map(\.name)
+        )
         let (app, fresh, pluginLanguage) = (place.app, request.fresh, place.pluginLanguage)
         let conversation = request.conversation
         let conversationOf: @Sendable (Command) -> QuestionConversation? = { command in
@@ -208,21 +216,28 @@ public final class SessionTasks {
             if let command, command.kind == .run, let plugin = command.plugin { return runPlugin(plugin, input, pluginLanguage) }
             if let command, command.kind == .run, let custom = command.custom { return runProgram(custom, input) }
             return command.map {
-                converter.generate($0, input: input, app: app, fresh: fresh, conversation: conversationOf($0),
-                                   escapedLayers: prompt.escapedLayers, plugins: plugins, yourName: $0 == request.command ? request.yourName : "")
+                converter.generate(
+                    $0, input: input, app: app, fresh: fresh, conversation: conversationOf($0),
+                    escapedLayers: prompt.escapedLayers, plugins: plugins, yourName: $0 == request.command ? request.yourName : "")
             } ?? converter.convert(input, mode: .improve, app: app)
         }
         let command = request.command
         let stream: AsyncThrowingStream<ConversionUpdate, Error>
         if let plan = request.plan, !plan.isEmpty {
             let (replyContext, replyPage, replyPageLayers) = (request.replyContext, request.replyPage, request.replyPageEscapedLayers)
-            stream = CommandPipeline.run(plan, inner: { command, argument in
-                described(streamFor(command, PromptText(argument)))
-            }, outer: { text in
-                guard let context = replyContext else { return streamFor(command, PromptText(text)) }
-                return streamFor(command, Self.replyPlanPrompt(context: context, intent: text, replyPage: replyPage,
-                                                               replyPageEscapedLayers: replyPageLayers))
-            })
+            stream = CommandPipeline.run(
+                plan,
+                inner: { command, argument in
+                    described(streamFor(command, PromptText(argument)))
+                },
+                outer: { text in
+                    guard let context = replyContext else { return streamFor(command, PromptText(text)) }
+                    return streamFor(
+                        command,
+                        Self.replyPlanPrompt(
+                            context: context, intent: text, replyPage: replyPage,
+                            replyPageEscapedLayers: replyPageLayers))
+                })
         } else {
             stream = streamFor(command, PromptText(request.input, escapedLayers: request.escapedLayers))
         }
@@ -231,17 +246,21 @@ public final class SessionTasks {
         return oneLine ? Self.oneLine(stream) : stream
     }
 
-    public func refine(_ refinement: Refinement, id: Int, sent: String?, escapedLayers: [NSRange] = [], in place: Place,
-                       converter: Converter, conversation: QuestionConversation? = nil, plugins: [String] = []) {
+    public func refine(
+        _ refinement: Refinement, id: Int, sent: String?, escapedLayers: [NSRange] = [], in place: Place,
+        converter: Converter, conversation: QuestionConversation? = nil, plugins: [String] = []
+    ) {
         let stream: AsyncThrowingStream<ConversionUpdate, Error>
         var generates = false
         switch refinement.request {
         case let .writing(command, input):
-            stream = converter.generate(command ?? .improve, input: input, app: place.app, turns: refinement.turns,
-                                        conversation: conversation, escapedLayers: escapedLayers, plugins: plugins)
+            stream = converter.generate(
+                command ?? .improve, input: input, app: place.app, turns: refinement.turns,
+                conversation: conversation, escapedLayers: escapedLayers, plugins: plugins)
         case let .command(command, input):
-            stream = converter.generate(command, input: sent ?? input, app: place.app, fresh: refinement.fresh, turns: refinement.turns,
-                                        conversation: conversation, escapedLayers: escapedLayers, plugins: plugins)
+            stream = converter.generate(
+                command, input: sent ?? input, app: place.app, fresh: refinement.fresh, turns: refinement.turns,
+                conversation: conversation, escapedLayers: escapedLayers, plugins: plugins)
             generates = !command.isAICommand
         }
         let oneLine = generates && place.terminal && !place.pastesInTerminal
@@ -299,8 +318,10 @@ public final class SessionTasks {
         }
     }
 
-    public func search(_ query: String, id: Int, history: OpenHistory,
-                       with searchFiles: @escaping @Sendable (String, OpenHistory) async -> [SearchResult]) {
+    public func search(
+        _ query: String, id: Int, history: OpenHistory,
+        with searchFiles: @escaping @Sendable (String, OpenHistory) async -> [SearchResult]
+    ) {
         start(.request) { post in
             let results = await searchFiles(query, history)
             guard !Task.isCancelled else { return }
@@ -309,8 +330,10 @@ public final class SessionTasks {
         }
     }
 
-    public func listAgents(id: Int, returns: [String: AgentTaskReturn] = [:],
-                           with list: @escaping @Sendable () async throws -> [(session: AgentSession, reply: String?)]) {
+    public func listAgents(
+        id: Int, returns: [String: AgentTaskReturn] = [:],
+        with list: @escaping @Sendable () async throws -> [(session: AgentSession, reply: String?)]
+    ) {
         start(.request) { post in
             do {
                 post(.searched(Self.agentRows(try await list(), returns: returns), request: id))
@@ -320,8 +343,10 @@ public final class SessionTasks {
         }
     }
 
-    public func searchAsTyped(_ query: String?, history: @escaping () -> OpenHistory,
-                              with searchFiles: @escaping @Sendable (String, OpenHistory) async -> [SearchResult]) {
+    public func searchAsTyped(
+        _ query: String?, history: @escaping () -> OpenHistory,
+        with searchFiles: @escaping @Sendable (String, OpenHistory) async -> [SearchResult]
+    ) {
         let searched = query.flatMap { FileSearchRanking.searchesAsYouType($0) ? $0 : nil }
         asTyped(.liveSearch, key: searched, pause: Self.liveSearchPause) {
             let (query, history) = (searched ?? "", history())
@@ -334,8 +359,10 @@ public final class SessionTasks {
         }
     }
 
-    public func searchNamesAsTyped(_ query: String?, history: @escaping () -> OpenHistory,
-                                   with searchNames: @escaping @Sendable (String, OpenHistory) async -> [SearchResult]) {
+    public func searchNamesAsTyped(
+        _ query: String?, history: @escaping () -> OpenHistory,
+        with searchNames: @escaping @Sendable (String, OpenHistory) async -> [SearchResult]
+    ) {
         asTyped(.oneAtFiles, key: query, pause: Self.liveSearchPause) {
             let (query, history) = (query ?? "", history())
             return { post in post(.oneAtFiles(await searchNames(query, history), query: query)) }
@@ -344,8 +371,10 @@ public final class SessionTasks {
 
     static let liveSearchPause = 0.05
 
-    public func findRecipients(_ query: String?, recent: @escaping () -> [String],
-                               contacts loadContacts: @escaping @Sendable () async -> [Contact]?) {
+    public func findRecipients(
+        _ query: String?, recent: @escaping () -> [String],
+        contacts loadContacts: @escaping @Sendable () async -> [Contact]?
+    ) {
         asTyped(.recipients, key: query, pause: 0.08) {
             let (query, recent) = (query ?? "", recent())
             let language = UIText.language
@@ -353,7 +382,8 @@ public final class SessionTasks {
                 let contacts = await loadContacts()
                 guard !Task.isCancelled else { return }
                 let found = await Task.detached { RecipientSearch.results(query, contacts: contacts ?? [], recent: recent) }.value
-                post(.recipients(found, note: Self.recipientNote(found, query: query, contacts: contacts, language: language), query: query))
+                post(
+                    .recipients(found, note: Self.recipientNote(found, query: query, contacts: contacts, language: language), query: query))
             }
         }
     }
@@ -361,17 +391,24 @@ public final class SessionTasks {
     public static func recipientNote(_ found: [Recipient], query: String, contacts: [Contact]?, language: String) -> String? {
         let t = InterfaceWords(language: language)
         return contacts == nil
-            ? t.tr("没有通讯录权限：系统设置 → 隐私与安全性 → 通讯录 → 打开 AllInOneIME；也可以直接输入手机号或邮箱",
-                   "No access to Contacts: System Settings → Privacy & Security → Contacts → turn on AllInOneIME; or type a phone number or email")
-            : found.isEmpty ? (query.isEmpty ? t.tr("输入名字、拼音、手机号或邮箱", "Type a name, phone number or email")
-                                             : t.tr("没有找到联系人；也可以输入完整的手机号或邮箱", "No contact found; or type a full phone number or email"))
-            : nil
+            ? t.tr(
+                "没有通讯录权限：系统设置 → 隐私与安全性 → 通讯录 → 打开 AllInOneIME；也可以直接输入手机号或邮箱",
+                "No access to Contacts: System Settings → Privacy & Security → Contacts → turn on AllInOneIME; or type a phone number or email"
+            )
+            : found.isEmpty
+                ? (query.isEmpty
+                    ? t.tr("输入名字、拼音、手机号或邮箱", "Type a name, phone number or email")
+                    : t.tr("没有找到联系人；也可以输入完整的手机号或邮箱", "No contact found; or type a full phone number or email"))
+                : nil
     }
 
-    public static func environmentMaker(_ command: ScriptCommand, bundle: ExtensionBundle?, config: Config, context: ScriptContext,
-                                        preferences: @escaping @Sendable (ExtensionBundle, Config) -> [String: String],
-                                        status: Bool = false, action: Bool = false)
-        -> @Sendable () async -> Result<[String: String], DescribedError> {
+    public static func environmentMaker(
+        _ command: ScriptCommand, bundle: ExtensionBundle?, config: Config, context: ScriptContext,
+        preferences: @escaping @Sendable (ExtensionBundle, Config) -> [String: String],
+        status: Bool = false, action: Bool = false
+    )
+        -> @Sendable () async -> Result<[String: String], DescribedError>
+    {
         let t = InterfaceWords(language: UIText.language)
         let missingMessage = { @Sendable (missing: ExtensionBundle.Preference, bundle: ExtensionBundle) in
             t.tr("先在设置里填好「\(missing.title)」（\(bundle.title)）", "Set “\(missing.title)” for \(bundle.title) in the settings first")
@@ -382,8 +419,10 @@ public final class SessionTasks {
                 if let bundle, let missing = bundle.preferences.first(where: { $0.required && (values[$0.name] ?? "").isEmpty }) {
                     return .failure(DescribedError(message: missingMessage(missing, bundle)))
                 }
-                return .success(context.environment(for: command, base: Platform.current.processes.environment, preferences: values,
-                                                    status: status, action: action))
+                return .success(
+                    context.environment(
+                        for: command, base: Platform.current.processes.environment, preferences: values,
+                        status: status, action: action))
             }.value
         }
     }
@@ -397,8 +436,10 @@ public final class SessionTasks {
         }
     }
 
-    public func runList(_ query: String?, command: Command?, now: Bool = false, secureInput: Bool,
-                        environment: (ScriptCommand, String) -> @Sendable () async -> Result<[String: String], DescribedError>) {
+    public func runList(
+        _ query: String?, command: Command?, now: Bool = false, secureInput: Bool,
+        environment: (ScriptCommand, String) -> @Sendable () async -> Result<[String: String], DescribedError>
+    ) {
         var key: String?
         var arguments: [String] = []
         if let query, let command, let script = command.script, !secureInput, case let .success(values) = script.arguments(from: query) {
@@ -422,7 +463,8 @@ public final class SessionTasks {
                     guard !Task.isCancelled else { return }
                     var output: ScriptOutput?
                     do {
-                        for try await update in CommandRunner.run(script, arguments: arguments, environment: environment) where update.isFinal {
+                        for try await update in CommandRunner.run(script, arguments: arguments, environment: environment)
+                        where update.isFinal {
                             output = update.output
                         }
                     } catch {
@@ -470,9 +512,11 @@ public final class SessionTasks {
         }
     }
 
-    public func saveNote(_ draft: NoteDraft, to destination: any NoteDestination, progress: String, fieldSession: Int,
-                         saved noteSaved: @escaping @Sendable (SavedNoteRef) -> Void,
-                         needsTheUser: @escaping @Sendable (Error) -> Bool, errorKind: @escaping @Sendable (Error) -> String) {
+    public func saveNote(
+        _ draft: NoteDraft, to destination: any NoteDestination, progress: String, fieldSession: Int,
+        saved noteSaved: @escaping @Sendable (SavedNoteRef) -> Void,
+        needsTheUser: @escaping @Sendable (Error) -> Bool, errorKind: @escaping @Sendable (Error) -> String
+    ) {
         let name = destination.name
         start(nil) { post in
             let result: SaveOutcome.Result

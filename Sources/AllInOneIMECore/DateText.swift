@@ -16,7 +16,8 @@ public enum DateText {
             return calendar.date(byAdding: .day, value: offset, to: calendar.startOfDay(for: now))
         }
         guard let parts = parts(word, thisYear: calendar.component(.year, from: now)), years.contains(parts.year),
-              let day = calendar.date(from: DateComponents(year: parts.year, month: parts.month, day: parts.day)) else { return nil }
+            let day = calendar.date(from: DateComponents(year: parts.year, month: parts.month, day: parts.day))
+        else { return nil }
         let read = calendar.dateComponents([.year, .month, .day], from: day)
         return read.year == parts.year && read.month == parts.month && read.day == parts.day ? day : nil
     }
@@ -60,7 +61,8 @@ public enum DateText {
     static func forms(_ day: Date, in language: DateLanguage, calendar: Calendar) -> [String] {
         let read = calendar.dateComponents([.year, .month, .day, .weekday], from: day)
         guard let year = read.year, let month = read.month, let date = read.day, let weekday = read.weekday,
-              (1...12).contains(month), (1...7).contains(weekday) else { return [] }
+            (1...12).contains(month), (1...7).contains(weekday)
+        else { return [] }
         let written = DateLanguage.Day(year: year, month: month, day: date, weekday: weekday)
         return ["\(year)-\(written.month2)-\(written.day2)"] + language.forms(written)
     }

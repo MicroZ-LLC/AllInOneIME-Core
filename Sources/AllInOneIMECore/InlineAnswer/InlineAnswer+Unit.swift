@@ -19,11 +19,14 @@ extension InlineAnswer {
     }
 
     private static func measured(_ unit: Unit, _ typed: InlineAnswerLine) -> Measured? {
-        let ways = [(unit.names, false, false), (unit.spacedNames, false, true), (unit.symbols, true, false), (unit.spacedSymbols, true, true)]
+        let ways = [
+            (unit.names, false, false), (unit.spacedNames, false, true), (unit.symbols, true, false), (unit.spacedSymbols, true, true),
+        ]
         for (names, exactly, needsSpace) in ways {
             var line = typed
             guard let name = line.take(longestOf: names, exactly: exactly), line.skipSpaces() || !needsSpace,
-                  let value = takeAmount(&line, unit) else { continue }
+                let value = takeAmount(&line, unit)
+            else { continue }
             return Measured(value: value, length: line.length, mayBeUnfinished: name.count <= 2 && name.allSatisfy(\.isASCII))
         }
         for frame in unit.frames {

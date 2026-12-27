@@ -91,8 +91,10 @@ public final class KeptResultStore: @unchecked Sendable {
         }
     }
 
-    func keep(_ result: KeptResult, ticket: FieldTicket, app: String?, session: ObjectIdentifier,
-              stillShown: @escaping () -> Bool) {
+    func keep(
+        _ result: KeptResult, ticket: FieldTicket, app: String?, session: ObjectIdentifier,
+        stillShown: @escaping () -> Bool
+    ) {
         locked {
             entry = Entry(result: result, ticket: ticket, app: app, session: session, leftAt: nil, stillShown: stillShown)
             if armed == nil { arm() }
@@ -105,7 +107,7 @@ public final class KeptResultStore: @unchecked Sendable {
             left.leftAt = time
             left.stillShown = { false }
             if left.ticket.element == nil, let inserted, let caret = left.ticket.caret {
-                left.ticket.caret = caret.lowerBound + inserted ..< caret.lowerBound + inserted
+                left.ticket.caret = caret.lowerBound + inserted..<caret.lowerBound + inserted
             }
             entry = left
             arm()
@@ -115,7 +117,8 @@ public final class KeptResultStore: @unchecked Sendable {
     func result(in ticket: FieldTicket, app: String?, session: ObjectIdentifier, at time: TimeInterval) -> KeptResult? {
         locked {
             guard let entry, entry.app == app, time - (entry.leftAt ?? time) < Self.life,
-                  ticket.isSameField(as: entry.ticket, sameSession: entry.session == session) else { return nil }
+                ticket.isSameField(as: entry.ticket, sameSession: entry.session == session)
+            else { return nil }
             return entry.result
         }
     }

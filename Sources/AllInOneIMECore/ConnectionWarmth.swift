@@ -12,8 +12,10 @@ public final class ConnectionWarmth: Sendable {
     let succeeded: WarmOrigins
     private let prepared: @Sendable (URLRequest) -> Void
 
-    public convenience init(succeeded: WarmOrigins = WarmOrigins(file: nil),
-                            now: @escaping @Sendable () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
+    public convenience init(
+        succeeded: WarmOrigins = WarmOrigins(file: nil),
+        now: @escaping @Sendable () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
+    ) {
         self.init(succeeded: succeeded, now: now, prepared: { _ in })
     }
 
@@ -55,8 +57,11 @@ public final class ConnectionWarmth: Sendable {
         var request = URLRequest(url: head, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: Self.timeout)
         request.httpMethod = "HEAD"
         request.httpShouldHandleCookies = false
-        let ready = WarmHead(url: head, request: HTTPStream.prepare(request, session: session, redirect: { _ in nil },
-                                                                    refusesAuthentication: true), warmth: self)
+        let ready = WarmHead(
+            url: head,
+            request: HTTPStream.prepare(
+                request, session: session, redirect: { _ in nil },
+                refusesAuthentication: true), warmth: self)
         prepared(request)
         return ready
     }
@@ -70,9 +75,10 @@ public final class ConnectionWarmth: Sendable {
         return parts.url
     }
 
-    static let builtInHosts: Set<String> = Set([Provider.anthropic, .gemini, .openai].compactMap { provider in
-        ProviderSettings.defaults(for: provider).baseURL.flatMap { URL(string: $0)?.host?.lowercased() }
-    })
+    static let builtInHosts: Set<String> = Set(
+        [Provider.anthropic, .gemini, .openai].compactMap { provider in
+            ProviderSettings.defaults(for: provider).baseURL.flatMap { URL(string: $0)?.host?.lowercased() }
+        })
 
     static func isBuiltIn(_ host: String, port: Int?) -> Bool {
         guard port == nil || port == 443, host != HostedService.host else { return false }
@@ -87,7 +93,7 @@ public final class ConnectionWarmth: Sendable {
         func address(_ text: String) -> String? {
             let trimmed = text.trimmingCharacters(in: CharacterSet(charactersIn: "/ "))
             guard let url = URL(string: trimmed), let scheme = url.scheme?.lowercased(), let host = url.host?.lowercased(),
-                  url.user == nil, url.password == nil, url.query == nil, url.fragment == nil, url.port == nil || url.port == 443
+                url.user == nil, url.password == nil, url.query == nil, url.fragment == nil, url.port == nil || url.port == 443
             else { return nil }
             return "\(scheme)://\(host)\(url.path)"
         }

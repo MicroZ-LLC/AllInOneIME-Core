@@ -9,7 +9,8 @@ extension BedrockError {
         case .invalidRegion, .invalidResponse, .modelNotInRegion: return false
         }
         let lower = message.lowercased()
-        let saysExpired = lower.contains("expired") && (lower.contains("token") || lower.contains("credential") || lower.contains("security"))
+        let saysExpired =
+            lower.contains("expired") && (lower.contains("token") || lower.contains("credential") || lower.contains("security"))
         switch type {
         case "ExpiredTokenException", "ExpiredToken", "UnrecognizedClientException": return true
         case "InvalidSignatureException": return saysExpired
@@ -19,8 +20,10 @@ extension BedrockError {
 }
 
 extension ChatClient {
-    func bedrockStream(_ body: ConverseRequest, config: Config,
-                       loadCredentials: @escaping CredentialLoader) -> AsyncThrowingStream<BedrockStreamEvent, Error> {
+    func bedrockStream(
+        _ body: ConverseRequest, config: Config,
+        loadCredentials: @escaping CredentialLoader
+    ) -> AsyncThrowingStream<BedrockStreamEvent, Error> {
         let bedrock = self.bedrock
         return taskStream { continuation in
             var resolved = try await loadCredentials(config.awsProfile)
@@ -30,8 +33,9 @@ extension ChatClient {
                 let region = config.bedrockRegion(profileRegion: resolved.region)
                 let modelId = config.bedrockModelId(in: region)
                 do {
-                    let stream = bedrock.converseStream(body, modelId: modelId, region: region, credentials: resolved.credentials,
-                                                        timeout: config.timeoutSeconds, masking: false)
+                    let stream = bedrock.converseStream(
+                        body, modelId: modelId, region: region, credentials: resolved.credentials,
+                        timeout: config.timeoutSeconds, masking: false)
                     for try await event in stream {
                         answered = true
                         continuation.yield(event)
@@ -62,10 +66,12 @@ extension Converter {
         let (load, profile) = (loadCredentials, fast.config.awsProfile)
         let ready = Locked(initialState: Optional(try await load(profile)))
         return { asked in
-            let kept = asked == profile ? ready.withLock { held in
-                defer { held = nil }
-                return held
-            } : nil
+            let kept =
+                asked == profile
+                ? ready.withLock { held in
+                    defer { held = nil }
+                    return held
+                } : nil
             if let kept { return kept }
             return try await load(asked)
         }

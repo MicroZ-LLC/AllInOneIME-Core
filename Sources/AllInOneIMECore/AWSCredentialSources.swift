@@ -72,7 +72,8 @@ public enum AWSCredentialProcess {
             throw OutputError(output.isEmpty ? "it printed nothing" : "it isn't a JSON object")
         }
         guard let version = json["Version"] as? NSNumber, !version.isBoolean,
-              version.doubleValue == 1 else {
+            version.doubleValue == 1
+        else {
             throw OutputError(json["Version"] == nil ? "\"Version\": 1 is missing" : "\"Version\" isn't 1")
         }
         func text(_ key: String) -> String? { (json[key] as? String).flatMap { $0.isEmpty ? nil : $0 } }
@@ -115,8 +116,9 @@ enum AWSTime {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC")!
         guard let month = parts.month, (1...12).contains(month), let day = parts.day, (1...31).contains(day),
-              let hour = parts.hour, hour < 24, let minute = parts.minute, minute < 60, let second = parts.second, second <= 60,
-              let base = calendar.date(from: parts), calendar.component(.day, from: base) == day else { return nil }
+            let hour = parts.hour, hour < 24, let minute = parts.minute, minute < 60, let second = parts.second, second <= 60,
+            let base = calendar.date(from: parts), calendar.component(.day, from: base) == day
+        else { return nil }
         let fraction = group(7).flatMap { Double("0" + $0) } ?? 0
         var offset = 0
         if let zone = group(8), zone.hasPrefix("+") || zone.hasPrefix("-") {
@@ -134,8 +136,10 @@ public enum AWSSTS {
         return URL(string: "https://sts.\(region).\(suffix)/")!
     }
 
-    public static func assumeRoleRequest(roleArn: String, sessionName: String, externalId: String? = nil, durationSeconds: Int? = nil,
-                                         region: String, credentials: AWSCredentials, date: Date, timeout: TimeInterval = 20) throws -> URLRequest {
+    public static func assumeRoleRequest(
+        roleArn: String, sessionName: String, externalId: String? = nil, durationSeconds: Int? = nil,
+        region: String, credentials: AWSCredentials, date: Date, timeout: TimeInterval = 20
+    ) throws -> URLRequest {
         var parameters = [("Action", "AssumeRole"), ("Version", "2011-06-15"), ("RoleArn", roleArn), ("RoleSessionName", sessionName)]
         if let durationSeconds { parameters.append(("DurationSeconds", String(durationSeconds))) }
         if let externalId { parameters.append(("ExternalId", externalId)) }
@@ -154,13 +158,17 @@ public enum AWSSTS {
             fields[name].map { $0.components(separatedBy: .whitespacesAndNewlines).joined() }.flatMap { $0.isEmpty ? nil : $0 }
         }
         guard let id = value("AccessKeyId"), let secret = value("SecretAccessKey"), let token = value("SessionToken"),
-              let expiration = value("Expiration").flatMap(AWSTime.parse) else { return nil }
+            let expiration = value("Expiration").flatMap(AWSTime.parse)
+        else { return nil }
         return (AWSCredentials(accessKeyId: id, secretAccessKey: secret, sessionToken: token), expiration)
     }
 
     public static func parseError(_ data: Data) -> (code: String?, message: String?) {
         let fields = XMLFields.read(data, ["Code", "Message"])
-        return (fields["Code"]?.trimmingCharacters(in: .whitespacesAndNewlines), fields["Message"]?.trimmingCharacters(in: .whitespacesAndNewlines))
+        return (
+            fields["Code"]?.trimmingCharacters(in: .whitespacesAndNewlines),
+            fields["Message"]?.trimmingCharacters(in: .whitespacesAndNewlines)
+        )
     }
 
     static let expiredCodes: Set<String> = ["ExpiredToken", "ExpiredTokenException", "InvalidClientTokenId", "RequestExpired"]
@@ -183,8 +191,10 @@ final class XMLFields: NSObject, XMLParserDelegate {
         return reader.values
     }
 
-    func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName: String?,
-                attributes: [String: String] = [:]) {
+    func parser(
+        _ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName: String?,
+        attributes: [String: String] = [:]
+    ) {
         let name = elementName.split(separator: ":").last.map(String.init) ?? elementName
         if wanted.contains(name), values[name] == nil {
             current = name
@@ -221,18 +231,22 @@ public enum AWSSSO {
 
     public static func readToken(at url: URL) -> Token? {
         guard let data = try? Data(contentsOf: url),
-              let json = (try? OutsideJSON.object(with: data)) as? [String: Any],
-              let token = json["accessToken"] as? String, !token.isEmpty,
-              let expires = (json["expiresAt"] as? String).flatMap(AWSTime.parse) else { return nil }
+            let json = (try? OutsideJSON.object(with: data)) as? [String: Any],
+            let token = json["accessToken"] as? String, !token.isEmpty,
+            let expires = (json["expiresAt"] as? String).flatMap(AWSTime.parse)
+        else { return nil }
         return Token(accessToken: token, expiresAt: expires)
     }
 
-    public static func roleCredentialsRequest(region: String, accountId: String, roleName: String, token: String,
-                                              timeout: TimeInterval = 20) throws -> URLRequest {
+    public static func roleCredentialsRequest(
+        region: String, accountId: String, roleName: String, token: String,
+        timeout: TimeInterval = 20
+    ) throws -> URLRequest {
         let suffix = try AWSRegion.domain(region)
         let query = "role_name=\(SigV4Signer.uriEncode(roleName))&account_id=\(SigV4Signer.uriEncode(accountId))"
-        var request = URLRequest(url: URL(string: "https://portal.sso.\(region).\(suffix)/federation/credentials?\(query)")!,
-                                 timeoutInterval: timeout)
+        var request = URLRequest(
+            url: URL(string: "https://portal.sso.\(region).\(suffix)/federation/credentials?\(query)")!,
+            timeoutInterval: timeout)
         request.httpMethod = "GET"
         request.setValue(token, forHTTPHeaderField: "x-amz-sso_bearer_token")
         return request
@@ -240,13 +254,16 @@ public enum AWSSSO {
 
     public static func parseRoleCredentials(_ data: Data) -> (credentials: AWSCredentials, expiration: Date)? {
         guard let json = (try? OutsideJSON.object(with: data)) as? [String: Any],
-              let role = json["roleCredentials"] as? [String: Any],
-              let id = role["accessKeyId"] as? String, !id.isEmpty,
-              let secret = role["secretAccessKey"] as? String, !secret.isEmpty,
-              let milliseconds = (role["expiration"] as? NSNumber)?.doubleValue else { return nil }
+            let role = json["roleCredentials"] as? [String: Any],
+            let id = role["accessKeyId"] as? String, !id.isEmpty,
+            let secret = role["secretAccessKey"] as? String, !secret.isEmpty,
+            let milliseconds = (role["expiration"] as? NSNumber)?.doubleValue
+        else { return nil }
         let token = (role["sessionToken"] as? String).flatMap { $0.isEmpty ? nil : $0 }
-        return (AWSCredentials(accessKeyId: id, secretAccessKey: secret, sessionToken: token),
-                Date(timeIntervalSince1970: milliseconds / 1000))
+        return (
+            AWSCredentials(accessKeyId: id, secretAccessKey: secret, sessionToken: token),
+            Date(timeIntervalSince1970: milliseconds / 1000)
+        )
     }
 
     static func errorMessage(_ data: Data) -> String? {
@@ -257,9 +274,10 @@ public enum AWSSSO {
 
 enum AWSRegion {
     static func isValid(_ region: String) -> Bool {
-        !region.isEmpty && region.unicodeScalars.allSatisfy {
-            $0.isASCII && (CharacterSet.lowercaseLetters.contains($0) || CharacterSet.decimalDigits.contains($0) || $0 == "-")
-        }
+        !region.isEmpty
+            && region.unicodeScalars.allSatisfy {
+                $0.isASCII && (CharacterSet.lowercaseLetters.contains($0) || CharacterSet.decimalDigits.contains($0) || $0 == "-")
+            }
     }
 
     static func domain(_ region: String) throws -> String {

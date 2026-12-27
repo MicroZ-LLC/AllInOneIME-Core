@@ -37,8 +37,10 @@ public final class EngineStartGuard: Sendable {
     private let now: @Sendable () -> Date
     private let attempt = Locked<Attempt>(initialState: .none)
 
-    public init(load: @escaping @Sendable () -> Data?, save: @escaping @Sendable (Data?) -> Void,
-                now: @escaping @Sendable () -> Date = { Platform.current.clock.now }) {
+    public init(
+        load: @escaping @Sendable () -> Data?, save: @escaping @Sendable (Data?) -> Void,
+        now: @escaping @Sendable () -> Date = { Platform.current.clock.now }
+    ) {
         self.load = load
         self.save = save
         self.now = now
@@ -49,7 +51,11 @@ public final class EngineStartGuard: Sendable {
             let now = now()
             let before = recordBefore(attempt).flatMap { $0.identity == identity ? $0 : nil }
             let crashes = min(max(before?.unfinishedStarts ?? 0, 0), Self.crashesBeforeSkipping)
-            if !askedByUser, !attempt.isUnderWay, crashes >= Self.crashesBeforeSkipping, let last = before?.lastStart, Self.isRecent(last, now: now) { return .skipped }
+            if !askedByUser, !attempt.isUnderWay, crashes >= Self.crashesBeforeSkipping, let last = before?.lastStart,
+                Self.isRecent(last, now: now)
+            {
+                return .skipped
+            }
             let begun = Record(identity: identity, unfinishedStarts: crashes + 1, lastStart: now)
             write(begun)
             attempt = .underWay(before: before)

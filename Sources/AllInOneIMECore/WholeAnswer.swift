@@ -7,8 +7,10 @@ enum WholeAnswer {
     static let limit = 4 * 1024 * 1024
     static let minimumTimeout: TimeInterval = 60
 
-    static func events(_ streamed: URLRequest, provider: Provider, session: URLSession,
-                       warmth: ConnectionWarmth? = nil, masking: Bool = true) -> AsyncThrowingStream<BedrockStreamEvent, Error> {
+    static func events(
+        _ streamed: URLRequest, provider: Provider, session: URLSession,
+        warmth: ConnectionWarmth? = nil, masking: Bool = true
+    ) -> AsyncThrowingStream<BedrockStreamEvent, Error> {
         let secret = masking ? HTTPProviders.secret(of: streamed) : nil
         return taskStream(hiding: masking ? CredentialMask(secret) : nil, cappingLater: true) { continuation in
             let request = try unstreamed(streamed, provider: provider)
@@ -22,8 +24,9 @@ enum WholeAnswer {
                 if body.count >= (http.statusCode == 200 ? limit : 64 * 1024) { break }
             }
             guard http.statusCode == 200 else {
-                throw HTTPProviders.httpError(provider: provider, status: http.statusCode,
-                                              body: HTTPProviders.hiding(secret, in: body))
+                throw HTTPProviders.httpError(
+                    provider: provider, status: http.statusCode,
+                    body: HTTPProviders.hiding(secret, in: body))
             }
             warmth?.answered(request.url)
             for event in try events(fromBody: body, provider: provider, hiding: secret) { continuation.yield(event) }
@@ -63,8 +66,10 @@ enum WholeAnswer {
         var events: [BedrockStreamEvent] = []
         if let text = content(of: choice["message"] as? [String: Any]), !text.isEmpty { events.append(.textDelta(text)) }
         if let usage = object["usage"] as? [String: Any] {
-            events.append(.metadata(latencyMs: nil, inputTokens: usage["prompt_tokens"] as? Int,
-                                    outputTokens: usage["completion_tokens"] as? Int))
+            events.append(
+                .metadata(
+                    latencyMs: nil, inputTokens: usage["prompt_tokens"] as? Int,
+                    outputTokens: usage["completion_tokens"] as? Int))
         }
         let reason = choice["finish_reason"] as? String ?? "stop"
         if reason == "content_filter" { throw ProviderError.refused(provider) }

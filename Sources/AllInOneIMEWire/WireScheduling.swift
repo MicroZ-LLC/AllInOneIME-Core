@@ -117,8 +117,9 @@ public final class ManualClock: WireClock, @unchecked Sendable {
     private func takeNext(dueBy target: Double) -> Entry? {
         lock.guarded {
             entries.removeAll { $0.timer.isCancelled }
-            guard let i = entries.indices.filter({ entries[$0].due <= target })
-                .min(by: { (entries[$0].due, entries[$0].order) < (entries[$1].due, entries[$1].order) })
+            guard
+                let i = entries.indices.filter({ entries[$0].due <= target })
+                    .min(by: { (entries[$0].due, entries[$0].order) < (entries[$1].due, entries[$1].order) })
             else { return nil }
             let entry = entries.remove(at: i)
             time = max(time, entry.due)

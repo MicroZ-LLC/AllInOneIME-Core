@@ -1,17 +1,22 @@
 import Foundation
 
 extension ICloudSync {
-    static func mode(of key: String, _ categoryMode: Mode, record: Entry?, value: AIConfig.JSONValue?, theirs: Entry?,
-                     defaults: [String: AIConfig.JSONValue]) -> Mode {
+    static func mode(
+        of key: String, _ categoryMode: Mode, record: Entry?, value: AIConfig.JSONValue?, theirs: Entry?,
+        defaults: [String: AIConfig.JSONValue]
+    ) -> Mode {
         if categoryMode != .joining, record == nil, let value, let unset = defaults[key],
-           value == unset || mergedOnJoin.contains(key) && theirs != nil {
+            value == unset || mergedOnJoin.contains(key) && theirs != nil
+        {
             return .joining
         }
         return categoryMode
     }
 
-    static func localEntry(_ key: String, _ value: AIConfig.JSONValue?, record: Entry?, absent: Bool, mac: String, now: Date,
-                           changedAt: Date?, added: Set<String> = []) -> Entry? {
+    static func localEntry(
+        _ key: String, _ value: AIConfig.JSONValue?, record: Entry?, absent: Bool, mac: String, now: Date,
+        changedAt: Date?, added: Set<String> = []
+    ) -> Entry? {
         guard let record else {
             return value.map { change(key, $0, stamp: Stamp(modified: min(changedAt ?? now, now), by: mac), on: nil) }
         }
@@ -20,8 +25,10 @@ extension ICloudSync {
         return change(key, value, stamp: Stamp(modified: at, by: mac), on: record, added: added)
     }
 
-    static func changedLists(_ local: [String: AIConfig.JSONValue], known: [String: Entry], mac: String, now: Date,
-                             changedAt: Date?) -> [String: Entry] {
+    static func changedLists(
+        _ local: [String: AIConfig.JSONValue], known: [String: Entry], mac: String, now: Date,
+        changedAt: Date?
+    ) -> [String: Entry] {
         let added = addedWords(local, known)
         return itemTimedKeys.reduce(into: [:]) { out, key in
             guard let value = local[key], let record = known[key], record.value != value else { return }
@@ -101,16 +108,19 @@ extension ICloudSync {
     private static func mergePlan(_ mine: Entry, _ theirs: Entry, _ input: ListInput, into plan: inout Plan) {
         let key = input.key
         guard problem(key, theirs.value, environment: .init()) == nil else {
-            let unseen = theirs.value.map { value in
-                guard case .array = value, let record = input.record else { return false }
-                return theirs.stamp >= record.stamp && mine.value != record.value
-            } ?? false
+            let unseen =
+                theirs.value.map { value in
+                    guard case .array = value, let record = input.record else { return false }
+                    return theirs.stamp >= record.stamp && mine.value != record.value
+                } ?? false
             if mine.stamp > theirs.stamp, !unseen { return putList(mine, input, into: &plan) }
             return plan.take(key, theirs, keeping: mine, over: input.value)
         }
         if isBehind(theirs, input.record) { return putList(mine, input, into: &plan) }
         let other = timingOlderChanges(theirs, on: input.record, key: key)
-        var merged = mergedList(key, mine: mine, theirs: other, joins: input.record == nil && mine.stamp.isJoining, added: input.added, mac: input.mac, now: input.now)
+        var merged = mergedList(
+            key, mine: mine, theirs: other, joins: input.record == nil && mine.stamp.isJoining, added: input.added, mac: input.mac,
+            now: input.now)
         let same = sameList(key, merged, other, now: input.now)
         if key == commandsKey, mine.stamp.isJoining {
             plan.replaced = replacedNames(input.value, by: same ? theirs.value : merged.value)
@@ -140,8 +150,10 @@ extension ICloudSync.Plan {
         (entries[key], outgoing[key]) = (entry, entry)
     }
 
-    mutating func take(_ key: String, _ theirs: ICloudSync.Entry, keeping: ICloudSync.Entry?, over value: AIConfig.JSONValue?,
-                       absent: Bool = false) {
+    mutating func take(
+        _ key: String, _ theirs: ICloudSync.Entry, keeping: ICloudSync.Entry?, over value: AIConfig.JSONValue?,
+        absent: Bool = false
+    ) {
         entries[key] = theirs
         if theirs.value != value, !(theirs.value == nil && absent) {
             incoming[key] = theirs

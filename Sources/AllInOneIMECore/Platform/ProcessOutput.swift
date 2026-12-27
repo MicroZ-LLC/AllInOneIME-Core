@@ -36,11 +36,14 @@ public enum ProcessOutput {
     static let pipesAfterExit: TimeInterval = 1
     static let pipesAfterKill: TimeInterval = 0.2
 
-    public static func run(_ executable: URL, _ arguments: [String], environment: [String: String]? = nil,
-                           directory: URL? = nil, input: Data? = nil, timeout: TimeInterval,
-                           processes: any ProcessLauncher = Platform.current.processes) throws -> Result {
-        let gathered = try gather(executable, arguments, environment: environment, directory: directory, input: input,
-                                  timeout: timeout, processes: processes)
+    public static func run(
+        _ executable: URL, _ arguments: [String], environment: [String: String]? = nil,
+        directory: URL? = nil, input: Data? = nil, timeout: TimeInterval,
+        processes: any ProcessLauncher = Platform.current.processes
+    ) throws -> Result {
+        let gathered = try gather(
+            executable, arguments, environment: environment, directory: directory, input: input,
+            timeout: timeout, processes: processes)
         guard !gathered.timedOut else { throw TimedOut(program: executable.lastPathComponent, seconds: timeout) }
         return gathered.result
     }
@@ -51,19 +54,23 @@ public enum ProcessOutput {
         public func cancel() { wake.signal() }
     }
 
-    public static func gather(_ executable: URL, _ arguments: [String], environment: [String: String]? = nil,
-                              directory: URL? = nil, input: Data? = nil, timeout: TimeInterval,
-                              processes: any ProcessLauncher = Platform.current.processes,
-                              cancellation: Cancellation? = nil, started: ((any LaunchedProcess) -> Void)? = nil) throws -> Gathered {
+    public static func gather(
+        _ executable: URL, _ arguments: [String], environment: [String: String]? = nil,
+        directory: URL? = nil, input: Data? = nil, timeout: TimeInterval,
+        processes: any ProcessLauncher = Platform.current.processes,
+        cancellation: Cancellation? = nil, started: ((any LaunchedProcess) -> Void)? = nil
+    ) throws -> Gathered {
         let out = Pipe(), errors = Pipe(), feed = input.map { _ in Pipe() }
         let ended = DispatchSemaphore(value: 0)
-        let launched = try processes.launch(LaunchSpec(executable: executable, arguments: arguments, environment: environment,
-                                                       directory: directory, standardInput: feed.map(ProcessIO.pipe) ?? .null,
-                                                       standardOutput: .pipe(out), standardError: .pipe(errors),
-                                                       onExit: { _ in
-                                                           ended.signal()
-                                                           cancellation?.wake.signal()
-                                                       }))
+        let launched = try processes.launch(
+            LaunchSpec(
+                executable: executable, arguments: arguments, environment: environment,
+                directory: directory, standardInput: feed.map(ProcessIO.pipe) ?? .null,
+                standardOutput: .pipe(out), standardError: .pipe(errors),
+                onExit: { _ in
+                    ended.signal()
+                    cancellation?.wake.signal()
+                }))
         started?(launched)
         if let feed, let input { write(input, to: feed.fileHandleForWriting) }
         let output = PipeReader(out.fileHandleForReading), said = PipeReader(errors.fileHandleForReading)

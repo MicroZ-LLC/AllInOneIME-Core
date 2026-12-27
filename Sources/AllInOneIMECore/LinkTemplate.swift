@@ -53,8 +53,10 @@ public enum LinkTemplate {
 
     public static func passThrough(_ text: String) -> AsyncThrowingStream<ConversionUpdate, Error> {
         AsyncThrowingStream { continuation in
-            continuation.yield(ConversionUpdate(result: ConversionResult(versions: [CandidateLine(text)]), rawText: text,
-                                                isFinal: true, elapsed: 0, firstTokenLatency: nil, fromCache: false))
+            continuation.yield(
+                ConversionUpdate(
+                    result: ConversionResult(versions: [CandidateLine(text)]), rawText: text,
+                    isFinal: true, elapsed: 0, firstTokenLatency: nil, fromCache: false))
             continuation.finish()
         }
     }

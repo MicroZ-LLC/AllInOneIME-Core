@@ -8,8 +8,10 @@ public struct ConversationShape: Equatable, Sendable {
     public var pieces: [Int]
     public var fields: Int
 
-    public init(role: String?, subrole: String? = nil, selectsText: Bool = false, above: [String?] = [],
-                pieces: [Int] = [], fields: Int = 0) {
+    public init(
+        role: String?, subrole: String? = nil, selectsText: Bool = false, above: [String?] = [],
+        pieces: [Int] = [], fields: Int = 0
+    ) {
         self.role = role
         self.subrole = subrole
         self.selectsText = selectsText

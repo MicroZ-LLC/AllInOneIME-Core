@@ -26,7 +26,8 @@ public struct SuggestedModel: Identifiable, Hashable, Sendable {
             return []
         case .openai:
             return [
-                SuggestedModel(id: "gpt-6-luna", title: "GPT-6 Luna", note: tr("默认：最快、最省", "Default: fastest, cheapest", key: "models.openaiDefault")),
+                SuggestedModel(
+                    id: "gpt-6-luna", title: "GPT-6 Luna", note: tr("默认：最快、最省", "Default: fastest, cheapest", key: "models.openaiDefault")),
                 SuggestedModel(id: "gpt-5.4-mini", title: "GPT-5.4 mini", note: tr("上一代 mini", "The previous mini")),
             ]
         }
@@ -34,12 +35,15 @@ public struct SuggestedModel: Identifiable, Hashable, Sendable {
 
     public static var all: [SuggestedModel] {
         [
-            SuggestedModel(id: "us.anthropic.claude-haiku-4-5-20251001-v1:0", title: "Claude Haiku 4.5",
-                           note: tr("推荐：约 1.3 秒，质量好", "Recommended: about 1.3 s, good quality")),
-            SuggestedModel(id: "us.anthropic.claude-sonnet-4-6", title: "Claude Sonnet 4.6",
-                           note: tr("约 2.2 秒，改写最用心", "About 2.2 s, the most careful rewrites")),
-            SuggestedModel(id: "us.amazon.nova-2-lite-v1:0", title: "Amazon Nova 2 Lite",
-                           note: tr("约 1 秒，最便宜，润色偏弱", "About 1 s, cheapest, weaker polish")),
+            SuggestedModel(
+                id: "us.anthropic.claude-haiku-4-5-20251001-v1:0", title: "Claude Haiku 4.5",
+                note: tr("推荐：约 1.3 秒，质量好", "Recommended: about 1.3 s, good quality")),
+            SuggestedModel(
+                id: "us.anthropic.claude-sonnet-4-6", title: "Claude Sonnet 4.6",
+                note: tr("约 2.2 秒，改写最用心", "About 2.2 s, the most careful rewrites")),
+            SuggestedModel(
+                id: "us.amazon.nova-2-lite-v1:0", title: "Amazon Nova 2 Lite",
+                note: tr("约 1 秒，最便宜，润色偏弱", "About 1 s, cheapest, weaker polish")),
         ]
     }
 }

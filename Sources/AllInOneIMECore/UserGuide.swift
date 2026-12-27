@@ -22,7 +22,8 @@ public struct UserGuide: Sendable {
         var lines: [Substring] = []
         func close() {
             if let heading {
-                sections.append(Section(heading: heading, body: lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)))
+                sections.append(
+                    Section(heading: heading, body: lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)))
             }
         }
         for line in text.replacingOccurrences(of: "\r\n", with: "\n").split(separator: "\n", omittingEmptySubsequences: false) {
@@ -100,8 +101,10 @@ public struct UserGuide: Sendable {
 
     static let names = ["allinoneime", "all in one ime", "allinone ime"]
     static let inputMethod = ["输入法", "input method", "input methods", "ime", "input source", "input sources", "输入源"]
-    static let asking = ["设置", "设定", "怎么", "如何", "怎样", "how", "setting", "settings", "configure", "set up", "turn on",
-                         "turn off"]
+    static let asking = [
+        "设置", "设定", "怎么", "如何", "怎样", "how", "setting", "settings", "configure", "set up", "turn on",
+        "turn off",
+    ]
     static let features = [
         "shuangpin", "双拼", "magic key", "魔法键", "action key", "执行键", "fuzzy pinyin", "模糊音",
         "translate as you type", "边打边译", "clipboard history", "剪贴板历史", "autocomplete",
@@ -143,7 +146,8 @@ public struct UserGuide: Sendable {
                 cjk.append(character)
             } else if character.isLetter || character.isNumber || character == "@" || keySymbols.contains(character.unicodeScalars.first!) {
                 if !cjk.isEmpty { flush() }
-                if !latin.isEmpty, !(character.isLetter || character.isNumber), latin.last?.isLetter == true || latin.last?.isNumber == true {
+                if !latin.isEmpty, !(character.isLetter || character.isNumber), latin.last?.isLetter == true || latin.last?.isNumber == true
+                {
                     flush()
                 }
                 latin.append(character)

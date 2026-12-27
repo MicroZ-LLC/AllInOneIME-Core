@@ -7,7 +7,8 @@ public struct AgentPlace: Equatable, Sendable {
 
     public init?(app: String?, place: FieldPlace?, pane: AgentPane = .unknown) {
         guard let app, let place, FieldPlace.chatAppsWhoseFieldNamesTheChat.contains(app.lowercased()),
-              FieldPlace.tellsConversationsApart(place, app: app) else { return nil }
+            FieldPlace.tellsConversationsApart(place, app: app)
+        else { return nil }
         self.app = app
         self.place = place
         self.pane = pane
@@ -50,8 +51,10 @@ public struct AgentField: Equatable, Sendable {
     public var justOpened: Bool
     public var selected: Range<Int>?
 
-    public init(app: String, place: FieldPlace?, pane: AgentPane = .unknown, text: String?, secure: Bool = false, inFront: Bool,
-                composing: Bool = false, justUsed: Bool = false, justTyped: Bool = false, justOpened: Bool = false, selected: Range<Int>? = nil) {
+    public init(
+        app: String, place: FieldPlace?, pane: AgentPane = .unknown, text: String?, secure: Bool = false, inFront: Bool,
+        composing: Bool = false, justUsed: Bool = false, justTyped: Bool = false, justOpened: Bool = false, selected: Range<Int>? = nil
+    ) {
         self.app = app
         self.place = place
         self.pane = pane
@@ -164,7 +167,8 @@ public struct AgentReturns: Sendable {
     }
 
     public mutating func found(_ asked: String, in pane: AgentPane) {
-        for index in entries.indices where [entries[index].id, entries[index].token].contains(asked) && entries[index].place.pane == .unknown {
+        for index in entries.indices
+        where [entries[index].id, entries[index].token].contains(asked) && entries[index].place.pane == .unknown {
             entries[index].place.pane = pane
         }
     }

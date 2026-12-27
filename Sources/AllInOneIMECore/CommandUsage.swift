@@ -61,13 +61,17 @@ public struct CommandUsage: Codable, Equatable, Sendable {
 extension Command {
     public static let paletteLimit = 5
 
-    public static func palette(_ query: String, in commands: [Command], usage: CommandUsage, app: String? = nil,
-                               limit: Int = paletteLimit, now: Date = Platform.current.clock.now) -> [Command] {
+    public static func palette(
+        _ query: String, in commands: [Command], usage: CommandUsage, app: String? = nil,
+        limit: Int = paletteLimit, now: Date = Platform.current.clock.now
+    ) -> [Command] {
         paletteIndices(query, in: commands, usage: usage, app: app, now: now).prefix(limit).map { commands[$0] }
     }
 
-    static func paletteIndices(_ query: String, in commands: [Command], candidates: [Int]? = nil, usage: CommandUsage,
-                               app: String? = nil, now: Date = Platform.current.clock.now) -> [Int] {
+    static func paletteIndices(
+        _ query: String, in commands: [Command], candidates: [Int]? = nil, usage: CommandUsage,
+        app: String? = nil, now: Date = Platform.current.clock.now
+    ) -> [Int] {
         let query = Array(query.lowercased().utf8)
         func starts(_ text: String.UTF8View, _ prefix: [UInt8]) -> Bool { text.starts(with: prefix) }
         func contains(_ text: String.UTF8View, _ part: [UInt8]) -> Bool {
@@ -75,7 +79,8 @@ extension Command {
             guard bytes.count >= part.count else { return false }
             return (0...(bytes.count - part.count)).contains { start in bytes[start..<start + part.count].elementsEqual(part) }
         }
-        let ranked = (candidates ?? Array(commands.indices)).compactMap { index -> (group: Int, inApp: Double, score: Double, index: Int)? in
+        let ranked = (candidates ?? Array(commands.indices)).compactMap {
+            index -> (group: Int, inApp: Double, score: Double, index: Int)? in
             let command = commands[index]
             let group: Int
             if query.isEmpty || starts(command.name.utf8, query) {

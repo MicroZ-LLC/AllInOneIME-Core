@@ -13,7 +13,8 @@ extension Composer {
     func restoreInputModeAfterOpen() {
         if draft.isEmpty { nestedLatinFrom = nil }
         guard restoreChineseAfterOpen, draft.isEmpty || draftCommand?.typesLatin != true && nestedLatinFrom == nil && !pickingRecipient,
-              let engine else { return }
+            let engine
+        else { return }
         restoreChineseAfterOpen = false
         engine.setAsciiMode(false)
         engineState = engine.snapshot()

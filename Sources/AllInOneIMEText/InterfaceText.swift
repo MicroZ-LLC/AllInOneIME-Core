@@ -82,15 +82,19 @@ public enum InterfaceText {
         }
     }
 
-    public static func text(_ chinese: UIString, _ english: UIString, key: String? = nil, language: String,
-                            lookup: Lookup) -> String {
+    public static func text(
+        _ chinese: UIString, _ english: UIString, key: String? = nil, language: String,
+        lookup: Lookup
+    ) -> String {
         chosen(chinese, english, language: language) {
             lookup(key ?? english.format, language).flatMap { fill($0, english.arguments) }
         }
     }
 
-    public static func text(_ chinese: UIString, _ english: UIString, key: String? = nil, language: String,
-                            app: Bundle) -> String {
+    public static func text(
+        _ chinese: UIString, _ english: UIString, key: String? = nil, language: String,
+        app: Bundle
+    ) -> String {
         chosen(chinese, english, language: language) {
             bundle(language, app: app).flatMap { translate(english, key: key ?? english.format, in: $0) }
         }

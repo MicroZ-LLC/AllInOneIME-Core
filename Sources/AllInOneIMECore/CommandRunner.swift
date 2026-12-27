@@ -19,8 +19,10 @@ public enum CommandRunner {
         }
     }
 
-    public static func run(_ command: CustomCommand, input: String,
-                           environment: [String: String]? = nil) -> AsyncThrowingStream<ConversionUpdate, Error> {
+    public static func run(
+        _ command: CustomCommand, input: String,
+        environment: [String: String]? = nil
+    ) -> AsyncThrowingStream<ConversionUpdate, Error> {
         let launch = Launch(argv: command.arguments(for: input), stdin: command.standardInput(for: input), timeout: command.timeout)
         return run(launch, environment: environment)
     }
@@ -31,12 +33,15 @@ public enum CommandRunner {
         public var isFinal: Bool
     }
 
-    public static func run(_ command: ScriptCommand, arguments: [String], environment: [String: String]? = nil,
-                           status: Bool = false) -> AsyncThrowingStream<ScriptUpdate, Error> {
+    public static func run(
+        _ command: ScriptCommand, arguments: [String], environment: [String: String]? = nil,
+        status: Bool = false
+    ) -> AsyncThrowingStream<ScriptUpdate, Error> {
         let argv = status ? command.status?.launch ?? command.launch : command.launch + arguments
         let timeout = status ? min(ScriptCommand.Status.timeout, command.timeout) : command.timeout
-        let launch = Launch(argv: argv, stdin: nil, timeout: timeout, directory: command.directory,
-                            failureOnStandardOutput: true, streams: !status)
+        let launch = Launch(
+            argv: argv, stdin: nil, timeout: timeout, directory: command.directory,
+            failureOnStandardOutput: true, streams: !status)
         #if os(Windows)
         let raw = run(launch, environment: environment)
         #else
@@ -57,10 +62,13 @@ public enum CommandRunner {
         }
     }
 
-    static func completionOutput(_ command: ScriptCommand, arguments: [String], environment: [String: String],
-                                 timeout: Double, maxOutput: Int) async throws -> String {
-        let launch = Launch(argv: command.launch + arguments, stdin: nil, timeout: timeout, directory: command.directory,
-                            failureOnStandardOutput: true, maxOutput: maxOutput)
+    static func completionOutput(
+        _ command: ScriptCommand, arguments: [String], environment: [String: String],
+        timeout: Double, maxOutput: Int
+    ) async throws -> String {
+        let launch = Launch(
+            argv: command.launch + arguments, stdin: nil, timeout: timeout, directory: command.directory,
+            failureOnStandardOutput: true, maxOutput: maxOutput)
         let exit = ProgramExit()
         #if os(Windows)
         let stream = run(launch, environment: environment, exit: exit)
@@ -101,8 +109,10 @@ public enum CommandRunner {
         }
     }
 
-    private static func run(_ launch: Launch, environment: [String: String]?, extraPath: String? = nil,
-                            exit: ProgramExit? = nil) -> AsyncThrowingStream<ConversionUpdate, Error> {
+    private static func run(
+        _ launch: Launch, environment: [String: String]?, extraPath: String? = nil,
+        exit: ProgramExit? = nil
+    ) -> AsyncThrowingStream<ConversionUpdate, Error> {
         AsyncThrowingStream { continuation in
             let run = Run(launch: launch, continuation: continuation, exit: exit)
             continuation.onTermination = { _ in run.cancel() }
@@ -128,8 +138,10 @@ public enum CommandRunner {
         var maxOutput = CommandRunner.maxOutputBytes
     }
 
-    static func output(_ argv: [String], stdin: String?, timeout: Double, maxOutput: Int,
-                       environment: [String: String]? = nil) async throws -> String {
+    static func output(
+        _ argv: [String], stdin: String?, timeout: Double, maxOutput: Int,
+        environment: [String: String]? = nil
+    ) async throws -> String {
         let launch = Launch(argv: argv, stdin: stdin, timeout: timeout, maxOutput: maxOutput)
         for try await update in run(launch, environment: environment) where update.isFinal { return update.rawText }
         try Task.checkCancellation()
@@ -214,10 +226,12 @@ public enum CommandRunner {
         }
         let cleaned = String(out)
         guard let first = cleaned.firstIndex(where: { !$0.isWhitespace }),
-              let last = cleaned.lastIndex(where: { !$0.isWhitespace }) else { return "" }
+            let last = cleaned.lastIndex(where: { !$0.isWhitespace })
+        else { return "" }
         let printed = cleaned[first...last]
         if isFinal, !printed.contains("\n"), let digit = printed.drop(while: { $0 == "-" || $0 == "+" }).first,
-           digit.isASCII, digit.isNumber {
+            digit.isASCII, digit.isNumber
+        {
             return String(printed)
         }
         let start = cleaned[..<first].lastIndex(of: "\n").map { cleaned.index(after: $0) } ?? cleaned.startIndex
@@ -282,9 +296,11 @@ public enum CommandRunner {
                 run.streamPending = run.launch.streams
             }
             capture(stderr) { $0.errors.append($1) }
-            let spec = LaunchSpec(executable: url, arguments: Array(argv.dropFirst()), environment: environment,
-                                  directory: launch.directory ?? CorePaths.home, standardInput: .pipe(stdin),
-                                  standardOutput: .pipe(stdout), standardError: .pipe(stderr)) { [self] process in
+            let spec = LaunchSpec(
+                executable: url, arguments: Array(argv.dropFirst()), environment: environment,
+                directory: launch.directory ?? CorePaths.home, standardInput: .pipe(stdin),
+                standardOutput: .pipe(stdout), standardError: .pipe(stderr)
+            ) { [self] process in
                 exit?.signal()
                 DispatchQueue.global().async { [self] in
                     _ = pipes.wait(timeout: .now() + 1)
@@ -356,8 +372,10 @@ public enum CommandRunner {
                     if tooMuch { stop(.tooMuchOutput) }
                     if let sofar {
                         let text = CommandRunner.cleanOutput(sofar, isFinal: false)
-                        continuation.yield(ConversionUpdate(result: .empty, rawText: text, isFinal: false, elapsed: 0,
-                                                            firstTokenLatency: nil, fromCache: false))
+                        continuation.yield(
+                            ConversionUpdate(
+                                result: .empty, rawText: text, isFinal: false, elapsed: 0,
+                                firstTokenLatency: nil, fromCache: false))
                     }
                 } while handle.hasMoreToRead
             }
@@ -401,8 +419,10 @@ public enum CommandRunner {
             let elapsed = Double(d.components.seconds) + Double(d.components.attoseconds) / 1e18
             let text = CommandRunner.cleanOutput(output)
             let result = launch.result(text)
-            continuation.yield(ConversionUpdate(result: result, rawText: text, isFinal: true, elapsed: elapsed,
-                                                firstTokenLatency: nil, fromCache: false))
+            continuation.yield(
+                ConversionUpdate(
+                    result: result, rawText: text, isFinal: true, elapsed: elapsed,
+                    firstTokenLatency: nil, fromCache: false))
             continuation.finish()
         }
     }

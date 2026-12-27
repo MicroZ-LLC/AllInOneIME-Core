@@ -8,11 +8,13 @@ extension ICloudSync {
         public var offeredProviders: [Provider]
         public var interfaceLanguages: [String]
 
-        public init(hasKey: @escaping @Sendable (Provider) -> Bool = { _ in true },
-                    keySource: (@Sendable (Provider) -> APIKeys.Source)? = nil,
-                    savedHost: @escaping @Sendable (Provider) -> String? = { _ in nil },
-                    awsProfiles: (@Sendable () -> [String])? = nil,
-                    offeredProviders: [Provider] = Provider.allCases, interfaceLanguages: [String] = InterfaceLanguage.builtIn) {
+        public init(
+            hasKey: @escaping @Sendable (Provider) -> Bool = { _ in true },
+            keySource: (@Sendable (Provider) -> APIKeys.Source)? = nil,
+            savedHost: @escaping @Sendable (Provider) -> String? = { _ in nil },
+            awsProfiles: (@Sendable () -> [String])? = nil,
+            offeredProviders: [Provider] = Provider.allCases, interfaceLanguages: [String] = InterfaceLanguage.builtIn
+        ) {
             self.keySource = keySource ?? { hasKey($0) ? .keychain : .none }
             self.savedHost = savedHost
             self.awsProfiles = awsProfiles
@@ -21,7 +23,8 @@ extension ICloudSync {
         }
 
         func keySent(by provider: Provider, in config: Config) -> APIKeys.Source {
-            keySource(provider).sent(by: provider, to: HTTPProviders.host(of: config.settings(for: provider)), savedFor: savedHost(provider))
+            keySource(provider).sent(
+                by: provider, to: HTTPProviders.host(of: config.settings(for: provider)), savedFor: savedHost(provider))
         }
     }
 }

@@ -178,7 +178,8 @@ extension QuestionChat.Drafts {
 
     static func written(_ version: String) -> String {
         let lines = Self.lines(version)
-        let plain = lines.allSatisfy { fence($0) == nil && !AnswerLines.isSeparator($0) }
+        let plain =
+            lines.allSatisfy { fence($0) == nil && !AnswerLines.isSeparator($0) }
             && lines.filter { AnswerLines.labelValue($0) != nil }.count < 2
         guard !plain else { return version }
         let fence = String(repeating: "`", count: fenceLength(around: lines))

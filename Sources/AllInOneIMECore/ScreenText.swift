@@ -25,8 +25,10 @@ public struct ScreenText: Equatable, Sendable {
 
     static let minimumConfidence = 0.2
 
-    public static func recognize(_ image: Data, with recognizer: any TextRecognizer, languages: [String],
-                                 timeout: TimeInterval = ScreenText.timeout) async throws -> ScreenText {
+    public static func recognize(
+        _ image: Data, with recognizer: any TextRecognizer, languages: [String],
+        timeout: TimeInterval = ScreenText.timeout
+    ) async throws -> ScreenText {
         let lines = try await firstOf(seconds: timeout) { try await recognizer.recognize(image: image, languages: languages) }
         let kept = lines.filter { $0.confidence >= minimumConfidence && !$0.text.trimmingCharacters(in: .whitespaces).isEmpty }
         guard !kept.isEmpty else { throw Problem.noText }
@@ -40,11 +42,13 @@ public struct ScreenText: Equatable, Sendable {
         let timer = Locked<Task<Void, Never>?>(initialState: nil)
         return try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<T, Error>) in
             @Sendable func finish(_ result: Result<T, Error>) {
-                guard resumed.withLock({ done in
-                    if done { return false }
-                    done = true
-                    return true
-                }) else { return }
+                guard
+                    resumed.withLock({ done in
+                        if done { return false }
+                        done = true
+                        return true
+                    })
+                else { return }
                 timer.withLock { $0?.cancel() }
                 continuation.resume(with: result)
             }
@@ -73,9 +77,12 @@ public struct ScreenText: Equatable, Sendable {
     }
 
     static func recognizerCode(_ language: OutputLanguage) -> String {
-        let table = ["en": "en-US", "zh": "zh-Hans", "zh-Hant": "zh-Hant", "zh-Hant-TW": "zh-Hant", "zh-Hant-HK": "zh-Hant",
-                     "ja": "ja-JP", "ko": "ko-KR", "fr": "fr-FR", "de": "de-DE", "es": "es-ES", "pt": "pt-BR", "it": "it-IT", "ru": "ru-RU", "vi": "vi-VN", "th": "th-TH",
-                     "id": "id-ID", "ar": "ar-SA", "hi": "hi-IN"]
+        let table = [
+            "en": "en-US", "zh": "zh-Hans", "zh-Hant": "zh-Hant", "zh-Hant-TW": "zh-Hant", "zh-Hant-HK": "zh-Hant",
+            "ja": "ja-JP", "ko": "ko-KR", "fr": "fr-FR", "de": "de-DE", "es": "es-ES", "pt": "pt-BR", "it": "it-IT", "ru": "ru-RU",
+            "vi": "vi-VN", "th": "th-TH",
+            "id": "id-ID", "ar": "ar-SA", "hi": "hi-IN",
+        ]
         return table[language.code] ?? language.code
     }
 }
@@ -156,7 +163,8 @@ public struct ChatTranscript: Equatable, Sendable {
                 continue
             }
             if times.isEmpty, let last = messages.last, last.message.speaker == speaker, speaker != .unknown,
-               line.box.minY - last.bottom < 1.2 * (last.height + line.box.height) / 2 {
+                line.box.minY - last.bottom < 1.2 * (last.height + line.box.height) / 2
+            {
                 messages[messages.count - 1].message.text = join(last.message.text, text)
                 messages[messages.count - 1].bottom = max(last.bottom, line.box.maxY)
                 continue
