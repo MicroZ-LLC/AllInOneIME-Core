@@ -82095,6 +82095,100 @@
           }
         }
       }
+    },
+    "Switched to %@. This app starts in %@ by itself, no need to press Shift first." : {
+      "comment" : "已切到%@。这个 App 会自动用%@，不用先按 Shift。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zu %@ gewechselt. Diese App startet von selbst mit %@, die Umschalttaste ist vorher nicht nötig."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiado a %@. Esta app empieza sola en %@, no hace falta pulsar Mayúsculas antes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passé en %@. Cette app démarre d’elle-même en %@, inutile d’appuyer d’abord sur Maj."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@に切り替えました。このアプリは自動で%@から始まるので、先にShiftを押す必要はありません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@(으)로 전환했습니다. 이 앱은 자동으로 %@(으)로 시작하므로 먼저 Shift를 누를 필요가 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mudou para %@. Este app já começa em %@, não é preciso pressionar Shift antes."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已切到%@。這個 App 會自動用%@，不用先按 Shift。"
+          }
+        }
+      }
+    },
+    "Switched to %@. This app starts in %@ by itself, no need to press Caps Lock first." : {
+      "comment" : "已切到%@。这个 App 会自动用%@，不用先按大写锁定键。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zu %@ gewechselt. Diese App startet von selbst mit %@, die Feststelltaste ist vorher nicht nötig."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiado a %@. Esta app empieza sola en %@, no hace falta pulsar Bloq Mayús antes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passé en %@. Cette app démarre d’elle-même en %@, inutile d’appuyer d’abord sur Verr. Maj."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@に切り替えました。このアプリは自動で%@から始まるので、先にCaps Lockキーを押す必要はありません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@(으)로 전환했습니다. 이 앱은 자동으로 %@(으)로 시작하므로 먼저 Caps Lock 키를 누를 필요가 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mudou para %@. Este app já começa em %@, não é preciso pressionar Caps Lock antes."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已切到%@。這個 App 會自動用%@，不用先按大寫鎖定鍵。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
