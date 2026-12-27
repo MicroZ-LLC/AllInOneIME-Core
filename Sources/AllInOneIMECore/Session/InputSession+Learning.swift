@@ -35,7 +35,6 @@ extension InputSession {
     }
 
     func learningTyped(_ key: KeyEvent) -> String? {
-        endSwitchHint()
         guard let started = startingCorrection.started, key.printableText != nil || key.isDeadKey else { return nil }
         let switched = startingCorrection.switchedTo
         startingCorrection = StartingCorrection()

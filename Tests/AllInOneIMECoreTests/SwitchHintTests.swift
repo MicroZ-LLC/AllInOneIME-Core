@@ -144,6 +144,20 @@ struct SwitchHintTests {
         }
     }
 
+    @Test func openingClipboardHistoryTakesTheHintDown() async {
+        await inEnglish { world in
+            let host = world.field()
+            host.clipboardHistory = [ClipboardHistoryItem(text: "copied before", copiedAt: Date())]
+            host.keepClipboardHistory()
+            host.tapShift()
+            host.hintDue()
+            #expect(host.hint != nil)
+            host.press(FakeHost.controlV)
+            #expect(host.panel?.rows.isEmpty == false)
+            #expect(host.session.notice == nil && host.panel?.detail?.contains("This app starts in") != true)
+        }
+    }
+
     @Test func aSwitchBackOrLeavingTheFieldBeforeItIsDueSaysNothing() async {
         await inEnglish { world in
             let back = world.field()
