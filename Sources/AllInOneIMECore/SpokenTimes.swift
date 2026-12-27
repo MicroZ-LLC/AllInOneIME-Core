@@ -46,7 +46,7 @@ extension SpokenTimes {
 
     static let japanese: SpokenTimes = {
         let n = "(?:[0-9]{1,2}|[〇零一二三四五六七八九十]{1,3})", start = "(?<![0-9〇零一二三四五六七八九十第])"
-        let part = "午前|午後|早朝|明け方|未明|今朝|朝|お?昼|夕方|今夜|今晩|夜中|深夜|(?<!平安)夜|晩|[AP]M"
+        let part = "午前|午後|早朝|明け方|未明|今朝|朝|お?昼|夕方|今夜|今晩|夜中|深夜|(?<!平安|昨)夜|晩|[AP]M"
         let hour = "時(?![間代点期給差短限計刻報停的預帰])", half = "半(?![分数導期額年日])"
         let tail = "\\s*(?:から|[〜～~\\-–])\\s*(?:(?:\(part))の?)?\\s*(?:\(n)\(hour)(?:\(half)|\(n)分)?|[0-9]{1,2}:[0-9]{2})"
         let end = japaneseEnd, kanji = "[〇零一二三四五六七八九十]{1,3}"
@@ -100,7 +100,7 @@ extension SpokenTimes {
     private static let koreanEnd = "(?:까지는|까지|부터|에는|에|의|쯤에|쯤|경에|경|전까지|은|는)?"
 
     static let korean: SpokenTimes = {
-        let n = "[0-9]{1,2}", start = "(?<![0-9])", word = "(?<![가-힣])", stop = "시(?!간|즌|리즈|험|작|선)"
+        let n = "[0-9]{1,2}", start = "(?<![0-9])", word = "(?<![가-힣])", stop = "시(?!간|즌|리즈|나리오|험|작|선)"
         let part = "오전|오후|아침|점심|저녁|오늘\\s*밤|밤|새벽|낮|[AP]M"
         let hour = "(?:\(start)(?:\(n))|(?:\(native)))\\s*\(stop)"
         let tail = "\\s*(?:부터|에서|[〜～~\\-–])\\s*(?:(?:\(part))\\s*)?(?:\(hour)(?:\\s*반|\\s*\(n)\\s*분)?|\(n):[0-9]{2})"
