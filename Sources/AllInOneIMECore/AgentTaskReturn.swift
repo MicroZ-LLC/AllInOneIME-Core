@@ -91,7 +91,8 @@ extension AgentTaskList {
     static func returningFirst<Task>(_ tasks: [Task], _ progress: (Task) -> AgentSession.Progress, _ returns: (Task) -> AgentTaskReturn?)
         -> [Task]
     {
-        let ordered = [AgentSession.Progress.needsYou, .working, .done].flatMap { stage in tasks.filter { progress($0) == stage } }
+        let waiting = tasks.filter { progress($0).waitsForYou }
+        let ordered = waiting + [AgentSession.Progress.working, .done].flatMap { stage in tasks.filter { progress($0) == stage } }
         return ordered.filter { returns($0) != nil } + ordered.filter { returns($0) == nil }
     }
 }
@@ -105,7 +106,7 @@ enum AgentTaskMark: String, CaseIterable {
     init(_ session: AgentSession) {
         switch session.progress {
         case .done: self = session.isCutShort ? .cutShort : .done
-        case .needsYou: self = .needsYou
+        case .needsYou, .replied: self = .needsYou
         case .working: self = .working
         }
     }

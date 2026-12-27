@@ -87,7 +87,10 @@ public struct AgentSession: Codable, Equatable, Sendable {
     public var shortID: String { id ?? String(sessionId.prefix(8)) }
 
     public enum Progress: Equatable, Sendable {
-        case working, done, needsYou
+        case working, done, needsYou, replied
+
+        public var waitsForYou: Bool { self == .needsYou || self == .replied }
+        public var hasReply: Bool { self == .done || self == .replied }
     }
 
     public var progress: Progress {
@@ -95,6 +98,7 @@ public struct AgentSession: Codable, Equatable, Sendable {
         case "done", "completed", "finished", "failed", "error", "errored", "cancelled", "canceled", "killed", "stopped",
             "exited":
             return .done
+        case Self.repliedState: return .replied
         case "working", "running", "starting", "queued", nil: return .working
         default: return .needsYou
         }
@@ -149,7 +153,7 @@ public struct AgentWatch: Codable, Equatable, Sendable {
             switch session.progress {
             case .done:
                 events.append(.done(task, session))
-            case .needsYou:
+            case .needsYou, .replied:
                 if !task.toldWaiting { events.append(.needsYou(task, session)) }
                 task.toldWaiting = true
                 if now.timeIntervalSince(task.started) < 86400 { kept.append(task) }
