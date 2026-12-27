@@ -1,0 +1,195 @@
+import Foundation
+
+extension ReminderParser {
+    private struct Spoken {
+        var draft: ReminderDraft
+        var namesDay: Bool
+        var inOwnLetters: Bool
+    }
+
+    private struct Day {
+        var phrase: Phrase
+        var isBareWeekday = false
+        var needsClock = false
+    }
+
+    public func parse(_ text: String, now: Date) -> ReminderDraft {
+        let source = Self.halfWidth(String(text.prefix(Self.readLength)))
+        let korean = source.unicodeScalars.contains { (0xAC00...0xD7A3).contains($0.value) }
+        let mayBeJapanese = !korean && KanjiText.saysJapanese(source)
+        guard korean || mayBeJapanese || KanjiText.fitsJapanese(source), !Self.saysDayInAnotherLanguage(source),
+            let spoken = spoken(text, source, korean ? .korean : .japanese, now: now), spoken.inOwnLetters
+        else { return written(text, now: now) }
+        if spoken.namesDay, korean || mayBeJapanese { return spoken.draft }
+        let written = written(text, now: now)
+        guard let due = written.due, let day = calendar.date(from: due) else { return spoken.draft }
+        if spoken.namesDay || !(korean || mayBeJapanese) { return written.hasTime || !spoken.draft.hasTime ? written : spoken.draft }
+        let ahead = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: day)).day ?? 0
+        return (0...1).contains(ahead) ? spoken.draft : written
+    }
+
+    private static func saysDayInAnotherLanguage(_ source: String) -> Bool {
+        let english =
+            "\\b(?:today|tomorrow|tonight|(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?|(?:next|this) (?:week|month|year|weekend)|in [0-9]+|on the|"
+            + "(?:jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*\\.? [0-9]+)\\b"
+        let chinese =
+            "[明后後今昨][天早晚]|[聽听]日|上午|下午|中午|[早晚]上|凌晨|傍晚|[周週][一二三四五六]|(?<![今来先毎々])[周週][日天](?!曜)|[明后後]年|[上下本每][周週月]|[上下這这][個个]月|[每毎]天|每日|[礼禮]拜|星期"
+            + "|[0-9一二三四五六七八九十][點点号號时]"
+        return source.range(of: english, options: [.regularExpression, .caseInsensitive]) != nil
+            || source.range(of: chinese, options: .regularExpression) != nil
+    }
+
+    private func spoken(_ text: String, _ source: String, _ words: SpokenTimes, now: Date) -> Spoken? {
+        var ranges: [Range<String.Index>], reading: Phrase, namesDay = true
+        if let (phrase, taken) = afterAWhile(in: source, words, now: now) {
+            (reading, ranges) = (phrase, taken)
+        } else {
+            var day = day(in: source, words, now: now)
+            let clock =
+                clock(in: source, words, besides: day?.phrase.range, now: now)
+                ?? day.flatMap { partOfDay(in: source, words, after: $0.phrase.range) }
+            if day?.needsClock == true, clock?.time == nil { day = nil }
+            guard let joined = joined(day, clock, now: now) else { return nil }
+            (reading, namesDay) = (joined, day != nil || clock?.day != nil)
+            ranges = [day?.phrase.range, clock?.range].compactMap { $0 }
+        }
+        guard let found = moment(of: reading, now: now, night: false) else { return nil }
+        let own = ranges.contains { !words.letters.all(in: String(source[$0])).isEmpty }
+        let repeats = !words.repeats.all(in: source).isEmpty
+        func place(_ index: String.Index) -> String.Index {
+            text.index(text.startIndex, offsetBy: source.distance(from: source.startIndex, to: index))
+        }
+        let taken = repeats ? [] : ranges.map { place($0.lowerBound)..<place($0.upperBound) }
+        let title = Self.title(text, without: taken)
+        return Spoken(
+            draft: draft(title, date: found.date, hasTime: found.hasTime, repeating: repeats), namesDay: namesDay, inOwnLetters: own)
+    }
+
+    static func halfWidth(_ text: String) -> String {
+        String(
+            text.map { character in
+                guard character.unicodeScalars.count == 1, let scalar = character.unicodeScalars.first,
+                    (0xFF0F...0xFF1A).contains(scalar.value),
+                    let ascii = UnicodeScalar(scalar.value - 0xFEE0)
+                else { return character }
+                return Character(ascii)
+            })
+    }
+
+    private func joined(_ day: Day?, _ clock: Phrase?, now: Date) -> Phrase? {
+        var clock = clock
+        let isLate = clock?.part == Self.lateNight
+        if isLate { clock?.part = nil }
+        guard let day else {
+            if isLate, clock?.day != nil { clock?.time?.hour += 24 }
+            return clock
+        }
+        var both = day.phrase
+        guard let clock else {
+            guard day.isBareWeekday, let written = both.day.flatMap(calendar.date), calendar.isDate(written, inSameDayAs: now),
+                let next = calendar.date(byAdding: .day, value: 7, to: written)
+            else { return both }
+            both.day = calendar.dateComponents([.year, .month, .day], from: next)
+            return both
+        }
+        (both.time, both.part) = (clock.time, clock.part)
+        if isLate { both.time?.hour += 24 }
+        guard day.isBareWeekday, let written = both.day.flatMap(calendar.date), var time = both.time else { return both }
+        if time.ambiguous, time.hour < 6 { time.hour += 12 }
+        guard let moment = calendar.date(bySettingHour: min(time.hour, 23), minute: time.minute, second: 0, of: written), moment <= now,
+            calendar.isDate(written, inSameDayAs: now), let next = calendar.date(byAdding: .day, value: 7, to: written)
+        else { return both }
+        both.day = calendar.dateComponents([.year, .month, .day], from: next)
+        return both
+    }
+
+    private static let lateNight = "夜"
+
+    private func afterAWhile(in source: String, _ words: SpokenTimes, now: Date) -> (Phrase, [Range<String.Index>])? {
+        for found in words.durations.all(in: source) {
+            let unit = (found["unit"] ?? found["unit2"] ?? found["unit3"]).map { words.units[$0] ?? .month } ?? .day
+            var amount = (found["n"] ?? found["w"] ?? found["name"]).flatMap(words.number).map(Double.init) ?? 0
+            if found["half"] != nil || found["plus"] != nil { amount += 0.5 }
+            if let hours = found["hours"].flatMap(words.number) {
+                guard unit == .minute else { continue }
+                amount += Double(60 * hours)
+            }
+            guard amount > 0, amount <= 10_000, amount == amount.rounded() || unit == .hour else { continue }
+            var phrase = reading(of: Duration(range: found.range, amount: amount, unit: unit), now: now)
+            guard phrase.exact == nil, let clock = clock(in: source, words, besides: found.range, now: now) else {
+                return (phrase, [found.range])
+            }
+            (phrase.time, phrase.part) = (clock.time, clock.part)
+            return (phrase, [found.range, clock.range])
+        }
+        return nil
+    }
+
+    private func day(in source: String, _ words: SpokenTimes, now: Date) -> Day? {
+        for found in words.dates.all(in: source) {
+            guard let day = date(of: found, words, now: now) else { continue }
+            return Day(
+                phrase: Phrase(range: found.range, day: day), isBareWeekday: found["weekday"] != nil && found["week"] == nil,
+                needsClock: found["slashday"] != nil)
+        }
+        return nil
+    }
+
+    private func partOfDay(in source: String, _ words: SpokenTimes, after day: Range<String.Index>) -> Phrase? {
+        let rest = String(source[day.upperBound...])
+        guard let found = words.attached.all(in: rest).first, let part = found["alone"].flatMap(words.part),
+            let hour = SpokenTimes.hours[part]
+        else { return nil }
+        let length = rest.distance(from: rest.startIndex, to: found.range.upperBound)
+        return Phrase(range: day.upperBound..<source.index(day.upperBound, offsetBy: length), time: Time(hour: hour, minute: 0), part: part)
+    }
+
+    private func clock(in source: String, _ words: SpokenTimes, besides taken: Range<String.Index>?, now: Date) -> Phrase? {
+        let today = calendar.dateComponents([.year, .month, .day], from: now)
+        let free = words.clocks.all(in: source).filter { found in taken.map { !$0.overlaps(found.range) } ?? true }
+        let next = free.filter { found in
+            taken.map { $0.upperBound <= found.range.lowerBound && Self.onlyJoins(source[$0.upperBound..<found.range.lowerBound]) } ?? false
+        }
+        for found in next + free {
+            if let alone = found["alone"], let part = words.part(alone), let hour = SpokenTimes.hours[part] {
+                let isOver = Self.end(of: part).map { $0 <= calendar.component(.hour, from: now) } ?? false
+                return Phrase(range: found.range, day: today, time: isOver ? nil : Time(hour: hour, minute: 0), part: isOver ? nil : part)
+            }
+            if let time = time(of: found, words) {
+                let isLate = found["part"].flatMap(words.part) == "晚上" && time.hour < 5
+                let isToday = found["part"].map { SpokenTimes.todaysParts.contains($0.filter { !$0.isWhitespace }) } ?? false
+                return Phrase(range: found.range, day: isToday ? today : nil, time: time, part: isLate ? Self.lateNight : nil)
+            }
+        }
+        return nil
+    }
+
+    private func time(of found: ReminderPattern.Found, _ words: SpokenTimes) -> Time? {
+        if let noon = found["noon"] { return Time(hour: noon == "자정" ? 24 : 12, minute: 0) }
+        guard let hour = (found["hour"] ?? found["native"] ?? found["h"] ?? found["h12"]).flatMap(words.number), hour <= 29 else {
+            return nil
+        }
+        let minute = found["half"] != nil ? 30 : (found["minute"] ?? found["m"]).flatMap(words.number) ?? 0
+        guard minute < 60 else { return nil }
+        guard let part = (found["part"] ?? found["after"] ?? found["after12"]).flatMap(words.part) else {
+            return less(Time(hour: hour, minute: minute, ambiguous: (1...12).contains(hour)), than: found)
+        }
+        return Self.hour(hour, said: part).flatMap { less(Time(hour: $0, minute: minute), than: found) }
+    }
+
+    private static func hour(_ hour: Int, said part: String) -> Int? {
+        switch part {
+        case "午前": return hour <= 12 ? hour % 12 : hour
+        case "下午": return hour <= 12 ? hour % 12 + 12 : hour
+        case "晚上" where (1...4).contains(hour): return hour
+        case "凌晨" where (9...11).contains(hour): return hour + 12
+        default: return Self.hour(hour, in: part)
+        }
+    }
+
+    private func less(_ time: Time, than found: ReminderPattern.Found) -> Time? {
+        guard found["before"] != nil else { return time }
+        guard time.hour > 0, time.minute > 0 else { return nil }
+        return Time(hour: time.hour - 1, minute: 60 - time.minute, ambiguous: time.ambiguous)
+    }
+}

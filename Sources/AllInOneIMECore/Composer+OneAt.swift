@@ -8,7 +8,9 @@ extension Composer {
         let after = draft.dropFirst(commandTrigger.count)
         guard engineState.isComposing, let engine else {
             let name = after.first?.isLetter == true && after.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber) }
-            return (String(after), name ? String(after) : nil)
+            let written =
+                hangulWordShown ?? String(after.dropLast(cursorTailCount)) + hangul.preedit + String(after.suffix(cursorTailCount))
+            return (written, name && hangul.isEmpty ? String(after) : nil)
         }
         let state = engineState
         let picked = PinyinLine.Whole(state.preedit).picked
@@ -343,6 +345,7 @@ extension Composer {
     }
 
     private func editOneAt() -> [Effect] {
+        _ = finishHangul()
         if let improve = Command.preset(.improve, in: commands) { return writeOneAt(improve) }
         var effects: [Effect] = []
         if let engine, engine.snapshot().isComposing { effects += convertComposition(engine) }
@@ -359,6 +362,7 @@ extension Composer {
 
     func writeOneAt(_ command: Command) -> [Effect] {
         (replyState.ahead.done, replyState.frontDone) = (true, true)
+        _ = finishHangul()
         var effects: [Effect] = []
         if let engine, engine.snapshot().isComposing { effects += convertComposition(engine) }
         let text = String(draft.dropFirst(commandTrigger.count)).trimmingCharacters(in: .whitespaces)
@@ -370,6 +374,7 @@ extension Composer {
     }
 
     func finishOneAsTyped() -> [Effect] {
+        _ = finishHangul()
         if let engine, engine.snapshot().isComposing { insertIntoDraft(engine.apart(engine.rawInput)) }
         let text = typedByUser(draft)
         return finish(committing: text, selection: .kept, typed: text)

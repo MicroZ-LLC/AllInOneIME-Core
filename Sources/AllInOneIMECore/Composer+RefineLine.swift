@@ -11,6 +11,7 @@ extension Composer {
         let isReturn = event.key == .enter || event.key == .keypadEnter
         if isReturn, modifiers != .shift { return nil }
         if isRefining, event.key == .escape { return nil }
+        if let typed = typeHangulIntoRefine(event) { return .consumed(typed) }
         if let engine, engine.snapshot().isComposing {
             if isReturn { return .consumed(runRefine()) }
             if event.key == .escape {

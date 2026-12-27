@@ -35630,6 +35630,53 @@
         }
       }
     },
+    "Japanese can't be typed yet. Type it with macOS's own input, then select it and use @improve or @translate." : {
+      "comment" : "还不能打日语。先用 macOS 自带的输入法打，再选中文字用 @improve 或 @translate。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Japanisch lässt sich noch nicht eingeben. Gib es mit der Eingabe von macOS ein, wähle es dann aus und nutze @improve oder @translate."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no se puede escribir en japonés. Escríbelo con la entrada de macOS, selecciónalo y usa @improve o @translate."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le japonais ne peut pas encore être saisi. Saisissez-le avec la méthode de macOS, puis sélectionnez-le et utilisez @improve ou @translate."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日本語入力にはまだ対応していません。macOS標準の日本語入力で入力し、選択してから@improveか@translateを使ってください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "일본어는 아직 입력할 수 없습니다. macOS 기본 입력기로 입력한 다음 선택하고 @improve나 @translate를 사용하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ainda não é possível digitar japonês. Digite com a entrada do macOS, selecione o texto e use @improve ou @translate."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還不能打日文。先用 macOS 內建的輸入法打，再選取文字用 @improve 或 @translate。"
+          }
+        }
+      }
+    },
     "Jargon list" : {
       "comment" : "黑话库",
       "localizations" : {
