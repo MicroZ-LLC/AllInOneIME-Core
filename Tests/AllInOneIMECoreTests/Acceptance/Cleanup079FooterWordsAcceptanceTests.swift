@@ -115,7 +115,7 @@ struct Cleanup079FooterWordsAcceptanceTests {
             first.keepClipboardHistory()
             first.focus()
             #expect(first.press(FakeHost.controlV))
-            #expect(first.panel?.footer == "Kept on this Mac only; turn it off in Settings → Common → Clipboard history",
+            #expect(first.panel?.footer == "Kept on this Mac only; turn it off in Settings → Typing → Clipboard history",
                     "\(first.panel?.footer ?? "-")")
 
             let inserts = clipboard(Self.five)
