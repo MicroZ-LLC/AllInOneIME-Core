@@ -23,7 +23,7 @@ struct AgentReturnsSessionTests {
         rig.host.press(FakeHost.enter)
         #expect(await rig.host.settled { !sent.all.isEmpty && shown.all.count == (inSlack ? 2 : 1) })
         #expect(sent.all.first?.hasPrefix("is [EMAIL_1] right") == true, "\(sent.all)")
-        #expect(shown.all == ["9b90f24f: Ask ann@example.com."] + (inSlack ? ["kept"] : []))
+        #expect(shown.all == (inSlack ? ["kept"] : []) + ["9b90f24f: Ask ann@example.com."])
     }
 
     @Test(arguments: [true, false])

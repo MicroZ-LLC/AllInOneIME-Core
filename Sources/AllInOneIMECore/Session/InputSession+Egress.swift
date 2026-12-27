@@ -27,10 +27,10 @@ extension InputSession {
             withPage(prompt) { [weak self] prompt, page in
                 self?.leaving(prompt, to: .handOffThatComesBack, from: focus, withheld: withheld) { [weak self] sent, verdict in
                     guard let self else { return }
-                    let start = self.keepingHidden(verdict.restore, of: start)
                     if let returned { return self.runReturningAgent(sent, page: page, verdict: verdict, start, returned) }
                     if verdict.hiddenCount > 0, let page { self.say(self.composer.messages.startedInBackground + UIText.withPage(page)) }
-                    self.tasks.startAgent(sent, page: verdict.hiddenCount > 0 ? nil : page, with: start)
+                    self.tasks.startAgent(
+                        sent, page: verdict.hiddenCount > 0 ? nil : page, with: self.keepingHidden(verdict.restore, of: start))
                     self.sayHidden(verdict)
                 }
             }
@@ -88,11 +88,12 @@ extension InputSession {
         _ returned: @escaping @Sendable (String) -> Void
     ) {
         if let page { say(AgentPlace.started + UIText.withPage(page)) }
-        tasks.startAgent(AgentPlace.asked(sent), page: nil) { prompt in
+        let startAndReturn: @Sendable (String) async throws -> String = { prompt in
             let id = try await start(prompt)
             returned(id)
             return id
         }
+        tasks.startAgent(AgentPlace.asked(sent), page: nil, with: keepingHidden(verdict.restore, of: startAndReturn))
         sayHidden(verdict)
     }
 
