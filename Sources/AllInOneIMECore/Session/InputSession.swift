@@ -48,6 +48,7 @@ public final class InputSession {
     var autocomplete = AutocompleteField()
     var suggesting = SuggestionsField()
     var clipboard = ClipboardHistoryField()
+    var agentResult: AgentResult?
     var weekStatsRuns = WeekStatsRuns()
     public var clipboardPanelAllowed = true
     var passwordField: PasswordField?
@@ -189,15 +190,14 @@ public final class InputSession {
                 guard tasks.isCurrent(id) else { return }
                 received(update, from: id)
             case let .timer(id): timer(id)
-            case let .voice(update):
-                voiceHeard(update)
+            case let .voice(update): voiceHeard(update)
             case .configChanged:
                 settingsChanged()
             case let .ghostNotShown(text):
                 autocompleteNotShown(text)
             case .close:
                 closedKeptDraftAndAutocomplete()
-                clipboardLeft()
+                caretPanelsHide()
                 suggestionsLeft()
                 learnTypedInEnglish(englishModeWords.leftField())
                 tasks.close()
@@ -611,7 +611,7 @@ public final class InputSession {
             }
             lastTyped.forget()
             englishModeWords = EnglishModeWords()
-            clipboardHide()
+            caretPanelsHide()
             suggestionsSecure()
             return false
         }
@@ -1220,7 +1220,7 @@ public final class InputSession {
     }
 
     private func suggestionsShownPanel() -> PanelModel? {
-        guard suggesting.shown && !composer.wantsPanel else { return nil }
+        guard suggesting.shown && !composer.wantsPanel else { return agentResultPanel() }
         return suggestionsPanel()
     }
 

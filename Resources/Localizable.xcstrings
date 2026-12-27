@@ -6035,6 +6035,53 @@
         }
       }
     },
+    "%@ insert · Esc close" : {
+      "comment" : "%@ 放进去 · Esc 收起",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ einfügen · Esc schließen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ insertar · Esc cerrar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ insérer · Esc fermer"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 挿入 · Esc 閉じる"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 입력 · Esc 닫기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ inserir · Esc fechar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 放進去 · Esc 收起"
+          }
+        }
+      }
+    },
     "%@ insert, one per line · ⇧↑⇧↓ select · ← → page · Esc close" : {
       "comment" : "%@ 一行一条上屏 · ⇧↑⇧↓ 多选 · ← → 翻页 · Esc 关闭",
       "localizations" : {

@@ -245,6 +245,10 @@ public final class FakeHost: @unchecked Sendable {
         apply(inInterface { session.showNotice(text) })
     }
 
+    public func showAgentResult(_ result: AgentResult) {
+        apply(inInterface { session.showAgentResult(result) })
+    }
+
     public func releaseKeptDraft() {
         apply(inInterface { session.releaseKeptDraft() })
     }
