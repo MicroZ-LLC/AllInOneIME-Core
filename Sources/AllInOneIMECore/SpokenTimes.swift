@@ -36,13 +36,13 @@ struct SpokenTimes: Sendable {
     static let slashDate =
         "(?<![0-9/.])(?:(?<slashyear>[0-9]{4})[/-])?(?<slashmonth>[0-9]{1,2})(?:/|(?<=[0-9]{4}-[0-9]{1,2})-)(?<slashday>[0-9]{1,2})(?![0-9/])"
     static let digitClock =
-        "(?<![0-9:/.])(?<h>[0-9]{1,2}):(?<m>[0-9]{2})(?![0-9:])(?:\\s*(?<after>[ap]m)\\b)?"
-        + "|(?<![0-9:/.])(?<h12>[0-9]{1,2})\\s*(?<after12>[ap]m)\\b"
+        "(?<![0-9:/.])(?<h>[0-9]{1,2}):(?<m>[0-9]{2})(?![0-9:])(?:\\s*(?<after>[ap]m)(?![a-z]))?"
+        + "|(?<![0-9:/.])(?<h12>[0-9]{1,2})\\s*(?<after12>[ap]m)(?![a-z])"
 }
 
 extension SpokenTimes {
     private static let japaneseEnd =
-        "(?:までに|まで|前までに|頃に|頃|ごろに|ごろ|以降に|以降|から|に(?![んぎほわ])|の(?![りびど])|は(?=[\\s\\p{Han}\\p{Katakana}]))?"
+        "(?:前後に|前後|までに|まで|前までに|頃に|頃|ごろに|ごろ|以降に|以降|から|に(?![んぎほわ])|の(?![りびど])|は(?=[\\s\\p{Han}\\p{Katakana}]))?"
 
     static let japanese: SpokenTimes = {
         let n = "(?:[0-9]{1,2}|[〇零一二三四五六七八九十]{1,3})", start = "(?<![0-9〇零一二三四五六七八九十第])"
@@ -59,7 +59,7 @@ extension SpokenTimes {
                 groups: ["hours", "n", "unit", "plus", "half", "unit2"]),
             dates: japaneseDates(n, start: start, end: end),
             clocks: ReminderPattern(
-                "(?:(?<part>\(part))の?\\s*)?(?:(?<hour>\(clockHour))\\s*\(hour)(?:\\s*(?<half>\(half))|\\s*(?<minute>\(n))\\s*分(?!後)(?<before>前)?)?"
+                "(?:(?<part>\(part))の?\\s*)?(?:(?<hour>\(clockHour))\\s*\(hour)(?:\\s*(?<half>\(half))|\\s*(?<minute>\(n))\\s*分(?!後)(?<before>前(?!後))?)?"
                     + "|\(digitClock)|(?<noon>正午))(?:\(tail))?" + end + "|(?<alone>今夜|今晩|今朝)" + end,
                 groups: ["part", "hour", "half", "minute", "before", "h", "m", "after", "h12", "after12", "noon", "alone"]),
             attached: ReminderPattern(

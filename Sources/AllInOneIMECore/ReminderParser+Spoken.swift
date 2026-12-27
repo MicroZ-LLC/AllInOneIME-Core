@@ -18,7 +18,8 @@ extension ReminderParser {
         let korean = source.unicodeScalars.contains { (0xAC00...0xD7A3).contains($0.value) }
         let mayBeJapanese = !korean && KanjiText.saysJapanese(source)
         guard korean || mayBeJapanese || KanjiText.fitsJapanese(source), !Self.saysDayInAnotherLanguage(source),
-            let spoken = spoken(text, source, korean ? .korean : .japanese, now: now), spoken.inOwnLetters
+            let spoken = spoken(text, source, korean ? .korean : .japanese, now: now),
+            spoken.inOwnLetters || korean && !source.containsHan
         else { return written(text, now: now) }
         if spoken.namesDay, korean || mayBeJapanese { return spoken.draft }
         let written = written(text, now: now)
@@ -121,6 +122,10 @@ extension ReminderParser {
                 return (phrase, [found.range])
             }
             (phrase.time, phrase.part) = (clock.time, clock.part)
+            if clock.part == Self.lateNight {
+                phrase.time?.hour += 24
+                phrase.part = nil
+            }
             return (phrase, [found.range, clock.range])
         }
         return nil
@@ -174,7 +179,7 @@ extension ReminderParser {
         guard written < 60 else { return nil }
         let (minute, earlier) = found["before"] == nil ? (written, 0) : (0, written)
         guard let part = (found["part"] ?? found["after"] ?? found["after12"]).flatMap(words.part) else {
-            let has24Hours = (found["hour"] ?? found["h"])?.hasPrefix("0") ?? false
+            let digits = found["hour"] ?? found["h"] ?? "", has24Hours = digits.count > 1 && "0〇零".contains(digits.prefix(1))
             return Time(hour: hour, minute: minute, ambiguous: (1...12).contains(hour) && !has24Hours, minutesEarlier: earlier)
         }
         return Self.hour(hour, said: part).map { Time(hour: $0, minute: minute, minutesEarlier: earlier) }
