@@ -293,6 +293,7 @@ extension PanelModel {
     public var withoutKeyHints: PanelModel {
         var model = self
         model.note = footerHints.note
+        if detailHint != nil { model.detail = nil }
         (model.footer, model.hints, model.candidatesHint) = ("", [], nil)
         return model
     }

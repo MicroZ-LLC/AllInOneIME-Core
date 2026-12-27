@@ -48,6 +48,11 @@ struct ClipboardBesideCommandTests {
         }
     }
 
+    @Test func aPanelWithoutKeyHintsDoesNotSayDownInItsDetailEither() {
+        #expect(PanelModel(rows: [], footer: "⏎ do it", detail: "↓ more").withoutKeyHints.detail == nil)
+        #expect(PanelModel(rows: [], footer: "⏎ do it", detail: "page 2").withoutKeyHints.detail == "page 2")
+    }
+
     @Test func escapeClosesTheListAloneAndTheCommandHasTheKeysAgain() async throws {
         try await inEnglish {
             let host = host()
