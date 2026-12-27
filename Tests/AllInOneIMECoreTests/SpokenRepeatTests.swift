@@ -3,10 +3,10 @@ import Testing
 @testable import AllInOneIMECore
 
 struct SpokenRepeatTests {
-    private func parse(_ text: String, day: Int = 26) throws -> String {
+    private func parse(_ text: String, month: Int = 12, day: Int = 26) throws -> String {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = try #require(TimeZone(identifier: "Asia/Tokyo"))
-        let now = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: day, hour: 10)))
+        let now = try #require(calendar.date(from: DateComponents(year: 2026, month: month, day: day, hour: 10)))
         let draft = ReminderParser(calendar: calendar) { _ in [] }.parse(text, now: now)
         let due = draft.due.map { "\($0.month ?? 0)/\($0.day ?? 0)" + ($0.hour.map { " \($0):\(draft.due?.minute ?? 0)" } ?? "") } ?? "-"
         return (draft.title == text ? "" : draft.title + "|") + due + (draft.writtenAsRepeating ? "" : "|once")
@@ -76,5 +76,35 @@ struct SpokenRepeatTests {
     @Test func aDayThatAMonthLacksIsSkipped() throws {
         #expect(try parse("毎月31日の午前9時に精算", day: 31) == "1/31 9:0")
         #expect(try parse("격월 31일 오전 9시 정산", day: 31) == "8/31 9:0")
+    }
+
+    @Test func aSkippedWeekIsAWholeOne() throws {
+        for text in ["격주 월토 오전 9시 운동", "隔週月・土の午前9時に運動"] {
+            #expect(try parse(text) == "1/4 9:0")
+            #expect(try parse(text, day: 23) == "12/26 9:0")
+            #expect(try parse(text, day: 27) == "12/28 9:0")
+        }
+        #expect(try parse("격주 토일 오전 9시 청소") == "12/27 9:0")
+        #expect(try parse("매주 월토 오전 9시 운동") == "12/28 9:0")
+        #expect(try parse("평일마다 오전 9시 회의", day: 25) == "12/28 9:0")
+    }
+
+    @Test func theSameDayNamedTwiceIsOne() throws {
+        #expect(try parse("毎月31日と末日の午前9時に精算", month: 5, day: 31) == "6/30 9:0")
+        #expect(try parse("매월 31일과 말일 오전 9시 정산", month: 5, day: 31) == "6/30 9:0")
+        #expect(try parse("毎月第4・最終金曜の午前9時に会議", month: 12, day: 25) == "1/22 9:0")
+    }
+
+    @Test(arguments: [
+        "내년 10월 20일 이사": "이사|2027/10/20", "来年10月20日に引っ越し": "引っ越し|2027/10/20", "来年の10月20日に引っ越し": "引っ越し|2027/10/20", "올해 10월 20일 이사": "이사|2026/10/20",
+        "今年の10月20日に引っ越し": "引っ越し|2026/10/20", "내후년 3월 2일 이사": "이사|2028/3/2", "再来年3月2日に引っ越し": "引っ越し|2028/3/2", "내년 10월 20일 오후 3시 이사": "이사|2027/10/20",
+        "来年1月5日に旅行": "旅行|2027/1/5", "내년 1/5 여행": "여행|2027/1/5", "来年1/5の15時に旅行": "旅行|2027/1/5", "내달 5일 월세": "월세|2026/2/5",
+    ])
+    func aNamedYearIsTheYear(text: String, expected: String) throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Asia/Tokyo"))
+        let now = try #require(calendar.date(from: DateComponents(year: 2026, month: 1, day: 3, hour: 10)))
+        let draft = ReminderParser(calendar: calendar) { _ in [] }.parse(text, now: now), due = try #require(draft.due)
+        #expect("\(draft.title)|\(due.year ?? 0)/\(due.month ?? 0)/\(due.day ?? 0)" == expected)
     }
 }

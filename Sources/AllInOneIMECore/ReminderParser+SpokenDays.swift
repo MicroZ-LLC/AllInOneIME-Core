@@ -29,8 +29,11 @@ extension ReminderParser {
         guard let month = (found["month"] ?? found["slashmonth"]).flatMap(words.number),
             let day = (found["day"] ?? found["slashday"]).flatMap(words.number)
         else { return nil }
-        let year = (found["year"] ?? found["slashyear"]).flatMap(words.number) ?? found["era"].flatMap(words.number).map { $0 + 2018 }
-        return valid(DateComponents(year: year ?? calendar.component(.year, from: now), month: month, day: day))
+        let thisYear = calendar.component(.year, from: now)
+        let year =
+            (found["year"] ?? found["slashyear"]).flatMap(words.number) ?? found["era"].flatMap(words.number).map { $0 + 2018 }
+            ?? (found["yearname"] ?? found["slashname"]).flatMap { SpokenTimes.years[$0] }.map { thisYear + $0 }
+        return valid(DateComponents(year: year ?? thisYear, month: month, day: day))
             .map { year == nil ? notPast($0, now: now) : $0 }
     }
 

@@ -33,10 +33,11 @@ extension SpokenTimes {
     }
 
     func places(in text: String) -> [Int] {
-        if text.contains("최") || text.contains("最") || text.contains("마지막") { return [-1] }
-        let words: [Character: Int] = ["첫": 1, "둘": 2, "셋": 3, "넷": 4, "다": 5]
+        let words: [Character: Int] = ["最": -1, "마": -1, "첫": 1, "둘": 2, "셋": 3, "넷": 4, "다": 5]
         return text.compactMap { words[$0] ?? ReminderParser.chineseNumber(String($0)) ?? Int(String($0)) }
     }
+
+    static let years = ["今年": 0, "来年": 1, "再来年": 2, "올해": 0, "내년": 1, "내후년": 2]
 
     static let lastDay = -1
 
@@ -60,7 +61,7 @@ extension SpokenTimes {
             + "|(?<workdays>平日)(?=ごと|[はに]?\\s*毎[日朝晩夕])"
             + "|" + month + "(?<monthdays>(?:\(number)\\s*日?\\s*[,、・/と]\\s*)+(?:\(number)\\s*日(?![間目])|末日?))"
             + "|" + month + "(?<last>末日?)"
-            + "|" + month + "(?<nth>第\\s*[1-5一二三四五](?:\\s*[,、・/と]\\s*第?\\s*[1-5一二三四五])*|最終)(?:週の?)?\\s*(?<nthday>\(day)(?=曜))曜日?"
+            + "|" + month + "(?<nth>第\\s*[1-5一二三四五](?:\\s*[,、・/と]\\s*(?:第?\\s*[1-5一二三四五]|最終))*|最終)(?:週の?)?\\s*(?<nthday>\(day)(?=曜))曜日?"
     }()
 
     static func koreanRepeatingDays(parts: String, native: String) -> String {
@@ -70,7 +71,7 @@ extension SpokenTimes {
             + "|(?<![가-힣])(?<workdays>평일)(?=마다|에?\\s*매일)"
             + "|" + month + "(?<monthdays>(?:[0-9]{1,2}\\s*일?\\s*(?:[,·・/]|와|과|하고)\\s*)+(?:[0-9]{1,2}\\s*일(?!간|차|째)|말일?))"
             + "|" + month + "(?<last>말일?)"
-            + "|" + month + "(?<nth>(?:첫|둘|셋|넷|다섯)째?(?:\\s*[,·・/와과]?\\s*(?:둘|셋|넷|다섯)째)*|마지막)\\s*(?:주\\s*)?(?<nthday>\(day))요일"
+            + "|" + month + "(?<nth>(?:첫|둘|셋|넷|다섯)째?(?:\\s*[,·・/와과]?\\s*(?:(?:둘|셋|넷|다섯)째|마지막))*|마지막)\\s*(?:주\\s*)?(?<nthday>\(day))요일"
     }
 
     static func koreanRepeats(word: String, parts: String, native: String) -> ReminderPattern {

@@ -180,7 +180,8 @@ extension ReminderParser {
             let namesWeekday = ["weekday", "list", "nth"].contains { found[$0] != nil }
             return Day(
                 phrase: Phrase(range: found.range, day: day), later: days.dropFirst().first, skipsToday: namesWeekday,
-                repeats: SpokenTimes.repeatingDayGroups.contains { found[$0] != nil }, needsClock: found["slashday"] != nil)
+                repeats: SpokenTimes.repeatingDayGroups.contains { found[$0] != nil },
+                needsClock: found["slashday"] != nil && found["slashname"] == nil)
         }
         return nil
     }

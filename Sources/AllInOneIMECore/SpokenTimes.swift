@@ -43,7 +43,7 @@ struct SpokenTimes: Sendable {
     }
 
     static let slashDate =
-        "(?<![0-9/.])(?:(?<slashyear>[0-9]{4})[/-])?(?<slashmonth>[0-9]{1,2})(?:/|(?<=[0-9]{4}-[0-9]{1,2})-)(?<slashday>[0-9]{1,2})(?![0-9/])"
+        "(?<![0-9/.])(?:(?<slashyear>[0-9]{4})[/-]|(?<slashname>再来年|来年|今年|내후년|내년|올해)の?\\s*)?(?<slashmonth>[0-9]{1,2})(?:/|(?<=[0-9]{4}-[0-9]{1,2})-)(?<slashday>[0-9]{1,2})(?![0-9/])"
     static let halfOfDay = "[ap]\\.?m\\.?(?![a-z]|[0-9](?![0-9]?/[0-9])|들|님|씨|さん)"
     static let to = "[〜～~\\-–—]"
     private static let partsBeforeHours = "午前|午後|朝|昼|夕方|夜|深夜|夜中|오전|오후|아침|점심|저녁|밤|새벽|낮|[AP]\\.?M\\.?"
@@ -105,7 +105,7 @@ extension SpokenTimes {
             stops = "(?=[\\s、の0-9は]|に|ま|\\p{Han}|$)"
         return ReminderPattern(
             "(?:" + japaneseRepeatingDays + "|" + start
-                + "(?:(?<year>[0-9]{4}|[〇零一二三四五六七八九]{4})年|令和(?<era>\(n))年)?\\s*(?<month>\(n))\\s*月\\s*(?<day>\(n))\\s*日(?![間目])"
+                + "(?:(?<year>[0-9]{4}|[〇零一二三四五六七八九]{4})年|令和(?<era>\(n))年|(?<yearname>再来年|来年|今年)の?)?\\s*(?<month>\(n))\\s*月\\s*(?<day>\(n))\\s*日(?![間目])"
                 + "|(?<which>先月|今月|再来月|来月)の?\\s*(?<mday>\(n))\\s*日(?![間目])"
                 + "|(?<name>明々後日|明明後日|明後日|明日(?![香葉菜美])|明(?=[晩朝](?:[\\s0-9にのまか]|$))|今日(?!子)|本日|(?:しあさって|あさって|あした|\(alone)(?:あす|きょう))\(stops))"
                 + "|(?:(?<week>先々週|先週|再来週|さ来週|来週|今週)の?\\s*|(?<next>次の|今度の))?(?<weekday>[月火水木金土日])曜日?(?!大工|劇場|版|ロード)"
@@ -113,7 +113,8 @@ extension SpokenTimes {
                 + "|(?<only>(?<=(?:毎月|隔月)の?\\s{0,2})\(n)(?=\\s*日(?![間目]))|(?<![0-9])[0-9]{1,2}(?=日(?:に(?!分)|まで|の|から|\\s*(?:午前|午後|朝|昼|夕方|夜|[0-9]{1,2}(?:時|:)))))\\s*日"
                 + "|" + slashDate + ")(?:\\s*\(weekday))?(?:中に|中(?=\\s|$))?" + end,
             groups: [
-                "year", "era", "month", "day", "which", "mday", "name", "week", "next", "weekday", "endweek", "only", "slashyear",
+                "year", "era", "yearname", "month", "day", "which", "mday", "name", "week", "next", "weekday", "endweek", "only",
+                "slashyear", "slashname",
                 "slashmonth",
                 "slashday",
             ] + repeatingDayGroups)
@@ -152,7 +153,7 @@ extension SpokenTimes {
             weekdays: Array("월화수목금토일"),
             days: ["오늘": 0, "내일": 1, "모레": 2, "내일모레": 2, "글피": 3],
             weeks: ["지지난": -2, "지난": -1, "저번": -1, "이번": 0, "다음": 1, "다다음": 2],
-            months: ["지난": -1, "저번": -1, "이번": 0, "다음": 1, "다다음": 2],
+            months: ["지난": -1, "저번": -1, "이번": 0, "다음": 1, "내": 1, "다다음": 2],
             parts: [
                 "오전": "午前", "AM": "午前", "오후": "下午", "PM": "下午", "아침": "早上", "점심": "中午", "낮": "中午", "저녁": "晚上", "밤": "晚上",
                 "오늘밤": "晚上", "새벽": "凌晨",
@@ -168,15 +169,16 @@ extension SpokenTimes {
         let parts = "오전|오후|아침|점심|저녁|밤|새벽|낮", after = "(?=[^가-힣]|$|마다|[과와]\\s|\(parts)|정오|자정|(?:\(native))\\s*시)"
         return ReminderPattern(
             "(?:" + koreanRepeatingDays(parts: parts, native: native)
-                + "|\(start)(?:(?<year>[0-9]{4})\\s*년\\s*)?(?<month>\(n))\\s*월\\s*(?<day>\(n))\\s*일(?!간|차|째)"
-                + "|(?:\(word)(?<which>다다음|다음|이번|지난|저번)\\s*달\\s*)(?<mday>\(n))\\s*일(?!간|차|째)"
+                + "|\(start)(?:(?:(?<year>[0-9]{4})\\s*년|(?<yearname>내후년|내년|올해))\\s*)?(?<month>\(n))\\s*월\\s*(?<day>\(n))\\s*일(?!간|차|째)"
+                + "|(?:\(word)(?<which>다다음|다음|이번|지난|저번|내(?=달))\\s*달\\s*)(?<mday>\(n))\\s*일(?!간|차|째)"
                 + "|\(word)(?<name>내일\\s?모레|글피|모레|내일|오늘(?!\\s*밤(?:\(koreanEnd)(?:[^가-힣]|$)|(?:\(native))\\s*시)))"
                 + "|(?:\(word)|(?<=매주|격주))(?:(?<week>다다음|다음|이번|지지난|지난|저번)\\s*(?:주\\s*)?)?(?<weekday>[월화수목금토일])요일"
                 + "|\(word)(?:(?<endweek>다음|이번|지난|저번)\\s*주?\\s*)?주말"
                 + "|\(start)(?<only>\(n))일(?:(?<=(?:매달|매월|격월|달마다)\\s{0,2}[0-9]{1,2}일)(?!간|차|째)|(?=에|까지|부터|의|\\s*(?:\(parts)|\(n)(?:시|:))))"
                 + "|" + slashDate + ")(?:\\s*(?:[(（][월화수목금토일](?:요일)?[)）]|[월화수목금토일]요일))?" + koreanEnd + after,
             groups: [
-                "year", "month", "day", "which", "mday", "name", "week", "weekday", "endweek", "only", "slashyear", "slashmonth",
+                "year", "yearname", "month", "day", "which", "mday", "name", "week", "weekday", "endweek", "only", "slashyear", "slashname",
+                "slashmonth",
                 "slashday",
             ] + repeatingDayGroups)
     }

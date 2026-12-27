@@ -7,10 +7,10 @@ extension ReminderParser {
         func after(_ days: Int) -> DateComponents? {
             calendar.date(byAdding: .day, value: days, to: today).map { calendar.dateComponents([.year, .month, .day], from: $0) }
         }
-        let workdays = found["workdays"].map { _ in Set(0..<5) }
-        if let named = workdays ?? found["list"].map({ words.weekdays(in: $0) }) {
-            let ahead = (0..<7).filter { named.contains((index + $0) % 7) }
-            return (ahead + ahead.prefix(1).map { $0 + (workdays == nil ? weeks : 7) }).compactMap(after)
+        if let named = found["workdays"].map({ _ in Set(0..<5) }) ?? found["list"].map({ words.weekdays(in: $0) }) {
+            return coming(from: today, every: found["workdays"] == nil ? weeks / 7 : 1) { week in
+                named.compactMap { after(7 * week + $0 - index) }
+            }
         }
         if let nth = found["nth"], let weekday = found["nthday"].flatMap({ words.weekdays(in: $0).first }) {
             let places = words.places(in: nth)
@@ -27,10 +27,10 @@ extension ReminderParser {
         return [day, calendar.dateComponents([.year, .month, .day], from: later)]
     }
 
-    private func coming(from today: Date, every months: Int, in days: (Int) -> [DateComponents]) -> [DateComponents] {
-        func ahead(_ month: Int) -> [Date] { days(month).compactMap(calendar.date).filter { $0 >= today }.sorted() }
+    private func coming(from today: Date, every step: Int, in days: (Int) -> [DateComponents]) -> [DateComponents] {
+        func ahead(_ period: Int) -> [Date] { Set(days(period).compactMap(calendar.date)).filter { $0 >= today }.sorted() }
         guard let first = (0...12).first(where: { !ahead($0).isEmpty }) else { return [] }
-        let later = (1...12).map { ahead(first + $0 * months) }.first { !$0.isEmpty } ?? []
+        let later = (1...12).map { ahead(first + $0 * step) }.first { !$0.isEmpty } ?? []
         return (ahead(first) + later).map { calendar.dateComponents([.year, .month, .day], from: $0) }
     }
 
