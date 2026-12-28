@@ -1899,7 +1899,7 @@ public final class Composer {
         }
         if engine.snapshot().isAsciiMode == latin {
             if !latin, engine.snapshot().isComposing {
-                let rest = apartInDraft(engine.rawInput)
+                let rest = lettersPutIn(engine)
                 engine.clearComposition()
                 if !rest.isEmpty { effects += accept(rest) }
             }

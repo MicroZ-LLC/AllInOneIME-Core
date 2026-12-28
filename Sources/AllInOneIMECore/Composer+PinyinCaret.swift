@@ -57,6 +57,16 @@ extension Composer {
         return (text, line.caret + text.count - line.text.count)
     }
 
+    func lettersPutIn(_ engine: PinyinEngine) -> String {
+        let raw = engine.rawInput
+        if let words = (engine as? TextReplacementsEngine)?.base,
+            EnglishWords.isAbbreviation(raw, fuzzy: words.fuzzyPinyin, scheme: words.scheme)
+        {
+            words.rawCommitted?(raw)
+        }
+        return apartInDraft(raw)
+    }
+
     func apartInDraft(_ letters: String) -> String {
         guard !draft.isEmpty || typesRefine, let engine else { return letters }
         return engine.apart(letters)

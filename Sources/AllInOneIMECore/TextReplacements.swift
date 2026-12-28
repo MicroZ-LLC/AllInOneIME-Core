@@ -160,7 +160,7 @@ public final class TextReplacementsEngine: PinyinEngine {
     }
 
     private func pick(_ phrase: String, then keycode: Int32? = nil, mask: Int32 = 0) -> Bool {
-        base.otherWordPicked()
+        base.replacementPicked(phrase)
         base.clearComposition()
         (picked, chosen) = ((base.takeCommit() ?? "") + phrase, false)
         guard let keycode else { return true }

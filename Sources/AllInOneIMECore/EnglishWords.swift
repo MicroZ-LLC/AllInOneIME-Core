@@ -91,7 +91,7 @@ public enum EnglishWords {
         learningConfig(in: field, secureInput: secureInput, config: config) != nil
     }
 
-    private static func learningConfig(in field: FieldInfo, secureInput: Bool, config: () -> Config) -> Config? {
+    static func learningConfig(in field: FieldInfo, secureInput: Bool, config: () -> Config) -> Config? {
         guard !secureInput, !field.secure, !field.terminal, !isRemote(field.app), !PasswordManagers.contains(field.app) else {
             return nil
         }
