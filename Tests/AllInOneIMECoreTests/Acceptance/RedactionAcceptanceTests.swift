@@ -216,7 +216,7 @@ func leakCollect(_ stream: AsyncThrowingStream<ConversionUpdate, Error>) async t
 }
 
 func leakDigest(_ request: LeakRecorder.Captured, question: Bool = false) -> String {
-    let skipped: Set<String> = ["authorization", "x-amz-date", "user-agent", "accept-language"]
+    let skipped: Set<String> = ["authorization", "x-amz-date", "user-agent", "accept-language", "x-aio-request"]
     let stripped = AcceptanceLiveRule.strip(request.body, question: question)
     func value(_ name: String, _ value: String) -> String {
         name == "content-length" && value == String(request.body.count) ? String(stripped.count) : value
