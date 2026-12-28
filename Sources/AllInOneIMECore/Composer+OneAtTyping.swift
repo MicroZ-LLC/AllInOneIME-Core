@@ -110,6 +110,7 @@ extension Composer {
         case .pageUp, .pageDown: return true
         case .escape: return candidatesExpanded
         case .arrow(.up), .arrow(.down), .tab: return !named
+        case .arrow(.left), .arrow(.right): return event.modifiers.subtracting(.capsLock).isEmpty
         default: return putsLetters(event)
         }
     }

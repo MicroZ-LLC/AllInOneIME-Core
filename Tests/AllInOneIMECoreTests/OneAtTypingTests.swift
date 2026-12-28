@@ -293,7 +293,8 @@ struct OneAtTypingTests {
             told.beforeCaret = .unknown
             host.press(FakeHost.at, with: told)
             host.type("nihao")
-            #expect(host.composer.selectionPending)
+            host.press(Self.left)
+            #expect(host.composer.selectionPending, "the caret moves in the pinyin, and the read goes on")
             host.press(FakeHost.enter)
             #expect(host.composer.parkedForSelection == nil && host.composer.draft == "@nihao", "\(host.composer.draft)")
             var quiet = Config.default
