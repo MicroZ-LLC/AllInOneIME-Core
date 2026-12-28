@@ -207,6 +207,18 @@ struct LettersAsTypedTests {
         #expect(engine.snapshot().highlighted == 10)
     }
 
+    @Test func aFullPageKeepsLibrimesOtherSpelling() {
+        let base = FakeEngine()
+        let page = "测试时粗俗说从三所".map(String.init) + ["CSS"]
+        base.dictionary = ["css": page]
+        let engine = EnglishWordsEngine(base: base, dictionary: EnglishDictionary([]))
+        engine.englishBefore = true
+        engine.lettersAsTyped = { _ in LettersAsTyped(inARow: 2, last: Date()) }
+        Self.type("css", engine)
+        let shown = engine.snapshot().candidates.map(\.text)
+        #expect(shown.first == "css" && Set(shown) == Set(page + ["css"]) && shown.count == 11, "\(shown)")
+    }
+
     @Test func removedLettersStayAwayWhenTheyreAllLibrimeOffers() {
         let base = FakeEngine()
         base.dictionary = ["css": ["css"]]
@@ -231,7 +243,7 @@ struct LettersAsTypedTests {
         #expect(offered(inARow: 2) == ["css", "CSS", "测试时"])
     }
 
-    @Test(arguments: [("CSS", 1), ("css，", 2), ("CSS，", 1), ("测试时", 0), ("测试时，", 0)])
+    @Test(arguments: [("CSS", 1), ("css，", 2), ("CSS，", 1), ("css3", 0), ("测试时", 0), ("测试时，", 0)])
     func whatPutsChineseFirstAgain(_ text: String, _ inARow: Int) async {
         await withInterfaceLanguage("en") {
             let store = Self.store()

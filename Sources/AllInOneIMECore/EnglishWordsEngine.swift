@@ -127,7 +127,7 @@ public final class EnglishWordsEngine: PinyinEngine {
         return "\(raw)\u{0}\(snap.pageNumber)\u{0}\(preedit)\u{0}\(snap.caretInside)"
     }
 
-    static func isWord(_ entry: Entry) -> Bool {
+    private static func isWord(_ entry: Entry) -> Bool {
         if case .word = entry { return true }
         return false
     }

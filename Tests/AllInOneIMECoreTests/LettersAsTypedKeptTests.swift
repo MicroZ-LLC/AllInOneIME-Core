@@ -200,6 +200,23 @@ extension LettersAsTypedTests {
         }
     }
 
+    @Test func aFileWithoutTheLaterFieldsIsRead() throws {
+        let file = Data(#"{"inARow": 2, "last": 0}"#.utf8)
+        #expect(try JSONDecoder().decode(LettersAsTyped.self, from: file).place == .first)
+    }
+
+    @Test func aRowTheLettersHaveNoPlaceInIsRemovedAsAnyCandidate() async {
+        await withInterfaceLanguage("en") {
+            let kept = Kept(), store = Self.store()
+            store.typedAsLetters("css")
+            let host = host(kept: kept, store: store)
+            host.type("css")
+            host.session.englishWords?.lettersPlaced = nil
+            host.session.removeCandidate("css")
+            #expect(kept.removed == ["css"] && store.asTyped("css") == nil, "\(kept.removed)")
+        }
+    }
+
     @Test func aCountOutOfRangeInTheFileIsHarmless() {
         let store = Self.store()
         store.contents.withLock { $0.lettersAsTyped["xswl"] = LettersAsTyped(inARow: .max, last: Date()) }

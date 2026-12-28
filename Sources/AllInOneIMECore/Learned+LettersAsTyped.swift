@@ -22,6 +22,16 @@ struct LettersAsTyped: Codable, Equatable {
     }
 }
 
+extension LettersAsTyped {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        inARow = try c.decode(Int.self, forKey: .inARow)
+        last = try c.decode(Date.self, forKey: .last)
+        removed = try c.decodeIfPresent(Bool.self, forKey: .removed) ?? false
+        otherPicked = try c.decodeIfPresent(Bool.self, forKey: .otherPicked) ?? false
+    }
+}
+
 extension LearnedStore {
     static let lettersKept = 500
 

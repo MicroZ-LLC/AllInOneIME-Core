@@ -14,8 +14,7 @@ extension InputSession {
     func removeCandidate(_ text: String) {
         defer { englishWords?.lettersPlaced = nil }
         if !text.containsHan, services.learned.asTyped(text) != nil {
-            let typed = englishWords?.rawInput ?? "", known = englishWords?.keys.contains(EnglishWords.key(text)) == true
-            guard known || !typed.isEmpty && typed != text else {
+            if isOfferedAsLetters(text) {
                 removedCandidates.givesTheListAgain()
                 return services.learned.neverOffer(text)
             }
@@ -23,6 +22,12 @@ extension InputSession {
         }
         removedCandidates.removed(text)
         services.removeCandidate(text)
+    }
+
+    private func isOfferedAsLetters(_ text: String) -> Bool {
+        guard let englishWords, composer.engineState.pageNumber == 0 else { return false }
+        let key = EnglishWords.key(text)
+        return englishWords.rawInput == text && englishWords.lettersPlaced?.typed == key && !englishWords.keys.contains(key)
     }
 
     private func lettersOffered(_ letters: String) -> LettersAsTyped? {
@@ -40,7 +45,7 @@ extension InputSession {
     }
 
     private func lettersFollowedBy(_ text: String, letters: String) {
-        let word = text.trimmingCharacters(in: .letters.inverted)
+        let word = text.trimmingCharacters(in: .alphanumerics.inverted)
         let asTyped = word == letters
         guard asTyped || EnglishWords.key(word) != EnglishWords.key(letters) else { return }
         guard asTyped || services.learned.asTyped(letters) != nil, remembersLetters(letters) else { return }

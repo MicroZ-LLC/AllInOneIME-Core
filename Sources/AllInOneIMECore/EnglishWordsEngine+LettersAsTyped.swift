@@ -8,7 +8,10 @@ extension EnglishWordsEngine {
         var rest = entries
         if let at { rest.remove(at: at) }
         if place == .never { return rest }
-        if rest.count >= 10, let longer = rest.lastIndex(where: Self.isWord) { rest.remove(at: longer) }
+        let librimes = Set(snap.candidates.map(\.text))
+        if rest.count >= 10, let longer = rest.lastIndex(where: { !librimes.contains(Self.text(of: $0, in: snap)) }) {
+            rest.remove(at: longer)
+        }
         if place == .afterTheFirst, rest.count > 1, isTyped(rest[0], typed, snap) {
             rest.insert(.word(Self.text(of: rest.remove(at: 0), in: snap)), at: 1)
         }
