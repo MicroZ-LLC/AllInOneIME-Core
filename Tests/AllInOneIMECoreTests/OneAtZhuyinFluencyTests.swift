@@ -186,6 +186,26 @@ struct OneAtZhuyinFluencyTests {
         #expect(try #require(host.panel).rows.isEmpty == false)
     }
 
+    @Test func theFooterSaysReturnAsksOnceAFollowUpIsAllPicked() throws {
+        let (c, engine) = composer()
+        c.setInputMode(.english)
+        type("@question", c)
+        _ = c.handleKeyDown(KeyEvent(keyCode: VirtualKey.tab, characters: "\t"))
+        type("rust", c)
+        _ = c.handleKeyDown(enterKey)
+        _ = c.receive(ConversionResult(versions: [CandidateLine("A language.")]), isFinal: true, id: 1)
+        try #require(c.isQuestionChat && c.canRefine)
+        c.setInputMode(.chinese)
+        type("su3cl3", c)
+        let en = PanelPresenter(config: .default, language: "en")
+        #expect(en.model(for: c).footer.hasPrefix("Space picks · ⏎ puts it in · "), "\(en.model(for: c).footer)")
+        _ = c.handleKeyDown(spaceKey)
+        #expect(engine.rawInput == "su3cl3" && c.refineIsComposing && !c.wordsToPick)
+        #expect(en.model(for: c).footer.hasPrefix("⏎ ask · "), "\(en.model(for: c).footer)")
+        _ = c.handleKeyDown(enterKey)
+        #expect(c.refinements.last?.instruction == "你好")
+    }
+
     @Test func zhuyinKeysThatArentLettersNameNoCommand() {
         let (c, engine) = composer()
         type("@-t", c)

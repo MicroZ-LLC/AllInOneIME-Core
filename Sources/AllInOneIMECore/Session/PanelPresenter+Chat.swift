@@ -157,7 +157,7 @@ extension PanelPresenter {
         let pick = composer.isAIChat ? aiPickDigits(composer.chatPicks) : chatPickDigits(composer.chatRounds)
         let footers = chatFooters(savedAnswer: composer.showsSavedAnswer, pick: pick)
         let composing = composer.refineIsComposing && !composer.showsHandoff
-        if composing {
+        if composing, composer.wordsToPick {
             model.footer = followUpFooter(composer, footers.composing)
         } else if let selected = chatSelectionFooter(composer) {
             model.footer = selected

@@ -320,7 +320,7 @@ public struct PanelPresenter {
                 break
             }
             if composer.refineIsComposing {
-                followUpComposing(footer: refineFooter(composer), into: &model)
+                followUpComposing(footer: composer.wordsToPick ? refineFooter(composer) : model.footer, into: &model)
             }
             PanelRedaction.annotate(
                 &model, choices: choices, hidden: composer.showsSavedAnswer ? 0 : hidden, phase: composer.phase,
@@ -348,7 +348,7 @@ public struct PanelPresenter {
                 let action = t.action(
                     command, input: composer.textLanguage(config: config), config: config, draft: composer.draft, terms: terms,
                     text: config.writtenLanguage(of: composer.sentText) == .japanese ? composer.sentText : nil, commands: composer.commands)
-                model.footer = key == .enter ? lettersFooter(composer) : pickingFooter(name(key), action)
+                model.footer = key == .enter && composer.wordsToPick ? lettersFooter(composer) : pickingFooter(name(key), action)
             } else {
                 model.footer =
                     SessionText.translateModeFooter(composer, language: language, terms: terms)
