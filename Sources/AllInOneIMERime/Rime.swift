@@ -290,7 +290,7 @@ public final class RimeSession: PinyinEngine {
 
     private var unlearned = ""
     private var shiftTap = false
-    var typedDigit = false, typesLetters = false
+    var typedDigit = false, typesLetters = false, repeatedPick = RepeatedPick()
 
     func process(_ keycode: Int32, mask: Int32) -> Bool {
         guard enter() else { return false }
@@ -384,7 +384,7 @@ public final class RimeSession: PinyinEngine {
         return Composition(preedit: bytes, selection: start..<end, hasMenu: context.menu.num_candidates > 0, preview: preview)
     }
 
-    public func takeCommit() -> String? {
+    func takeLibrimesCommit() -> String? {
         guard enter() else { return nil }
         defer { leave() }
         let unlearned = self.unlearned
