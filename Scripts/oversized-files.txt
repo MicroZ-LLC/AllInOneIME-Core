@@ -13,7 +13,8 @@
 2445 Sources/AllInOneIMECore/Composer.swift
 555 Sources/AllInOneIMECore/Config.swift
 803 Sources/AllInOneIMECore/Doctor.swift
-479 Sources/AllInOneIMECore/EnglishWords.swift
+488 Sources/AllInOneIMECore/EnglishWords.swift
+409 Sources/AllInOneIMECore/EnglishWordsEngine.swift
 841 Sources/AllInOneIMECore/ExtensionSources.swift
 584 Sources/AllInOneIMECore/ExtensionStore.swift
 654 Sources/AllInOneIMECore/ICloudSync.swift
@@ -22,7 +23,7 @@
 1211 Sources/AllInOneIMECore/Reminder.swift
 492 Sources/AllInOneIMECore/ScriptCommand.swift
 831 Sources/AllInOneIMECore/Session/InputSession+Suggestions.swift
-1170 Sources/AllInOneIMECore/Session/InputSession.swift
+1180 Sources/AllInOneIMECore/Session/InputSession.swift
 519 Sources/AllInOneIMECore/Session/PanelPresenter.swift
 495 Sources/AllInOneIMECore/Session/SessionTasks.swift
 817 Sources/AllInOneIMECore/Settings/SettingsSchema.swift

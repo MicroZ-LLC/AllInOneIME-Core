@@ -241,12 +241,11 @@ public final class LearnedStore: @unchecked Sendable {
         var conversations: [String: ConversationLanguage] = [:]
         var mixedSpacing = MixedSpacingHabit()
         var switchHints: [String: Int] = [:]
-        var lettersAsTyped: [String: LettersAsTyped] = [:]
 
         init() {}
 
         private enum CodingKeys: String, CodingKey {
-            case startingInputs, streaks, typosOff, picks, selectionOff, conversations, mixedSpacing, switchHints, lettersAsTyped
+            case startingInputs, streaks, typosOff, picks, selectionOff, conversations, mixedSpacing, switchHints
         }
 
         init(from decoder: Decoder) throws {
@@ -261,7 +260,6 @@ public final class LearnedStore: @unchecked Sendable {
             selectionOff = entries(.selectionOff)
             conversations = entries(.conversations)
             switchHints = entries(.switchHints)
-            lettersAsTyped = entries(.lettersAsTyped)
             mixedSpacing = (try? c.decodeIfPresent(MixedSpacingHabit.self, forKey: .mixedSpacing)).flatMap { $0 } ?? .init()
             picks = ((try? c.decodeIfPresent([Lenient<SuggestionPick>].self, forKey: .picks)).flatMap { $0 } ?? []).compactMap(\.value)
         }

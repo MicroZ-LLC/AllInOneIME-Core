@@ -13632,49 +13632,49 @@
         }
       }
     },
-    "A word put in as typed twice while typing pinyin, or letters such as xswl once, come up among the candidates; never in password fields, terminals or apps without AI." : {
-      "comment" : "打拼音时原样上屏两次的字母（xswl 这样的一次就够），以后会出现在候选里；密码框、终端和不用 AI 的应用里不学。",
+    "A word put in as typed twice while typing pinyin comes up among the candidates; never in password fields, terminals or apps without AI." : {
+      "comment" : "打拼音时原样上屏两次的字母，以后会出现在候选里；密码框、终端和不用 AI 的应用里不学。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ein Wort, das du beim Pinyin-Tippen zweimal so eingibst, wie du es getippt hast, oder Buchstaben wie xswl schon beim ersten Mal erscheinen unter den Kandidaten; nie in Passwortfeldern, Terminals oder Apps ohne KI."
+            "value" : "Ein Wort, das du beim Pinyin-Tippen zweimal so eingibst, wie du es getippt hast, erscheint unter den Kandidaten; nie in Passwortfeldern, Terminals oder Apps ohne KI."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Una palabra introducida dos veces tal cual al escribir pinyin, o letras como xswl una sola vez, aparecen entre los candidatos; nunca en campos de contraseña, terminales ni apps sin IA."
+            "value" : "Una palabra introducida dos veces tal cual al escribir pinyin aparece entre los candidatos; nunca en campos de contraseña, terminales ni apps sin IA."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un mot inséré deux fois tel que tapé en pinyin, ou des lettres comme xswl une seule fois, apparaissent parmi les candidats ; jamais dans les champs de mot de passe, les terminaux ni les apps sans IA."
+            "value" : "Un mot inséré deux fois tel que tapé en pinyin apparaît parmi les candidats ; jamais dans les champs de mot de passe, les terminaux ni les apps sans IA."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ピンイン入力中にそのまま2回確定した単語や、1回確定したxswlのような文字列が候補に出ます。パスワード欄、ターミナル、AIを使わないアプリでは学習しません。"
+            "value" : "ピンイン入力中にそのまま2回確定した単語が候補に出ます。パスワード欄、ターミナル、AIを使わないアプリでは学習しません。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "병음을 입력하다가 입력한 그대로 두 번 넣은 단어나 한 번 넣은 xswl 같은 글자가 후보에 나타납니다. 암호 필드, 터미널, AI를 사용하지 않는 앱에서는 학습하지 않습니다."
+            "value" : "병음을 입력하다가 입력한 그대로 두 번 넣은 단어가 후보에 나타납니다. 암호 필드, 터미널, AI를 사용하지 않는 앱에서는 학습하지 않습니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Uma palavra inserida duas vezes como digitada ao digitar pinyin, ou letras como xswl uma só vez, aparecem entre os candidatos; nunca em campos de senha, terminais ou apps sem IA."
+            "value" : "Uma palavra inserida duas vezes como digitada ao digitar pinyin aparece entre os candidatos; nunca em campos de senha, terminais ou apps sem IA."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打拼音時照原樣送出兩次的字母（xswl 這樣的一次就夠），以後會出現在候選裡；密碼欄位、終端機和不使用 AI 的應用程式裡不學。"
+            "value" : "打拼音時照原樣送出兩次的字母，以後會出現在候選裡；密碼欄位、終端機和不使用 AI 的應用程式裡不學。"
           }
         }
       }
@@ -16306,49 +16306,49 @@
         }
       }
     },
-    "An English word you type twice, or letters such as xswl you put in once, come up among pinyin's candidates; it needs Accessibility, to skip password fields." : {
-      "comment" : "同一个英文词打两次，或 xswl 这样的字母上屏一次，以后就出现在拼音的候选里；需要辅助功能权限，用来避开密码框。",
+    "An English word you type twice comes up among pinyin's candidates; it needs Accessibility, to skip password fields." : {
+      "comment" : "同一个英文词打两次，以后就出现在拼音的候选里；需要辅助功能权限，用来避开密码框。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ein englisches Wort, das du zweimal tippst, oder Buchstaben wie xswl, die du einmal einfügst, erscheinen unter den Pinyin-Kandidaten; dafür sind Bedienungshilfen nötig, um Passwortfelder auszulassen."
+            "value" : "Ein englisches Wort, das du zweimal tippst, erscheint unter den Pinyin-Kandidaten; dafür sind Bedienungshilfen nötig, um Passwortfelder auszulassen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Una palabra en inglés que escribes dos veces, o letras como xswl que insertas una vez, aparecen entre los candidatos de pinyin; necesita Accesibilidad para omitir los campos de contraseña."
+            "value" : "Una palabra en inglés que escribes dos veces aparece entre los candidatos de pinyin; necesita Accesibilidad para omitir los campos de contraseña."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un mot anglais tapé deux fois, ou des lettres comme xswl insérées une fois, apparaissent parmi les candidats du pinyin ; il faut l’Accessibilité, pour éviter les champs de mot de passe."
+            "value" : "Un mot anglais tapé deux fois apparaît parmi les candidats du pinyin ; il faut l’Accessibilité, pour éviter les champs de mot de passe."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "2回入力した英単語や、1回確定したxswlのような文字列は、ピンインの候補に出てきます。パスワード欄を避けるためにアクセシビリティが必要です。"
+            "value" : "2回入力した英単語はピンインの候補に出てきます。パスワード欄を避けるためにアクセシビリティが必要です。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "두 번 입력한 영어 단어나 한 번 넣은 xswl 같은 글자는 병음 후보에 나타납니다. 암호 필드를 건너뛰려면 손쉬운 사용이 필요합니다."
+            "value" : "두 번 입력한 영어 단어는 병음 후보에 나타납니다. 암호 필드를 건너뛰려면 손쉬운 사용이 필요합니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Uma palavra em inglês digitada duas vezes, ou letras como xswl inseridas uma vez, aparecem entre os candidatos do pinyin; precisa de Acessibilidade para ignorar campos de senha."
+            "value" : "Uma palavra em inglês digitada duas vezes aparece entre os candidatos do pinyin; precisa de Acessibilidade para ignorar campos de senha."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "同一個英文詞打兩次，或 xswl 這樣的字母上屏一次，以後就出現在拼音的候選裡；需要輔助使用權限，用來避開密碼框。"
+            "value" : "同一個英文詞打兩次，以後就出現在拼音的候選裡；需要輔助使用權限，用來避開密碼框。"
           }
         }
       }

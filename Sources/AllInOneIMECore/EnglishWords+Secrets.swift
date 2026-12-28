@@ -2,10 +2,6 @@ import Foundation
 
 extension EnglishWords {
     static func looksSecret(_ text: String, hidden: [String]) -> Bool {
-        holdsSecret(text, hidden: hidden) || looksRandom(text)
-    }
-
-    static func holdsSecret(_ text: String, hidden: [String]) -> Bool {
         let letters = key(text)
         if hidden.contains(where: {
             let word = key($0); return !word.isEmpty && letters.contains(word)
@@ -13,7 +9,7 @@ extension EnglishWords {
             return true
         }
         if !Redaction.find(text, settings: RedactionSettings(enabled: true, customWords: hidden)).isEmpty { return true }
-        return Redaction.isKey(text)
+        return Redaction.isKey(text) || looksRandom(text)
     }
 
     static func isPlainName(_ text: String) -> Bool {

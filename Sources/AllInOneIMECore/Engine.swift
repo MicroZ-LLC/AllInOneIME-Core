@@ -60,7 +60,7 @@ public protocol PinyinEngine: AnyObject {
     func placeCaret(atLetter letter: Int) -> Bool
     func candidatePage(_ number: Int) -> EngineSnapshot?
     func forgetTypedDigit()
-    func otherWordPicked(_ text: String)
+    func otherWordPicked()
 }
 
 extension PinyinEngine {
@@ -75,7 +75,7 @@ extension PinyinEngine {
     public func selectSchema(_ id: String) -> Bool { false }
     public func candidatePage(_ number: Int) -> EngineSnapshot? { nil }
     public func forgetTypedDigit() {}
-    public func otherWordPicked(_ text: String) {}
+    public func otherWordPicked() {}
 }
 
 extension String {

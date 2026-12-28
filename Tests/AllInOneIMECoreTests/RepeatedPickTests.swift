@@ -1,4 +1,5 @@
 import AllInOneIMECore
+import AllInOneIMETestSupport
 import Testing
 
 struct RepeatedPickTests {
@@ -43,5 +44,16 @@ struct RepeatedPickTests {
         picks.picked("笑死我了")
         let kept = picks.deletingKeepsItLearned()
         #expect(!kept, "it was never undone")
+    }
+
+    @Test func aWordOfTheUsersOwnPickedIsToldToTheEngineBelow() throws {
+        let base = FakeEngine()
+        base.dictionary["zorblax"] = ["组织"]
+        let words = EnglishWordsEngine(base: base, dictionary: EnglishDictionary([]), words: ["zorblax"])
+        words.type("nihao")
+        #expect(words.selectCandidate(onPage: 0) && words.takeCommit() == "你好" && base.otherWordsPicked == 0)
+        words.type("zorblax")
+        let own = try #require(words.snapshot().candidates.firstIndex { $0.text == "zorblax" })
+        #expect(words.selectCandidate(onPage: own) && words.takeCommit() == "zorblax" && base.otherWordsPicked == 1)
     }
 }

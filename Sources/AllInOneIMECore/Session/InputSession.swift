@@ -312,11 +312,22 @@ public final class InputSession {
             return fresh
         }
         let mixed = EnglishWordsEngine(base: fresh, dictionary: dictionary)
-        followLetters(of: mixed)
+        mixed.rawCommitted = { [weak self] in self?.learnEnglishWord($0) }
         englishWords = mixed
         englishWordsMadeOf = nil
         englishModeWords = EnglishModeWords()
         return mixed
+    }
+
+    private func learnEnglishWord(_ typed: String) {
+        guard let englishWords,
+            EnglishWords.learns(
+                typed, in: FieldInfo(app: app, terminal: terminal, secure: field.secure),
+                secureInput: fieldIsPrivate(unknown: true, untold: true), config: services.loadSettings,
+                known: englishWords.keys, dictionary: englishWords.dictionary,
+                removed: englishWords.removedKeys, typedOnce: services.englishTypedOnce)
+        else { return }
+        if learned(typed, englishWords) { log.notice("learned an English word (\(typed.count) letters)") }
     }
 
     private func learnTypedInEnglish(_ words: [String]) {
@@ -830,7 +841,7 @@ public final class InputSession {
                 countRun(name, in: effects)
             case let .candidateRemoved(text):
                 removedCandidates.removed(text)
-                removeCandidate(text)
+                services.removeCandidate(text)
                 log.notice("removed a candidate (\(text.count) characters)")
             case let .rememberQuestion(entry):
                 guard services.loadSettings().rememberQuestions, !nothingLeavesDevice() else { break }

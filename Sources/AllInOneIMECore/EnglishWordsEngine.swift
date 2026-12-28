@@ -22,9 +22,6 @@ public final class EnglishWordsEngine: PinyinEngine {
     }
     public private(set) var removedKeys: Set<String>
     public var rawCommitted: ((String) -> Void)?
-    var candidatePicked: ((_ text: String, _ letters: String) -> Void)?
-    var lettersAsTyped: ((String) -> LettersAsTyped?)?
-    var lettersPutFirst: String?
     public var fuzzyPinyin: [String] = []
     public private(set) var scheme: PinyinScheme = .full
     public var englishBefore = false
@@ -106,6 +103,20 @@ public final class EnglishWordsEngine: PinyinEngine {
         scheme.isShuangpin ? !snap.preedit.containsHan : snap.preedit.filter { $0 != " " } == raw
     }
 
+    private func matches(_ typed: String) -> [(key: String, word: String)] {
+        var low = 0, high = index.count
+        while low < high {
+            let middle = (low + high) / 2
+            if index[middle].key < typed { low = middle + 1 } else { high = middle }
+        }
+        var out: [(key: String, word: String)] = []
+        for item in index[low...] {
+            guard item.key.hasPrefix(typed) else { break }
+            if item.key == typed || typed.count >= EnglishWords.minPrefix { out.append(item) }
+        }
+        return out.sorted { $0.key.count != $1.key.count ? $0.key.count < $1.key.count : $0.key < $1.key }
+    }
+
     private func current() -> (snap: EngineSnapshot, entries: [Entry]) {
         let snap = base.snapshot()
         let raw = base.rawInput
@@ -125,6 +136,22 @@ public final class EnglishWordsEngine: PinyinEngine {
             ? String(snap.preedit.unicodeScalars.filter { $0.properties.isIdeographic })
             : snap.preedit.filter { $0 != " " }
         return "\(raw)\u{0}\(snap.pageNumber)\u{0}\(preedit)\u{0}\(snap.caretInside)"
+    }
+
+    private static func isWord(_ entry: Entry) -> Bool {
+        if case .word = entry { return true }
+        return false
+    }
+
+    static func text(of entry: Entry, in snap: EngineSnapshot) -> String {
+        switch entry {
+        case let .base(i): return snap.candidates[i].text
+        case let .word(word): return word
+        }
+    }
+
+    static func isLibrimes(_ entries: [Entry], of snap: EngineSnapshot) -> Bool {
+        entries.count == snap.candidates.count && !entries.contains(where: isWord)
     }
 
     private func highlighted(_ snap: EngineSnapshot, _ entries: [Entry]) -> Int? {
@@ -307,8 +334,7 @@ public final class EnglishWordsEngine: PinyinEngine {
     }
 
     private func pick(_ word: String, then keycode: Int32? = nil, mask: Int32 = 0) -> Bool {
-        clearForOwnWord(word)
-        if let rawBefore { candidatePicked?(word, rawBefore) }
+        clearForOwnWord()
         picked = (picked ?? "") + word
         cursor = nil
         rawBefore = nil
@@ -322,10 +348,10 @@ public final class EnglishWordsEngine: PinyinEngine {
             picked = nil
             return spaced(word + (committed ?? ""))
         }
-        if let committed, let before = rawBefore, !base.snapshot().isComposing, scheme.isPinyin {
-            if committed == before { rawCommitted?(committed) } else { candidatePicked?(committed, before) }
+        if let committed, let before = rawBefore, committed == before, !base.snapshot().isComposing, scheme.isPinyin {
+            rawCommitted?(committed)
         }
-        if committed != nil || base.rawInput.isEmpty { rawBefore = nil }
+        if committed != nil { rawBefore = nil }
         return committed.map(spaced)
     }
 
@@ -392,11 +418,11 @@ public final class EnglishWordsEngine: PinyinEngine {
 
     public func commitComposition() -> String? {
         let (snap, entries) = current()
-        rawBefore = nil
         if let cursor, case let .word(word) = entries[cursor] {
             _ = pick(word)
             return takeCommit().map(apart)
         }
+        rawBefore = nil
         if !Self.isLibrimes(entries, of: snap) {
             guard let at = highlighted(snap, entries) else {
                 _ = base.processKey(RimeKey.returnKey, mask: 0)

@@ -320,12 +320,12 @@ struct SettingsSchema {
                 "learnsEnglishWords", tr("学习英文词", "Learn English words"),
                 terms.device == .mac
                     ? tr(
-                        "同一个英文词打两次，或 xswl 这样的字母上屏一次，以后就出现在拼音的候选里；需要辅助功能权限，用来避开密码框。",
-                        "An English word you type twice, or letters such as xswl you put in once, come up among pinyin's candidates; it needs Accessibility, to skip password fields."
+                        "同一个英文词打两次，以后就出现在拼音的候选里；需要辅助功能权限，用来避开密码框。",
+                        "An English word you type twice comes up among pinyin's candidates; it needs Accessibility, to skip password fields."
                     )
                     : tr(
-                        "打拼音时原样上屏两次的字母（xswl 这样的一次就够），以后会出现在候选里；密码框、终端和不用 AI 的应用里不学。",
-                        "A word put in as typed twice while typing pinyin, or letters such as xswl once, come up among the candidates; never in password fields, terminals or apps without AI."
+                        "打拼音时原样上屏两次的字母，以后会出现在候选里；密码框、终端和不用 AI 的应用里不学。",
+                        "A word put in as typed twice while typing pinyin comes up among the candidates; never in password fields, terminals or apps without AI."
                     ),
                 config.learnsEnglishWords), to: &fields
         ) { store.config.learnsEnglishWords = Self.bool($0) }
