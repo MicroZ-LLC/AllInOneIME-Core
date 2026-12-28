@@ -201,10 +201,10 @@ public struct CodingPackLibrary: Sendable {
         let url = try signedIndex.fileURL(of: entry, maxSize: Int64(CodingLanguagePack.maxBytes))
         let work = FileManager.default.temporaryDirectory.appendingPathComponent("coding-pack-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: work) }
-        let hash = try await Download.run(
-            url, to: work, expectedSize: entry.size, configuration: configuration,
-            allowsLocalHTTP: allowsLocalHTTP, progress: progress)
-        guard hash == entry.sha256.lowercased() else { throw LanguagePackError.hashMismatch }
+        try await DownloadSources(listed: url).download(
+            to: work, expectedSize: entry.size, configuration: configuration, allowsLocalHTTP: allowsLocalHTTP,
+            check: { guard $0 == entry.sha256.lowercased() else { throw LanguagePackError.hashMismatch } },
+            progress: progress)
         return try store.keep(Data(contentsOf: work), language: entry.language, version: entry.version)
     }
 

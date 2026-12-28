@@ -263,12 +263,11 @@ public struct Updater: Sendable {
     ) async throws {
         let url = try archiveURL(manifest)
         let local = allowsLocalHTTP
-        let hash: String
         do {
-            hash = try await Download.run(
-                url, to: file, expectedSize: manifest.size, configuration: configuration,
-                allowsLocalHTTP: local,
+            try await DownloadSources(listed: url).download(
+                to: file, expectedSize: manifest.size, configuration: configuration, allowsLocalHTTP: local,
                 allowsRedirect: { UpdateURLPolicy.allowsRedirect(to: $0, allowsLocalHTTP: local) },
+                check: { guard $0 == manifest.sha256.lowercased() else { throw UpdateError.hashMismatch } },
                 progress: progress)
         } catch let error as LanguagePackError {
             try? FileManager.default.removeItem(at: file)
@@ -282,10 +281,6 @@ public struct Updater: Sendable {
         } catch {
             try? FileManager.default.removeItem(at: file)
             throw error
-        }
-        guard hash == manifest.sha256.lowercased() else {
-            try? FileManager.default.removeItem(at: file)
-            throw UpdateError.hashMismatch
         }
     }
 
