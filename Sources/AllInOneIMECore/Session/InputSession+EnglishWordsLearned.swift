@@ -13,7 +13,8 @@ extension InputSession {
 
     func removeCandidate(_ text: String) {
         guard !text.containsHan, services.learned.asTyped(text) != nil else { return services.removeCandidate(text) }
-        guard englishWords?.keys.contains(EnglishWords.key(text)) == true else { return services.learned.neverOffer(text) }
+        let typed = englishWords?.rawInput ?? "", known = englishWords?.keys.contains(EnglishWords.key(text)) == true
+        guard known || !typed.isEmpty && typed != text else { return services.learned.neverOffer(text) }
         services.learned.forgetLetters(text)
         services.removeCandidate(text)
     }

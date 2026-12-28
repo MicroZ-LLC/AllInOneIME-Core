@@ -188,6 +188,7 @@ extension LettersAsTypedTests {
         await withInterfaceLanguage("en") {
             var config = Self.settings
             config.englishWords = ["xswl"]
+            config.candidateLayout = .vertical
             let kept = Kept(), store = Self.store()
             store.neverOffer("xswl")
             let host = host(config, kept: kept, store: store)
@@ -196,6 +197,19 @@ extension LettersAsTypedTests {
             #expect(host.press(FakeHost.down) && host.press(DeleteKeys.controlForwardDelete))
             host.press(FakeHost.escape)
             #expect(kept.removed == ["xswl"] && store.asTyped("xswl") == nil, "\(kept.removed)")
+        }
+    }
+
+    @Test func removingAnotherSpellingIsRemovingThatCandidate() async {
+        await withInterfaceLanguage("en") {
+            let kept = Kept(), store = Self.store()
+            let host = host(kept: kept, store: store)
+            putInAsTyped("gpt", host)
+            #expect(offered("gpt", host) == ["GPT", "gpt", "公平贴"])
+            host.type("gpt")
+            #expect(host.press(DeleteKeys.controlForwardDelete))
+            host.press(FakeHost.escape)
+            #expect(kept.removed == ["GPT"] && store.asTyped("gpt") == nil, "\(kept.removed)")
         }
     }
 

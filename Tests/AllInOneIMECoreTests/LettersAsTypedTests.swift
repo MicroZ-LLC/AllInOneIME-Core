@@ -13,6 +13,7 @@ struct LettersAsTypedTests {
     static let pages = [
         "xswl": ["笑死我了", "像素文理"], "css": ["测试时", "粗俗说"], "wsm": ["为什么", "我说吗"], "women": ["我们", "我门"],
         "nihao": ["你好", "拟好"], "hao": ["好", "号"], "ta": ["他", "她"], "wdnmd": ["我的你们的", "我的"], "hhh": ["哈哈哈", "嘿嘿嘿"],
+        "gpt": ["GPT", "公平贴"],
     ]
 
     static var settings: Config {
