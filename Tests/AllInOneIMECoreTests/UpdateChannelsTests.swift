@@ -7,7 +7,7 @@ import Testing
 struct UpdateChannelsTests {
     struct Feeds {
         let stable = TestUpdateServer()
-        var betaURL: URL { URL(string: stable.base + "beta.json")! }
+        var betaURL: URL { stable.manifestURL.deletingLastPathComponent().appending(path: "beta.json") }
 
         func serveBeta(_ version: String, minimumSystem: String = "14.0", signer: Curve25519.Signing.PrivateKey? = nil) throws {
             let data = try JSONSerialization.data(withJSONObject: stable.manifest(version: version, minimumSystem: minimumSystem),
