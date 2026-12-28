@@ -160,7 +160,7 @@ extension Composer {
     }
 
     private var heldDraft: HeldDraft {
-        HeldDraft(draft: draft, composing: engineState.isComposing ? engineState.preedit : "", oneAt: nil, row: nil)
+        HeldDraft(draft: draft, composing: composedText, oneAt: nil, row: nil)
     }
 
     private func heldNotice() -> [Effect] {

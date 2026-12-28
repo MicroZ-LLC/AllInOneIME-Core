@@ -232,7 +232,7 @@ extension Composer {
         let index = oneAt == nil ? questionAskHighlighted : oneAtHighlighted
         let row = index.flatMap { rows.indices.contains($0) ? rows[$0].id : nil }
         return HeldDraft(
-            draft: draft, composing: engineState.isComposing ? engineState.preedit : "", oneAt: oneAt?.text, row: row,
+            draft: draft, composing: composedText, oneAt: oneAt?.text, row: row,
             app: appInUse())
     }
 

@@ -9,8 +9,13 @@ enum KanjiText {
 
     static func saysJapanese(_ text: String) -> Bool {
         if Language.isJapanese(text) { return true }
-        let words = "曜|午前|午後|明後日|再来週|来週|時間後|週間後|令和|今晩|明晩|明朝|夕方|深夜|夜中|本日|(?:朝|昼|(?<!平安)夜|晩|未明|夕)[0-9]{1,2}時|[(（][月火水木金土][)）]"
+        let words =
+            "曜|午前|午後|明後日|再来週|来週|時間後|週間後|令和|今晩|明晩|明朝|夕方|深夜|夜中|本日|毎[月週日年朝晩]|(?:朝|昼|(?<!平安)夜|晩|未明|夕)[0-9]{1,2}時|[(（][月火水木金土][)）]"
         return text.range(of: words, options: .regularExpression) != nil && fitsJapanese(text)
+    }
+
+    static func mixesJapaneseForms(_ text: String) -> Bool {
+        text.contains("時") && text.contains(where: "会来学国医区点号体当図駅検発売読帰気楽対応実験戦転広円総経続関団写予".contains) && fitsJapanese(text)
     }
 
     private static let chineseOnly = Set(

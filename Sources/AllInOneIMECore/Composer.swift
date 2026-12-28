@@ -503,8 +503,7 @@ public final class Composer {
     public var hangulTables: HangulTables? {
         didSet {
             guard hangulTables != oldValue else { return }
-            let typed = hangul.flush()
-            if !typed.isEmpty, !draft.isEmpty { insertIntoDraft(typed) }
+            keepTypedHangul()
             hangul = HangulComposer(tables: hangulTables ?? .none)
             if hangulTables == nil, inputLanguage == .korean { enter(fallbackLanguage(for: .korean)) }
             if !isLevelTwo { setLevelOnePhase() }
@@ -2029,14 +2028,10 @@ public final class Composer {
         guard let last = popRound() else { return backToDraft() }
         var effects: [Effect] = []
         if case .translating = phase { effects.append(.cancelConversion) }
-        if let engine, engine.snapshot().isComposing {
-            engine.clearComposition()
-            engineState = engine.snapshot()
-        }
+        dropNextQuestion()
         result = last.answer
         refineID = nil
         refineError = nil
-        (refineText, replyState.linePasted) = ("", false)
         highlightOverride = nil
         phase = .choosing
         return effects + [.showPanel]
@@ -2046,7 +2041,7 @@ public final class Composer {
         guard let last = popRound(failed: true) else { return [.showPanel] }
         result = last.answer
         refineID = nil
-        if refineText.isEmpty, !engineState.isComposing {
+        if refineText.isEmpty, !composesLine {
             (refineText, replyState.linePasted) = (last.instruction, replyState.sentLinePasted)
         }
         refineError = message
@@ -2056,10 +2051,7 @@ public final class Composer {
     }
 
     private func resetRefine() {
-        if isLevelTwo, let engine, engine.snapshot().isComposing {
-            engine.clearComposition()
-            engineState = engine.snapshot()
-        }
+        if isLevelTwo { dropNextQuestion() }
         (refineText, replyState.followUp, replyState.followUpImage, replyState.followUpRecognition, replyState.kept.reopened) = (
             "", nil, nil, nil, nil
         )
@@ -2458,7 +2450,7 @@ public final class Composer {
         draft = ""
         draftOpenedByChord = false
         pendingAccent = nil
-        _ = hangul.flush()
+        clearHangul()
         messageRecipient = nil
         engine?.clearComposition()
         engineState = engine?.snapshot() ?? .empty
@@ -2617,7 +2609,7 @@ public final class Composer {
         engineState = engine?.snapshot() ?? .empty
         (draft, draftOpenedByChord) = ("", false)
         pendingAccent = nil
-        _ = hangul.flush()
+        clearHangul()
         messageRecipient = nil
         clearRecipientResults()
         draftEndsWithVoice = false

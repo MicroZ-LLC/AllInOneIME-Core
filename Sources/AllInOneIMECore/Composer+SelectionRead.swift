@@ -110,7 +110,7 @@ extension Composer {
             return true
         }
         guard let kind = draftCommand?.kind, [.note, .link, .run].contains(kind) else { return false }
-        return !sentText.isEmpty || engineState.isComposing
+        return !sentText.isEmpty || !composedText.isEmpty
     }
 
     private func spaceStarts(_ event: KeyEvent) -> Bool {
