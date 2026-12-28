@@ -286,6 +286,10 @@ struct LettersAsTypedTests {
         #expect(offered(inARow: 0) == ["测试时", "css", "CSS"] && engine.snapshot().highlighted == 0)
         #expect(offered(inARow: 1) == ["CSS", "css", "测试时"])
         #expect(offered(inARow: 2) == ["css", "CSS", "测试时"])
+        engine.clearComposition()
+        base.dictionary = ["css": ["CSS", "Css", "测试时"]]
+        Self.type("css", engine)
+        #expect(offered(inARow: 0) == ["测试时", "css", "CSS", "Css"] && engine.snapshot().highlighted == 0)
     }
 
     @Test(arguments: [("css", 2), ("CSS", 1), ("css3", 0), ("css++", 0), ("测试时", 0)])

@@ -12,8 +12,10 @@ extension EnglishWordsEngine {
         if rest.count >= 10, let longer = rest.lastIndex(where: { !librimes.contains(Self.text(of: $0, in: snap)) }) {
             rest.remove(at: longer)
         }
-        if place == .afterTheFirst, rest.count > 1, isTyped(rest[0], typed, snap) {
-            rest.insert(.word(Self.text(of: rest.remove(at: 0), in: snap)), at: 1)
+        let spellings = rest.prefix { isTyped($0, typed, snap) }
+        if place == .afterTheFirst, !spellings.isEmpty, spellings.count < rest.count {
+            let first = rest[spellings.count]
+            rest.replaceSubrange(0...spellings.count, with: [first] + spellings.map { .word(Self.text(of: $0, in: snap)) })
         }
         rest.insert(.word(raw), at: place == .first ? 0 : min(1, rest.count))
         return rest
