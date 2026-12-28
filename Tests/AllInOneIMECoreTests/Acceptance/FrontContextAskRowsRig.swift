@@ -102,6 +102,8 @@ enum AskRowsRig {
         var testDescription: String { rawValue }
     }
 
+    static func waitForTheList(_ host: FakeHost) { host.fireTimers(where: MagicKeyTypingAcceptanceTests.Field.isPause) }
+
     static func pick(_ field: Field, row: Int, by way: Way) {
         switch way {
         case .enter:
@@ -110,7 +112,9 @@ enum AskRowsRig {
         case .tab:
             move(field, to: row)
             field.press(FakeHost.tab)
-        case .click: field.host.send(.pick(row))
+        case .click:
+            waitForTheList(field.host)
+            field.host.send(.pick(row))
         case .digit: field.press(optionDigit(row + 1))
         }
     }
