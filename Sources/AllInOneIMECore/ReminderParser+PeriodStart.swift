@@ -13,7 +13,7 @@ extension SpokenTimes {
     static let periodStart = ReminderPattern(
         "(?:(?<weeks>\(next)주|(?<![가-힣])[금내차]주|再来週|さ来週|[今来翌]週)|(?<months>\(next)달|(?<![가-힣])(?:[이내]달|익월)|再来月|[今来翌]月)"
             + "|(?<years>\(next)해|(?<![가-힣])(?:내후년|내년|올해|새해)|再来年|[今来翌]年)(?:の?\\s*(?<number>[0-9]{1,2})[월月])?"
-            + "|(?<![0-9])(?<month>[0-9]{1,2})[월月])\\s*(?:부터|から)",
+            + "|(?<![0-9])(?<month>[0-9]{1,2})[월月])(?:\\s*(?:부터|から)|[의の]?\\s*(?=매[일주달월]|격[일주월]|[毎隔][日週月朝晩]))",
         groups: ["weeks", "months", "years", "number", "month"])
 
     func start(_ found: ReminderPattern.Found) -> (weeks: Int?, months: Int?, years: Int?, month: Int?) {
