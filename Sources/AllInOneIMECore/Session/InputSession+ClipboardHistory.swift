@@ -305,10 +305,6 @@ extension InputSession {
         clipboard = ClipboardHistoryField(reads: clipboard.reads)
     }
 
-    func clipboardLeft() {
-        clipboardHide()
-    }
-
     func clipboardPut(_ picked: [Int], key: KeyEvent?) {
         let (rows, command) = (clipboard.rows, clipboard.command)
         let shown = picked.map { rows.indices.contains($0) ? clipboardShownRow(rows[$0]) : nil }

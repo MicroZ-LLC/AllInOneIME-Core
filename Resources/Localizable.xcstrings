@@ -2170,6 +2170,53 @@
         }
       }
     },
+    "Back in “%@”" : {
+      "comment" : "已放回「%@」",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wieder in „%@“"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De vuelta en «%@»"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De retour dans « %@ »"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」に戻しました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”에 다시 넣었습니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De volta em “%@”"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已放回「%@」"
+          }
+        }
+      }
+    },
     "Back to the message box" : {
       "comment" : "放回输入框",
       "localizations" : {
@@ -5565,6 +5612,53 @@
         }
       }
     },
+    "%@ go back to where you asked · digits pick · %@ copy the reply · Esc back" : {
+      "comment" : "%@ 回到原处 · 数字选择 · %@ 复制回复 · Esc 返回",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ zurück zur Stelle, an der du gefragt hast · Ziffern wählen · %2$@ Antwort kopieren · Esc zurück"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ volver a donde lo pediste · números elegir · %2$@ copiar la respuesta · Esc volver"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ revenir là où vous l’avez demandé · chiffres choisir · %2$@ copier la réponse · Esc retour"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 頼んだ場所に戻る · 数字で選択 · %2$@ 返信をコピー · Esc 戻る"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 요청한 곳으로 돌아가기 · 숫자 선택 · %2$@ 응답 복사 · Esc 뒤로"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ voltar aonde você pediu · números escolhem · %2$@ copiar a resposta · Esc voltar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 回到原處 · 數字 選取 · %2$@ 拷貝回覆 · Esc 返回"
+          }
+        }
+      }
+    },
     "%@ h" : {
       "comment" : "%@ 小时",
       "localizations" : {
@@ -5937,6 +6031,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 插入 · ↑↓ 選擇 · 打字篩選 · ⇧↓ 多選 · → 或 Esc 關閉"
+          }
+        }
+      }
+    },
+    "%@ insert · Esc close" : {
+      "comment" : "%@ 放进去 · Esc 收起",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ einfügen · Esc schließen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ insertar · Esc cerrar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ insérer · Esc fermer"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 挿入 · Esc 閉じる"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 입력 · Esc 닫기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ inserir · Esc fechar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 放進去 · Esc 收起"
           }
         }
       }
@@ -31852,6 +31993,53 @@
         }
       }
     },
+    "go back to where you asked" : {
+      "comment" : "回到原处",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "zurück zur Stelle, an der du gefragt hast"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "volver a donde lo pediste"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "revenir là où vous l’avez demandé"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "頼んだ場所に戻る"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "요청한 곳으로 돌아가기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "voltar aonde você pediu"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回到原處"
+          }
+        }
+      }
+    },
     "Gray" : {
       "comment" : "灰色",
       "localizations" : {
@@ -41501,6 +41689,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "不是 App 認得的模型：請在設定中填寫"
+          }
+        }
+      }
+    },
+    "None right now" : {
+      "comment" : "现在没有",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gerade keine"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ninguna por ahora"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune pour le moment"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今はありません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금은 없음"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhuma no momento"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前沒有"
           }
         }
       }
@@ -74258,6 +74493,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更新：不自動檢查"
+          }
+        }
+      }
+    },
+    "Use @agent in a Slack message box, and its result goes back there" : {
+      "comment" : "在 Slack 的输入框里用 @agent，结果会放回那个输入框",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit @agent in einem Slack-Nachrichtenfeld kommt das Ergebnis dorthin zurück"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa @agent en un cuadro de mensaje de Slack y el resultado volverá ahí"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilisez @agent dans un champ de message Slack et le résultat y reviendra"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slackの入力欄で@agentを使うと、結果がその入力欄に戻ります"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slack 입력란에서 @agent를 쓰면 결과가 그 입력란으로 돌아갑니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use @agent em uma caixa de mensagem do Slack e o resultado volta para lá"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Slack 的輸入框裡用 @agent，結果會放回那個輸入框"
           }
         }
       }

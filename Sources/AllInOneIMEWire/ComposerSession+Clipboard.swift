@@ -4,7 +4,7 @@ import Foundation
 extension ComposerSession {
     public var clipboardShown: Bool { clipboardList?.shown ?? false }
 
-    public func clipboardPanel() -> PanelModel? { clipboardList?.panel() }
+    public func clipboardPanel() -> PanelModel? { clipboardList?.panel(beside: composer) }
 
     public func clipboardReceived(_ event: SessionEvent) {
         whenAlive { [self] in

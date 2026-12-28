@@ -162,9 +162,9 @@ struct DashboardTests {
         let rows = AgentTaskList.rows(sessions, replies: ["t7-session": "Done: 3 files"],
                                       prompt: { $0 == "nameless" ? "fix the\nlogin  bug" : nil })
         #expect(rows.count == 10)
-        #expect(rows.map(\.id) == ["nameless", "blank", "t7", "t6", "t5", "t4", "t3", "t2", "t1", "t0"])
-        #expect(rows.prefix(6).map(\.title) == ["fix the login bug", "blank", "task 7", "task 6", "task 5", "task 4"])
-        #expect(rows.prefix(3).map(\.progress) == [.working, .needsYou, .done])
+        #expect(rows.map(\.id) == ["blank", "nameless", "t7", "t6", "t5", "t4", "t3", "t2", "t1", "t0"])
+        #expect(rows.prefix(6).map(\.title) == ["blank", "fix the login bug", "task 7", "task 6", "task 5", "task 4"])
+        #expect(rows.prefix(3).map(\.progress) == [.needsYou, .working, .done])
         #expect(AgentTaskList.newest(sessions, limit: 3).count == 3)
         #expect(rows[2].reply == "Done: 3 files" && rows[0].reply == nil && rows[2].started == t0 + 7)
     }

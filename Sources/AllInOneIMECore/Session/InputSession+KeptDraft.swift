@@ -32,7 +32,7 @@ extension InputSession {
         endSecureNotice()
         composer.dropAheadPending()
         autocompleteLeft(.ignored)
-        clipboardLeft()
+        caretPanelsHide()
         suggestionsLeft()
         if keptDraft == nil { perform(composer.leftWhileListening(.focusLost)) }
         if keptDraft == nil {
@@ -88,6 +88,7 @@ extension InputSession {
     func focusing(_ info: FieldInfo, _ focus: () -> Void) {
         dropKeptDraft(unlessIn: info)
         if info.secure || services.secureInputActive() { dropKeptDraft() }
+        agentResultHide()
         focus()
         if !info.secure { secureNoticeLeft() }
         autoLanguageFocused()

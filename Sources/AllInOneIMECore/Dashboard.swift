@@ -190,6 +190,7 @@ public struct AgentTaskRow: Equatable, Sendable, Identifiable {
     public var started: Date?
     public var reply: String?
     public var returns: AgentTaskReturn?
+    public var askedIn: String?
 
     public init(
         id: String, title: String, progress: AgentSession.Progress, isCutShort: Bool = false, started: Date?, reply: String?,
@@ -231,14 +232,16 @@ public enum AgentTaskList {
     public static func rows(
         _ sessions: [AgentSession], replies: [String: String],
         prompt: (String) -> String? = { _ in nil },
-        returns: (String) -> AgentTaskReturn? = { _ in nil }
+        returns: (String) -> AgentTaskReturn? = { _ in nil },
+        askedIn: (String) -> String? = { _ in nil }
     ) -> [AgentTaskRow] {
-        returningFirst(newest(sessions)) { returns($0.shortID) }.map { session in
+        returningFirst(newest(sessions), \.progress) { returns($0.shortID) }.map { session in
             let title = [session.name, prompt(session.shortID)].lazy.compactMap { $0.map(oneLine) }.first { !$0.isEmpty }
-            return AgentTaskRow(
-                id: session.shortID, title: title ?? session.shortID, progress: session.progress,
-                isCutShort: session.isCutShort, started: started(session), reply: replies[session.sessionId],
-                returns: returns(session.shortID))
+            var row = AgentTaskRow(
+                id: session.shortID, title: title ?? session.shortID, progress: session.progress, isCutShort: session.isCutShort,
+                started: started(session), reply: replies[session.sessionId], returns: returns(session.shortID))
+            row.askedIn = askedIn(session.shortID)
+            return row
         }
     }
 
