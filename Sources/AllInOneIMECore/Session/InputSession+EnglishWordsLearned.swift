@@ -14,12 +14,15 @@ extension InputSession {
     }
 
     private func candidatePicked(_ text: String, forLetters letters: String) {
-        guard let englishWords,
-            LettersAsTyped.are(text, letters) || englishWords.keys.contains(EnglishWords.key(letters))
-                || services.learned.asTyped(letters) != nil,
-            lettersMayBeKept(letters, englishWords), services.suggestions.settingsValid()
-        else { return }
-        services.learned.picked(text, forLetters: letters)
+        guard let englishWords else { return }
+        let asTyped = LettersAsTyped.are(text, letters), held = services.englishWordsHeld
+        let known = services.learned.asTyped(letters) != nil
+        let worthKeeping = asTyped || known || englishWords.lettersPutFirst == EnglishWords.key(letters)
+        guard worthKeeping || !held.isEmpty, lettersMayBeKept(letters, englishWords) else { return }
+        let valid = services.suggestions.settingsValid()
+        guard !asTyped || valid else { return holdEnglishWord(letters) }
+        if !asTyped { held.drop(letters) }
+        if known || valid && worthKeeping { services.learned.picked(text, forLetters: letters) }
     }
 
     private func lettersMayBeKept(_ letters: String, _ englishWords: EnglishWordsEngine) -> Bool {

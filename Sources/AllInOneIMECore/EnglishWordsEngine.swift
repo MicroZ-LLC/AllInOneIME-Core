@@ -24,6 +24,7 @@ public final class EnglishWordsEngine: PinyinEngine {
     public var rawCommitted: ((String) -> Void)?
     var candidatePicked: ((_ text: String, _ letters: String) -> Void)?
     var lettersAsTyped: ((String) -> LettersAsTyped?)?
+    var lettersPutFirst: String?
     public var fuzzyPinyin: [String] = []
     public private(set) var scheme: PinyinScheme = .full
     public var englishBefore = false

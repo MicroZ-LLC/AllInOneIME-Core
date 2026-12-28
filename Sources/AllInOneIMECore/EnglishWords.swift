@@ -148,6 +148,8 @@ public enum EnglishWords {
             words.append((typed, app), keepingLast: TypedOnce.limit)
         }
 
+        func drop(_ letters: String) { words.removeAll { key($0.typed) == key(letters) } }
+
         func take() -> [(typed: String, app: String?)] {
             defer { words = [] }
             return words

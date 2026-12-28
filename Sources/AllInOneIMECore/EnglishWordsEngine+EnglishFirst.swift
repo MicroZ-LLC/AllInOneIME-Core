@@ -10,20 +10,27 @@ extension EnglishWordsEngine {
             raw.allSatisfy({ $0.isASCII && $0.isLetter }), nothingPicked(snap, raw: raw), !snap.caretInside
         else { return entries }
         let typed = raw.lowercased()
-        func isTyped(_ entry: Entry) -> Bool {
-            let text = Self.text(of: entry, in: snap)
-            return text.allSatisfy(\.isASCII) && EnglishWords.key(text) == typed
-        }
         guard !removedKeys.contains(typed), !entries.isEmpty else { return entries }
-        let at = entries.firstIndex(where: isTyped)
+        let ordered = orderedByUse(entries, typed, snap, raw: raw)
+        lettersPutFirst = isTyped(ordered[0], typed, snap) ? typed : nil
+        return ordered
+    }
+
+    private func orderedByUse(_ entries: [Entry], _ typed: String, _ snap: EngineSnapshot, raw: String) -> [Entry] {
+        let at = entries.firstIndex { isTyped($0, typed, snap) }
         let ordered = at == 0 ? entries : typedFirst(entries, at: at, snap, raw: raw)
         guard let kept = lettersAsTyped?(typed), at != nil || isWord(typed) && entries.count < 10,
-            kept.comeFirst != nil || !isTyped(ordered[0])
+            kept.comeFirst != nil || !isTyped(ordered[0], typed, snap)
         else { return ordered }
         var rest = entries
         let word = at.map { Self.text(of: rest.remove(at: $0), in: snap) } ?? wordTyped(raw)
         rest.insert(.word(word), at: kept.comeFirst == true ? 0 : min(1, rest.count))
         return rest
+    }
+
+    private func isTyped(_ entry: Entry, _ typed: String, _ snap: EngineSnapshot) -> Bool {
+        let text = Self.text(of: entry, in: snap)
+        return text.allSatisfy(\.isASCII) && EnglishWords.key(text) == typed
     }
 
     private func isWord(_ typed: String) -> Bool { made.keys.contains(typed) || dictionary.contains(typed) }

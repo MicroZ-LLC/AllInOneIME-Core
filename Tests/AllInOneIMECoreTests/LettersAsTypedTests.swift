@@ -262,7 +262,7 @@ struct LettersAsTypedTests {
             noAI.appProfiles["com.example.editor"] = AppProfile(noAI: true)
             var off = config
             off.learnsEnglishWords = false
-            let places = [terminal, vault, host(noAI, store: store), host(off, store: store), host(config, store: store, valid: { false })]
+            let places = [terminal, vault, host(noAI, store: store), host(off, store: store)]
             for (number, place) in places.enumerated() {
                 place.type("xswl")
                 let chinese = try #require(place.composer.engineState.candidates.firstIndex { $0.text == "笑死我了" })
