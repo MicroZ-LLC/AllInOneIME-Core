@@ -10,6 +10,10 @@ struct LettersAsTypedTests {
         var removed: [String] = []
     }
 
+    final class FieldAnswer: @unchecked Sendable {
+        var known = false
+    }
+
     static let pages = [
         "xswl": ["笑死我了", "像素文理"], "css": ["测试时", "粗俗说"], "wsm": ["为什么", "我说吗"], "women": ["我们", "我门"],
         "nihao": ["你好", "拟好"], "hao": ["好", "号"], "ta": ["他", "她"], "wdnmd": ["我的你们的", "我的"], "hhh": ["哈哈哈", "嘿嘿嘿"],
@@ -175,6 +179,19 @@ struct LettersAsTypedTests {
         #expect(offered(inARow: LettersAsTyped.firstAfter) == ["css", "测试时", "粗俗说"])
         engine.lettersAsTyped = { _ in LettersAsTyped(inARow: 0, last: Date(), removed: true) }
         #expect(engine.snapshot().candidates.map(\.text) == ["测试时", "粗俗说"])
+    }
+
+    @Test func aFullPageGivesALongerWordsRowToTheLetters() {
+        let base = FakeEngine()
+        base.dictionary = ["css": ["测", "试", "时", "粗", "俗", "说", "从"]]
+        let engine = EnglishWordsEngine(base: base, dictionary: EnglishDictionary([]), words: ["cssone", "csstwo", "cssthree"])
+        Self.type("css", engine)
+        #expect(engine.snapshot().candidates.count == 10)
+        for (inARow, place) in [(1, 1), (2, 0)] {
+            engine.lettersAsTyped = { _ in LettersAsTyped(inARow: inARow, last: Date()) }
+            let shown = engine.snapshot().candidates.map(\.text)
+            #expect(shown.count == 10 && shown.firstIndex(of: "css") == place, "\(shown)")
+        }
     }
 
     @Test func theSpellingLibrimeOffersIsNotTheLettersTyped() {

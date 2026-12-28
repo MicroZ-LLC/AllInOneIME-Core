@@ -23,7 +23,8 @@ public final class EnglishWordsEngine: PinyinEngine {
     public private(set) var removedKeys: Set<String>
     public var rawCommitted: ((String) -> Void)?
     var otherPicked: ((_ text: String, _ letters: String) -> Void)?
-    var lettersAsTyped: ((String) -> LettersAsTyped?)?
+    var lettersAsTyped: ((String) -> LettersAsTyped?)? { didSet { lettersPlaced = nil } }
+    var lettersPlaced: (typed: String, place: LettersAsTyped.Place?)?
     public var fuzzyPinyin: [String] = []
     public private(set) var scheme: PinyinScheme = .full
     public var englishBefore = false
@@ -126,7 +127,7 @@ public final class EnglishWordsEngine: PinyinEngine {
         return "\(raw)\u{0}\(snap.pageNumber)\u{0}\(preedit)\u{0}\(snap.caretInside)"
     }
 
-    private static func isWord(_ entry: Entry) -> Bool {
+    static func isWord(_ entry: Entry) -> Bool {
         if case .word = entry { return true }
         return false
     }

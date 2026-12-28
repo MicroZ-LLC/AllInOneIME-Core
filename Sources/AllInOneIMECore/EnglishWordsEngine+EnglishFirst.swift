@@ -6,6 +6,7 @@ extension EnglishWordsEngine {
     public static let maxReturned = 10
 
     func englishFirst(_ entries: [Entry], _ snap: EngineSnapshot, raw: String) -> [Entry] {
+        if raw.isEmpty { lettersPlaced = nil }
         guard scheme == .full, snap.isComposing, !snap.isAsciiMode, snap.pageNumber == 0, !raw.isEmpty,
             raw.allSatisfy({ $0.isASCII && $0.isLetter }), nothingPicked(snap, raw: raw), !snap.caretInside
         else { return entries }

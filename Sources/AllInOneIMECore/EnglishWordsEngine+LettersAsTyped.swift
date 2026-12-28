@@ -2,17 +2,28 @@ import Foundation
 
 extension EnglishWordsEngine {
     func lettersInPlace(_ entries: [Entry], _ typed: String, _ snap: EngineSnapshot, raw: String) -> [Entry] {
-        guard let place = lettersAsTyped?(typed)?.place, place != .never || !keys.contains(typed) else { return entries }
+        guard let place = lettersPlace(typed), place != .never || !keys.contains(typed) else { return entries }
         let at = entries.firstIndex { Self.text(of: $0, in: snap) == raw }
         if at == 0, place == .offered { return entries }
         var rest = entries
         if let at { rest.remove(at: at) }
-        if place == .never || at == nil && entries.count >= 10 { return rest.isEmpty ? entries : rest }
+        if place == .never { return rest.isEmpty ? entries : rest }
+        if rest.count >= 10 {
+            guard let longer = rest.lastIndex(where: Self.isWord) else { return entries }
+            rest.remove(at: longer)
+        }
         if place == .afterTheFirst, rest.count > 1, isTyped(rest[0], typed, snap) {
             rest.insert(.word(Self.text(of: rest.remove(at: 0), in: snap)), at: 1)
         }
         rest.insert(.word(raw), at: place == .first ? 0 : min(1, rest.count))
         return rest
+    }
+
+    private func lettersPlace(_ typed: String) -> LettersAsTyped.Place? {
+        if let placed = lettersPlaced, placed.typed == typed { return placed.place }
+        let place = lettersAsTyped?(typed)?.place
+        lettersPlaced = (typed, place)
+        return place
     }
 
     func matches(_ typed: String) -> [(key: String, word: String)] {

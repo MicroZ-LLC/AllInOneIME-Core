@@ -40,8 +40,8 @@ extension LettersAsTypedTests {
         }
     }
 
-    @Test func aPickWhereTheInputMethodDoesntLearnChangesNoOrder() async throws {
-        try await withInterfaceLanguage("en") {
+    @Test func aPickWhereTheInputMethodDoesntLearnChangesNoOrder() async {
+        await withInterfaceLanguage("en") {
             let store = Self.store()
             putInAsTyped("xswl", host(store: store), times: 2)
             let terminal = host(store: store)
@@ -56,9 +56,8 @@ extension LettersAsTypedTests {
             off.learnsEnglishWords = false
             let places = [terminal, vault, host(noAI, store: store), host(off, store: store), host(store: store, valid: { false })]
             for (number, place) in places.enumerated() {
-                place.type("xswl")
-                let chinese = try #require(place.composer.engineState.candidates.firstIndex { $0.text == "笑死我了" })
-                place.press(k(String(chinese + 1)))
+                #expect(offered("xswl", place) == ["笑死我了", "像素文理"], "place \(number)")
+                pick(1, for: "xswl", place)
                 #expect(store.asTyped("xswl")?.place == .first, "place \(number)")
             }
             pick(2, for: "xswl", host(store: store))
@@ -73,8 +72,21 @@ extension LettersAsTypedTests {
             host.type("xswl")
             host.secure = true
             host.press(k("2"))
+            #expect(host.document.hasSuffix("笑死我了"), "\(host.document)")
             host.secure = false
             #expect(offered("xswl", host).first == "xswl")
+        }
+    }
+
+    @Test func theRowsStayWhereTheyAreWhileTheLettersAreTyped() async {
+        await withInterfaceLanguage("en") {
+            let store = Self.store(), field = FieldAnswer()
+            putInAsTyped("xswl", host(store: store), times: 2)
+            let host = host(store: store, valid: { field.known })
+            host.type("xswl")
+            field.known = true
+            #expect(host.press(k("1")) && host.document == "笑死我了", "\(host.document)")
+            #expect(offered("xswl", host) == ["笑死我了", "xswl", "像素文理"])
         }
     }
 

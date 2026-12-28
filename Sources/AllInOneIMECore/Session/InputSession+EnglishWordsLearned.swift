@@ -20,23 +20,24 @@ extension InputSession {
     }
 
     private func lettersOffered(_ letters: String) -> LettersAsTyped? {
-        guard let kept = services.learned.asTyped(letters), let removed = englishWords?.removedKeys,
-            EnglishWords.remembersLetters(letters, config: services.loadSettings(), removed: removed)
-        else { return nil }
+        guard let kept = services.learned.asTyped(letters), remembersLetters(letters) else { return nil }
         return kept
+    }
+
+    private func remembersLetters(_ letters: String) -> Bool {
+        guard services.suggestions.settingsValid(), let removed = englishWords?.removedKeys,
+            let config = EnglishWords.learningConfig(
+                in: FieldInfo(app: app, terminal: terminal, secure: field.secure),
+                secureInput: fieldIsPrivate(unknown: true, untold: true), config: services.loadSettings)
+        else { return false }
+        return EnglishWords.remembersLetters(letters, config: config, removed: removed)
     }
 
     private func lettersFollowedBy(_ text: String, letters: String) {
         let word = text.trimmingCharacters(in: .letters.inverted)
         let asTyped = word == letters
         guard asTyped || EnglishWords.key(word) != EnglishWords.key(letters) else { return }
-        guard asTyped || services.learned.asTyped(letters) != nil, services.suggestions.settingsValid(),
-            let removed = englishWords?.removedKeys,
-            let config = EnglishWords.learningConfig(
-                in: FieldInfo(app: app, terminal: terminal, secure: field.secure),
-                secureInput: fieldIsPrivate(unknown: true, untold: true), config: services.loadSettings),
-            EnglishWords.remembersLetters(letters, config: config, removed: removed)
-        else { return }
+        guard asTyped || services.learned.asTyped(letters) != nil, remembersLetters(letters) else { return }
         guard asTyped else { return services.learned.otherPicked(for: letters) }
         services.learned.typedAsLetters(letters)
         log.notice("remembered letters put in as typed (\(letters.count) letters)")
