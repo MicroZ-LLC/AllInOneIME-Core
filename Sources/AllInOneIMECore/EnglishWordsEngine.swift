@@ -33,7 +33,7 @@ public final class EnglishWordsEngine: PinyinEngine {
     var mixed = MixedSpacingHook()
 
     var index: [(key: String, word: String)] { made.index }
-    private var removed: Set<String>
+    private(set) var removed: Set<String>
     enum Entry: Equatable {
         case base(Int)
         case word(String)
@@ -253,7 +253,7 @@ public final class EnglishWordsEngine: PinyinEngine {
             return nil
         }
         guard place < entries.count else {
-            if snap.isLastPage { return true }
+            if snap.isLastPage, lettersPlaced?.place != nil { return true }
             cursor = nil
             if !snap.candidates.isEmpty { highlightBase(snap.candidates.count - 1) }
             return nil
@@ -276,15 +276,7 @@ public final class EnglishWordsEngine: PinyinEngine {
         }
     }
 
-    func changing(arrow: Bool = false, _ change: () -> Bool) -> Bool {
-        guard !removed.isEmpty || lettersPlaced?.place != nil else { return change() }
-        let page = base.snapshot().pageNumber
-        let done = change()
-        skipEmptyPages(from: page, arrow: arrow)
-        return done
-    }
-
-    private func skipEmptyPages(from before: Int, arrow: Bool = false) {
+    func skipEmptyPages(from before: Int, arrow: Bool = false) {
         var snap = base.snapshot()
         if snap.pageNumber != before { pagedBack = snap.pageNumber < before }
         var skipped = false

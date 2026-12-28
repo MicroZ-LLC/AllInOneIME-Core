@@ -1,6 +1,14 @@
 import Foundation
 
 extension EnglishWordsEngine {
+    func changing(arrow: Bool = false, _ change: () -> Bool) -> Bool {
+        let hides = !removed.isEmpty || lettersPlaced?.place != nil
+        let page = hides ? base.snapshot().pageNumber : 0
+        let done = change()
+        if hides || lettersAsTyped?(base.rawInput)?.removed == true { skipEmptyPages(from: page, arrow: arrow) }
+        return done
+    }
+
     public func candidatePage(_ number: Int) -> EngineSnapshot? {
         guard var page = base.candidatePage(number) else { return nil }
         let entries = layout(page, raw: base.rawInput)

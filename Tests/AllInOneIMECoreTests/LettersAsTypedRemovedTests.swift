@@ -22,6 +22,17 @@ extension LettersAsTypedTests {
         }
     }
 
+    @Test func aFirstPageOfRemovedLettersAloneIsSkipped() {
+        let base = PagesEngine(["cs": ["测试"], "css": ["css", "css", "css", "css", "css", "测试时"]])
+        let engine = EnglishWordsEngine(base: base, dictionary: EnglishDictionary([]))
+        engine.lettersAsTyped = { $0 == "css" ? LettersAsTyped(inARow: 0, last: Date(), removed: true) : nil }
+        for letter in "css".utf8 {
+            _ = engine.processKey(Int32(letter), mask: 0)
+            _ = engine.snapshot()
+        }
+        #expect(engine.snapshot().candidates.map(\.text) == ["测试时"])
+    }
+
     @Test(arguments: [("wdnmd", true, true), ("wdnmd", false, true), ("css", true, false)])
     func lettersFirstOnlyBecauseOfEnglishBeforeStartNoRecord(_ letters: String, _ englishBefore: Bool, _ recorded: Bool) {
         let engine = EnglishWordsEngine(
