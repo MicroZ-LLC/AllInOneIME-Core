@@ -324,7 +324,7 @@ public final class EnglishWordsEngine: PinyinEngine {
         if let committed, let before = rawBefore, !base.snapshot().isComposing, scheme.isPinyin {
             if committed == before { rawCommitted?(committed) } else { candidatePicked?(committed, before) }
         }
-        if committed != nil { rawBefore = nil }
+        if committed != nil || base.rawInput.isEmpty { rawBefore = nil }
         return committed.map(spaced)
     }
 

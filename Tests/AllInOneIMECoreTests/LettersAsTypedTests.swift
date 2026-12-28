@@ -72,7 +72,7 @@ struct LettersAsTypedTests {
             #expect(offered("xswl", host) == ["xswl", "笑死我了", "像素文理"])
             host.type("xswl")
             host.press(FakeHost.space)
-            #expect(host.document == "xswlxswlxswl" && kept.words == ["xswl"], "\(host.document) \(kept.words)")
+            #expect(host.document == "xswlxswl xswl" && kept.words == ["xswl"], "\(host.document) \(kept.words)")
         }
     }
 
@@ -101,6 +101,18 @@ struct LettersAsTypedTests {
         }
     }
 
+    @Test func aMarkAfterEscIsNoPick() async {
+        await withInterfaceLanguage("en") {
+            let host = host()
+            putInAsTyped("xswl", host, times: 2)
+            host.type("xswl")
+            host.press(FakeHost.escape)
+            host.press(k(","))
+            #expect(host.document == "xswlxswl，", "\(host.document)")
+            #expect(offered("xswl", host).first == "xswl")
+        }
+    }
+
     @Test func otherLettersBetweenDont() async {
         await withInterfaceLanguage("en") {
             let host = host()
@@ -118,7 +130,7 @@ struct LettersAsTypedTests {
             let host = host()
             putInAsTyped("xswl", host)
             pick(2, for: "xswl", host)
-            #expect(host.document == "xswlxswl")
+            #expect(host.document == "xswl xswl")
             #expect(offered("xswl", host).first == "xswl")
         }
     }
