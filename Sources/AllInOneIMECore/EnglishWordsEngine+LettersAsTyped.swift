@@ -2,7 +2,10 @@ import Foundation
 
 extension EnglishWordsEngine {
     func lettersInPlace(_ entries: [Entry], _ typed: String, _ snap: EngineSnapshot, raw: String, placed: Bool) -> [Entry] {
-        guard let place = lettersPlace(typed), place != .never || !words.contains(raw) else { return entries }
+        guard let place = lettersPlace(typed), place != .never || !words.contains(raw) else {
+            if snap.pageNumber == 0 { lettersPlaced?.first = entries.first.map { Self.text(of: $0, in: snap) } == raw }
+            return entries
+        }
         let at = entries.firstIndex { Self.text(of: $0, in: snap) == raw }
         var rest = entries
         if let at { rest.remove(at: at) }
@@ -20,9 +23,13 @@ extension EnglishWordsEngine {
         return rest
     }
 
+    func cameFirst(_ letters: String) -> Bool {
+        lettersPlaced.map { $0.first && $0.typed == EnglishWords.key(letters) } == true
+    }
+
     func leaveOut(_ text: String) {
         if isOfferedAsLetters?(text) == true {
-            lettersPlaced = (EnglishWords.key(text), .never)
+            lettersPlaced = (EnglishWords.key(text), .never, false)
         } else {
             removedCandidates = RemovedCandidates.adding(text, to: removedCandidates)
         }
@@ -46,7 +53,7 @@ extension EnglishWordsEngine {
     private func lettersPlace(_ typed: String) -> LettersAsTyped.Place? {
         if let placed = lettersPlaced, placed.typed == typed { return placed.place }
         let place = lettersAsTyped?(typed)?.place
-        lettersPlaced = (typed, place)
+        lettersPlaced = (typed, place, false)
         return place
     }
 

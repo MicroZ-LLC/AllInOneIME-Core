@@ -4,6 +4,24 @@ import Testing
 @testable import AllInOneIMECore
 
 extension LettersAsTypedTests {
+    @Test func chinesePickedForLettersThatCameFirstAnywayIsFirstAgain() async {
+        await withInterfaceLanguage("en") {
+            var config = Self.settings
+            config.englishWords = ["wdnmd"]
+            let store = Self.store()
+            let host = host(config, store: store)
+            #expect(offered("wdnmd", host) == ["wdnmd", "我的你们的", "我的"])
+            pick(2, for: "wdnmd", host)
+            #expect(host.document == "我的你们的" && offered("wdnmd", host) == ["我的你们的", "wdnmd", "我的"])
+            putInAsTyped("wdnmd", host)
+            #expect(offered("wdnmd", host).first == "我的你们的")
+            putInAsTyped("wdnmd", host)
+            #expect(offered("wdnmd", host).first == "wdnmd")
+            pick(1, for: "wsm", host)
+            #expect(store.asTyped("wsm") == nil && offered("wsm", host) == ["为什么", "我说吗"])
+        }
+    }
+
     @Test(arguments: [(["笑死我了"], 1), (["笑死我了"], 2), (["笑死我了", "xswl"], 2)])
     func downStaysOnTheLastRow(_ librimes: [String], _ inARow: Int) {
         let engine = EnglishWordsEngine(base: FilteringEngine(["xswl": librimes]), dictionary: EnglishDictionary([]))

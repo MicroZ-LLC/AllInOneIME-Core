@@ -47,7 +47,7 @@ extension LearnedStore {
     }
 
     func otherPicked(for letters: String, at date: Date = Date()) {
-        change(letters) { $0?.count(0, at: date) }
+        change(letters) { ($0 ?? LettersAsTyped(inARow: 0, last: date)).count(0, at: date) }
     }
 
     func forgetLetters(_ letters: String) {

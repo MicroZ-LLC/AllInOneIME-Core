@@ -24,7 +24,7 @@ public final class EnglishWordsEngine: PinyinEngine {
     public var rawCommitted: ((String) -> Void)?
     var otherPicked: ((_ text: String, _ letters: String) -> Void)?
     var lettersAsTyped: ((String) -> LettersAsTyped?)? { didSet { lettersPlaced = nil } }
-    var lettersPlaced: (typed: String, place: LettersAsTyped.Place?)?
+    var lettersPlaced: (typed: String, place: LettersAsTyped.Place?, first: Bool)?
     public var fuzzyPinyin: [String] = []
     public private(set) var scheme: PinyinScheme = .full
     var isOfferedAsLetters: ((String) -> Bool)?

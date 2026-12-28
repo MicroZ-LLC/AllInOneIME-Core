@@ -45,7 +45,9 @@ extension InputSession {
     private func lettersFollowedBy(_ text: String, letters: String) {
         let asTyped = text == letters
         guard asTyped || text.lowercased() != letters.lowercased() else { return }
-        guard asTyped || services.learned.asTyped(letters) != nil, remembersLetters(letters) else { return }
+        guard asTyped || services.learned.asTyped(letters) != nil || englishWords?.cameFirst(letters) == true,
+            remembersLetters(letters)
+        else { return }
         guard asTyped else { return services.learned.otherPicked(for: letters) }
         services.learned.typedAsLetters(letters)
         log.notice("remembered letters put in as typed (\(letters.count) letters)")
