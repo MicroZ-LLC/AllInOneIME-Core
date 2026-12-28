@@ -292,6 +292,7 @@ extension Composer {
             return .consumed(reaskSaved())
         }
         let isReturn = event.key == .enter || event.key == .keypadEnter
+        if isReturn, modifiers == primary, followUpWordsToPick { return .consumed(isQuestionChat ? continueChat() : runRefine()) }
         let chatCommand = activeCommand == .question || activeCommand?.isAICommand == true
         if isReturn, modifiers == primary, isLevelTwo, chatCommand, !(isQuestionChat && phase == .choosing) {
             return .consumed()

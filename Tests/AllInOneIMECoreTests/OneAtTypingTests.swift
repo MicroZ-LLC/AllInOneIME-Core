@@ -115,6 +115,16 @@ struct OneAtTypingTests {
         }
     }
 
+    @Test func spaceTakesTheCommandTheLettersSpellOutAndSaysSo() async {
+        await withInterfaceLanguage("en") {
+            let (host, _) = field()
+            host.type("@translate")
+            #expect(host.panel?.shown.footer == "Space / ⏎ to @translate", "\(host.panel?.shown.footer ?? "-")")
+            host.type(" ")
+            #expect(host.composer.draftCommand == .translate, "\(host.composer.draft)")
+        }
+    }
+
     @Test func downOpensTheListOfTheCommandsTheLettersName() async {
         await withInterfaceLanguage("en") {
             let (host, _) = field()

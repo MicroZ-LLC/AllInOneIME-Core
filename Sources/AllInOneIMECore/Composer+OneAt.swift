@@ -204,9 +204,7 @@ extension Composer {
             if selection != nil || selectionInTheWay { return Response(effects: finish(committing: "", selection: .kept), handled: false) }
             return commitPalette(then: event)
         case .space where composing && plain:
-            guard let letters = oneAt?.letters?.lowercased(), let command = commands.first(where: { $0.name == letters }) else {
-                return nil
-            }
+            guard let command = oneAtSpelledOut else { return nil }
             return .consumed(command == .settings ? settingsWaitForWords() : doOneAt(.command(command), run: false))
         default:
             break

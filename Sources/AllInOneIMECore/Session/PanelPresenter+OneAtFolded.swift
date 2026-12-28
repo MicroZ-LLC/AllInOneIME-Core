@@ -52,7 +52,10 @@ extension PanelPresenter {
         case let .insert(insert): does = [row?.action, insert.text].compactMap { $0 }.joined(separator: " ")
         default: does = row?.text ?? ""
         }
-        return pickingFooter(terms.enter, does)
+        guard let command = composer.oneAtSpelledOut else { return pickingFooter(terms.enter, does) }
+        let enter = terms.enter, spelled = composer.commandPrefix + command.name
+        if spelled == does { return t.tr("空格 / \(enter) \(does)", "Space / \(enter) to \(does)") }
+        return t.tr("空格 \(spelled) · \(enter) \(does)", "Space for \(spelled) · \(enter) to \(does)")
     }
 
     private func oneRow(_ list: PanelModel, _ composer: Composer) -> PanelModel {

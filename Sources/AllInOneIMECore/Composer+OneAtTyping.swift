@@ -48,6 +48,11 @@ extension Composer {
         }
     }
 
+    public var oneAtSpelledOut: Command? {
+        guard let letters = oneAt?.letters?.lowercased() else { return nil }
+        return commands.first { $0.name == letters }
+    }
+
     public var returnPutsLetters: Bool {
         guard wordsToPick, voice == .off, !oneAtList.runsNow else { return false }
         if isLevelTwo { return typesRefine }
