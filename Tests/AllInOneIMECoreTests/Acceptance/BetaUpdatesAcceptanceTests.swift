@@ -157,12 +157,12 @@ extension SettingsServiceTests {
         #expect(try !Config.load(from: url).betaUpdates)
     }
 
-    @Test func theBetaSwitchHasItsNameInBothLanguagesOnTheMacsGeneralPageAlone() async throws {
-        let (mac, url) = try service(#"{"provider": "anthropic", "checkForUpdates": false}"#, platform: .mac)
-        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
-        let english = await withInterfaceLanguage("en") { mac.document() }
-        let chinese = await withInterfaceLanguage("zh-Hans") { mac.document() }
-        for (document, label) in [(english, "Get beta updates"), (chinese, "接收 beta 更新")] {
+    @Test func theBetaSwitchHasItsNameInBothLanguagesOnTheMacsGeneralPageAlone() throws {
+        for (language, label) in [("en", "Get beta updates"), ("zh", "接收 beta 更新")] {
+            let file = #"{"provider": "anthropic", "checkForUpdates": false, "uiLanguage": "\#(language)"}"#
+            let (mac, url) = try service(file, platform: .mac)
+            defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+            let document = mac.document()
             let general = try #require(document.sections.first { $0.id == "general" })
             let field = try #require(general.fields.first { $0.id == "betaUpdates" })
             #expect(field.kind == .toggle && field.label == label && field.value == .bool(false) && field.platforms == [.mac])
