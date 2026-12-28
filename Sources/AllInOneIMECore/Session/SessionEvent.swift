@@ -114,6 +114,7 @@ public enum PlatformAction: Equatable, Sendable {
     case passPasteKey
     case pasteImage(id: String)
     case copyWeekStatsImage
+    case lockKeyboard
     case reportPicture(ReportPicture)
     case setCapsLock(Bool)
 }

@@ -73,7 +73,7 @@ public struct Command: Hashable, Sendable {
 
     public static let builtins: [Command] = [
         .improve, .translate, .question, .agent, .open, .reply, .note, .reminder,
-        .js, .tasks, .settings, .imessage, .reportIssue, .stats,
+        .js, .tasks, .settings, .imessage, .reportIssue, .stats, .lockKeyboard,
     ]
 
     public static let off: [Command] = []
@@ -156,7 +156,7 @@ public struct Command: Hashable, Sendable {
                     }
                 }
             }
-        return Platform.current.processes.canLaunch ? all : all.filter { !$0.needsChildProcess }
+        return all.filter(\.runsHere)
     }
 
     static let builtinNames = Set(builtins.map(\.name))

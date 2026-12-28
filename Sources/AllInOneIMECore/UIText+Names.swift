@@ -75,6 +75,7 @@ extension InterfaceWords {
         case .imessage: return tr("发 iMessage：选联系人，写好后确认再发", "Send an iMessage: pick someone, write, confirm")
         case .reportIssue: return tr("报告问题：发给我们，附上版本等信息", "Report a problem to us, with your versions and settings")
         case .stats: return WeekStatsWords(language: language).commandSummary
+        case .lockKeyboard: return tr("擦键盘用，按住鼠标 3 秒解锁", "To clean it; hold the mouse for 3 seconds to unlock")
         default: return ""
         }
     }
@@ -158,6 +159,7 @@ extension InterfaceWords {
         case .imessage: return tr("确认后发送", "check, then send")
         case .reportIssue: return tr("看一下再发给我们", "check, then send it to us")
         case .stats: return WeekStatsWords(language: language).openStats
+        case .lockKeyboard: return tr("锁住", "lock it")
         default: return ""
         }
     }

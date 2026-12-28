@@ -51,7 +51,7 @@ public final class Composer {
         case reask(Command, input: String, id: Int)
         case startPlan(outer: Command?, plan: CommandPlan, id: Int)
         case copy(String)
-        case copyWeekStatsImage
+        case copyWeekStatsImage, lockKeyboard
         case readClipboard(id: Int)
         case recognizeText(image: Data, id: Int)
         case readFrontContext(id: Int)
@@ -1669,7 +1669,7 @@ public final class Composer {
         let command = matches[index ?? paletteHighlighted]
         let palette = self.palette, nested = palette != nil
         if command.kind == .settings, !nested {
-            return finish(committing: "") + [command == .stats ? .openSettingsAt(.weekStats) : .openSettings, used(command)]
+            return finish(committing: "") + [settingsPicked(command), used(command)]
         }
         if run, command.snippet?.needsTyping == false, !nested {
             draft = "\(commandTrigger)\(command.name) "

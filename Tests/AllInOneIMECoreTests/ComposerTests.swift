@@ -1140,7 +1140,7 @@ struct ComposerTests {
         let (c, _) = composer(key: .optionTap)
         #expect(c.handleKeyDown(at) == .consumed([.updateMarkedText, .showPanel]))
         #expect(c.draft == "@" && c.markedText == "@" && c.paletteQuery == "" && c.wantsPanel)
-        #expect(Array(c.paletteVisible) == [.improve, .translate, .question, .agent, .open] && c.paletteMatches.count == 14)
+        #expect(Array(c.paletteVisible) == [.improve, .translate, .question, .agent, .open] && c.paletteMatches.count == 15)
         type("q", c)
         #expect(c.paletteMatches == [.question] && c.markedText == "q" && c.draft == "@" && c.engineState.preedit == "q")
         #expect(c.oneAtRows.first == .command(.question))
@@ -1403,7 +1403,7 @@ struct ComposerTests {
         let (c, _) = composer(key: .optionTap)
         c.commands = catalog
         _ = c.handleKeyDown(at)
-        #expect(c.oneAtRows.count == 17 && c.oneAtVisible.count == 7 && c.oneAtFirstVisible == 0)
+        #expect(c.oneAtRows.count == 18 && c.oneAtVisible.count == 7 && c.oneAtFirstVisible == 0)
         for _ in 0..<7 { _ = c.handleKeyDown(downKey) }
         #expect(c.oneAtHighlighted == 7 && c.oneAtFirstVisible == 1)
         #expect(names(c.oneAtVisible) == ["translate", "question", "agent", "open", "reply", "note", "reminder"])
@@ -1412,11 +1412,10 @@ struct ComposerTests {
         let (d, _) = composer(key: .optionTap)
         d.commands = catalog
         _ = d.handleKeyDown(at)
-        #expect(d.scrollPalette(by: 100) == [.showPanel] && d.oneAtHighlighted == 16 && d.oneAtFirstVisible == 10)
-        #expect(d.oneAtVisible.first?.isSystemSettings == true)
-        #expect(names(d.oneAtVisible) == ["open", "imessage", "reportissue", "stats", "alpha", "bravo", "charlie"])
+        #expect(d.scrollPalette(by: 100) == [.showPanel] && d.oneAtHighlighted == 17 && d.oneAtFirstVisible == 11)
+        #expect(names(d.oneAtVisible) == ["imessage", "reportissue", "stats", "lockkeyboard", "alpha", "bravo", "charlie"])
         _ = d.scrollPalette(by: -2)
-        #expect(d.oneAtHighlighted == 14 && d.oneAtFirstVisible == 10)
+        #expect(d.oneAtHighlighted == 15 && d.oneAtFirstVisible == 11)
         _ = d.choose(index: 4)
         #expect(d.draft == "@alpha ")
         let (e, _) = composer(key: .optionTap)
