@@ -13,10 +13,15 @@ extension InputSession {
 
     func removeCandidate(_ text: String) {
         defer { englishWords?.lettersPlaced = nil }
-        guard !text.containsHan, services.learned.asTyped(text) != nil else { return services.removeCandidate(text) }
-        let typed = englishWords?.rawInput ?? "", known = englishWords?.keys.contains(EnglishWords.key(text)) == true
-        guard known || !typed.isEmpty && typed != text else { return services.learned.neverOffer(text) }
-        services.learned.forgetLetters(text)
+        if !text.containsHan, services.learned.asTyped(text) != nil {
+            let typed = englishWords?.rawInput ?? "", known = englishWords?.keys.contains(EnglishWords.key(text)) == true
+            guard known || !typed.isEmpty && typed != text else {
+                removedCandidates.givesTheListAgain()
+                return services.learned.neverOffer(text)
+            }
+            services.learned.forgetLetters(text)
+        }
+        removedCandidates.removed(text)
         services.removeCandidate(text)
     }
 

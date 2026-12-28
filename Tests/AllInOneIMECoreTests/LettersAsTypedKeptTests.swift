@@ -184,6 +184,29 @@ extension LettersAsTypedTests {
         }
     }
 
+    @Test func forgottenAfterTheRemovalTheyAreLearnedAgainInTheSameField() async {
+        await withInterfaceLanguage("en") {
+            let store = Self.store()
+            let host = host(store: store)
+            putInAsTyped("xswl", host, times: 2)
+            host.type("xswl")
+            #expect(host.press(DeleteKeys.controlForwardDelete))
+            host.press(FakeHost.escape)
+            store.forgetLettersAsTyped()
+            host.focus()
+            #expect(offered("xswl", host) == ["笑死我了", "像素文理"])
+            putInAsTyped("xswl", host, times: 2)
+            #expect(offered("xswl", host) == ["xswl", "笑死我了", "像素文理"])
+        }
+    }
+
+    @Test func aCountOutOfRangeInTheFileIsHarmless() {
+        let store = Self.store()
+        store.contents.withLock { $0.lettersAsTyped["xswl"] = LettersAsTyped(inARow: .max, last: Date()) }
+        store.typedAsLetters("xswl")
+        #expect(store.asTyped("xswl")?.inARow == LettersAsTyped.firstAfter)
+    }
+
     @Test func removingAWordTheDictionaryHasStaysOffTheSettingsToo() async {
         await withInterfaceLanguage("en") {
             let kept = Kept(), store = Self.store()

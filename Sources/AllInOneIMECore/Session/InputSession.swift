@@ -38,7 +38,7 @@ public final class InputSession {
     var englishWords: EnglishWordsEngine?
     var englishWordsMadeOf: [String]?
     var selectedSchema: String?
-    private var removedCandidates = RemovedCandidates.Given()
+    var removedCandidates = RemovedCandidates.Given()
     var englishModeWords = EnglishModeWords()
     var appliedDefaultInput: Input?, inputOfLostEngine: (input: Input, applied: Input?)?
     var startingCorrection = StartingCorrection(), switchHint = SwitchHint()
@@ -840,7 +840,6 @@ public final class InputSession {
                 services.saveCommandUsage(composer.commandUsage)
                 countRun(name, in: effects)
             case let .candidateRemoved(text):
-                removedCandidates.removed(text)
                 removeCandidate(text)
                 log.notice("removed a candidate (\(text.count) characters)")
             case let .rememberQuestion(entry):

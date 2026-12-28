@@ -31,7 +31,7 @@ extension LearnedStore {
 
     func typedAsLetters(_ letters: String, at date: Date = Date()) {
         change(letters) { kept in
-            kept.map { $0.count($0.inARow + 1, at: date) } ?? LettersAsTyped(inARow: 1, last: date)
+            kept.map { $0.count(min($0.inARow, LettersAsTyped.firstAfter) + 1, at: date) } ?? LettersAsTyped(inARow: 1, last: date)
         }
     }
 
