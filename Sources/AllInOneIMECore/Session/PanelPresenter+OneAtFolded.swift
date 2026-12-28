@@ -8,9 +8,13 @@ extension PanelPresenter {
         return model
     }
 
-    var lettersFooter: String {
-        t.tr("空格 选词 · \(terms.enter) 字母原样", "Space picks · \(terms.enter) letters as typed")
+    func lettersFooter(_ composer: Composer) -> String {
+        composer.typesZhuyin
+            ? t.tr("空格 选词 · \(terms.enter) 放进去", "Space picks · \(terms.enter) puts it in")
+            : t.tr("空格 选词 · \(terms.enter) 字母原样", "Space picks · \(terms.enter) letters as typed")
     }
+
+    func followUpFooter(_ composer: Composer, _ rest: String) -> String { lettersFooter(composer) + " · " + rest }
 
     func pickingFooter(_ key: String, _ does: String) -> String {
         t.tr("空格 选词 · \(key) \(does)", "Space picks · \(key) to \(does)")
@@ -35,10 +39,15 @@ extension PanelPresenter {
     }
 
     private func typingFooter(_ list: PanelModel, _ composer: Composer) -> String {
-        guard let named = composer.oneAtNamed else { return lettersFooter }
-        let shown = list.highlighted.flatMap { list.rows.indices.contains($0) ? list.rows[$0].text : nil } ?? ""
-        let name = named.command.map { composer.commandPrefix + $0.name } ?? shown
-        return pickingFooter(terms.enter, name)
+        guard let named = composer.oneAtNamed else { return lettersFooter(composer) }
+        let row = list.highlighted.flatMap { list.rows.indices.contains($0) ? list.rows[$0] : nil }
+        let does: String
+        switch named {
+        case let .command(command): does = composer.commandPrefix + command.name
+        case let .insert(insert): does = [row?.action, insert.text].compactMap { $0 }.joined(separator: " ")
+        default: does = row?.text ?? ""
+        }
+        return pickingFooter(terms.enter, does)
     }
 
     private func oneRow(_ list: PanelModel, _ composer: Composer) -> PanelModel {

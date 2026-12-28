@@ -34,15 +34,20 @@ extension Composer {
         let rows = oneAtRows
         guard rows.indices.contains(oneAtHighlighted) else { return nil }
         let row = rows[oneAtHighlighted]
-        if row.isSystemSettings { return row }
-        guard case let .command(command) = row else { return nil }
-        let name = command.name.lowercased()
-        let begins = name.hasPrefix(letters) || command.script?.searchTerms.contains { $0.hasPrefix(letters) } == true
-        return begins || !name.contains(letters) ? row : nil
+        switch row {
+        case .open: return row
+        case let .insert(insert): return insert.strong ? row : nil
+        case let .command(command):
+            let name = command.name.lowercased()
+            let begins = name.hasPrefix(letters) || command.script?.searchTerms.contains { $0.hasPrefix(letters) } == true
+            return begins || !name.contains(letters) ? row : nil
+        default: return nil
+        }
     }
 
     public var returnPutsLetters: Bool {
-        guard wordsToPick, !isLevelTwo, voice == .off else { return false }
+        guard wordsToPick, voice == .off else { return false }
+        if isLevelTwo { return typesRefine }
         return oneAt == nil ? draftCommand != nil : !oneAtListOpen && oneAtNamed == nil
     }
 
@@ -80,7 +85,7 @@ extension Composer {
         guard oneAtTypesWords else { return false }
         let named = oneAtNamed != nil
         switch event.key {
-        case .escape, .pageUp, .pageDown: return true
+        case .pageUp, .pageDown: return true
         case .arrow(.up), .arrow(.down), .tab: return !named
         default: return putsLetters(event)
         }

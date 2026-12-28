@@ -321,9 +321,7 @@ public struct PanelPresenter {
             }
             if composer.refineIsComposing {
                 followUpComposing(
-                    footer: t.tr(
-                        "空格 选词 · \(shiftEnter) 按这句修改结果 · \(enter) 上屏 · Esc 清除拼音",
-                        "Space picks · \(shiftEnter) refine · \(enter) insert · Esc clear the pinyin"),
+                    footer: followUpFooter(composer, t.tr("\(shiftEnter) 按这句修改结果 · Esc 清除拼音", "\(shiftEnter) refine · Esc clear the pinyin")),
                     into: &model)
             }
             PanelRedaction.annotate(
@@ -352,7 +350,7 @@ public struct PanelPresenter {
                 let action = t.action(
                     command, input: composer.textLanguage(config: config), config: config, draft: composer.draft, terms: terms,
                     text: config.writtenLanguage(of: composer.sentText) == .japanese ? composer.sentText : nil, commands: composer.commands)
-                model.footer = key == .enter ? lettersFooter : pickingFooter(name(key), action)
+                model.footer = key == .enter ? lettersFooter(composer) : pickingFooter(name(key), action)
             } else {
                 model.footer =
                     SessionText.translateModeFooter(composer, language: language, terms: terms)

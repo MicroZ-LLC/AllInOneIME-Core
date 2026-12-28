@@ -152,18 +152,44 @@ struct OneAtTypingTests {
         }
     }
 
-    @Test func escapeClearsThePinyinOnly() async {
+    @Test func escapePutsInTheLettersAndLeaves() async {
         await withInterfaceLanguage("en") {
-            for selected in [nil, "hello there"] {
-                let (host, _) = field(selected: selected)
-                host.type("@")
-                host.answerFieldReads()
-                host.type("nihao ")
-                host.type("wo")
-                host.press(FakeHost.escape)
-                #expect(!host.composer.engineState.isComposing && host.composer.draft == "@你好", "\(host.composer.draft)")
-                #expect(host.composer.oneAt?.text == "你好" && host.document == selected ?? "")
-            }
+            let (host, _) = field()
+            host.type("@nihao ")
+            host.type("wo")
+            host.press(FakeHost.escape)
+            #expect(host.document == "@你好wo" && !host.composer.isComposing, "\(host.document)")
+        }
+    }
+
+    @Test func returnDoesWhatTheLettersNameBesidesCommands() async throws {
+        try await withInterfaceLanguage("en") {
+            NamedGlyphs.load()
+            let (host, _) = field()
+            host.type("@party")
+            try #require(host.composer.engineState.isComposing)
+            #expect(host.panel?.shown.footer == "Space picks · ⏎ to insert 🎉", "\(host.panel?.shown.footer ?? "-")")
+            host.press(FakeHost.enter)
+            #expect(host.document == "🎉", "\(host.document)")
+        }
+    }
+
+    @Test func returnPutsInTheLettersOfAFollowUpToo() async throws {
+        try await withInterfaceLanguage("en") {
+            let (host, model) = field()
+            host.type("@question")
+            host.press(FakeHost.tab)
+            host.type("nihao ")
+            host.press(FakeHost.enter)
+            try #require(host.settle { host.composer.canRefine })
+            host.type("wo ")
+            host.type("tina")
+            #expect(host.panel?.footer == "Space picks · ⏎ letters as typed · ⇧⏎ insert · Esc clear", "\(host.panel?.footer ?? "-")")
+            host.press(FakeHost.enter)
+            #expect(host.composer.refineLine == "我tina" && !host.composer.engineState.isComposing && model.requests.count == 1,
+                    "\(host.composer.refineLine ?? "-")")
+            host.press(FakeHost.enter)
+            #expect(host.settle { model.requests.count == 2 })
         }
     }
 

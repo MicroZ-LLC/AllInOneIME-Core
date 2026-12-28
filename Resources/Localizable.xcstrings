@@ -6035,6 +6035,53 @@
         }
       }
     },
+    "%@ insert · Esc clear" : {
+      "comment" : "%@ 上屏 · Esc 清除",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ einfügen · Esc leeren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ insertar · Esc limpiar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ insérer · Esc effacer"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 挿入 · Esc クリア"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 입력 · Esc 지우기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ inserir · Esc limpar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 插入 · Esc 清除"
+          }
+        }
+      }
+    },
     "%@ insert · Esc close" : {
       "comment" : "%@ 放进去 · Esc 收起",
       "localizations" : {
@@ -6078,6 +6125,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 放進去 · Esc 收起"
+          }
+        }
+      }
+    },
+    "%@ insert the answer · Esc clear" : {
+      "comment" : "%@ 上屏答案 · Esc 清除",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Antwort einfügen · Esc leeren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ insertar la respuesta · Esc limpiar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ insérer la réponse · Esc effacer"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 回答を挿入 · Esc クリア"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 답변 입력 · Esc 지우기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ inserir a resposta · Esc limpar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 插入答案 · Esc 清除"
           }
         }
       }
@@ -8959,6 +9053,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ 修改 · %2$@ 插入 · %3$@ 刪除 · Esc 清除 · ↑↓ 選擇"
+          }
+        }
+      }
+    },
+    "%@ refine · Esc clear the pinyin" : {
+      "comment" : "%@ 按这句修改结果 · Esc 清除拼音",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ verfeinern · Esc Pinyin leeren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ refinar · Esc borrar el pinyin"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ affiner · Esc effacer le pinyin"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 手直し · Esc ピンインをクリア"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 수정 · Esc 병음 지우기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ refinar · Esc limpar o pinyin"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 修改 · Esc 清除拼音"
           }
         }
       }
@@ -61377,100 +61518,6 @@
         }
       }
     },
-    "Space picks · %@ ask · %@ insert · Esc close" : {
-      "comment" : "空格 选词 · %@ 追问 · %@ 上屏 · Esc 关闭",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Leertaste wählt · %1$@ nachfragen · %2$@ einfügen · Esc schließen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Espacio elige · %1$@ preguntar · %2$@ insertar · Esc cerrar"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Espace choisir · %1$@ demander · %2$@ insérer · Esc fermer"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "スペース 選択 · %1$@ 質問 · %2$@ 挿入 · Esc 閉じる"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Space 단어 선택 · %1$@ 질문 · %2$@ 입력 · Esc 닫기"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Espaço escolhe · %1$@ perguntar · %2$@ inserir · Esc fechar"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "空白鍵 選字 · %1$@ 追問 · %2$@ 插入 · Esc 關閉"
-          }
-        }
-      }
-    },
-    "Space picks · %@ ask · %@ insert the answer · Esc back" : {
-      "comment" : "空格 选词 · %@ 追问 · %@ 上屏答案 · Esc 返回",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Leertaste wählt · %1$@ nachfragen · %2$@ Antwort einfügen · Esc zurück"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Espacio elige · %1$@ preguntar · %2$@ insertar la respuesta · Esc volver"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Espace choisir · %1$@ demander · %2$@ insérer la réponse · Esc retour"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "スペース 選択 · %1$@ 質問 · %2$@ 回答を挿入 · Esc 戻る"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Space 단어 선택 · %1$@ 질문 · %2$@ 답변 입력 · Esc 뒤로"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Espaço escolhe · %1$@ perguntar · %2$@ inserir a resposta · Esc voltar"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "空白鍵 選字 · %1$@ 追問 · %2$@ 插入答案 · Esc 返回"
-          }
-        }
-      }
-    },
     "Space picks · %@ ask · %@ insert the answer · Esc clear the pinyin" : {
       "comment" : "空格 选词 · %@ 追问 · %@ 上屏答案 · Esc 清除拼音",
       "extractionState" : "stale",
@@ -61661,49 +61708,49 @@
         }
       }
     },
-    "Space picks · %@ refine · %@ insert · Esc clear the pinyin" : {
-      "comment" : "空格 选词 · %@ 按这句修改结果 · %@ 上屏 · Esc 清除拼音",
+    "Space picks · %@ puts it in" : {
+      "comment" : "空格 选词 · %@ 放进去",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Leertaste wählt · %1$@ verfeinern · %2$@ einfügen · Esc Pinyin leeren"
+            "value" : "Leertaste wählt · %@ übernimmt es"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Espacio elige · %1$@ refinar · %2$@ insertar · Esc borrar el pinyin"
+            "value" : "Espacio elige · %@ lo pone"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Espace choisir · %1$@ affiner · %2$@ insérer · Esc effacer le pinyin"
+            "value" : "Espace choisir · %@ le met tel quel"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "スペース 選択 · %1$@ 手直し · %2$@ 挿入 · Esc ピンインをクリア"
+            "value" : "スペース 選択 · %@ そのまま入れる"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Space 단어 선택 · %1$@ 수정 · %2$@ 입력 · Esc 병음 지우기"
+            "value" : "Space 단어 선택 · %@ 그대로 넣기"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Espaço escolhe · %1$@ refinar · %2$@ inserir · Esc limpar o pinyin"
+            "value" : "Espaço escolhe · %@ coloca"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "空白鍵 選字 · %1$@ 修改 · %2$@ 插入 · Esc 清除拼音"
+            "value" : "空白鍵 選字 · %@ 放進去"
           }
         }
       }

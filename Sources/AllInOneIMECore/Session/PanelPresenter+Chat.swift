@@ -158,7 +158,7 @@ extension PanelPresenter {
         let footers = chatFooters(savedAnswer: composer.showsSavedAnswer, pick: pick)
         let composing = composer.refineIsComposing && !composer.showsHandoff
         if composing {
-            model.footer = footers.composing
+            model.footer = followUpFooter(composer, footers.composing)
         } else if let selected = chatSelectionFooter(composer) {
             model.footer = selected
         } else if let waiting {

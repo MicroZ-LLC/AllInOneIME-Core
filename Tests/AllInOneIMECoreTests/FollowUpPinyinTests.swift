@@ -73,9 +73,9 @@ struct FollowUpPinyinTests {
         let model = en.model(for: c)
         #expect(model.input == PanelModel.Input(text: "nihao", caret: 5) && model.chat?.title.hasSuffix(" · Round 2") == true)
         #expect(model.candidatesHint == PanelModel.Hint("Space", "picks a word"))
-        #expect(model.footer == "Space picks · ⏎ ask · ⇧⏎ insert · Esc clear")
-        #expect(model.footerHints.hints == [PanelModel.Hint("⏎", "ask"), PanelModel.Hint("⇧⏎", "insert")])
-        #expect(zh.model(for: c).footerHints.hints == [PanelModel.Hint("⏎", "追问"), PanelModel.Hint("⇧⏎", "上屏")])
+        #expect(model.footer == "Space picks · ⏎ letters as typed · ⇧⏎ insert · Esc clear")
+        #expect(model.footerHints.hints == [PanelModel.Hint("⏎", "letters as typed"), PanelModel.Hint("⇧⏎", "insert")])
+        #expect(zh.model(for: c).footerHints.hints == [PanelModel.Hint("⏎", "字母原样"), PanelModel.Hint("⇧⏎", "上屏")])
         _ = c.handleKeyDown(k("2"))
         #expect(c.refineText == "拟好" && !c.refineIsComposing && c.isLevelTwo)
         let picked = en.model(for: c)
@@ -108,11 +108,14 @@ struct FollowUpPinyinTests {
         #expect(!c.engineState.isComposing && c.phase == .idle)
     }
 
-    @Test func returnWhileComposingConvertsAndAsks() throws {
+    @Test func returnWhileComposingPutsInTheLettersThenAsks() throws {
         let c = try conversation()
+        type("wo", c)
+        _ = c.handleKeyDown(spaceKey)
         type("nihao", c)
+        #expect(started(c.handleKeyDown(enterKey).effects) == nil && c.refineLine == "我nihao" && !c.engineState.isComposing)
         let run = try #require(started(c.handleKeyDown(enterKey).effects))
-        #expect(run.0.turns.last?.instruction == "你好" && !c.engineState.isComposing)
+        #expect(run.0.turns.last?.instruction == "我nihao" && !c.engineState.isComposing)
         let answering = en.model(for: c)
         #expect(answering.transcript && answering.status == .loading("Answering…") && answering.candidates == nil)
         type("wo", c)
@@ -176,8 +179,8 @@ struct FollowUpPinyinTests {
         let model = en.model(for: c)
         #expect(model.rows == before.rows && model.highlighted == nil && !model.horizontal)
         #expect(model.input == PanelModel.Input(text: "nihao", caret: 5) && model.candidates == "1 你好   2 拟好")
-        #expect(model.footer == "Space picks · ⏎ ask · ⇧⏎ insert · Esc clear")
-        #expect(model.footerHints.hints == [PanelModel.Hint("⏎", "ask"), PanelModel.Hint("⇧⏎", "insert")])
+        #expect(model.footer == "Space picks · ⏎ letters as typed · ⇧⏎ insert · Esc clear")
+        #expect(model.footerHints.hints == [PanelModel.Hint("⏎", "letters as typed"), PanelModel.Hint("⇧⏎", "insert")])
         _ = c.handleKeyDown(downKey)
         _ = c.handleKeyDown(downKey)
         #expect(en.model(for: c).highlighted == 2 && c.refineLine == "nihao")
@@ -195,7 +198,7 @@ struct FollowUpPinyinTests {
         try #require(c.isRefining && c.refineIsComposing)
         let model = en.model(for: c)
         #expect(model.rows == running.rows && model.status == running.status && model.candidates == "1 你好   2 拟好")
-        #expect(model.footerHints.hints == [PanelModel.Hint("⏎", "ask"), PanelModel.Hint("⇧⏎", "insert")])
+        #expect(model.footerHints.hints == [PanelModel.Hint("⏎", "letters as typed"), PanelModel.Hint("⇧⏎", "insert")])
     }
 
     private final class CannedModel: AppleModelBackend, @unchecked Sendable {

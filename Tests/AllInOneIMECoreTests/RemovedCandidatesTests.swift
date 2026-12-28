@@ -622,6 +622,7 @@ struct RemovedCandidatesTests {
         c.setInputMode(.english)
         _ = type("hello", c)
         c.setInputMode(.chinese)
+        _ = c.handleKeyDown(spaceKey)
         _ = c.handleKeyDown(enterKey)
         _ = c.receive(ConversionResult(versions: [CandidateLine("Hi."), CandidateLine("Hello.")]), isFinal: true, id: 1)
         #expect(c.isLevelTwo)

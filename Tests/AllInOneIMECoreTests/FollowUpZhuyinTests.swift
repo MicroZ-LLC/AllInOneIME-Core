@@ -63,6 +63,9 @@ struct FollowUpZhuyinTests {
             #expect(c.isQuestionChat && c.refineIsComposing && engine.rawInput == key, "\(key)")
             _ = c.handleKeyDown(k("3"))
             #expect(engine.rawInput == key + "3" && c.isQuestionChat, "\(key)")
+            #expect(PanelPresenter(config: .default, language: "en").model(for: c).footer.hasPrefix("Space picks · ⏎ puts it in · "))
+            _ = c.handleKeyDown(enterKey)
+            #expect(c.refineLine == key + "3" && !c.refineIsComposing, "\(c.refineLine ?? "-")")
             let asked = c.handleKeyDown(enterKey).effects.contains { if case .startRefine = $0 { true } else { false } }
             #expect(asked && c.refinements.last?.instruction == key + "3", "\(key)")
         }

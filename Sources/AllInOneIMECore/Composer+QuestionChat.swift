@@ -243,6 +243,7 @@ extension Composer {
     }
 
     func handleChatKey(_ event: KeyEvent) -> Response? {
+        if putsLetters(event) { return .consumed(typeIntoRefine(event)) }
         guard isQuestionChat else { return nil }
         if let response = followUpPasteKey(event) ?? followUpAttachmentKey(event) { return response }
         let modifiers = event.modifiers.subtracting(.capsLock)
