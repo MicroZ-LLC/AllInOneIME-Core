@@ -149,7 +149,7 @@ struct KeyboardLockCommandAcceptanceTests {
             let lockPlace = try #require(rows.firstIndex(of: Self.lock), "\(typed): \(rows.map(\.id))")
             #expect(appPlace < lockPlace, "\(typed): \(rows.map(\.id))")
             expectNotTheDefault(typed, in: host)
-            if rows.first == .open(app) { #expect(host.opened == [app.path], "\(typed): \(host.opened)") }
+            if typed != "keyboard" { #expect(host.opened == [app.path], "\(typed): \(host.opened)") }
         }
     }
 
