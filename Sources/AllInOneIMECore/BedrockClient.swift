@@ -106,6 +106,7 @@ public struct BedrockClient: Sendable {
     let temperatureSupport: TemperatureSupport
     let warmth: ConnectionWarmth
     let streaming: StreamingSupport
+    let hosted: HostedRouting
 
     public init() {
         #if canImport(FoundationNetworking)
@@ -113,7 +114,9 @@ public struct BedrockClient: Sendable {
         #else
         let sessions = RenewingSession { Self.makeSession(delegate: $0) }
         #endif
-        self.init(sessions: sessions, temperatureSupport: .shared, warmth: ConnectionWarmth(succeeded: .shared), streaming: .shared)
+        self.init(
+            sessions: sessions, temperatureSupport: .shared, warmth: ConnectionWarmth(succeeded: .shared), streaming: .shared,
+            hosted: .shared)
     }
 
     public init(session: URLSession) {
@@ -122,11 +125,11 @@ public struct BedrockClient: Sendable {
 
     init(
         session: URLSession, temperatureSupport: TemperatureSupport, warmOrigins: WarmOrigins = WarmOrigins(file: nil),
-        streaming: StreamingSupport = StreamingSupport()
+        streaming: StreamingSupport = StreamingSupport(), hosted: HostedRouting = HostedRouting()
     ) {
         self.init(
             sessions: RenewingSession(session), temperatureSupport: temperatureSupport, warmth: ConnectionWarmth(succeeded: warmOrigins),
-            streaming: streaming)
+            streaming: streaming, hosted: hosted)
     }
 
     init(session: URLSession, warmth: ConnectionWarmth) {
@@ -137,12 +140,14 @@ public struct BedrockClient: Sendable {
 
     init(
         sessions: RenewingSession, temperatureSupport: TemperatureSupport = TemperatureSupport(file: nil),
-        warmth: ConnectionWarmth = ConnectionWarmth(), streaming: StreamingSupport = StreamingSupport()
+        warmth: ConnectionWarmth = ConnectionWarmth(), streaming: StreamingSupport = StreamingSupport(),
+        hosted: HostedRouting = HostedRouting()
     ) {
         self.sessions = sessions
         self.temperatureSupport = temperatureSupport
         self.warmth = warmth
         self.streaming = streaming
+        self.hosted = hosted
     }
 
     #if canImport(FoundationNetworking)

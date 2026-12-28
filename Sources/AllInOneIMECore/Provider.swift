@@ -191,9 +191,11 @@ public struct ChatClient: Sendable {
                 warmth.sending(to: request.url)
                 let (session, streaming) = (session, bedrock.streaming)
                 let secret = HTTPProviders.secret(of: request), carried = CredentialMask(secret)
+                let open =
+                    provider == .hosted ? bedrock.hosted.opener(HostedCall(hostedPath), baseURL: settings.baseURL) : HTTPStream.unredirected
                 let send: @Sendable (URLRequest) -> AsyncThrowingStream<BedrockStreamEvent, Error> = { request in
                     guard provider == .openai else {
-                        return SSEStream.events(request, provider: provider, session: session, warmth: warmth, masking: false)
+                        return SSEStream.events(request, provider: provider, session: session, warmth: warmth, masking: false, open: open)
                     }
                     return streaming.adapting(settings, key: secret) { streamed in
                         streamed

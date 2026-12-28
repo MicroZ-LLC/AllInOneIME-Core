@@ -1,6 +1,9 @@
 #if !os(Windows)
 import AllInOneIMETestSupport
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 import Testing
 @testable import AllInOneIMECore
 
@@ -10,7 +13,7 @@ struct Quality079PrivateWritersAcceptanceTests {
 
     enum Writer: String, CaseIterable, Sendable, CustomTestStringConvertible {
         case config, configPatch, syncState, jargon, providerSettings, claudeMCP, kiroMCP
-        case learned, questions, codingPack, suggestions, warmOrigins, statuses
+        case learned, questions, codingPack, suggestions, warmOrigins, hostedRoutes, statuses
         case clipboard, clipboardImage, clipboardThumbnail
         var testDescription: String { rawValue }
 
@@ -27,6 +30,7 @@ struct Quality079PrivateWritersAcceptanceTests {
             case .codingPack: "AllInOneIMECore/Suggestions/CodingPacks.swift"
             case .suggestions: "AllInOneIMECore/Suggestions/SuggestionsStore.swift"
             case .warmOrigins: "AllInOneIMECore/ConnectionWarmth.swift"
+            case .hostedRoutes: "AllInOneIMECore/HostedRouteList.swift"
             case .statuses: "AllInOneIMECore/ScriptScheduling.swift"
             case .clipboard, .clipboardImage, .clipboardThumbnail: "AllInOneIMECore/Session/ClipboardStore.swift"
             }
@@ -49,6 +53,7 @@ struct Quality079PrivateWritersAcceptanceTests {
             case .codingPack: folder.appendingPathComponent("python.json")
             case .suggestions: folder.appendingPathComponent(Writer.suggestionsKey.fileName)
             case .warmOrigins: folder.appendingPathComponent("warm-origins.json")
+            case .hostedRoutes: folder.appendingPathComponent("cloud-routes.json")
             case .statuses: folder.appendingPathComponent("script-statuses.json")
             case .clipboard: folder.appendingPathComponent("clipboard-history.json")
             case .clipboardImage: folder.appendingPathComponent("clipboard-history-images/\(Writer.copiedImageID).png")
@@ -67,6 +72,7 @@ struct Quality079PrivateWritersAcceptanceTests {
             case .codingPack: SuggestionsTests.pack(version: "0.9.0")
             case .suggestions: Data(#"{"items":[],"loadedAt":0}"#.utf8)
             case .warmOrigins: Data("{}".utf8)
+            case .hostedRoutes: Data("{}".utf8)
             case .statuses: Data("{}".utf8)
             case .clipboard: Data(#"{"items":[{"text":"q079 earlier","copiedAt":0}]}"#.utf8)
             case .clipboardImage, .clipboardThumbnail: Data("an earlier image".utf8)
@@ -124,6 +130,14 @@ struct Quality079PrivateWritersAcceptanceTests {
                 SuggestionsStore.disk.sync {}
             case .warmOrigins:
                 WarmOrigins(file: url).remember("https://q079.example.com")
+            case .hostedRoutes:
+                let read = HostedRouteList(file: url, fetch: { _ in throw URLError(.timedOut) }).refreshIfDue()
+                let done = DispatchSemaphore(value: 0)
+                Task {
+                    await read?.value
+                    done.signal()
+                }
+                guard done.wait(timeout: .now() + 10) == .success else { throw CocoaError(.fileWriteUnknown) }
             case .statuses:
                 StatusFile(url: url).write(["mail": StatusSchedule.Kept(text: "3 unread", at: Date(timeIntervalSince1970: 1_800_000_000))])
             case .clipboard, .clipboardImage, .clipboardThumbnail:

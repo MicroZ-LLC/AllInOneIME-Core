@@ -18,6 +18,7 @@ final class LocalServer: Sendable {
     private struct State {
         var requests = 0
         var longestSilence: TimeInterval = 0
+        var silencesEnded = 0
         var isStopped = false
     }
 
@@ -28,6 +29,7 @@ final class LocalServer: Sendable {
 
     var requests: Int { state.withLock { $0.requests } }
     var longestSilence: TimeInterval { state.withLock { $0.longestSilence } }
+    var silencesEnded: Int { state.withLock { $0.silencesEnded } }
     private var isStopped: Bool { state.withLock { $0.isStopped } }
 
     init(answer: @escaping @Sendable (_ request: String) -> [Step]) throws {
@@ -71,6 +73,7 @@ final class LocalServer: Sendable {
                 Thread.sleep(forTimeInterval: seconds)
             case .staySilent:
                 while !isStopped, connection.isOpen(within: 50) {}
+                state.withLock { if !$0.isStopped { $0.silencesEnded += 1 } }
             }
         }
     }

@@ -59,6 +59,19 @@ final class RenewingSession: Sendable {
         (session.delegate as? Owned)?.owner?.silent(session, silence)
     }
 
+    static func leave(_ session: URLSession) {
+        (session.delegate as? Owned)?.owner?.leave(session)
+    }
+
+    private func leave(_ session: URLSession) {
+        let left = held.withLock { held in
+            guard held.session === session else { return false }
+            (held.session, held.timedOut) = (nil, 0)
+            return true
+        }
+        if left { Self.retire(session) }
+    }
+
     private func silent(_ session: URLSession, _ silence: Silence) {
         let left = held.withLock { held in
             guard held.session === session else { return false }
