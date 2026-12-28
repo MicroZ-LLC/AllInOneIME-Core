@@ -91,22 +91,12 @@ public enum EnglishWords {
         learningConfig(in: field, secureInput: secureInput, config: config) != nil
     }
 
-    private static func learningConfig(in field: FieldInfo, secureInput: Bool, config: () -> Config) -> Config? {
+    static func learningConfig(in field: FieldInfo, secureInput: Bool, config: () -> Config) -> Config? {
         guard !secureInput, !field.secure, !field.terminal, !isRemote(field.app), !PasswordManagers.contains(field.app) else {
             return nil
         }
         let config = config()
         return config.learnsEnglishWords && config.allowsAI(in: field.app) ? config : nil
-    }
-
-    static func allows(
-        _ typed: String, in app: String?, config: Config, known: Set<String>, dictionary: EnglishDictionary,
-        removed: Set<String>
-    ) -> Bool {
-        config.learnsEnglishWords && config.allowsAI(in: app)
-            && learnable(
-                typed, known: known, dictionary: dictionary, hidden: config.redaction.customWords,
-                fuzzy: config.fuzzyPinyin, scheme: config.typedPinyin, removed: removed)
     }
 
     public static func learnsTypedInEnglish(

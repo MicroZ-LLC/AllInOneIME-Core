@@ -15,14 +15,18 @@ extension EnglishWordsEngine {
             return text.allSatisfy(\.isASCII) && EnglishWords.key(text) == typed
         }
         guard !removedKeys.contains(typed), let first = entries.first, !isTyped(first) else { return entries }
+        let settled = settledOrder(typed)
+        guard settled != false || englishBefore && dictionary.contains(typed) else { return entries }
         let pinyin = !englishBefore && Pinyin.isPinyin(typed, fuzzy: fuzzyPinyin, scheme: scheme)
-        guard !pinyin || outweighs(Self.text(of: first, in: snap), typed: typed) else { return entries }
+        guard settled == true || !pinyin || outweighs(Self.text(of: first, in: snap), typed: typed) else { return entries }
         if let at = entries.firstIndex(where: isTyped) {
             var rest = entries
             let word = Self.text(of: rest.remove(at: at), in: snap)
             return [.word(word)] + rest
         }
-        guard englishBefore || pinyin, entries.count < 10, made.keys.contains(typed) || dictionary.contains(typed) else { return entries }
+        guard settled == true || englishBefore || pinyin, entries.count < 10,
+            made.keys.contains(typed) || dictionary.contains(typed)
+        else { return entries }
         let offered = index.first { $0.key == typed }?.word
         return [.word(offered ?? raw)] + entries
     }

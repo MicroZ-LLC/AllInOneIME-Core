@@ -1,6 +1,46 @@
 import Foundation
 
 extension InputSession {
+    func followLetters(of englishWords: EnglishWordsEngine) {
+        let letters = services.learned
+        englishWords.rawCommitted = { [weak self] in self?.learnEnglishWord($0) }
+        englishWords.candidatePicked = { [weak self] in self?.candidatePicked($0, forLetters: $1) }
+        englishWords.lettersComeFirst = { letters.lettersComeFirst($0) }
+    }
+
+    private func candidatePicked(_ text: String, forLetters letters: String) {
+        guard englishWords?.scheme == .full, !field.secure, !fieldIsPrivate(unknown: false) else { return }
+        services.learned.picked(text, forLetters: letters)
+    }
+
+    private func learnEnglishWord(_ typed: String) {
+        guard let englishWords else { return }
+        if EnglishWords.isAbbreviation(typed, fuzzy: englishWords.fuzzyPinyin, scheme: englishWords.scheme) {
+            learnAbbreviation(typed, englishWords)
+            return
+        }
+        guard
+            EnglishWords.learns(
+                typed, in: FieldInfo(app: app, terminal: terminal, secure: field.secure),
+                secureInput: fieldIsPrivate(unknown: true, untold: true), config: services.loadSettings,
+                known: englishWords.keys, dictionary: englishWords.dictionary,
+                removed: englishWords.removedKeys, typedOnce: services.englishTypedOnce)
+        else { return }
+        if learned(typed, englishWords) { log.notice("learned an English word (\(typed.count) letters)") }
+    }
+
+    private func learnAbbreviation(_ typed: String, _ englishWords: EnglishWordsEngine) {
+        guard
+            let config = EnglishWords.learningConfig(
+                in: FieldInfo(app: app, terminal: terminal, secure: field.secure),
+                secureInput: fieldIsPrivate(unknown: true, untold: true), config: services.loadSettings),
+            EnglishWords.abbreviationMayBeKept(typed, config: config, removed: englishWords.removedKeys)
+        else { return }
+        let known = englishWords.keys.contains(EnglishWords.key(typed)) || englishWords.dictionary.contains(typed)
+        services.learned.typedAsLetters(typed, known: known)
+        if !known, learned(typed, englishWords) { log.notice("remembered letters put in as typed (\(typed.count) letters)") }
+    }
+
     func learned(_ typed: String, _ englishWords: EnglishWordsEngine) -> Bool {
         guard services.suggestions.settingsValid() else {
             services.englishWordsHeld.hold(typed, in: app)
