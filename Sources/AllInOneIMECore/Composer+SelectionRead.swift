@@ -54,7 +54,7 @@ extension Composer {
 
     private func readKind(of event: KeyEvent) -> SelectionReadKey {
         let modifiers = event.modifiers.subtracting(.capsLock), lone = draft == commandTrigger && !engineState.isComposing
-        if placesPick(event) { return .edits }
+        if placesPick(event) || oneAtLeavesToTyping(event) { return .edits }
         let listsKey: Bool
         switch event.key {
         case .enter, .keypadEnter: listsKey = modifiers.isEmpty || modifiers == [.shift]
@@ -78,7 +78,7 @@ extension Composer {
 
     private func commandReadKind(of event: KeyEvent) -> SelectionReadKey {
         guard commandTakesSelection else { return .settles }
-        if placesPick(event) && questionRowsByPlace > 0 || worksInSecondList(event) { return .edits }
+        if placesPick(event) && questionRowsByPlace > 0 || worksInSecondList(event) || putsLetters(event) { return .edits }
         if isActionKey(event) || spaceStarts(event) { return typedTextIsEnough ? .settles : .parks }
         let bare = event.modifiers.subtracting(.capsLock).isEmpty
         switch event.key {

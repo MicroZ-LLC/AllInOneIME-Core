@@ -1,0 +1,50 @@
+import Foundation
+
+extension PanelPresenter {
+    func folding(_ model: PanelModel, _ composer: Composer) -> PanelModel {
+        guard composer.oneAtFolded else { return model }
+        var model = model
+        model.folded = composer.oneAtTypesWords ? typingWords(model, composer) : oneRow(model, composer)
+        return model
+    }
+
+    var lettersFooter: String {
+        t.tr("空格 选词 · \(terms.enter) 字母原样", "Space picks · \(terms.enter) letters as typed")
+    }
+
+    private func typingWords(_ list: PanelModel, _ composer: Composer) -> PanelModel {
+        let state = composer.engineState
+        var model = list
+        (model.rows, model.highlighted) = (state.candidates.map(Self.candidateRow), state.candidates.isEmpty ? nil : state.highlighted)
+        (model.candidates, model.candidatesHighlighted, model.candidatesHint) = (nil, 0, nil)
+        (model.horizontal, model.showsSettings, model.status) = (composer.horizontalCandidates, false, .none)
+        (model.hints, model.detail) = ([], nil)
+        model.footer = typingFooter(list, composer)
+        if state.pageNumber > 0 || !state.isLastPage {
+            model.detail = t.tr("第 \(state.pageNumber + 1) 页", "page \(state.pageNumber + 1)")
+        }
+        expandedCandidates(composer, into: &model)
+        if composer.oneAtNamed != nil, composer.oneAtRows.count > 1 { model.detail = moreHint }
+        model.detail = notice ?? detail(model.detail, whileReading: composer)
+        for index in model.rows.indices { model.rows[index].choice = index }
+        return model
+    }
+
+    private func typingFooter(_ list: PanelModel, _ composer: Composer) -> String {
+        guard let named = composer.oneAtNamed else { return lettersFooter }
+        let shown = list.highlighted.flatMap { list.rows.indices.contains($0) ? list.rows[$0].text : nil } ?? ""
+        let name = named.command.map { composer.commandPrefix + $0.name } ?? shown
+        return t.tr("空格 选词 · \(terms.enter) \(name)", "Space picks · \(terms.enter) to \(name)")
+    }
+
+    private func oneRow(_ list: PanelModel, _ composer: Composer) -> PanelModel {
+        guard let place = list.highlighted, list.rows.indices.contains(place) else { return list }
+        var model = list
+        (model.rows, model.highlighted) = ([list.rows[place]], 0)
+        model.hints.removeAll { $0.key == pickByNumber }
+        model.detail = notice ?? detail(moreHint, whileReading: composer)
+        return model
+    }
+
+    private var moreHint: String { "↓ " + t.tr("更多", "more") }
+}

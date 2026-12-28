@@ -900,9 +900,8 @@ public final class InputSession {
 
     private func timer(_ id: TimerID) {
         switch id {
-        case let .notice(token):
-            guard token == noticeToken else { return }
-            noticeExpired()
+        case let .notice(token): if token == noticeToken { noticeExpired() }
+        case let .oneAtPause(id): perform(composer.oneAtPaused(id: id))
         case let .voiceHold(token):
             guard token == voiceArmToken else { return }
             perform(

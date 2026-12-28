@@ -29187,49 +29187,49 @@
         }
       }
     },
-    "Enter runs a command typed with @, also on pinyin not yet picked. Without @, Enter is a normal Enter." : {
-      "comment" : "@ 命令写完按 Enter 执行，拼音没选完也能直接按。没有 @ 时 Enter 就是普通的换行。",
+    "Enter runs a command typed with @; while pinyin isn't picked yet, it puts in the letters as typed. Without @, Enter is a normal Enter." : {
+      "comment" : "@ 命令写完按 Enter 执行。拼音没选完时，Enter 把字母原样放进去，和平时打字一样。没有 @ 时 Enter 就是普通的换行。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enter führt einen mit @ geschriebenen Befehl aus, auch bei noch nicht gewähltem Pinyin. Ohne @ verhält sich Enter wie gewohnt."
+            "value" : "Enter führt einen mit @ geschriebenen Befehl aus; solange Pinyin noch nicht gewählt ist, fügt es die Buchstaben wie getippt ein. Ohne @ verhält sich Enter wie gewohnt."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enter ejecuta un comando escrito con @, también con pinyin aún sin elegir. Sin @, Enter funciona como siempre."
+            "value" : "Enter ejecuta un comando escrito con @; con pinyin aún sin elegir, pone las letras tal como están. Sin @, Enter funciona como siempre."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enter exécute une commande tapée avec @, même sur un pinyin pas encore choisi. Sans @, Enter fonctionne normalement."
+            "value" : "Enter exécute une commande tapée avec @ ; tant que le pinyin n’est pas choisi, il insère les lettres telles quelles. Sans @, Enter fonctionne normalement."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "@で入力したコマンドをEnterで実行します。ピンインが未確定でも実行できます。@がなければEnterは通常どおり動作します。"
+            "value" : "@で入力したコマンドをEnterで実行します。ピンインが未確定の間は、入力した文字をそのまま入れます。@がなければEnterは通常どおり動作します。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "@ 기호로 입력한 명령을 Enter 키로 실행하며, 병음을 아직 선택하지 않았어도 실행됩니다. @ 없이는 Enter가 일반 Enter입니다."
+            "value" : "@ 기호로 입력한 명령을 Enter 키로 실행합니다. 병음을 아직 선택하지 않았으면 입력한 글자를 그대로 넣습니다. @ 없이는 Enter가 일반 Enter입니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enter executa um comando digitado com @, mesmo com pinyin ainda não escolhido. Sem @, o Enter funciona normalmente."
+            "value" : "Enter executa um comando digitado com @; com pinyin ainda não escolhido, insere as letras como digitadas. Sem @, o Enter funciona normalmente."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enter 會執行 @ 指令，拼音還沒選字時也可以。沒有 @ 時，Enter 就是一般的換行。"
+            "value" : "Enter 會執行 @ 指令；拼音還沒選字時，會把字母原樣放進去。沒有 @ 時，Enter 就是一般的換行。"
           }
         }
       }
@@ -53597,49 +53597,49 @@
         }
       }
     },
-    "Return runs a command typed with @, also on pinyin not yet picked. Without @, Return is a normal Return." : {
-      "comment" : "@ 命令写完按 ⏎ 执行，拼音没选完也能直接按。没有 @ 时 ⏎ 就是普通回车。",
+    "Return runs a command typed with @; while pinyin isn't picked yet, it puts in the letters as typed. Without @, Return is a normal Return." : {
+      "comment" : "@ 命令写完按 ⏎ 执行。拼音没选完时，⏎ 把字母原样放进去，和平时打字一样。没有 @ 时 ⏎ 就是普通回车。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Return führt einen mit @ geschriebenen Befehl aus, auch bei noch nicht gewähltem Pinyin. Ohne @ verhält sich Return wie gewohnt."
+            "value" : "Return führt einen mit @ geschriebenen Befehl aus; solange Pinyin noch nicht gewählt ist, fügt es die Buchstaben wie getippt ein. Ohne @ verhält sich Return wie gewohnt."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Retorno ejecuta un comando escrito con @, también con pinyin aún sin elegir. Sin @, Retorno es un Retorno normal."
+            "value" : "Retorno ejecuta un comando escrito con @; con pinyin aún sin elegir, pone las letras tal como están. Sin @, Retorno es un Retorno normal."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Retour exécute une commande tapée avec @, même sur un pinyin pas encore choisi. Sans @, Retour fonctionne normalement."
+            "value" : "Retour exécute une commande tapée avec @ ; tant que le pinyin n’est pas choisi, il insère les lettres telles quelles. Sans @, Retour fonctionne normalement."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "@で入力したコマンドをReturnで実行します。ピンインが未確定でも実行できます。@がなければReturnは通常どおり動作します。"
+            "value" : "@で入力したコマンドをReturnで実行します。ピンインが未確定の間は、入力した文字をそのまま入れます。@がなければReturnは通常どおり動作します。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "@ 기호로 입력한 명령을 Return 키로 실행하며, 병음을 아직 선택하지 않았어도 실행됩니다. @ 없이는 Return이 일반 Return입니다."
+            "value" : "@ 기호로 입력한 명령을 Return 키로 실행합니다. 병음을 아직 선택하지 않았으면 입력한 글자를 그대로 넣습니다. @ 없이는 Return이 일반 Return입니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Return executa um comando digitado com @, mesmo com pinyin ainda não escolhido. Sem @, o Return funciona normalmente."
+            "value" : "Return executa um comando digitado com @; com pinyin ainda não escolhido, insere as letras como digitadas. Sem @, o Return funciona normalmente."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Return 會執行 @ 指令，拼音還沒選字時也可以。沒有 @ 時，Return 就是一般的 Return。"
+            "value" : "Return 會執行 @ 指令；拼音還沒選字時，會把字母原樣放進去。沒有 @ 時，Return 就是一般的 Return。"
           }
         }
       }
@@ -61610,6 +61610,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "空白鍵 選字 · %@ 用指令"
+          }
+        }
+      }
+    },
+    "Space picks · %@ letters as typed" : {
+      "comment" : "空格 选词 · %@ 字母原样",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leertaste wählt · %@ Buchstaben wie getippt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Espacio elige · %@ letras tal como están"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Espace choisir · %@ lettres telles quelles"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スペース 選択 · %@ 文字のまま"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Space 단어 선택 · %@ 글자 그대로"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Espaço escolhe · %@ letras como digitadas"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "空白鍵 選字 · %@ 字母原樣"
           }
         }
       }

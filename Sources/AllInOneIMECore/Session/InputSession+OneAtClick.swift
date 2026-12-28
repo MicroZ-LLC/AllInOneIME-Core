@@ -3,7 +3,7 @@ import Foundation
 extension InputSession {
     func oneAtSaidWhy(_ row: Int) -> Bool {
         let rows = panelModel().rows
-        guard rows.indices.contains(row), rows[row].saysWhy else { return false }
+        guard !composer.oneAtTypesWords, rows.indices.contains(row), rows[row].saysWhy else { return false }
         perform(composer.oneAtClicked(row))
         return true
     }

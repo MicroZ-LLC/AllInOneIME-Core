@@ -1,0 +1,191 @@
+import Foundation
+import Testing
+@testable import AllInOneIMECore
+import AllInOneIMETestSupport
+
+@Suite(.serialized)
+struct OneAtTypingTests {
+    static let left = KeyEvent(keyCode: VirtualKey.left, characters: "\u{F702}")
+    static let two = KeyEvent(keyCode: 0x13, characters: "2")
+
+    final class Model: AppleModelBackend, @unchecked Sendable {
+        let availability = AppleModelAvailability.available
+        let contextSize = 4096
+        let supportedLanguages: Set<String> = ["en", "zh"]
+        private let asked = Locked<[AppleModelRequest]>(initialState: [])
+
+        var requests: [AppleModelRequest] { asked.withLock { $0 } }
+
+        func respond(to request: AppleModelRequest) -> AsyncThrowingStream<AppleModelSnapshot, Error> {
+            asked.withLock { $0.append(request) }
+            return AsyncThrowingStream { continuation in
+                continuation.yield(AppleModelSnapshot(text: "OK"))
+                continuation.finish()
+            }
+        }
+    }
+
+    func field(english: Bool = false, vertical: Bool = false, selected: String? = nil) -> (host: FakeHost, model: Model) {
+        var config = Config.default
+        config.uiLanguage = "en"
+        config.commandTrigger = "@"
+        config.provider = .apple
+        config.claudeInBackground = false
+        if vertical { config.candidateLayout = .vertical }
+        let fixed = config, model = Model()
+        var services = SessionServices(
+            converter: Converter(loadConfig: { fixed }, loadJargon: { _ in [] }, appleModel: model), loadSettings: { fixed })
+        services.levelOne = { .engine(FakeEngine()) }
+        services.programInstalled = { _ in true }
+        let host = FakeHost(services: services)
+        if let selected {
+            host.document = selected
+            host.selection = 0..<(selected as NSString).length
+        }
+        host.focus()
+        host.composer.setInputMode(english ? .english : .chinese)
+        return (host, model)
+    }
+
+    func pause(_ host: FakeHost) { host.fireTimers { if case .oneAtPause = $0 { true } else { false } } }
+
+    @Test func pinyinIsComposedInThePanelNormalTypingShows() async throws {
+        try await withInterfaceLanguage("en") {
+            for vertical in [false, true] {
+                let (magic, _) = field(vertical: vertical), (plain, _) = field(vertical: vertical)
+                magic.type("@nihao")
+                plain.type("nihao")
+                let shown = try #require(magic.panel?.shown), usual = try #require(plain.panel?.shown)
+                #expect(shown.rows == usual.rows && shown.highlighted == usual.highlighted && shown.horizontal == usual.horizontal)
+                #expect(shown.candidates == nil && shown.detail == usual.detail && !shown.showsSettings)
+                #expect(shown.footer == "Space picks · ⏎ letters as typed", "\(shown.footer)")
+                #expect(magic.panel?.rows.isEmpty == false && magic.panel?.folded != nil)
+            }
+        }
+    }
+
+    @Test func returnPutsInTheLettersThenRuns() async {
+        await withInterfaceLanguage("en") {
+            let (host, model) = field()
+            host.type("@nihao ")
+            host.type("tina")
+            #expect(host.press(FakeHost.enter))
+            #expect(!host.composer.engineState.isComposing && host.composer.draft.hasSuffix("tina"), "\(host.composer.draft)")
+            #expect(host.composer.draft.contains("你好") && host.document.isEmpty && model.requests.isEmpty)
+            host.press(FakeHost.enter)
+            #expect(host.settle { !model.requests.isEmpty })
+        }
+    }
+
+    @Test func returnPutsInTheLettersOfANamedCommandToo() async {
+        await withInterfaceLanguage("en") {
+            let (host, model) = field()
+            host.type("@question")
+            host.press(FakeHost.tab)
+            host.type("nihao")
+            #expect(host.panel?.footer == "Space picks · ⏎ letters as typed", "\(host.panel?.footer ?? "-")")
+            host.press(FakeHost.enter)
+            #expect(host.composer.draft == "@question nihao" && model.requests.isEmpty, "\(host.composer.draft)")
+            host.press(FakeHost.enter)
+            #expect(host.settle { !model.requests.isEmpty })
+        }
+    }
+
+    @Test func returnPicksTheCommandTheLettersName() async throws {
+        try await withInterfaceLanguage("en") {
+            let (host, _) = field()
+            host.type("@tr")
+            let shown = try #require(host.panel?.shown)
+            #expect(shown.footer == "Space picks · ⏎ to @translate" && shown.detail == "↓ more", "\(shown.footer) \(shown.detail ?? "-")")
+            host.press(FakeHost.enter)
+            #expect(host.composer.draftCommand == .translate, "\(host.composer.draft)")
+        }
+    }
+
+    @Test func downOpensTheListOfTheCommandsTheLettersName() async {
+        await withInterfaceLanguage("en") {
+            let (host, _) = field()
+            host.type("@re")
+            #expect(host.panel?.folded != nil)
+            host.press(FakeHost.down)
+            #expect(host.panel?.folded == nil && host.panel?.highlighted == 1)
+            let second = host.composer.oneAtRows[1]
+            host.press(FakeHost.enter)
+            #expect(host.composer.draftCommand == second.command, "\(host.composer.draft)")
+        }
+    }
+
+    @Test func theCommandsAreListedAfterAPause() async throws {
+        try await withInterfaceLanguage("en") {
+            for english in [false, true] {
+                let (host, _) = field(english: english)
+                host.type("@")
+                #expect(host.panel?.folded == nil, "the magic key alone lists the commands")
+                host.type(english ? "hello there" : "nihao ")
+                let one = try #require(host.panel?.shown)
+                #expect(one.rows.count == 1 && one.highlighted == 0 && one.rows.first == host.panel?.rows.first, "\(one.rows.map(\.text))")
+                #expect(one.detail == "↓ more")
+                pause(host)
+                #expect(host.panel?.folded == nil && (host.panel?.rows.count ?? 0) > 1)
+                host.type(english ? "x" : "wo")
+                #expect(host.panel?.folded != nil, "typing on folds it")
+            }
+        }
+    }
+
+    @Test func aPauseWhilePinyinIsComposedListsNothing() async {
+        await withInterfaceLanguage("en") {
+            let (host, _) = field()
+            host.type("@nihao ")
+            host.type("wo")
+            pause(host)
+            #expect(host.panel?.folded != nil && host.composer.oneAtTypesWords)
+        }
+    }
+
+    @Test func downListsThemAtOnce() async {
+        await withInterfaceLanguage("en") {
+            let (host, _) = field()
+            host.type("@nihao ")
+            host.press(FakeHost.down)
+            #expect(host.panel?.folded == nil && host.panel?.highlighted == 1)
+        }
+    }
+
+    @Test func escapeClearsThePinyinOnly() async {
+        await withInterfaceLanguage("en") {
+            for selected in [nil, "hello there"] {
+                let (host, _) = field(selected: selected)
+                host.type("@")
+                host.answerFieldReads()
+                host.type("nihao ")
+                host.type("wo")
+                host.press(FakeHost.escape)
+                #expect(!host.composer.engineState.isComposing && host.composer.draft == "@你好", "\(host.composer.draft)")
+                #expect(host.composer.oneAt?.text == "你好" && host.document == selected ?? "")
+            }
+        }
+    }
+
+    @Test func aClickAndADigitPickTheCandidate() async {
+        await withInterfaceLanguage("en") {
+            let (clicked, _) = field(), (typed, _) = field()
+            for host in [clicked, typed] { host.type("@nihao") }
+            _ = clicked.composer.pickClicked(1)
+            typed.press(Self.two)
+            #expect(clicked.composer.draft == "@拟好" && typed.composer.draft == "@拟好", "\(clicked.composer.draft) \(typed.composer.draft)")
+        }
+    }
+
+    @Test func theWordsStayLettersWhileTheSelectionIsRead() async {
+        await withInterfaceLanguage("en") {
+            let (host, model) = field(selected: "hello there")
+            host.type("@nihao")
+            #expect(host.composer.selectionPending)
+            host.press(FakeHost.enter)
+            #expect(host.composer.parkedForSelection == nil && host.composer.draft == "@nihao", "\(host.composer.draft)")
+            host.answerFieldReads()
+            #expect(host.composer.selection?.text == "hello there" && model.requests.isEmpty)
+        }
+    }
+}

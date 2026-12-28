@@ -140,6 +140,7 @@ public enum TimerID: Hashable, Sendable {
     case autoLanguage(Int)
     case reportDraft(Int)
     case switchHint(Int)
+    case oneAtPause(Int)
 }
 
 public enum SuggestionsTimer: Hashable, Sendable {

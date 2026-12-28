@@ -101,8 +101,8 @@ public struct PanelPresenter {
     public func model(for composer: Composer) -> PanelModel {
         var presenter = self
         presenter.terms.roles = composer.modifierRoles
-        return presenter.markingRewrites(
-            config.keyHints ? presenter.panel(for: composer) : presenter.panel(for: composer).withoutKeyHints, composer)
+        let panel = presenter.folding(presenter.panel(for: composer), composer)
+        return presenter.markingRewrites(config.keyHints ? panel : panel.withoutKeyHints, composer)
     }
 
     private func panel(for composer: Composer) -> PanelModel {
@@ -352,7 +352,8 @@ public struct PanelPresenter {
                 let action = t.action(
                     command, input: composer.textLanguage(config: config), config: config, draft: composer.draft, terms: terms,
                     text: config.writtenLanguage(of: composer.sentText) == .japanese ? composer.sentText : nil, commands: composer.commands)
-                model.footer = t.tr("空格 选词 · \(name(key)) \(action)", "Space picks · \(name(key)) to \(action)")
+                model.footer =
+                    key == .enter ? lettersFooter : t.tr("空格 选词 · \(name(key)) \(action)", "Space picks · \(name(key)) to \(action)")
             } else {
                 model.footer =
                     SessionText.translateModeFooter(composer, language: language, terms: terms)

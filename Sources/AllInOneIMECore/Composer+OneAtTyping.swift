@@ -1,0 +1,88 @@
+import Foundation
+
+struct OneAtList {
+    static let pause: TimeInterval = 0.5
+
+    var top = 0
+    var open: String?
+    var waiting: (text: String, id: Int)?
+    var waits = 0
+
+    mutating func reset() {
+        (top, open, waiting) = (0, nil, nil)
+    }
+}
+
+extension Composer {
+    var wordsToPick: Bool {
+        guard engineState.isComposing else { return false }
+        let line = engineState.preedit
+        return !engineState.candidates.isEmpty || line.isEmpty || PinyinLine.Whole(line).picked != line
+    }
+
+    public var oneAtTypesWords: Bool { oneAt != nil && wordsToPick && !oneAtListOpen }
+
+    public var oneAtFolded: Bool {
+        guard let letters = oneAt.map(\.letters), !oneAtListOpen else { return false }
+        if wordsToPick { return true }
+        if draft == commandTrigger, hangul.isEmpty { return false }
+        return letters == nil || oneAtNamed == nil ? oneAtRows.count > 1 : false
+    }
+
+    public var oneAtNamed: OneAt.Action? {
+        guard let letters = oneAt?.letters?.lowercased() else { return nil }
+        let rows = oneAtRows
+        guard rows.indices.contains(oneAtHighlighted) else { return nil }
+        let row = rows[oneAtHighlighted]
+        if row.isSystemSettings { return row }
+        guard case let .command(command) = row else { return nil }
+        let name = command.name.lowercased()
+        let begins = name.hasPrefix(letters) || command.script?.searchTerms.contains { $0.hasPrefix(letters) } == true
+        return begins || !name.contains(letters) ? row : nil
+    }
+
+    public var returnPutsLetters: Bool {
+        guard wordsToPick, !isLevelTwo, voice == .off else { return false }
+        return oneAt == nil ? draftCommand != nil : !oneAtListOpen && oneAtNamed == nil
+    }
+
+    func putsLetters(_ event: KeyEvent) -> Bool {
+        (event.key == .enter || event.key == .keypadEnter) && event.modifiers.subtracting(.capsLock).isEmpty && returnPutsLetters
+    }
+
+    private var oneAtListOpen: Bool { oneAtList.open != nil && oneAtList.open == oneAtListText }
+
+    private var oneAtListText: String {
+        [draft, engineState.isComposing ? engine?.rawInput ?? "" : "", hangul.preedit].joined(separator: "\u{0}")
+    }
+
+    func openOneAtList() { (oneAtList.open, oneAtList.waiting) = (oneAtListText, nil) }
+
+    func waitToOpenOneAtList() -> Int? {
+        guard oneAtFolded, !wordsToPick else {
+            oneAtList.waiting = nil
+            return nil
+        }
+        let text = oneAtListText
+        guard oneAtList.waiting?.text != text else { return nil }
+        oneAtList.waits += 1
+        oneAtList.waiting = (text, oneAtList.waits)
+        return oneAtList.waits
+    }
+
+    func oneAtPaused(id: Int) -> [Effect] {
+        guard oneAtList.waiting?.id == id, oneAtList.waiting?.text == oneAtListText, oneAtFolded, !wordsToPick else { return [] }
+        openOneAtList()
+        return [.showPanel]
+    }
+
+    func oneAtLeavesToTyping(_ event: KeyEvent) -> Bool {
+        guard oneAtTypesWords else { return false }
+        let named = oneAtNamed != nil
+        switch event.key {
+        case .escape, .pageUp, .pageDown: return true
+        case .arrow(.up), .arrow(.down), .tab: return !named
+        default: return putsLetters(event)
+        }
+    }
+}
