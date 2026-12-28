@@ -6,6 +6,7 @@ import AllInOneIMETestSupport
 @Suite(.serialized)
 struct OneAtTypingTests {
     static let left = KeyEvent(keyCode: VirtualKey.left, characters: "\u{F702}")
+    static let commandReturn = KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r", modifiers: .command)
     static let two = KeyEvent(keyCode: 0x13, characters: "2")
 
     final class Model: AppleModelBackend, @unchecked Sendable {
@@ -93,12 +94,11 @@ struct OneAtTypingTests {
 
     @Test func commandReturnPicksTheWordsAndRuns() async {
         await withInterfaceLanguage("en") {
-            let commandReturn = KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r", modifiers: .command)
             for typed in ["@nihao", "@question "] {
                 let (host, model) = field()
                 host.type(typed)
                 if typed.hasSuffix(" ") { host.type("nihao") }
-                host.press(commandReturn)
+                host.press(Self.commandReturn)
                 #expect(host.settle { !model.requests.isEmpty }, "\(typed): \(host.composer.draft)")
             }
         }
@@ -147,6 +147,20 @@ struct OneAtTypingTests {
             #expect(host.panel?.folded == nil && (host.panel?.rows.count ?? 0) > 1)
             host.press(FakeHost.enter)
             #expect(host.composer.draftCommand == .reply, "\(host.composer.draft)")
+        }
+    }
+
+    @Test func aNumberPicksOnlyWhatIsOnScreen() async {
+        await withInterfaceLanguage("en") {
+            let optionTwo = KeyEvent(keyCode: 0x13, characters: "2", modifiers: .option)
+            let (host, model) = field(english: true)
+            host.type("@hello there")
+            let rows = host.composer.oneAtRows
+            host.press(optionTwo)
+            #expect(host.panel?.folded == nil && host.composer.draft == "@hello there" && !host.composer.isLevelTwo, "the first lists them")
+            #expect(host.composer.oneAtRows == rows && host.composer.oneAtHighlighted == 0 && model.requests.isEmpty)
+            host.press(optionTwo)
+            #expect(host.settle { !model.requests.isEmpty } && host.composer.activeCommand != .question, "\(host.composer.draft)")
         }
     }
 
@@ -225,6 +239,27 @@ struct OneAtTypingTests {
                     "\(host.composer.refineLine ?? "-")")
             host.press(FakeHost.enter)
             #expect(host.settle { model.requests.count == 2 })
+        }
+    }
+
+    @Test func commandReturnPicksTheWordsOfAFollowUpAndAsks() async throws {
+        try await withInterfaceLanguage("en") {
+            let (host, model) = field()
+            host.type("@question")
+            host.press(FakeHost.tab)
+            host.type("nihao ")
+            host.press(FakeHost.enter)
+            try #require(host.settle { host.composer.canRefine })
+            host.type("wo")
+            #expect(host.composer.followUpWordsToPick)
+            host.press(Self.commandReturn)
+            #expect(host.settle { model.requests.count == 2 } && !host.composer.showsHandoff, "\(host.composer.refineLine ?? "-")")
+            #expect(host.composer.refinements.last?.instruction == "我")
+            try #require(host.settle { host.composer.canRefine })
+            host.press(Self.commandReturn)
+            let continues = host.composer.handoffRequested || host.composer.handoffShown.isEmpty
+            #expect(continues, "with nothing composed it still continues elsewhere")
+            #expect(model.requests.count == 2)
         }
     }
 

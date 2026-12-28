@@ -54,6 +54,8 @@ extension Composer {
         return oneAt == nil ? draftCommand != nil : !oneAtListOpen && oneAtNamed == nil
     }
 
+    var followUpWordsToPick: Bool { isLevelTwo && canRefine && !showsHandoff && wordsToPick }
+
     func returnThatRuns(_ event: KeyEvent) -> KeyEvent {
         let key = returnForCommandDraft(event)
         oneAtList.runsNow = key != event || oneAtList.replayedRuns

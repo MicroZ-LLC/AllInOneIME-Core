@@ -21,11 +21,18 @@ extension Composer {
         if isQuestionChat, phase == .choosing, showsHandoff { return .consumed(digit >= 1 ? handOff(digit: digit) : []) }
         let question = questionRowsByPlace
         guard oneAt != nil || question > 0 else { return nil }
-        guard digit >= 1, digit <= (oneAt == nil ? question : oneAtPlaces) else { return .consumed() }
+        if oneAt != nil { return .consumed(pickOneAt(place: digit)) }
+        guard digit >= 1, digit <= question else { return .consumed() }
         return .consumed(choose(index: digit - 1))
     }
 
-    private var oneAtPlaces: Int { oneAtTypesWords ? engineState.candidates.count : oneAtVisible.count }
+    private func pickOneAt(place: Int) -> [Effect] {
+        guard place >= 1, place <= (oneAtTypesWords ? engineState.candidates.count : oneAtVisible.count) else { return [] }
+        guard oneAtFolded, !oneAtTypesWords else { return choose(index: place - 1) }
+        if place == 1 { return choose(index: oneAtHighlighted - oneAtFirstVisible) }
+        openOneAtList()
+        return [.showPanel]
+    }
 
     var questionRowsByPlace: Int {
         guard draftCommand == .question, !engineState.isComposing else { return 0 }
