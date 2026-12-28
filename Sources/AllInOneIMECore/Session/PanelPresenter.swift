@@ -320,10 +320,7 @@ public struct PanelPresenter {
                 break
             }
             if composer.refineIsComposing {
-                followUpComposing(
-                    footer: followUpFooter(
-                        composer, t.tr("\(shiftEnter) 按这句修改结果 · Esc 清除拼音", "\(shiftEnter) refine · Esc clear the pinyin")),
-                    into: &model)
+                followUpComposing(footer: refineFooter(composer), into: &model)
             }
             PanelRedaction.annotate(
                 &model, choices: choices, hidden: composer.showsSavedAnswer ? 0 : hidden, phase: composer.phase,

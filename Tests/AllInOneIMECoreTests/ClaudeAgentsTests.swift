@@ -122,6 +122,7 @@ struct ClaudeAgentsTests {
         for ch in "ag" { _ = d.handleKeyDown(k(String(ch))) }
         _ = d.handleKeyDown(tab)
         for ch in "nihao" { _ = d.handleKeyDown(k(String(ch))) }
+        _ = d.handleKeyDown(spaceKey)
         #expect(d.handleKeyDown(enter).effects.contains(.runInTerminal(prompt: "你好")))
     }
 

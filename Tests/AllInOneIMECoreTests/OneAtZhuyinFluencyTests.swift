@@ -118,6 +118,7 @@ struct OneAtZhuyinFluencyTests {
         let c = Composer(engine: engine, actionKey: .enter)
         c.commands = Command.builtins
         c.pinyinScheme = .zhuyin
+        c.horizontalCandidates = true
         return (c, engine)
     }
 
@@ -148,7 +149,7 @@ struct OneAtZhuyinFluencyTests {
         type("@su3cl", c)
         #expect(c.oneAt?.text == "你好", "\(String(describing: c.oneAt))")
         _ = c.handleKeyDown(enterKey)
-        #expect(c.draft.hasSuffix(" 你好") && !engine.snapshot().isComposing, "\(c.draft)")
+        #expect(c.draft == "@你好" && !engine.snapshot().isComposing, "\(c.draft)")
         #expect(engine.spaces == 0, "\(engine.spaces) Spaces")
 
         let (moved, other) = composer()
@@ -156,7 +157,7 @@ struct OneAtZhuyinFluencyTests {
         _ = moved.handleKeyDown(FakeHost.right)
         #expect(moved.oneAt?.text == "妳好", "\(String(describing: moved.oneAt))")
         _ = moved.handleKeyDown(enterKey)
-        #expect(moved.draft.hasSuffix(" 妳好"), "\(moved.draft)")
+        #expect(moved.draft == "@妳好", "\(moved.draft)")
         #expect(other.spaces == 0, "\(other.spaces) Spaces")
     }
 
@@ -170,7 +171,7 @@ struct OneAtZhuyinFluencyTests {
         type("g4r,4", c)
         #expect(engine.rawInput == "su3cl3g4r,4" && c.oneAt?.text == "妳好世界", "\(String(describing: c.oneAt))")
         _ = c.handleKeyDown(enterKey)
-        #expect(c.draft.hasSuffix(" 妳好世界"), "\(c.draft)")
+        #expect(c.draft == "@妳好世界", "\(c.draft)")
     }
 
     @Test func noCandidatesLineOnceAllIsPicked() throws {

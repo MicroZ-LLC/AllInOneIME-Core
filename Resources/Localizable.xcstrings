@@ -29346,7 +29346,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enter exécute une commande tapée avec @ ; tant que le pinyin n’est pas choisi, il insère les lettres telles quelles. Sans @, Enter fonctionne normalement."
+            "value" : "Enter exécute une commande tapée avec @ ; tant que le pinyin n’est pas choisi, il insère les lettres telles quelles. Sans @, Enter fonctionne normalement."
           }
         },
         "ja" : {
@@ -53756,7 +53756,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Retour exécute une commande tapée avec @ ; tant que le pinyin n’est pas choisi, il insère les lettres telles quelles. Sans @, Retour fonctionne normalement."
+            "value" : "Retour exécute une commande tapée avec @ ; tant que le pinyin n’est pas choisi, il insère les lettres telles quelles. Sans @, Retour fonctionne normalement."
           }
         },
         "ja" : {

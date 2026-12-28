@@ -931,7 +931,7 @@ public final class Composer {
     }
 
     public func handleKeyDown(_ event: KeyEvent) -> Response {
-        var response = keyDown(returnForCommandDraft(event))
+        var response = keyDown(returnThatRuns(event))
         response.effects = forField(response.effects)
         return response
     }

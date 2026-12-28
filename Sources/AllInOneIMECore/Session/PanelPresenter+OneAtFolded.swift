@@ -16,6 +16,11 @@ extension PanelPresenter {
 
     func followUpFooter(_ composer: Composer, _ rest: String) -> String { lettersFooter(composer) + " · " + rest }
 
+    func refineFooter(_ composer: Composer) -> String {
+        let refine = terms.shiftEnter
+        return followUpFooter(composer, t.tr("\(refine) 按这句修改结果 · Esc 清除拼音", "\(refine) refine · Esc clear the pinyin"))
+    }
+
     func pickingFooter(_ key: String, _ does: String) -> String {
         t.tr("空格 选词 · \(key) \(does)", "Space picks · \(key) to \(does)")
     }

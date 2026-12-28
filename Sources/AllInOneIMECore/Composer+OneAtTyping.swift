@@ -7,6 +7,7 @@ struct OneAtList {
     var open: String?
     var waiting: (text: String, id: Int)?
     var waits = 0
+    var runsNow = false
 
     mutating func reset() {
         (top, open, waiting) = (0, nil, nil)
@@ -46,9 +47,15 @@ extension Composer {
     }
 
     public var returnPutsLetters: Bool {
-        guard wordsToPick, voice == .off else { return false }
+        guard wordsToPick, voice == .off, !oneAtList.runsNow else { return false }
         if isLevelTwo { return typesRefine }
         return oneAt == nil ? draftCommand != nil : !oneAtListOpen && oneAtNamed == nil
+    }
+
+    func returnThatRuns(_ event: KeyEvent) -> KeyEvent {
+        let key = returnForCommandDraft(event)
+        oneAtList.runsNow = key != event
+        return key
     }
 
     func putsLetters(_ event: KeyEvent) -> Bool {

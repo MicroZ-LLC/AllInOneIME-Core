@@ -91,6 +91,19 @@ struct OneAtTypingTests {
         }
     }
 
+    @Test func commandReturnPicksTheWordsAndRuns() async {
+        await withInterfaceLanguage("en") {
+            let commandReturn = KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r", modifiers: .command)
+            for typed in ["@nihao", "@question "] {
+                let (host, model) = field()
+                host.type(typed)
+                if typed.hasSuffix(" ") { host.type("nihao") }
+                host.press(commandReturn)
+                #expect(host.settle { !model.requests.isEmpty }, "\(typed): \(host.composer.draft)")
+            }
+        }
+    }
+
     @Test func returnPicksTheCommandTheLettersName() async throws {
         try await withInterfaceLanguage("en") {
             let (host, _) = field()
@@ -206,7 +219,11 @@ struct OneAtTypingTests {
     @Test func theWordsStayLettersWhileTheSelectionIsRead() async {
         await withInterfaceLanguage("en") {
             let (host, model) = field(selected: "hello there")
-            host.type("@nihao")
+            host.selectionReadsWait = true
+            var told = host.context
+            told.selectionFollows = true
+            host.press(FakeHost.at, with: told)
+            host.type("nihao")
             #expect(host.composer.selectionPending)
             host.press(FakeHost.enter)
             #expect(host.composer.parkedForSelection == nil && host.composer.draft == "@nihao", "\(host.composer.draft)")
