@@ -4,6 +4,20 @@ import Testing
 @testable import AllInOneIMECore
 
 extension LettersAsTypedTests {
+    @Test(arguments: [(["笑死我了"], 1), (["笑死我了"], 2), (["笑死我了", "xswl"], 2)])
+    func downStaysOnTheLastRow(_ librimes: [String], _ inARow: Int) {
+        let engine = EnglishWordsEngine(base: FilteringEngine(["xswl": librimes]), dictionary: EnglishDictionary([]))
+        engine.lettersAsTyped = { _ in LettersAsTyped(inARow: inARow, last: Date()) }
+        Self.type("xswl", engine)
+        let rows = engine.snapshot().candidates.map(\.text)
+        #expect(rows == (inARow == 1 ? ["笑死我了", "xswl"] : ["xswl", "笑死我了"]))
+        for _ in 0..<3 {
+            #expect(engine.processKey(RimeKey.down, mask: 0) && engine.snapshot().highlighted == 1)
+        }
+        _ = engine.processKey(RimeKey.space, mask: 0)
+        #expect(engine.takeCommit() == rows[1])
+    }
+
     @Test(arguments: [["笑死我了", "像素文理"], ["笑死我了", "xswl", "像素文理"]])
     func afterRemovingTheLettersSpacePutsInTheHighlightedRow(_ librimes: [String]) async {
         await withInterfaceLanguage("en") {

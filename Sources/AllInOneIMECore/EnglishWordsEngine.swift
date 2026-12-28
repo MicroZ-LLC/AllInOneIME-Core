@@ -41,8 +41,7 @@ public final class EnglishWordsEngine: PinyinEngine {
     private var cursor: Int?
     var laidOutFor: String?
     private var pagedBack = false
-    private var picked: String?
-    private var rawBefore: String?
+    private var picked: String?, rawBefore: String?
 
     public init(base: PinyinEngine, dictionary: EnglishDictionary, words: [String] = [], removedCandidates: [String] = []) {
         self.base = base
@@ -254,6 +253,7 @@ public final class EnglishWordsEngine: PinyinEngine {
             return nil
         }
         guard place < entries.count else {
+            if snap.isLastPage { return true }
             cursor = nil
             if !snap.candidates.isEmpty { highlightBase(snap.candidates.count - 1) }
             return nil
