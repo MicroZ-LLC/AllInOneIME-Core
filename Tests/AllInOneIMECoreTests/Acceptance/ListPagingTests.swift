@@ -164,8 +164,8 @@ struct ListPagingTests {
             #expect(host.composer.engineState.isComposing)
             #expect(host.composer.engineState.candidates.map(\.text) == ["你好", "拟好"])
             let before = engine.keys.count
-            #expect(host.press(left))
             #expect(host.press(FakeHost.right))
+            #expect(host.press(left))
             #expect(engine.keys.count == before + 2)
             #expect(host.composer.engineState.isComposing)
             #expect(host.composer.engineState.candidates.map(\.text) == ["你好", "拟好"])

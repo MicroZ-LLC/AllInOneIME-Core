@@ -103,6 +103,7 @@ struct ClaudeAgentsTests {
         for ch in "ag" { _ = c.handleKeyDown(k(String(ch))) }
         _ = c.handleKeyDown(tab)
         for ch in "nihao" { _ = c.handleKeyDown(k(String(ch))) }
+        _ = c.handleKeyDown(spaceKey)
         let started = c.handleKeyDown(enter).effects
         #expect(started.contains(.startBackgroundAgent(prompt: "你好")) && !started.contains(.runInTerminal(prompt: "你好")))
         #expect(started.contains(.notice(c.messages.startedInBackground)) && c.draft.isEmpty && !c.isLevelTwo)
@@ -121,6 +122,7 @@ struct ClaudeAgentsTests {
         for ch in "ag" { _ = d.handleKeyDown(k(String(ch))) }
         _ = d.handleKeyDown(tab)
         for ch in "nihao" { _ = d.handleKeyDown(k(String(ch))) }
+        _ = d.handleKeyDown(spaceKey)
         #expect(d.handleKeyDown(enter).effects.contains(.runInTerminal(prompt: "你好")))
     }
 

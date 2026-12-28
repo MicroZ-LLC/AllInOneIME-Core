@@ -73,6 +73,7 @@ struct HindiTests {
         _ = type("kaise", c)
         _ = c.handleKeyDown(spaceKey)
         _ = type("ho", c)
+        _ = c.handleKeyDown(spaceKey)
         _ = c.handleKeyDown(enterKey)
         #expect(c.sentText == "आप कैसे हो")
     }

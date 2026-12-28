@@ -178,6 +178,12 @@ public struct PanelModel: Equatable, Sendable {
         get { beside.first }
         set { beside = newValue.map { [$0] } ?? [] }
     }
+    private var foldedPanel: [PanelModel] = []
+    public var folded: PanelModel? {
+        get { foldedPanel.first }
+        set { foldedPanel = newValue.map { [$0] } ?? [] }
+    }
+    public var shown: PanelModel { folded ?? self }
 
     public init(
         rows: [Row] = [], highlighted: Int? = nil, status: Status = .none, statusIcon: StatusIcon? = nil, input: Input? = nil,
@@ -295,6 +301,7 @@ extension PanelModel {
         model.note = footerHints.note
         if detailHint != nil { model.detail = nil }
         (model.footer, model.hints, model.candidatesHint) = ("", [], nil)
+        model.folded = folded?.withoutKeyHints
         return model
     }
 }

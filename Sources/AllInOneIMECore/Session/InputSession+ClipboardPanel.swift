@@ -49,7 +49,7 @@ extension InputSession {
 
     private func clipboardCommandPanel(_ composer: Composer) -> PanelModel? {
         guard clipboard.command, composer.wantsPanel else { return nil }
-        var panel = panelPresenter().model(for: composer).withoutKeyHints
+        var panel = panelPresenter().model(for: composer).withoutKeyHints.shown
         if panel.input == nil { panel.input = SessionText.panelInput(composer) }
         if case .hint = panel.status, composer.draftCommand != nil { panel.status = .none }
         panel.highlighted = nil

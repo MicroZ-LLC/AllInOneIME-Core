@@ -154,12 +154,12 @@ public final class InputSession {
             case .commit, .cancel, .pointerDown: leftByCommitCancelOrClick(event)
             case let .pick(row):
                 if rowPicked(row) { return }
-                let rows = panelModel().rows
+                let rows = panelModel().shown.rows
                 guard rows.indices.contains(row), let choice = rows[row].choice else { return }
                 pickClicked(choice)
             case let .delete(row):
                 guard !clipboard.shown, !suggesting.shown else { return }
-                let rows = panelModel().rows
+                let rows = panelModel().shown.rows
                 guard rows.indices.contains(row), let choice = rows[row].choice else { return }
                 perform(composer.deleteClicked(choice))
                 lastTyped.forget()
@@ -900,9 +900,8 @@ public final class InputSession {
 
     private func timer(_ id: TimerID) {
         switch id {
-        case let .notice(token):
-            guard token == noticeToken else { return }
-            noticeExpired()
+        case let .notice(token): if token == noticeToken { noticeExpired() }
+        case let .oneAtPause(id): perform(composer.oneAtPaused(id: id))
         case let .voiceHold(token):
             guard token == voiceArmToken else { return }
             perform(

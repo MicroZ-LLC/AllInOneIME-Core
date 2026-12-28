@@ -152,9 +152,14 @@ struct ZhuyinOneAtAcceptanceTests {
         #expect(!panel.rows.contains { $0.text == "註音" }, "the candidates are not rows: \(panel.rows.map(\.text))")
         #expect(panel.highlighted == 0, "the first row chosen")
 
+        #expect(panel.shown.rows.map(\.text) == ["注音", "註音", "住"], "on screen, the candidates: \(panel.shown.rows.map(\.text))")
         host.press(FakeHost.down)
-        #expect(host.panel?.highlighted == 1 && host.composer.oneAtHighlighted == 1)
-        #expect(engine.rawInput == "5j4up" && host.panel?.candidatesHighlighted == 0)
+        #expect(host.composer.oneAtHighlighted == 0 && engine.rawInput == "5j4up", "↓ is a key of the candidates: \(engine.rawInput)")
+
+        host.send(.pick(0))
+        #expect(host.composer.draft == "@注音" && engine.rawInput.isEmpty, "\(host.composer.draft)")
+        host.press(FakeHost.down)
+        #expect(host.panel?.shown.highlighted == 1 && host.composer.oneAtHighlighted == 1)
         host.press(FakeHost.up)
         #expect(host.panel?.highlighted == 0)
         #expect(host.document.isEmpty)

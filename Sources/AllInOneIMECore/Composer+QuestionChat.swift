@@ -243,6 +243,7 @@ extension Composer {
     }
 
     func handleChatKey(_ event: KeyEvent) -> Response? {
+        if putsLetters(event) { return .consumed(putLettersIntoRefine(event)) }
         guard isQuestionChat else { return nil }
         if let response = followUpPasteKey(event) ?? followUpAttachmentKey(event) { return response }
         let modifiers = event.modifiers.subtracting(.capsLock)
@@ -291,6 +292,7 @@ extension Composer {
             return .consumed(reaskSaved())
         }
         let isReturn = event.key == .enter || event.key == .keypadEnter
+        if isReturn, modifiers == primary, followUpWordsToPick { return .consumed(isQuestionChat ? continueChat() : runRefine()) }
         let chatCommand = activeCommand == .question || activeCommand?.isAICommand == true
         if isReturn, modifiers == primary, isLevelTwo, chatCommand, !(isQuestionChat && phase == .choosing) {
             return .consumed()

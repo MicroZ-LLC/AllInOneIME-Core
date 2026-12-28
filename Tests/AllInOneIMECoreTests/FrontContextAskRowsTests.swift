@@ -241,6 +241,7 @@ struct FrontContextAskRowsTests {
             _ = c.frontContextRead(slack, id: try pause(after: effects, c))
             let index = try #require(c.oneAtRows.firstIndex(of: withFront))
             #expect(index == 1, "\(c.oneAtRows)")
+            if !click { #expect(started(c.handleKeyDown(optionDigit(index + 1)).effects) == nil, "the first lists the rows") }
             let sent = click ? c.choose(index: index) : c.handleKeyDown(optionDigit(index + 1)).effects
             let (command, input) = try #require(started(sent), "click: \(click): \(sent)")
             #expect(command == .question && input == withContext("总结下", slack, c))

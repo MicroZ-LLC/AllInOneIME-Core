@@ -291,6 +291,7 @@ struct OwnerDecisions075WheelTests {
             let host = Suite.host()
             host.press(FakeHost.at)
             host.type("thank you for the gift")
+            AskRowsRig.waitForTheList(host)
             let count = host.panel?.rows.count ?? 0
             #expect(count >= 2 && host.panel?.highlighted == 0, "\(Suite.look(host))")
             host.send(.scroll(1))

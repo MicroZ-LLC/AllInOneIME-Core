@@ -120,7 +120,7 @@ extension Composer {
 
     public var oneAtFirstVisible: Int {
         let count = oneAtRows.count, highlight = oneAtHighlighted, shown = Self.oneAtRowsShown
-        var top = min(oneAtTop, max(count - shown, 0))
+        var top = min(oneAtList.top, max(count - shown, 0))
         if highlight < top { top = highlight } else if highlight >= top + shown { top = highlight - shown + 1 }
         return max(top, 0)
     }
@@ -151,7 +151,7 @@ extension Composer {
 
     func oneAtReset() {
         oneAtHighlight = 0
-        oneAtTop = 0
+        oneAtList.reset()
         oneAtHighlightMoved = false
         oneAtHighlightedID = nil
     }
@@ -161,7 +161,8 @@ extension Composer {
         guard count > 0 else { return }
         let current = oneAtHighlighted
         oneAtHighlight = wraps ? (current + steps % count + count) % count : min(max(current.saturatingAdding(steps), 0), count - 1)
-        oneAtTop = oneAtFirstVisible
+        oneAtList.top = oneAtFirstVisible
+        openOneAtList()
         oneAtHighlightMoved = true
         oneAtHighlightedID = rows[oneAtHighlight].id
         replyState.ahead.picked = nil
@@ -173,7 +174,7 @@ extension Composer {
     }
 
     func handleOneAtKey(_ event: KeyEvent, composing: Bool) -> Response? {
-        guard oneAt != nil else { return nil }
+        guard oneAt != nil, !oneAtLeavesToTyping(event) else { return nil }
         let modifiers = event.modifiers.subtracting(.capsLock)
         let plain = modifiers.subtracting(.shift).isEmpty
         let lone = draft == commandTrigger && !composing
@@ -203,9 +204,7 @@ extension Composer {
             if selection != nil || selectionInTheWay { return Response(effects: finish(committing: "", selection: .kept), handled: false) }
             return commitPalette(then: event)
         case .space where composing && plain:
-            guard let letters = oneAt?.letters?.lowercased(), let command = commands.first(where: { $0.name == letters }) else {
-                return nil
-            }
+            guard let command = oneAtSpelledOut else { return nil }
             return .consumed(command == .settings ? settingsWaitForWords() : doOneAt(.command(command), run: false))
         default:
             break

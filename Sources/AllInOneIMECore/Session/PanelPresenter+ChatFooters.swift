@@ -5,7 +5,7 @@ extension PanelPresenter {
         let copy = terms.copy, enter = terms.enter, shiftEnter = terms.shiftEnter
         guard savedAnswer else {
             return (
-                t.tr("空格 选词 · \(enter) 追问 · \(shiftEnter) 上屏 · Esc 关闭", "Space picks · \(enter) ask · \(shiftEnter) insert · Esc close"),
+                t.tr("\(shiftEnter) 上屏 · Esc 清除", "\(shiftEnter) insert · Esc clear"),
                 t.tr(
                     " · \(shiftEnter) 上屏 · \(pick) 选 · \(copy) 复制 · Esc 关闭",
                     " · \(shiftEnter) insert · \(pick) pick · \(copy) copy · Esc close"),
@@ -14,9 +14,7 @@ extension PanelPresenter {
             )
         }
         return (
-            t.tr(
-                "空格 选词 · \(enter) 追问 · \(shiftEnter) 上屏答案 · Esc 返回",
-                "Space picks · \(enter) ask · \(shiftEnter) insert the answer · Esc back"),
+            t.tr("\(shiftEnter) 上屏答案 · Esc 清除", "\(shiftEnter) insert the answer · Esc clear"),
             t.tr(
                 " · \(shiftEnter) 上屏 · \(pick) 选 · \(copy) 复制 · Esc 返回", " · \(shiftEnter) insert · \(pick) pick · \(copy) copy · Esc back"),
             t.tr(

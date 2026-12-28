@@ -199,7 +199,7 @@ struct FollowUpLineEscapeTests {
         composer.setInputMode(.chinese)
         type("nihao", composer)
         let insert = isSaved ? "insert the answer" : "insert"
-        #expect(footer(composer) == "Space picks · ⏎ ask · ⇧⏎ \(insert) · Esc clear")
+        #expect(footer(composer) == "Space picks · ⏎ letters as typed · ⇧⏎ \(insert) · Esc clear")
         #expect(footer(composer, "zh-Hans").hasSuffix(" · Esc 清除"), "\(footer(composer, "zh-Hans"))")
     }
 

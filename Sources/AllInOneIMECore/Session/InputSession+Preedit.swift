@@ -28,6 +28,7 @@ extension InputSession {
     func panelTold(_ panel: PanelModel?) -> PanelModel? {
         preeditShown = SessionText.panelInput(composer)
         composer.panelShown(panel != nil && composer.wantsPanel && !clipboard.shown)
+        waitForOneAtList()
         return panel
     }
 
@@ -37,5 +38,10 @@ extension InputSession {
         var panel = panel ?? PanelModel(detail: notice)
         if panel.input == nil { panel.input = input }
         return panel
+    }
+
+    private func waitForOneAtList() {
+        guard let id = composer.waitToOpenOneAtList() else { return }
+        emit(.startTimer(.oneAtPause(id), after: OneAtList.pause))
     }
 }

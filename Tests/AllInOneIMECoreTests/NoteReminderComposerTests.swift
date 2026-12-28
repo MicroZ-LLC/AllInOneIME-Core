@@ -21,7 +21,7 @@ extension ComposerTests {
         let c = command("rem", key: key)
         type("nihao", c)
         switch key {
-        case .enter: _ = c.handleKeyDown(enterKey)
+        case .enter: _ = [c.handleKeyDown(spaceKey), c.handleKeyDown(enterKey)]
         case .space: _ = [c.handleKeyDown(spaceKey), c.handleKeyDown(spaceKey)]
         case .optionSpace: _ = c.handleKeyDown(optionSpace)
         case .optionTap: _ = tapOption(c)
@@ -47,6 +47,7 @@ extension ComposerTests {
         let c = command("n")
         #expect(c.markedText == "note › ")
         type("nihao", c)
+        _ = c.handleKeyDown(spaceKey)
         let r = c.handleKeyDown(enterKey)
         #expect(r.handled && commits(r).isEmpty)
         #expect(r.effects == [.hidePanel, .updateMarkedText, .saveNote(text: "你好"), .commandUsed("note")])
@@ -54,6 +55,7 @@ extension ComposerTests {
         let s = command("n")
         s.secureInputActive = { true }
         type("nihao", s)
+        _ = s.handleKeyDown(spaceKey)
         #expect(s.handleKeyDown(enterKey).effects.contains(.saveNote(text: "你好")))
         let p = command("n")
         _ = paste("看 @py 2**10", into: p)
@@ -106,6 +108,7 @@ extension ComposerTests {
     @Test func aNoteThatCouldNotBeSavedComesBack() {
         let c = command("n")
         type("nihao", c)
+        _ = c.handleKeyDown(spaceKey)
         _ = c.handleKeyDown(enterKey)
         #expect(c.phase == .idle)
         #expect(c.restoreDraft(.note, text: "牛奶\n鸡蛋") == [.updateMarkedText, .showPanel])
@@ -184,6 +187,7 @@ extension ComposerTests {
             #expect(c.paletteQuery == nil && c.paletteMatches.isEmpty, "\(name)")
             type("p", c)
             #expect(c.paletteQuery == nil && c.markedText == "\(name) › 看＠p", "\(name): \(c.markedText)")
+            _ = c.handleKeyDown(spaceKey)
             let sent = c.handleKeyDown(enterKey).effects
             #expect(name == "note" ? sent.contains(.saveNote(text: "看@p")) : sent.first == .previewReminder(input: "看@p", id: 1),
                     "\(name): \(sent)")
@@ -222,6 +226,7 @@ extension ComposerTests {
         #expect(claude.paletteQuery == nil && claude.paletteMatches.isEmpty && claude.markedText == "agent › 你好＠")
         type("r", claude)
         #expect(claude.paletteQuery == nil && claude.markedText == "agent › 你好＠r", "\(claude.markedText)")
+        _ = claude.handleKeyDown(spaceKey)
         #expect(claude.handleKeyDown(enterKey).effects.contains(.runInTerminal(prompt: "你好@r")))
         let shell = start("sh")
         type("ls", shell)
@@ -239,6 +244,7 @@ extension ComposerTests {
     @Test func reminderIsShownToConfirmThenAdded() {
         let c = command("rem")
         type("nihao", c)
+        _ = c.handleKeyDown(spaceKey)
         let preview = c.handleKeyDown(enterKey)
         #expect(preview.effects == [.previewReminder(input: "你好", id: 1), .updateMarkedText, .showPanel,
                                     .commandUsed("reminder")])

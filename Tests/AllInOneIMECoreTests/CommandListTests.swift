@@ -69,7 +69,9 @@ struct CommandListTests {
                         "\(place): \(typed.text) / \(unknown.text), \(String(describing: typed.command)) / \(String(describing: unknown.command))")
                 #expect(!typed.responses.contains { $0.effects.contains { if case .notice = $0 { return true } else { return false } } },
                         "\(place): nothing said: \(typed.responses)")
-                if last == enterKey {
+                if last == enterKey, !english {
+                    #expect(typed.text.isEmpty && typed.command == nil, "\(place): the letters stay in the sentence: \(typed.text)")
+                } else if last == enterKey {
                     #expect(typed.command == .question && typed.text.isEmpty, "\(place): the first row: \(String(describing: typed.command))")
                     #expect(typed.responses.last?.effects.contains { if case .startCommand(.question, _, _) = $0 { true } else { false } } == true,
                             "\(place): \(String(describing: typed.responses.last))")

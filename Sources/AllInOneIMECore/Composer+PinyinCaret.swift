@@ -8,7 +8,7 @@ extension Composer {
 
     var hasPinyinCaret: Bool {
         guard let engine, engine.language == .chinese else { return false }
-        return engineState.isComposing && !isLevelTwo && oneAt == nil && voice == .off
+        return engineState.isComposing && !isLevelTwo && (oneAt == nil || oneAtTypesWords) && voice == .off
     }
 
     var browsesCandidates: Bool { engineState.highlighted != 0 || engineState.pageNumber != 0 }

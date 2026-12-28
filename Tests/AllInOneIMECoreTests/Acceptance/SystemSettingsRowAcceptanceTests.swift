@@ -113,6 +113,9 @@ struct SystemSettingsRowAcceptanceTests {
     }
 
     func take(_ row: Int, _ way: Way, in host: FakeHost) {
+        if host.composer.engineState.isComposing, way == .click || way == .optionNumber {
+            [FakeHost.down, FakeHost.up].forEach { host.press($0) }
+        }
         while host.composer.oneAtHighlighted < row { host.press(FakeHost.down) }
         let visible = row - host.composer.oneAtFirstVisible
         switch way {
