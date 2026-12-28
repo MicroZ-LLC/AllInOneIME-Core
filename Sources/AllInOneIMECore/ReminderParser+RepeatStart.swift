@@ -42,34 +42,35 @@ extension ReminderParser {
 
     private static let starts = "부터는?|から(?:の|は)?"
     private static let ends = "까지는?|まで(?:に(?:は)?|の|は)?"
-    private static let period = ReminderPattern(
-        "(?:(?<week>다다음|다음|이번)\\s*주|(?<week2>再来週|来週|今週)|(?<month>다다음|다음|이번|내)\\s*달|(?<month2>再来月|来月|今月)"
-            + "|(?<yearname>내후년|내년|올해|再来年|来年|今年)(?:の?\\s*(?<number>[0-9]{1,2})[월月])?|(?<![0-9])(?<number2>[0-9]{1,2})[월月])\\s*(?:부터|から)",
-        groups: ["week", "week2", "month", "month2", "yearname", "number", "number2"])
-
     func repeatingDay(
-        in source: String, _ all: [ReminderPattern.Found], _ words: SpokenTimes, every step: DateComponents, now: Date
+        in source: String, _ all: [ReminderPattern.Found], _ words: SpokenTimes, every step: DateComponents, from later: Date? = nil,
+        now: Date
     ) -> RepeatingDay? {
         let starts = all.filter { !$0.followsEvery(in: source) && $0.ends(with: Self.starts, in: source) }
         let named = all.first { found in
             found.followsEvery(in: source)
                 || !starts.contains { $0.range == found.range } && !found.ends(with: Self.ends, in: source)
         }
-        if named == nil, starts.isEmpty, let end = all.first { return everyDay(until: end, in: source, words, now: now) }
+        if named == nil, starts.isEmpty, later == nil {
+            if let period = periodStart(in: source, words, now: now) { return everyTime(from: period.day, period.found) }
+            return all.first.flatMap { everyDay(until: $0, in: source, now: now) }
+        }
         guard let found = named, found.isDay(every: step) else { return nil }
-        let start = starts.lazy.compactMap { startDate(of: $0, words, now: now) }.first ?? periodStart(in: source, words, now: now)
+        let start =
+            later ?? starts.lazy.compactMap { startDate(of: $0, words, now: now) }.first ?? periodStart(in: source, words, now: now)?.day
         let days = occurrences(of: found, words, every: step, from: start, now: now)
         guard !days.isEmpty else { return nil }
         return RepeatingDay(found: found, days: days, startsToday: start.map { calendar.isDate($0, inSameDayAs: now) } ?? false)
     }
 
-    private func everyDay(until end: ReminderPattern.Found, in source: String, _ words: SpokenTimes, now: Date) -> RepeatingDay? {
+    private func everyTime(from start: Date, _ found: ReminderPattern.Found) -> RepeatingDay {
+        RepeatingDay(found: found, days: [calendar.dateComponents([.year, .month, .day], from: start)], startsToday: false)
+    }
+
+    private func everyDay(until end: ReminderPattern.Found, in source: String, now: Date) -> RepeatingDay? {
         let every = "매일(?!의)|날마다|毎(?:[朝晩夕]|日(?!の(?!午|朝|昼|夕|夜|[0-9])))"
         guard !end.ends(with: "までに", in: source), source.range(of: every, options: .regularExpression) != nil else { return nil }
-        let today = calendar.startOfDay(for: now), first = max(today, periodStart(in: source, words, now: now) ?? today)
-        let days = [0, 1].compactMap { calendar.date(byAdding: .day, value: $0, to: first) }
-        return RepeatingDay(
-            found: end, days: days.map { calendar.dateComponents([.year, .month, .day], from: $0) }, startsToday: first == today)
+        return everyTime(from: calendar.startOfDay(for: now), end)
     }
 
     private func startDate(of found: ReminderPattern.Found, _ words: SpokenTimes, now: Date) -> Date? {
@@ -79,27 +80,8 @@ extension ReminderParser {
         return occurrences(of: found, words, every: DateComponents(day: 1), now: now).first.flatMap(calendar.date)
     }
 
-    private func periodStart(in source: String, _ words: SpokenTimes, now: Date) -> Date? {
-        guard let found = Self.period.all(in: source).first else { return nil }
-        let today = calendar.startOfDay(for: now), index = Self.mondayFirst(calendar.component(.weekday, from: today))
-        if let weeks = (found["week"] ?? found["week2"]).flatMap({ words.weeks[$0] }) {
-            return calendar.date(byAdding: .day, value: 7 * weeks - index, to: today)
-        }
-        var first = calendar.dateComponents([.year, .month], from: today)
-        first.day = 1
-        if let months = (found["month"] ?? found["month2"]).flatMap({ words.months[$0] }) {
-            return calendar.date(from: first).flatMap { calendar.date(byAdding: .month, value: months, to: $0) }
-        }
-        first.month = (found["number"] ?? found["number2"]).flatMap(Int.init) ?? 1
-        guard let years = found["yearname"].flatMap({ SpokenTimes.years[$0] }) else {
-            return valid(first).flatMap { nearestStart($0, now: now) }.flatMap(calendar.date)
-        }
-        first.year = first.year.map { $0 + years }
-        return valid(first).flatMap(calendar.date)
-    }
-
-    func nearestStart(_ day: DateComponents, now: Date) -> DateComponents? {
-        let today = calendar.startOfDay(for: now), ahead = notPast(day, now: now)
+    func nearestStart(_ day: DateComponents, _ ahead: DateComponents, now: Date) -> DateComponents {
+        let today = calendar.startOfDay(for: now)
         guard let written = calendar.date(from: day), written < today, let next = calendar.date(from: ahead) else { return ahead }
         return next.timeIntervalSince(today) > today.timeIntervalSince(written) ? day : ahead
     }

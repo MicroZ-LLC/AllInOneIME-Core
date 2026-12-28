@@ -22,8 +22,15 @@ extension ReminderParser {
     public func parse(_ text: String, now: Date) -> ReminderDraft {
         let source = Self.halfWidth(String(text.prefix(Self.readLength)))
         let korean = source.unicodeScalars.contains { (0xAC00...0xD7A3).contains($0.value) }
-        let mayBeJapanese = KanjiText.saysJapanese(source)
-        guard let spoken = spoken(text, source, korean: korean, japanese: mayBeJapanese, now: now),
+        let mayBeJapanese = KanjiText.saysJapanese(source) || !korean && KanjiText.mixesJapaneseForms(source)
+        let reading = spoken(text, source, korean: korean, japanese: mayBeJapanese, now: now)
+        if reading?.namesDay != true, SpokenTimes.hasUnreadDate(source, korean: korean, japanese: mayBeJapanese),
+            !Self.saysDayInAnotherLanguage(source, besidesWhole: false)
+        {
+            let words = korean ? SpokenTimes.korean : .japanese
+            return ReminderDraft(title: Self.title(text, without: []), writtenAsRepeating: !words.repeats.all(in: source).isEmpty)
+        }
+        guard let spoken = reading,
             spoken.ownParts > 0
                 || (spoken.isKorean ? !source.containsHan : mayBeJapanese && KanjiText.fitsJapanese(source))
                     && !Self.saysLatinWords(source),
@@ -71,10 +78,12 @@ extension ReminderParser {
         var ranges: [Range<String.Index>], reading: Phrase, namesDay = true, repeats = !words.repeats.all(in: source).isEmpty,
             dayRange: Range<String.Index>?,
             clockRange: Range<String.Index>?
-        if let (phrase, taken) = afterAWhile(in: source, words, now: now) {
+        let awhile = afterAWhile(in: source, words, now: now)
+        let named = repeats ? awhile.flatMap { repeatingDay(in: source, words, after: $0.0, now: now) } : nil
+        if named == nil, let (phrase, taken) = awhile {
             (reading, ranges, dayRange, clockRange) = (phrase, taken, taken.first, taken.last)
         } else {
-            var day = day(in: source, words, every: words.step(of: source), repeats: repeats, now: now)
+            var day = named ?? day(in: source, words, every: words.step(of: source), repeats: repeats, now: now)
             let clock =
                 clock(in: source, words, besides: day?.phrase.range, now: now)
                 ?? day.flatMap { partOfDay(in: source, words, after: $0.phrase.range) }
@@ -171,6 +180,17 @@ extension ReminderParser {
             return (phrase, [found.range, clock.range])
         }
         return nil
+    }
+
+    private func repeatingDay(in source: String, _ words: SpokenTimes, after awhile: Phrase, now: Date) -> Day? {
+        guard let start = awhile.day.flatMap(calendar.date),
+            source[..<awhile.range.upperBound].range(of: "(?:부터|から)$", options: .regularExpression) != nil
+                || source[awhile.range.upperBound...].range(of: "^\\s*(?:부터|から)", options: .regularExpression) != nil
+        else { return nil }
+        let all = words.dates.all(in: source)
+        return repeatingDay(in: source, all, words, every: words.step(of: source), from: start, now: now).map {
+            day($0.found, $0.days, isWritten: $0.startsToday)
+        }
     }
 
     private func day(in source: String, _ words: SpokenTimes, every step: DateComponents, repeats: Bool, now: Date) -> Day? {

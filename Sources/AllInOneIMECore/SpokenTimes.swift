@@ -138,7 +138,7 @@ extension SpokenTimes {
                 "(?:(?:(?:\(start)(?<days>\(n))\\s*일|\(word)(?<dayname>하루|이틀|사흘|나흘))(?:과|하고)?\\s*)?"
                     + "(?:(?:(?:\(start)(?<hours>\(n))|(?:\(word)|(?<=하루|이틀|사흘|나흘|과|고))(?<nativehours>\(native)))\\s*시간\\s*)?(?:\(start)(?<n>[0-9]{1,4}(?:\\.[0-9]+)?)|(?<sino>\(sino))(?=\\s*분))\\s*(?<unit>분|시간|일|주일|주|개월|달)"
                     + "|(?:\(word)|(?<=하루|이틀|사흘|나흘|과|고))(?<w>\(native)|일)\\s*(?<unit3>시간|주일|주|달))"
-                    + "|\(word)(?<name>하루|이틀|사흘|나흘)|\(word)(?<half>반)\\s*(?<unit2>시간))(?:\\s*(?<plus>반))?\\s*(?:뒤|후|있다가)(?:에|쯤에|쯤)?(?=[^가-힣]|$)",
+                    + "|\(word)(?<name>하루|이틀|사흘|나흘)|\(word)(?<half>반)\\s*(?<unit2>시간))(?:\\s*(?<plus>반))?\\s*(?:뒤|후|있다가)(?:에|부터|쯤에|쯤)?(?=[^가-힣]|$)",
                 groups: ["days", "dayname", "hours", "nativehours", "n", "sino", "unit", "w", "unit3", "name", "half", "unit2", "plus"]),
             dates: koreanDates(n, start: start, word: word),
             clocks: ReminderPattern(
@@ -169,13 +169,13 @@ extension SpokenTimes {
         let parts = "오전|오후|아침|점심|저녁|밤|새벽|낮", after = "(?=[^가-힣]|$|마다|[과와]\\s|\(parts)|정오|자정|(?:\(native))\\s*시)"
         return ReminderPattern(
             "(?:" + koreanRepeatingDays(parts: parts, native: native)
-                + "|\(start)(?:(?:(?<year>[0-9]{4})\\s*년|(?<yearname>내후년|내년|올해))\\s*)?(?<month>\(n))\\s*월\\s*(?<day>\(n))\\s*일(?!간|차|째)"
+                + "|\(start)(?:(?:(?<year>[0-9]{4})\\s*년|(?<yearname>내후년|내년|올해))\\s*)?(?<month>\(n))\\s*월\\s*(?<day>\(n))\\s*일(?!간|차|째|생|자)"
                 + "|(?:\(word)(?<which>다다음|다음|이번|지난|저번|내(?=달))\\s*달\\s*)(?<mday>\(n))\\s*일(?!간|차|째)"
                 + "|\(word)(?<name>내일\\s?모레|글피|모레|내일|오늘(?!\\s*밤(?:\(koreanEnd)(?:[^가-힣]|$)|(?:\(native))\\s*시)))"
                 + "|(?:\(word)|(?<=매주|격주))(?:(?<week>다다음|다음|이번|지지난|지난|저번)\\s*(?:주\\s*)?)?(?<weekday>[월화수목금토일])요일"
                 + "|\(word)(?:(?<endweek>다음|이번|지난|저번)\\s*주?\\s*)?주말"
                 + "|\(start)(?<only>\(n))일(?:(?<=(?:매달|매월|격월|달마다)\\s{0,2}[0-9]{1,2}일)(?!간|차|째)|(?=에|까지|부터|의|\\s*(?:\(parts)|\(n)(?:시|:))))"
-                + "|" + slashDate + ")(?:\\s*(?:[(（][월화수목금토일](?:요일)?[)）]|[월화수목금토일]요일))?" + koreanEnd + after,
+                + "|" + slashDate + ")(?:\\s*(?:[(（][월화수목금토일](?:요일)?[)）]|[월화수목금토일]요일))?" + koreanEnd + "(?:" + after + "|(?<=월\\s{0,2}[0-9]{1,2}\\s{0,2}일))",
             groups: [
                 "year", "yearname", "month", "day", "which", "mday", "name", "week", "weekday", "endweek", "only", "slashyear", "slashname",
                 "slashmonth",

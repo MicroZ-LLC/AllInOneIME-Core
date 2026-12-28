@@ -14,6 +14,10 @@ enum KanjiText {
         return text.range(of: words, options: .regularExpression) != nil && fitsJapanese(text)
     }
 
+    static func mixesJapaneseForms(_ text: String) -> Bool {
+        text.contains("時") && text.contains(where: "会来学国医区点号体当図駅検発売読帰気楽対応実験戦転広円総経続関団写予".contains) && fitsJapanese(text)
+    }
+
     private static let chineseOnly = Set(
         "們你您她嗎呢吧啊沒這哪說很給還讓跟麼啦哦啲嘅咗喺睇佢冇俾會學發對來經關實點樣當氣變體圖鐵區單數價轉處檔總續帶舊曉讀寫賣號"
             + "亞惡壓圍醫壹隱榮營衞驛圓鹽緣歐毆溫穩畫壞懷擴殼覺樂勸歡觀顏歸戲犧據擧虛峽挾敎强驅勳徑繼莖螢輕儉劍檢權獻縣險顯驗嚴恆鑛濟"
