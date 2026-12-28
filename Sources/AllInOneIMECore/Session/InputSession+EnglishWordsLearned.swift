@@ -43,9 +43,8 @@ extension InputSession {
     }
 
     private func lettersFollowedBy(_ text: String, letters: String) {
-        let word = text.trimmingCharacters(in: .alphanumerics.inverted)
-        let asTyped = word == letters
-        guard asTyped || EnglishWords.key(word) != EnglishWords.key(letters) else { return }
+        let asTyped = text == letters
+        guard asTyped || text.lowercased() != letters.lowercased() else { return }
         guard asTyped || services.learned.asTyped(letters) != nil, remembersLetters(letters) else { return }
         guard asTyped else { return services.learned.otherPicked(for: letters) }
         services.learned.typedAsLetters(letters)

@@ -236,6 +236,34 @@ struct LettersAsTypedTests {
         #expect(engine.commitComposition() == "wdnmd")
     }
 
+    @Test func theMarkTypedAfterARowIsNoPartOfIt() {
+        func picked(_ row: String, by keys: [Int32]) -> [String] {
+            let base = FakeEngine()
+            base.dictionary = ["css": [row]]
+            let engine = EnglishWordsEngine(base: base, dictionary: EnglishDictionary([]))
+            var out: [String] = []
+            engine.rawCommitted = { out.append($0) }
+            engine.otherPicked = { text, _ in out.append(text) }
+            Self.type("css", engine)
+            for key in keys { _ = engine.processKey(key, mask: 0) }
+            _ = engine.takeCommit()
+            return out
+        }
+        #expect(picked("css", by: [0x2C]) == ["css"] && picked("CSS", by: [0x2C]) == ["CSS"])
+        #expect(picked("css++", by: [0x2C]) == ["css++"] && picked("css++", by: [RimeKey.space]) == ["css++"])
+    }
+
+    @Test func removedLettersStayAwayWhereverTheCaretIs() {
+        let engine = EnglishWordsEngine(base: FakeEngine(), dictionary: EnglishDictionary([]))
+        let rows = ["测试时", "css"].enumerated().map { EngineCandidate(label: String($0.offset + 1), text: $0.element) }
+        let snap = EngineSnapshot(
+            isComposing: true, preedit: "css", cursor: 1, candidates: rows, highlighted: 0)
+        engine.lettersAsTyped = { _ in LettersAsTyped(inARow: 0, last: Date(), removed: true) }
+        #expect(engine.layout(snap, raw: "css") == [.base(0)])
+        engine.lettersAsTyped = { _ in LettersAsTyped(inARow: 2, last: Date()) }
+        #expect(engine.layout(snap, raw: "css") == [.base(0), .base(1)])
+    }
+
     @Test func removedLettersStayAwayWhenTheyreAllLibrimeOffers() {
         let base = FakeEngine()
         base.dictionary = ["css": ["css"]]
@@ -260,7 +288,7 @@ struct LettersAsTypedTests {
         #expect(offered(inARow: 2) == ["css", "CSS", "测试时"])
     }
 
-    @Test(arguments: [("CSS", 1), ("css，", 2), ("CSS，", 1), ("css3", 0), ("测试时", 0), ("测试时，", 0)])
+    @Test(arguments: [("css", 2), ("CSS", 1), ("css3", 0), ("css++", 0), ("测试时", 0)])
     func whatPutsChineseFirstAgain(_ text: String, _ inARow: Int) async {
         await withInterfaceLanguage("en") {
             let store = Self.store()

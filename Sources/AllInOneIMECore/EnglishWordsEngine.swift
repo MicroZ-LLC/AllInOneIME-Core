@@ -29,7 +29,7 @@ public final class EnglishWordsEngine: PinyinEngine {
     public private(set) var scheme: PinyinScheme = .full
     public var englishBefore = false
     public var spaceBefore = false
-    var picksShown = false
+    var picksShown = false, markTyped = false
     var mixed = MixedSpacingHook()
 
     var index: [(key: String, word: String)] { made.index }
@@ -169,7 +169,7 @@ public final class EnglishWordsEngine: PinyinEngine {
     public func processKey(_ keycode: Int32, mask: Int32) -> Bool {
         let raw = base.rawInput
         if !raw.isEmpty { rawBefore = raw }
-        picksShown = Self.picksShown(keycode, mask: mask)
+        (picksShown, markTyped) = (Self.picksShown(keycode, mask: mask), Self.isPunctuation(keycode))
         if let handled = onPage(keycode, mask: mask) { return handled }
         let arrow = (keycode == RimeKey.up || keycode == RimeKey.down) && mask == 0
         guard arrow, keycode == RimeKey.up else { return changing(arrow: arrow) { base.processKey(keycode, mask: mask) } }
@@ -340,13 +340,13 @@ public final class EnglishWordsEngine: PinyinEngine {
             return spaced(word + (committed ?? ""))
         }
         if let committed, let before = rawBefore, !base.snapshot().isComposing, scheme.isPinyin {
-            if committed == before { rawCommitted?(committed) } else { otherPicked?(committed, before) }
+            if committed == before { rawCommitted?(committed) } else { otherPicked?(withoutTypedMark(committed), before) }
         }
         return committed.map(spaced)
     }
 
     public func selectCandidate(onPage index: Int) -> Bool {
-        picksShown = true
+        (picksShown, markTyped) = (true, false)
         let raw = base.rawInput
         if !raw.isEmpty { rawBefore = raw }
         let (snap, entries) = current()

@@ -8,11 +8,11 @@ extension EnglishWordsEngine {
     func englishFirst(_ entries: [Entry], _ snap: EngineSnapshot, raw: String) -> [Entry] {
         if raw.isEmpty { lettersPlaced = nil }
         guard scheme == .full, snap.isComposing, !snap.isAsciiMode, !raw.isEmpty,
-            raw.allSatisfy({ $0.isASCII && $0.isLetter }), nothingPicked(snap, raw: raw), !snap.caretInside
+            raw.allSatisfy({ $0.isASCII && $0.isLetter }), nothingPicked(snap, raw: raw)
         else { return entries }
         let typed = raw.lowercased()
         guard !removedKeys.contains(typed) else { return entries }
-        let shown = snap.pageNumber == 0 ? typedFirst(entries, typed, snap, raw: raw) : entries
+        let shown = snap.pageNumber == 0 && !snap.caretInside ? typedFirst(entries, typed, snap, raw: raw) : entries
         return lettersInPlace(shown, typed, snap, raw: raw)
     }
 
