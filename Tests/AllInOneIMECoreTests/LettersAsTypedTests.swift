@@ -219,6 +219,19 @@ struct LettersAsTypedTests {
         #expect(shown.first == "css" && Set(shown) == Set(page + ["css"]) && shown.count == 11, "\(shown)")
     }
 
+    @Test func lettersLibrimeHasNothingForAreOfferedAlone() {
+        let base = FakeEngine()
+        base.dictionary = ["wdnmd": []]
+        let engine = EnglishWordsEngine(base: base, dictionary: EnglishDictionary([]))
+        Self.type("wdnmd", engine)
+        #expect(engine.snapshot().candidates.isEmpty)
+        for inARow in 0...2 {
+            engine.lettersAsTyped = { _ in LettersAsTyped(inARow: inARow, last: Date()) }
+            #expect(engine.snapshot().candidates.map(\.text) == ["wdnmd"] && engine.snapshot().highlighted == 0)
+        }
+        #expect(engine.processKey(RimeKey.space, mask: 0) && engine.takeCommit() == "wdnmd")
+    }
+
     @Test func removedLettersStayAwayWhenTheyreAllLibrimeOffers() {
         let base = FakeEngine()
         base.dictionary = ["css": ["css"]]

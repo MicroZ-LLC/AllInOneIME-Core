@@ -26,8 +26,8 @@ extension InputSession {
 
     private func isOfferedAsLetters(_ text: String) -> Bool {
         guard let englishWords, composer.engineState.pageNumber == 0 else { return false }
-        let key = EnglishWords.key(text)
-        return englishWords.rawInput == text && englishWords.lettersPlaced?.typed == key && !englishWords.keys.contains(key)
+        return englishWords.rawInput == text && englishWords.lettersPlaced?.typed == EnglishWords.key(text)
+            && !englishWords.words.contains(text)
     }
 
     private func lettersOffered(_ letters: String) -> LettersAsTyped? {

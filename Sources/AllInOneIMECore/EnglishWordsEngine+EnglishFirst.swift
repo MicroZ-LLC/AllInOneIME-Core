@@ -11,7 +11,7 @@ extension EnglishWordsEngine {
             raw.allSatisfy({ $0.isASCII && $0.isLetter }), nothingPicked(snap, raw: raw), !snap.caretInside
         else { return entries }
         let typed = raw.lowercased()
-        guard !removedKeys.contains(typed), !entries.isEmpty else { return entries }
+        guard !removedKeys.contains(typed) else { return entries }
         return lettersInPlace(typedFirst(entries, typed, snap, raw: raw), typed, snap, raw: raw)
     }
 

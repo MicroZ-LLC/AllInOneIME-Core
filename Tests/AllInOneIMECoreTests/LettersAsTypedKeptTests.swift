@@ -271,6 +271,31 @@ extension LettersAsTypedTests {
         }
     }
 
+    @Test func lettersOfAWordInAnotherSpellingAreRemovedHereOnly() async {
+        await withInterfaceLanguage("en") {
+            var config = Self.settings
+            config.englishWords = ["XSWL"]
+            let kept = Kept(), store = Self.store()
+            let host = host(config, kept: kept, store: store)
+            putInAsTyped("xswl", host, times: 2)
+            host.type("xswl")
+            #expect(host.press(DeleteKeys.controlForwardDelete))
+            host.press(FakeHost.escape)
+            #expect(kept.removed.isEmpty && store.asTyped("xswl")?.place == .never, "\(kept.removed)")
+            host.focus()
+            #expect(offered("xswl", host) == ["笑死我了", "XSWL", "像素文理"])
+        }
+    }
+
+    @Test func nothingMoreIsRememberedOfRemovedLetters() {
+        let store = Self.store()
+        store.neverOffer("xswl", at: Date(timeIntervalSince1970: 0))
+        let removed = store.asTyped("xswl")
+        store.typedAsLetters("xswl")
+        store.otherPicked(for: "xswl")
+        #expect(store.asTyped("xswl") == removed && removed?.place == .never)
+    }
+
     @Test func removedLettersOutlastTheLatest() {
         let store = Self.store()
         store.neverOffer("xswl", at: Date(timeIntervalSince1970: 0))
