@@ -31,7 +31,7 @@ extension PanelPresenter {
         (model.rows, model.highlighted) = (state.candidates.map(Self.candidateRow), state.candidates.isEmpty ? nil : state.highlighted)
         (model.candidates, model.candidatesHighlighted, model.candidatesHint) = (nil, 0, nil)
         (model.horizontal, model.showsSettings, model.status) = (composer.horizontalCandidates, false, .none)
-        (model.hints, model.detail) = ([], nil)
+        (model.hints, model.detail, model.picksWords) = ([], nil, true)
         model.footer = typingFooter(list, composer)
         if state.pageNumber > 0 || !state.isLastPage {
             model.detail = t.tr("第 \(state.pageNumber + 1) 页", "page \(state.pageNumber + 1)")

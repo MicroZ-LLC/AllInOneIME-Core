@@ -1375,7 +1375,7 @@ public final class Composer {
         if !isLevelTwo, convertingComposition, let engine, engine.snapshot().isComposing {
             insertIntoDraft(engine.commitComposition() ?? "")
         }
-        var text = draft
+        var text = convertingComposition ? draft : draftLeftAsTyped
         text += spoken.isEmpty ? "" : separator(before: spoken, after: text) + spoken
         return effects + finishAsTyped(text, typed: spoken.isEmpty)
     }

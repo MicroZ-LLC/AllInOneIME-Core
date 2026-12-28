@@ -11,6 +11,13 @@ extension Composer {
         return OneAtInserts.rows(query, glyphs: glyphs)
     }
 
+    func lettersName(_ insert: OneAtInsert, _ letters: String) -> Bool {
+        guard engineState.isComposing else { return true }
+        let named = oneAtInserts(
+            letters, letters: nil, now: Platform.current.clock.now, calendar: Calendar(identifier: .gregorian), glyphs: NamedGlyphs.loaded)
+        return named.contains { $0.strong && $0.text == insert.text }
+    }
+
     func putOneAt(_ insert: OneAtInsert) -> [Effect] {
         guard !secureInputActive() else { return finish(committing: insert.text) }
         commandUsage.record(insert.usageName, in: appInUse())

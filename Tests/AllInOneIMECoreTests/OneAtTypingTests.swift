@@ -26,7 +26,9 @@ struct OneAtTypingTests {
         }
     }
 
-    func field(english: Bool = false, vertical: Bool = false, selected: String? = nil) -> (host: FakeHost, model: Model) {
+    func field(
+        english: Bool = false, vertical: Bool = false, selected: String? = nil, words: [String: [String]] = [:]
+    ) -> (host: FakeHost, model: Model) {
         var config = Config.default
         config.uiLanguage = "en"
         config.commandTrigger = "@"
@@ -36,7 +38,11 @@ struct OneAtTypingTests {
         let fixed = config, model = Model()
         var services = SessionServices(
             converter: Converter(loadConfig: { fixed }, loadJargon: { _ in [] }, appleModel: model), loadSettings: { fixed })
-        services.levelOne = { .engine(FakeEngine()) }
+        services.levelOne = {
+            let engine = FakeEngine()
+            engine.dictionary.merge(words) { _, new in new }
+            return .engine(engine)
+        }
         services.programInstalled = { _ in true }
         let host = FakeHost(services: services)
         if let selected {
@@ -230,6 +236,44 @@ struct OneAtTypingTests {
             #expect(host.panel?.shown.footer == "Space picks · ⏎ to insert 🎉", "\(host.panel?.shown.footer ?? "-")")
             host.press(FakeHost.enter)
             #expect(host.document == "🎉", "\(host.document)")
+        }
+    }
+
+    @Test(arguments: [("jintian", "今天"), ("paidui", "派对"), ("yuan", "88元")])
+    func returnPutsInTheLettersWhenOnlyTheirCandidateNamesARow(letters: String, candidate: String) async throws {
+        try await withInterfaceLanguage("en") {
+            NamedGlyphs.load()
+            let (host, _) = field(words: [letters: [candidate]])
+            host.type("@" + letters)
+            guard case let .insert(insert)? = host.composer.oneAtRows.first, insert.strong else {
+                Issue.record("the premise: \(host.composer.oneAtRows.map(\.id))")
+                return
+            }
+            #expect(host.panel?.shown.footer == "Space picks · ⏎ letters as typed", "\(host.panel?.shown.footer ?? "-")")
+            host.press(FakeHost.enter)
+            #expect(host.composer.draft == "@" + letters && host.document.isEmpty, "\(host.composer.draft) \(host.document)")
+        }
+    }
+
+    @Test(arguments: [SessionEvent.pointerDown, .commit])
+    func leavingWithNothingPickedLeavesNoMagicKeyBehind(leaving: SessionEvent) async {
+        await withInterfaceLanguage("en") {
+            let (host, _) = field()
+            host.type("@nihao")
+            host.send(leaving)
+            #expect(host.document.isEmpty && host.panel == nil && !host.composer.isComposing, "\(host.document)")
+        }
+    }
+
+    @Test func onlyThePanelOfWordsToPickSaysSo() async {
+        await withInterfaceLanguage("en") {
+            let (host, _) = field()
+            host.type("@")
+            #expect(host.panel?.shown.picksWords == false)
+            host.type("nihao")
+            #expect(host.panel?.shown.picksWords == true)
+            host.type(" ")
+            #expect(host.panel?.shown.picksWords == false)
         }
     }
 
