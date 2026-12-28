@@ -76,4 +76,22 @@ struct RepeatStartTests {
         "明日から毎日午前7時に運動": "12/27 7:0", "매주 월요일 오전 9시 회의": "12/28 9:0", "毎週月曜の午前9時に会議": "12/28 9:0",
     ])
     func withoutADayOfItsOwnTheRepeatBeginsAtTheStart(text: String, due: String) throws { #expect(try parse(text) == due) }
+
+    @Test(arguments: [
+        "毎週月曜から金曜の午前9時に朝会": "12/28 9:0", "毎週月曜日から金曜日の朝7時に運動": "12/28 7:0", "毎週月曜から水曜は午前9時に出社": "12/28 9:0", "매주 월요일부터 금요일 오전 9시 회의": "12/28 9:0",
+        "毎月1日から5日の午前9時に点検": "1/1 9:0", "매월 1일부터 5일 오전 9시 점검": "1/1 9:0", "金曜から毎週金曜の午前9時に会議": "1/1 9:0", "다음 주부터 매주 월요일부터 금요일까지 오전 9시 회의": "12/28 9:0",
+    ])
+    func aRangeOfTheRepeatsOwnDaysBeginsWithItsFirst(text: String, due: String) throws { #expect(try parse(text) == due) }
+
+    @Test(arguments: [
+        "다음 달부터 매달 28일까지 월세 입금": "1/28", "来月から毎月28日までに家賃を払う": "1/28", "1월 10일부터 매월 25일까지 보고서 제출": "1/25", "내일부터 매월 말일까지 보고서 제출": "12/31",
+        "1月5日から毎週月曜までに週報を出す": "1/11", "매주 금요일까지 주간보고 제출": "1/1", "毎月10日までに家賃を払う": "1/10", "1월 30일까지 매월 5일까지 보고서 제출": "1/5",
+    ])
+    func aDeadlineOfTheRepeatIsItsDay(text: String, due: String) throws { #expect(try parse(text) == due) }
+
+    @Test(arguments: [
+        "12월 31일까지 매일 오전 9시 약": "12/27 9:0", "12월 31일까지 매일 오후 9시 약": "12/26 21:0", "12月31日まで毎日午前9時に薬": "12/27 9:0", "금요일까지 매일 오전 9시 약": "12/27 9:0",
+        "12月31日まで毎朝7時に運動": "12/27 7:0", "12월 30일부터 1월 5일까지 매일 오전 9시 약": "12/30 9:0",
+    ])
+    func everyDayUntilAnEndBeginsNow(text: String, due: String) throws { #expect(try parse(text) == due) }
 }

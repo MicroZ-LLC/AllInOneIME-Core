@@ -12,6 +12,10 @@ extension ReminderPattern.Found {
         return groups["list"] != nil || isWeekend || groups["weekday"] != nil && groups["week"] == nil && groups["next"] == nil
     }
 
+    func followsEvery(in source: String) -> Bool {
+        source[..<range.lowerBound].range(of: "(?:매주|격주|매월|매달|격월|毎週|隔週|毎月|隔月)の?\\s*$", options: .regularExpression) != nil
+    }
+
     func ends(with particle: String, in source: String) -> Bool {
         source[range].range(of: "(?:\(particle))$", options: .regularExpression) != nil
             || source[range.upperBound...].range(of: "^\\s*(?:\(particle))", options: .regularExpression) != nil
@@ -45,8 +49,16 @@ extension ReminderParser {
     func repeatingDay(
         in source: String, _ all: [ReminderPattern.Found], _ words: SpokenTimes, every step: DateComponents, now: Date
     ) -> RepeatingDay? {
-        let starts = all.filter { $0.ends(with: Self.starts, in: source) }
-        let named = all.first { found in !starts.contains { $0.range == found.range } && !found.ends(with: Self.ends, in: source) }
+        let starts = all.filter { !$0.followsEvery(in: source) && $0.ends(with: Self.starts, in: source) }
+        let named = all.first { found in
+            found.followsEvery(in: source)
+                || !starts.contains { $0.range == found.range } && !found.ends(with: Self.ends, in: source)
+        }
+        if named == nil, starts.isEmpty, let end = all.first, source.range(of: "매일|날마다|毎[日朝晩夕]", options: .regularExpression) != nil {
+            let days = [0, 1].compactMap { calendar.date(byAdding: .day, value: $0, to: now) }
+            return RepeatingDay(
+                found: end, days: days.map { calendar.dateComponents([.year, .month, .day], from: $0) }, startsToday: true)
+        }
         guard let found = named, found.isDay(every: step) else { return nil }
         let start = starts.lazy.compactMap { startDate(of: $0, words, now: now) }.first ?? periodStart(in: source, words, now: now)
         let days = occurrences(of: found, words, every: step, from: start, now: now)
