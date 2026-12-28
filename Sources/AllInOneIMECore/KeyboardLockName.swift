@@ -23,18 +23,18 @@ enum KeyboardLockName {
         }
     }
 
-    static func placing(_ input: OneAt.Input) -> (input: OneAt.Input, listed: OneAt.Action?) {
+    static func placing(_ input: OneAt.Input) -> (input: OneAt.Input, listed: [OneAt.Action]) {
         let typed = [input.text, input.letters].compactMap { $0 }.filter { !$0.isEmpty }
-        guard !typed.isEmpty else { return (input, nil) }
+        guard !typed.isEmpty else { return (input, []) }
         var input = input
         input.named.removeAll { $0 == .lockKeyboard }
-        guard input.commands.contains(.lockKeyboard) else { return (input, nil) }
+        guard input.commands.contains(.lockKeyboard) else { return (input, []) }
         if isMeant(by: typed, language: input.language) {
             let spelledOut = input.named.first.map { typed.contains($0.name) } ?? false
             input.named.insert(.lockKeyboard, at: spelledOut ? 1 : 0)
-            return (input, nil)
+            return (input, [])
         }
-        return (input, isStarted(by: typed, language: input.language) ? .command(.lockKeyboard) : nil)
+        return (input, isStarted(by: typed, language: input.language) ? [.command(.lockKeyboard)] : [])
     }
 
     private static func plain(_ text: String) -> String {

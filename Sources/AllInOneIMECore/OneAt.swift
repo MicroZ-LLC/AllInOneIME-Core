@@ -107,13 +107,12 @@ public enum OneAt {
         builtins.first { offered in command.preset.map { offered.preset == $0 } ?? (offered.name == command.name) }
     }
 
-    public static func actions(_ asked: Input) -> [Action] {
-        let (input, lockKeyboard) = KeyboardLockName.placing(asked)
+    public static func actions(_ input: Input) -> [Action] {
+        let (input, lockKeyboard) = KeyboardLockName.placing(input)
         let text = input.text.trimmingCharacters(in: .whitespaces), ai = !input.noAI
         let builtins = input.commands.prefix { $0.custom == nil && $0.plugin == nil && $0.script == nil }
         func offered(_ command: Command) -> Command? { builtin(command, in: builtins) }
-        var rows: [Action] = []
-        var listed = Set<String>()
+        var (rows, listed) = ([Action](), Set<String>())
         func add(_ action: Action) { if listed.insert(action.id).inserted { rows.append(action) } }
 
         if let selection = input.selection {
@@ -168,7 +167,7 @@ public enum OneAt {
         let other = isOtherLanguage(text, main: input.mainLanguage)
         let free = !ruled && input.named.isEmpty
         if free, ai, let ask = offered(.question) { add(.write(ask)) }
-        lockKeyboard.map(add)
+        lockKeyboard.forEach(add)
         if !free, isQuestion(text), ai, let ask = offered(.question), !input.named.contains(ask) { add(.write(ask)) }
         if !free, other, ai, let translate = offered(.translate), !input.named.contains(translate) { add(.write(translate)) }
         let named = Set((input.named.map(Action.command) + byWords + exact).compactMap { $0.command?.name })
