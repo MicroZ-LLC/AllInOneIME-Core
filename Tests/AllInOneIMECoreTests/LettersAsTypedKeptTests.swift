@@ -360,6 +360,26 @@ extension LettersAsTypedTests {
         #expect(engine.snapshot().candidates.map(\.text) == ["测试时"])
     }
 
+    @Test func whatEndingTheCompositionPutsInCountsOnce() async {
+        await withInterfaceLanguage("en") {
+            let kept = Kept(), store = Self.store()
+            let host = host(kept: kept, store: store)
+            func endTheComposition(_ letters: String) -> String? {
+                host.type(letters)
+                defer { host.press(FakeHost.escape) }
+                return host.session.englishWords?.commitComposition()
+            }
+            putInAsTyped("xswl", host)
+            #expect(endTheComposition("xswl") == "笑死我了" && store.asTyped("xswl")?.inARow == 0)
+            putInAsTyped("xswl", host)
+            #expect(store.asTyped("xswl")?.inARow == 1)
+            putInAsTyped("xswl", host)
+            #expect(endTheComposition("xswl") == "xswl" && store.asTyped("xswl")?.place == .first)
+            for _ in 0..<3 { _ = endTheComposition("zorblax") }
+            #expect(kept.words.isEmpty, "\(kept.words)")
+        }
+    }
+
     @Test func nothingMoreIsRememberedOfRemovedLetters() {
         let store = Self.store()
         store.neverOffer("xswl", at: Date(timeIntervalSince1970: 0))

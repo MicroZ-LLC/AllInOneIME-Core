@@ -20,6 +20,15 @@ extension EnglishWordsEngine {
         return rest
     }
 
+    public func commitComposition() -> String? {
+        let raw = base.rawInput
+        guard let committed = commitHighlighted() else { return nil }
+        if !raw.isEmpty, scheme.isPinyin, !base.snapshot().isComposing {
+            otherPicked?(committed.trimmingCharacters(in: .whitespaces), raw)
+        }
+        return committed
+    }
+
     func withoutTypedMark(_ committed: String) -> String {
         guard markTyped, let mark = committed.last, !mark.isLetter, !mark.isNumber else { return committed }
         let rest = committed.dropLast()

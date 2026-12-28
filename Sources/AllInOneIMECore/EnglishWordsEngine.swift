@@ -406,7 +406,7 @@ public final class EnglishWordsEngine: PinyinEngine {
         }
     }
 
-    public func commitComposition() -> String? {
+    func commitHighlighted() -> String? {
         let (snap, entries) = current()
         rawBefore = nil
         if !Self.isLibrimes(entries, of: snap) {
