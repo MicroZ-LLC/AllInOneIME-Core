@@ -12,6 +12,7 @@ extension InputSession {
     }
 
     func removeCandidate(_ text: String) {
+        defer { englishWords?.lettersPlaced = nil }
         guard !text.containsHan, services.learned.asTyped(text) != nil else { return services.removeCandidate(text) }
         let typed = englishWords?.rawInput ?? "", known = englishWords?.keys.contains(EnglishWords.key(text)) == true
         guard known || !typed.isEmpty && typed != text else { return services.learned.neverOffer(text) }
@@ -20,7 +21,7 @@ extension InputSession {
     }
 
     private func lettersOffered(_ letters: String) -> LettersAsTyped? {
-        guard let kept = services.learned.asTyped(letters), remembersLetters(letters) else { return nil }
+        guard let kept = services.learned.asTyped(letters), kept.removed || remembersLetters(letters) else { return nil }
         return kept
     }
 

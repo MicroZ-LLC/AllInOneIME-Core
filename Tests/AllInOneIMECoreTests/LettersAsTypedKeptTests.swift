@@ -67,13 +67,14 @@ extension LettersAsTypedTests {
 
     @Test func aPickInAPasswordFieldChangesNoOrder() async {
         await withInterfaceLanguage("en") {
-            let host = host()
+            let password = FieldAnswer()
+            let host = host(secure: { password.known })
             putInAsTyped("xswl", host, times: 2)
             host.type("xswl")
-            host.secure = true
+            password.known = true
             host.press(k("2"))
             #expect(host.document.hasSuffix("笑死我了"), "\(host.document)")
-            host.secure = false
+            password.known = false
             #expect(offered("xswl", host).first == "xswl")
         }
     }
@@ -193,6 +194,10 @@ extension LettersAsTypedTests {
             host.press(FakeHost.escape)
             #expect(kept.removed.isEmpty && store.asTyped("css")?.place == .never, "\(kept.removed)")
             #expect(offered("css", host) == ["测试时", "粗俗说"])
+            let terminal = self.host(store: store)
+            terminal.terminal = true
+            terminal.focus()
+            #expect(!offered("css", terminal).contains("css"))
         }
     }
 
