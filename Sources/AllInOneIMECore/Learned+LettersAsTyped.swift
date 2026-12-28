@@ -50,7 +50,9 @@ extension LearnedStore {
         change(letters) { $0?.count(0, at: date) }
     }
 
-    func forgetLetters(_ letters: String) { change(letters) { _ in nil } }
+    func forgetLetters(_ letters: String) {
+        change(letters) { $0?.removed == true && letters != EnglishWords.key(letters) ? $0 : nil }
+    }
 
     func neverOffer(_ letters: String, at date: Date = Date()) {
         change(letters) { _ in LettersAsTyped(inARow: 0, last: date, removed: true) }

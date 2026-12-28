@@ -17,7 +17,7 @@ extension InputSession {
             removedCandidates.givesTheListAgain()
             return services.learned.neverOffer(text)
         }
-        if !text.containsHan { services.learned.forgetLetters(text) }
+        if EnglishWords.key(text) == text.lowercased() { services.learned.forgetLetters(text) }
         removedCandidates.removed(text)
         services.removeCandidate(text)
     }

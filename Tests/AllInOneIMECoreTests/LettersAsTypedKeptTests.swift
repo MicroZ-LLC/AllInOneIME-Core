@@ -339,6 +339,18 @@ extension LettersAsTypedTests {
         }
     }
 
+    @Test(arguments: [".NET", "NET", "net++"])
+    func removingAnotherRowLeavesTheLettersRemoved(_ other: String) async {
+        await withInterfaceLanguage("en") {
+            let kept = Kept(), store = Self.store()
+            store.neverOffer("net")
+            let host = host(kept: kept, store: store)
+            host.type("net")
+            host.session.removeCandidate(other)
+            #expect(kept.removed == [other] && store.asTyped("net")?.place == .never, "\(kept.removed)")
+        }
+    }
+
     @Test func nothingMoreIsRememberedOfRemovedLetters() {
         let store = Self.store()
         store.neverOffer("xswl", at: Date(timeIntervalSince1970: 0))
