@@ -45,6 +45,12 @@ extension LearnedStore {
         keepSoon()
     }
 
+    func forgetLetters(_ removed: String) {
+        guard !removed.containsHan else { return }
+        let forgotten = contents.withLock { $0.lettersAsTyped.removeValue(forKey: EnglishWords.key(removed)) }
+        if forgotten != nil { keepSoon() }
+    }
+
     func picked(_ text: String, forLetters letters: String, at date: Date = Date()) {
         guard !LettersAsTyped.are(text, letters) else { return typedAsLetters(letters, known: true, at: date) }
         contents.withLock { contents in

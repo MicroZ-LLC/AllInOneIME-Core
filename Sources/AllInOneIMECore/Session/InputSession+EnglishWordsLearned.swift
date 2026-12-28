@@ -8,6 +8,11 @@ extension InputSession {
         englishWords.lettersAsTyped = { letters.asTyped($0) }
     }
 
+    func removeCandidate(_ text: String) {
+        services.removeCandidate(text)
+        services.learned.forgetLetters(text)
+    }
+
     private func candidatePicked(_ text: String, forLetters letters: String) {
         guard let englishWords, LettersAsTyped.are(text, letters) || services.learned.asTyped(letters) != nil,
             lettersMayBeKept(letters, englishWords), services.suggestions.settingsValid()

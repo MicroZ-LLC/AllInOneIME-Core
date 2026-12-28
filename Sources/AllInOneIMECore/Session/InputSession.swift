@@ -830,7 +830,7 @@ public final class InputSession {
                 countRun(name, in: effects)
             case let .candidateRemoved(text):
                 removedCandidates.removed(text)
-                services.removeCandidate(text)
+                removeCandidate(text)
                 log.notice("removed a candidate (\(text.count) characters)")
             case let .rememberQuestion(entry):
                 guard services.loadSettings().rememberQuestions, !nothingLeavesDevice() else { break }

@@ -304,11 +304,15 @@ struct LettersAsTypedTests {
         #expect(first() == "测试时")
     }
 
-    @Test func removedOnceTheyArentRememberedAgain() async {
-        await withInterfaceLanguage("en") {
-            let kept = Kept()
-            let host = host(kept: kept)
+    @Test func removedOnceTheyArentRememberedAgain() async throws {
+        let file = TestScratch.temporary("letters-removed-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        try await withInterfaceLanguage("en") {
+            let kept = Kept(), store = Self.store(file)
+            let host = host(kept: kept, store: store)
             putInAsTyped("xswl", host, times: 2)
+            #expect(store.flush())
+            #expect(try String(contentsOf: file, encoding: .utf8).contains("xswl"))
             host.type("xswl")
             #expect(host.press(DeleteKeys.controlForwardDelete))
             host.press(FakeHost.escape)
@@ -317,6 +321,8 @@ struct LettersAsTypedTests {
             putInAsTyped("xswl", host, times: 3)
             #expect(offered("xswl", host) == ["笑死我了", "像素文理"])
             #expect(kept.words == ["xswl"], "\(kept.words)")
+            #expect(store.flush())
+            #expect(try !String(contentsOf: file, encoding: .utf8).contains("xswl"))
         }
     }
 
