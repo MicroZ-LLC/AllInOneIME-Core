@@ -172,6 +172,31 @@ struct LettersAsTypedTests {
         #expect(offered(inARow: 0) == ["测试时", "css", "粗俗说"])
         #expect(offered(inARow: 1) == (page.first == "css" ? page : ["测试时", "css", "粗俗说"]))
         #expect(offered(inARow: LettersAsTyped.firstAfter) == ["css", "测试时", "粗俗说"])
+        engine.lettersAsTyped = { _ in LettersAsTyped(inARow: 0, last: Date(), removed: true) }
+        #expect(engine.snapshot().candidates.map(\.text) == ["测试时", "粗俗说"])
+    }
+
+    @Test func theSpellingLibrimeOffersIsNotTheLettersTyped() {
+        let base = FakeEngine()
+        base.dictionary = ["css": ["CSS", "测试时"]]
+        let engine = EnglishWordsEngine(base: base, dictionary: EnglishDictionary([]))
+        Self.type("css", engine)
+        func offered(inARow: Int) -> [String] {
+            engine.lettersAsTyped = { _ in LettersAsTyped(inARow: inARow, last: Date()) }
+            return engine.snapshot().candidates.map(\.text)
+        }
+        #expect(offered(inARow: 0) == ["测试时", "css", "CSS"] && engine.snapshot().highlighted == 0)
+        #expect(offered(inARow: 1) == ["CSS", "css", "测试时"])
+        #expect(offered(inARow: 2) == ["css", "CSS", "测试时"])
+    }
+
+    @Test(arguments: ["wdnmd", "bydxt"])
+    func lettersNeverGoIntoTheSettings(_ letters: String) async {
+        await withInterfaceLanguage("en") {
+            let kept = Kept(), store = Self.store()
+            putInAsTyped(letters, host(kept: kept, store: store), times: 4)
+            #expect(kept.words.isEmpty && store.asTyped(letters)?.place == .first, "\(kept.words)")
+        }
     }
 
     @Test func aWordOfTheEnglishDictionaryGoesFirstTheSameWay() async {
@@ -186,16 +211,16 @@ struct LettersAsTypedTests {
         }
     }
 
-    @Test func aWordOfTheUsersOwnGoesTheSameWayInItsSpelling() async {
+    @Test func aWordOfTheUsersOwnInAnotherSpellingStaysWhereItIs() async {
         await withInterfaceLanguage("en") {
             var config = Self.settings
             config.englishWords = ["XSWL"]
             let host = host(config)
             #expect(offered("xswl", host) == ["笑死我了", "XSWL", "像素文理"])
             putInAsTyped("xswl", host, times: 2)
-            #expect(offered("xswl", host) == ["XSWL", "笑死我了", "像素文理"])
+            #expect(offered("xswl", host) == ["xswl", "笑死我了", "XSWL", "像素文理"])
             pick(2, for: "xswl", host)
-            #expect(offered("xswl", host) == ["笑死我了", "XSWL", "像素文理"])
+            #expect(offered("xswl", host) == ["笑死我了", "xswl", "XSWL", "像素文理"])
         }
     }
 

@@ -3,16 +3,22 @@ import Foundation
 extension InputSession {
     func followLetters(of englishWords: EnglishWordsEngine) {
         englishWords.rawCommitted = { [weak self] in
-            self?.learnEnglishWord($0)
-            self?.lettersFollowedBy($0, letters: $0)
+            guard let self else { return }
+            if !EnglishWords.isAbbreviation($0, scheme: self.englishWords?.scheme ?? .full) { self.learnEnglishWord($0) }
+            self.lettersFollowedBy($0, letters: $0)
         }
         englishWords.otherPicked = { [weak self] in self?.lettersFollowedBy($0, letters: $1) }
         englishWords.lettersAsTyped = { [weak self] in self?.lettersOffered($0) }
     }
 
     func removeCandidate(_ text: String) {
-        services.removeCandidate(text)
-        services.learned.forgetLetters(text)
+        guard !text.containsHan, services.learned.asTyped(text) != nil else { return services.removeCandidate(text) }
+        if let englishWords, !englishWords.keys.contains(EnglishWords.key(text)), !englishWords.dictionary.contains(text) {
+            services.learned.neverOffer(text)
+        } else {
+            services.learned.forgetLetters(text)
+            services.removeCandidate(text)
+        }
     }
 
     private func lettersOffered(_ letters: String) -> LettersAsTyped? {
@@ -23,7 +29,7 @@ extension InputSession {
     }
 
     private func lettersFollowedBy(_ text: String, letters: String) {
-        let asTyped = !text.containsHan && EnglishWords.key(text) == EnglishWords.key(letters)
+        let asTyped = text == letters
         guard asTyped || services.learned.asTyped(letters) != nil, services.suggestions.settingsValid(),
             let removed = englishWords?.removedKeys,
             let config = EnglishWords.learningConfig(

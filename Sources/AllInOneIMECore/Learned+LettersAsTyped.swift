@@ -3,12 +3,20 @@ import Foundation
 struct LettersAsTyped: Codable, Equatable {
     static let firstAfter = 2
 
-    enum Place { case first, offered, afterTheFirst }
+    enum Place { case first, offered, afterTheFirst, never }
 
     var inARow: Int
     var last: Date
+    var removed = false
 
-    var place: Place { inARow >= Self.firstAfter ? .first : inARow > 0 ? .offered : .afterTheFirst }
+    var place: Place {
+        if removed { return .never }
+        return inARow >= Self.firstAfter ? .first : inARow > 0 ? .offered : .afterTheFirst
+    }
+
+    func count(_ inARow: Int, at date: Date) -> Self {
+        Self(inARow: min(inARow, Self.firstAfter), last: date, removed: removed)
+    }
 }
 
 extension LearnedStore {
@@ -19,15 +27,19 @@ extension LearnedStore {
     }
 
     func typedAsLetters(_ letters: String, at date: Date = Date()) {
-        change(letters) { LettersAsTyped(inARow: min(($0?.inARow ?? 0) + 1, LettersAsTyped.firstAfter), last: date) }
+        change(letters) { kept in
+            kept.map { $0.count($0.inARow + 1, at: date) } ?? LettersAsTyped(inARow: 1, last: date)
+        }
     }
 
     func otherPicked(for letters: String, at date: Date = Date()) {
-        change(letters) { $0.map { _ in LettersAsTyped(inARow: 0, last: date) } }
+        change(letters) { $0?.count(0, at: date) }
     }
 
-    func forgetLetters(_ removed: String) {
-        if !removed.containsHan { change(removed) { _ in nil } }
+    func forgetLetters(_ letters: String) { change(letters) { _ in nil } }
+
+    func neverOffer(_ letters: String, at date: Date = Date()) {
+        change(letters) { _ in LettersAsTyped(inARow: 0, last: date, removed: true) }
     }
 
     public var lettersAsTypedCount: Int { contents.withLock { $0.lettersAsTyped.count } }
@@ -59,7 +71,7 @@ extension LearnedStore {
 extension LearnedStore.Contents {
     var written: Self {
         var written = self
-        written.lettersAsTyped = lettersAsTyped.filter { $0.value.place == .first }
+        written.lettersAsTyped = lettersAsTyped.filter { $0.value.place == .first || $0.value.place == .never }
         return written
     }
 }

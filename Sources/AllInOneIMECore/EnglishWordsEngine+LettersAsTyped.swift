@@ -3,12 +3,15 @@ import Foundation
 extension EnglishWordsEngine {
     func lettersInPlace(_ entries: [Entry], _ typed: String, _ snap: EngineSnapshot, raw: String) -> [Entry] {
         guard let place = lettersAsTyped?(typed)?.place else { return entries }
-        let at = entries.firstIndex { isTyped($0, typed, snap) }
-        if at == 0, place != .afterTheFirst { return entries }
-        guard at != nil || entries.count < 10 else { return entries }
+        let at = entries.firstIndex { Self.text(of: $0, in: snap) == raw }
+        if at == 0, place == .offered { return entries }
         var rest = entries
-        let word = at.map { Self.text(of: rest.remove(at: $0), in: snap) } ?? raw
-        rest.insert(.word(word), at: place == .first ? 0 : min(1, rest.count))
+        if let at { rest.remove(at: at) }
+        if place == .never || at == nil && entries.count >= 10 { return rest.isEmpty ? entries : rest }
+        if place == .afterTheFirst, rest.count > 1, isTyped(rest[0], typed, snap) {
+            rest.insert(.word(Self.text(of: rest.remove(at: 0), in: snap)), at: 1)
+        }
+        rest.insert(.word(raw), at: place == .first ? 0 : min(1, rest.count))
         return rest
     }
 

@@ -20,6 +20,7 @@ extension LettersAsTypedTests {
             putInAsTyped("xswl", password, times: 2)
             let terminal = host(store: store)
             terminal.terminal = true
+            terminal.focus()
             putInAsTyped("xswl", terminal, times: 2)
             let vault = host(store: store)
             vault.app = "com.1password.1password"
@@ -45,6 +46,7 @@ extension LettersAsTypedTests {
             putInAsTyped("xswl", host(store: store), times: 2)
             let terminal = host(store: store)
             terminal.terminal = true
+            terminal.focus()
             let vault = host(store: store)
             vault.app = "com.1password.1password"
             vault.focus()
@@ -140,34 +142,46 @@ extension LettersAsTypedTests {
         }
     }
 
-    @Test func removedOnceTheyArentRememberedAgain() async throws {
+    @Test func removedOnceTheyArentOfferedAgainAndTheSettingsNeverHoldThem() async throws {
         let file = TestScratch.temporary("letters-removed-\(UUID().uuidString).json")
         defer { try? FileManager.default.removeItem(at: file) }
         try await withInterfaceLanguage("en") {
             let kept = Kept(), store = Self.store(file)
             let host = host(kept: kept, store: store)
             putInAsTyped("xswl", host, times: 2)
-            #expect(store.flush())
             host.type("xswl")
             #expect(host.press(DeleteKeys.controlForwardDelete))
             host.press(FakeHost.escape)
-            #expect(kept.removed == ["xswl"])
+            #expect(kept.removed.isEmpty, "iCloud syncs the settings: \(kept.removed)")
             #expect(offered("xswl", host) == ["笑死我了", "像素文理"])
             putInAsTyped("xswl", host, times: 3)
             #expect(offered("xswl", host) == ["笑死我了", "像素文理"])
-            #expect(store.flush() && !store.keepsAnything)
+            #expect(store.flush())
+            let later = Self.store(file)
+            #expect(later.asTyped("xswl")?.place == .never)
+            let restarted = self.host(store: later)
+            putInAsTyped("xswl", restarted, times: 3)
+            #expect(offered("xswl", restarted) == ["笑死我了", "像素文理"])
+            later.forgetLettersAsTyped()
+            #expect(later.flush())
             let left = try String(contentsOf: file, encoding: .utf8)
             #expect(!left.contains("xswl"))
+            putInAsTyped("xswl", restarted)
+            #expect(offered("xswl", restarted) == ["笑死我了", "xswl", "像素文理"])
         }
     }
 
-    @Test func aChineseWordRemovedLeavesTheLetters() {
-        let store = Self.store()
-        store.typedAsLetters("xswl")
-        store.forgetLetters("笑死我了xswl")
-        #expect(store.asTyped("xswl")?.place == .offered)
-        store.forgetLetters("XSWL")
-        #expect(store.asTyped("xswl") == nil)
+    @Test func aWordTheDictionaryHasIsRemovedAsAnyCandidate() async {
+        await withInterfaceLanguage("en") {
+            let kept = Kept(), store = Self.store()
+            let host = host(kept: kept, store: store)
+            putInAsTyped("css", host, times: 2)
+            host.type("css")
+            #expect(host.press(DeleteKeys.controlForwardDelete))
+            host.press(FakeHost.escape)
+            #expect(kept.removed == ["css"] && !store.keepsAnything)
+            #expect(offered("css", host) == ["测试时", "粗俗说"])
+        }
     }
 
     @Test func theLatestAreKept() {
