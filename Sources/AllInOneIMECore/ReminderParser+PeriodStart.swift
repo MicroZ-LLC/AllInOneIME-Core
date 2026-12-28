@@ -23,27 +23,6 @@ extension SpokenTimes {
             written("years").flatMap { Self.yearStarts[$0] }, (found["number"] ?? found["month"]).flatMap(Int.init)
         )
     }
-
-    private static let unreadKorean: ReminderPattern = {
-        let part = "(?:\\s*(?:초|중순|중|하순|말))?", beside = "(?!\\s*[0-9]{1,2}\\s*월|\\s*\\S{1,6}까지)"
-        let week = "(?:다음|이번|첫|째|마지막|(?<![가-힣]))\\s*(?:주|달)|(?<![가-힣])(?:[금내차]주|[이내새]달|익월)"
-        let year = "[0-9]{4}\\s*년|(?<![가-힣])(?:내후|내|금|신|명|후)년|(?<![가-힣])(?:새|올|다음\\s*|이번\\s*)해"
-        return ReminderPattern(
-            "[0-9]{1,2}\\s*월\\s*[0-9]{1,2}\\s*일(?!간|차|째|생|자)|(?:\(week)|\(year)|[0-9]{1,2}\\s*월)\(part)\\s*부터\(beside)|[연월]\\s*[초말]\\s*부터\(beside)",
-            groups: [])
-    }()
-
-    private static let unreadJapanese: ReminderPattern = {
-        let number = "[0-9〇一二三四五六七八九十]{1,3}", part = "(?:の?(?:初め|始め|上旬|中旬|下旬|半ば|末|頭))?"
-        return ReminderPattern(
-            "\(number)\\s*月\\s*\(number)\\s*日(?![間目])"
-                + "|(?:\(number)月|(?:再来|さ来|[今来翌])[週月年]|[0-9]{4}年|新年|年[明末始]け?|月[末初])\(part)\\s*から(?!の|\\s*\(number)\\s*月|\\s*[^\\s、]{1,6}まで)",
-            groups: [])
-    }()
-
-    static func hasUnreadDate(_ source: String, korean: Bool, japanese: Bool) -> Bool {
-        korean && !unreadKorean.all(in: source).isEmpty || japanese && !unreadJapanese.all(in: source).isEmpty
-    }
 }
 
 extension ReminderParser {

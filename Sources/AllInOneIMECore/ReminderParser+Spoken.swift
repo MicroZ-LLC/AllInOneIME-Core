@@ -24,8 +24,9 @@ extension ReminderParser {
         let korean = source.unicodeScalars.contains { (0xAC00...0xD7A3).contains($0.value) }
         let mayBeJapanese = KanjiText.saysJapanese(source) || !korean && KanjiText.mixesJapaneseForms(source)
         let reading = spoken(text, source, korean: korean, japanese: mayBeJapanese, now: now)
-        if reading?.namesDay != true, SpokenTimes.hasUnreadDate(source, korean: korean, japanese: mayBeJapanese),
-            !Self.saysDayInAnotherLanguage(source, besidesWhole: false)
+        if reading?.namesDay != true, korean || mayBeJapanese, !Self.saysDayInAnotherLanguage(source, besidesWhole: false),
+            korean && leavesTimeOpen(text, source, SpokenTimes.unreadKorean, now: now)
+                || mayBeJapanese && leavesTimeOpen(text, source, SpokenTimes.unreadJapanese, now: now)
         {
             let words = korean ? SpokenTimes.korean : .japanese
             return ReminderDraft(title: Self.title(text, without: []), writtenAsRepeating: !words.repeats.all(in: source).isEmpty)
