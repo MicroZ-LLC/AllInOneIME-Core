@@ -16,13 +16,14 @@ extension SpokenTimes {
         let other = "\(noun)이번\\s*(?:주|달|해)|\(noun)(?:금주|이달|올해|금년)|[0-9]{4}\\s*년|[연월]\\s*[초말]|\(noun)(?:(?:새|다음)\\s*학기|\(season))"
         let hours = "\(number)(?:시(?!간)|:|[ap]\\.?m)|(?:열두|열한|다섯|여섯|일곱|여덟|아홉|한|두|세|네|열)\\s*시(?!간)"
         let clock = "(?:(?:오전|오후|아침|점심|저녁|밤|새벽|낮)에?\\s*)?(?:\(hours))|정오|자정"
-        let every = "매[일주달월년]|격[일주월]|날마다|평일|이틀마다|사흘마다|\(number)(?:일|주)\\s*마다"
+        let every = "매[일주달월년]|격[일주월]|날마다|평일\\s*(?:마다|매일)|이틀마다|사흘마다|\(number)(?:일|주)\\s*마다"
         return Unread(
             dates: ReminderPattern("\(number)월\\s*\(number)\(day)|달\\s*\(number)\(day)|" + impossibleSlash, groups: []),
             starts: ReminderPattern(
                 "(?:\(ahead)|\(other)|(?<![0-9])\(number)월)\(part)?\\s*부터\\s*,?\\s*(?=\(clock)|\(every)|[.!]?$)", groups: []),
             periods: ReminderPattern(
-                "(?:\(ahead)|\(noun)[연월]\\s*[초말]|(?<![0-9])\(number)월)\(part)?(?:쯤|중)?(?:에는|에|의)?\\s*,?\\s*(?=\(clock)|\(every))|\\s\(ahead)[.!]?$", groups: []))
+                "(?:\(ahead)|\(noun)[연월]\\s*[초말]|(?<![0-9])\(number)월)\(part)?(?:쯤|중)?(?:에는|에|의)?\\s*,?\\s*(?=\(clock)|\(every))|\\s\(ahead)[.!]?$",
+                groups: []))
     }()
 
     static let unreadJapanese: Unread = {
@@ -31,7 +32,7 @@ extension SpokenTimes {
         let part = "(?:の?(?:\(early)|頭|春|夏|秋|冬|第?\(number)週|上半期|下半期|[月火水木金土日](?=\\s)))"
         let other = "今[週月年]度?|[0-9]{4}年|年[明末始初]け?|月(?:初め|初|末)|上半期|下半期|(?<!\\p{Han})[春夏秋冬]"
         let clock = "(?:(?:午前|午後|早朝|朝|昼|夕方|夜|晩|深夜)の?\\s*)?(?:\(number)時(?!間)|[0-9]{1,2}(?::|\\s*[ap]\\.?m))|正午"
-        let every = "毎|隔[日週月]|平日|\(number)(?:日|週間)(?:ごと|おき)"
+        let every = "毎[日週月年朝晩夕]|隔[日週月]|平日(?:ごと|は?毎)|\(number)(?:日|週間)(?:ごと|おき)"
         return Unread(
             dates: ReminderPattern(
                 "\(number)月\\s*\(number)日(?![間目])|(?:再来|[今来翌])月の?\\s*\(number)日(?![間目])|" + impossibleSlash, groups: []),
@@ -45,6 +46,7 @@ extension SpokenTimes {
 extension ReminderParser {
     func startsVaguely(_ source: String, _ words: SpokenTimes, _ unread: SpokenTimes.Unread, now: Date) -> Bool {
         !unread.starts.all(in: source).isEmpty && !words.repeats.all(in: source).isEmpty && periodStart(in: source, words, now: now) == nil
+            && !words.dates.all(in: source).contains { $0.ends(with: "부터는?|から", in: source) }
     }
 
     func leavesTimeOpen(_ text: String, _ source: String, _ unread: SpokenTimes.Unread, now: Date) -> Bool {

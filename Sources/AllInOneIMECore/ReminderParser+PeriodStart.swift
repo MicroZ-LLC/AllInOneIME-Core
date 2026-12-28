@@ -2,7 +2,7 @@ import Foundation
 
 extension SpokenTimes {
     private static let weekStarts = [
-        "이번주": 0, "금주": 0, "다음주": 1, "내주": 1, "차주": 1, "다다음주": 2, "다음다음주": 2, "今週": 0, "来週": 1, "翌週": 1, "再来週": 2, "さ来週": 2,
+        "이번주": 0, "금주": 0, "다음주": 1, "내주": 1, "차주": 1, "다다음주": 2, "다음다음주": 2, "今週": 0, "来週": 1, "翌週": 1, "再来週": 2, "さ来週": 2, "週明け": 1,
     ]
     private static let monthStarts = [
         "이번달": 0, "이달": 0, "다음달": 1, "내달": 1, "익월": 1, "다다음달": 2, "다음다음달": 2, "今月": 0, "来月": 1, "翌月": 1, "再来月": 2,
@@ -11,17 +11,23 @@ extension SpokenTimes {
     private static let next = "(?<![가-힣])(?:다음\\s*다음|다다음|다음|이번)\\s*"
 
     static let periodStart = ReminderPattern(
-        "(?:(?<weeks>\(next)주|(?<![가-힣])[금내차]주|再来週|さ来週|[今来翌]週)|(?<months>\(next)달|(?<![가-힣])(?:[이내]달|익월)|再来月|[今来翌]月)"
+        "(?:(?<weeks>\(next)주|(?<![가-힣])[금내차]주|再来週|さ来週|[今来翌]週|週明け)|(?<months>\(next)달|(?<![가-힣])(?:[이내]달|익월)|再来月|[今来翌]月)"
             + "|(?<years>\(next)해|(?<![가-힣])(?:내후년|내년|올해|새해)|再来年|[今来翌]年)(?:の?\\s*(?<number>[0-9]{1,2})[월月])?"
             + "|(?<![0-9])(?<month>[0-9]{1,2})[월月])(?:\\s*(?:부터|から)|[의の]?\\s*(?=매[일주달월]|격[일주월]|[毎隔][日週月朝晩]))",
         groups: ["weeks", "months", "years", "number", "month"])
 
-    func start(_ found: ReminderPattern.Found) -> (weeks: Int?, months: Int?, years: Int?, month: Int?) {
+    struct PeriodStart {
+        var weeks: Int?
+        var months: Int?
+        var years: Int?
+        var month: Int?
+    }
+
+    func start(_ found: ReminderPattern.Found) -> PeriodStart {
         func written(_ name: String) -> String? { found[name]?.filter { !$0.isWhitespace } }
-        return (
-            written("weeks").flatMap { Self.weekStarts[$0] }, written("months").flatMap { Self.monthStarts[$0] },
-            written("years").flatMap { Self.yearStarts[$0] }, (found["number"] ?? found["month"]).flatMap(Int.init)
-        )
+        return PeriodStart(
+            weeks: written("weeks").flatMap { Self.weekStarts[$0] }, months: written("months").flatMap { Self.monthStarts[$0] },
+            years: written("years").flatMap { Self.yearStarts[$0] }, month: (found["number"] ?? found["month"]).flatMap(Int.init))
     }
 }
 
