@@ -15,8 +15,9 @@ extension UIText {
         switch key {
         case .enter:
             return tr(
-                "@ 命令写完按 ⏎ 执行，拼音没选完也能直接按。没有 @ 时 ⏎ 就是普通回车。",
-                "Return runs a command typed with @, also on pinyin not yet picked. Without @, Return is a normal Return.")
+                "@ 命令写完按 ⏎ 执行。拼音没选完时，⏎ 把字母原样放进去，和平时打字一样。没有 @ 时 ⏎ 就是普通回车。",
+                "Return runs a command typed with @; while pinyin isn't picked yet, it puts in the letters as typed. "
+                    + "Without @, Return is a normal Return.")
         case .optionTap:
             return tr(
                 "按一下 ⌥ 马上松开，左右都行。@ 命令按 ⏎ 也执行。",
@@ -42,8 +43,9 @@ extension UIText {
         switch key {
         case .enter:
             return tr(
-                "@ 命令写完按 Enter 执行，拼音没选完也能直接按。没有 @ 时 Enter 就是普通的换行。",
-                "Enter runs a command typed with @, also on pinyin not yet picked. Without @, Enter is a normal Enter.")
+                "@ 命令写完按 Enter 执行。拼音没选完时，Enter 把字母原样放进去，和平时打字一样。没有 @ 时 Enter 就是普通的换行。",
+                "Enter runs a command typed with @; while pinyin isn't picked yet, it puts in the letters as typed. "
+                    + "Without @, Enter is a normal Enter.")
         case .optionTap:
             return tr(
                 "按一下 Ctrl 马上松开，左右都行。@ 命令按 Enter 也执行。",

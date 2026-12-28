@@ -51,6 +51,12 @@ extension Composer {
         }
     }
 
+    func putLettersIntoRefine(_ event: KeyEvent) -> [Effect] {
+        var plain = event
+        plain.modifiers.remove(.capsLock)
+        return typeIntoRefine(plain)
+    }
+
     func typeIntoRefine(_ event: KeyEvent) -> [Effect] {
         if isQuestionChat { highlightOverride = nil }
         var event = event

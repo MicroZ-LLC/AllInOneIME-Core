@@ -3,7 +3,7 @@ import Foundation
 extension Composer {
     public func wheel(by steps: Int) -> [Effect] {
         guard steps != 0 else { return [] }
-        if oneAt != nil || paletteQuery != nil && !paletteMatches.isEmpty { return scrollPalette(by: steps) }
+        if !oneAtTypesWords, oneAt != nil || paletteQuery != nil && !paletteMatches.isEmpty { return scrollPalette(by: steps) }
         let page = steps > 0 ? 1 : -1
         if engineState.isComposing, !engineState.candidates.isEmpty { return turnCandidatesPage(by: page) }
         if recipientQuery != nil, !currentRecipients.isEmpty {

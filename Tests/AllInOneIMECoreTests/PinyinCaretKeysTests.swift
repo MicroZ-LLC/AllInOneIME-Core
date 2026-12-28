@@ -291,7 +291,7 @@ struct PinyinCaretKeysTests {
         _ = oneAt.handleKeyDown(KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringModifiers: "@", modifiers: .shift))
         for character in "ni" { _ = oneAt.handleKeyDown(k(String(character))) }
         #expect(oneAt.oneAt != nil && oneAt.engineState.isComposing)
-        #expect(oneAt.placeCaret(atIndex: 0).isEmpty && engine.caret == 2, "one @'s text: \(engine.caret)")
+        #expect(!oneAt.placeCaret(atIndex: 1).isEmpty && engine.caret == 0, "one @'s pinyin takes the caret: \(engine.caret)")
         let fake = Composer(engine: FakeEngine(), actionKey: .enter)
         for character in "nihao" { _ = fake.handleKeyDown(k(String(character))) }
         #expect(fake.placeCaret(atIndex: 0).isEmpty && fake.engineState.cursor == 5)

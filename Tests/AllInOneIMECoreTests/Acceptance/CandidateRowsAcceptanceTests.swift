@@ -350,16 +350,22 @@ struct CandidateRowsAcceptanceTests {
         #expect(!c.candidatesExpanded && c.candidateRows == nil)
     }
 
-    @Test func theAtListNeverOpens() throws {
+    @Test func afterTheMagicKeyTheRowsOpenAsInNormalTyping() throws {
         let c = Composer(engine: RowsEngine(), voiceEnabled: false, actionKey: .enter)
         c.commands = Command.builtins
         c.horizontalCandidates = true
         _ = c.handleKeyDown(atKey)
         for character in "shi" { _ = c.handleKeyDown(k(String(character))) }
         try #require(c.oneAt != nil && c.engineState.isComposing)
-        let row = c.oneAtHighlighted
-        _ = c.handleKeyDown(downKey)
-        #expect(!c.candidatesExpanded && c.oneAtHighlighted == row + 1 && c.engineState.pageNumber == 0)
+        let t = Typing()
+        for key in [downKey, rightKey] {
+            _ = c.handleKeyDown(key)
+            t.press(key)
+            #expect(c.candidatesExpanded && c.candidateRows == t.composer.candidateRows && c.engineState == t.state)
+        }
+        #expect(c.candidateRows?.current == 1 && c.oneAt != nil && c.oneAtHighlighted == 0)
+        let shown = PanelPresenter(config: .default, language: "en").model(for: c).shown
+        #expect(shown.rows == t.model.rows && shown.lines == t.model.lines && shown.highlighted == t.model.highlighted)
     }
 
     @Test func aFollowUpLineNeverOpens() throws {
@@ -370,6 +376,7 @@ struct CandidateRowsAcceptanceTests {
         _ = c.handleKeyDown(k("i"))
         _ = c.handleKeyDown(KeyEvent(keyCode: VirtualKey.tab, characters: "\t"))
         for character in "hello" { _ = c.handleKeyDown(k(String(character))) }
+        _ = c.handleKeyDown(enterKey)
         _ = c.handleKeyDown(enterKey)
         _ = c.receive(ConversionResult(versions: [CandidateLine("Hi."), CandidateLine("Howdy.")]), isFinal: true, id: 1)
         try #require(c.canRefine)
@@ -520,6 +527,43 @@ struct CandidateRowsAcceptanceTests {
     @Test func withoutRowsTheMagnifyingIsAsToday() {
         for index in 0..<8 {
             #expect(RowMagnification.scale(index: index, highlighted: 3, line: nil) == RowMagnification.scale(distance: Double(index) - 3))
+        }
+    }
+}
+
+extension CandidateRowsAcceptanceTests {
+    @Test(arguments: ["shi", "re"], [false, true])
+    func theWheelTurnsTheCandidatesOnScreenAfterTheMagicKeyToo(letters: String, rowsOpen: Bool) async throws {
+        guard !rowsOpen || letters == "shi" else { return }
+        try await withInterfaceLanguage("en") {
+            func field() -> FakeHost {
+                var config = Config.default
+                config.uiLanguage = "en"
+                let fixed = config
+                var services = SessionServices(loadSettings: { fixed })
+                services.levelOne = { .engine(RowsEngine(pages: 3)) }
+                let host = FakeHost(services: services)
+                host.focus()
+                host.composer.setInputMode(.chinese)
+                return host
+            }
+            let magic = field(), plain = field()
+            magic.press(FakeHost.at)
+            for host in [magic, plain] {
+                host.type(letters)
+                if rowsOpen { host.press(FakeHost.down) }
+            }
+            let rows = magic.composer.oneAtRows
+            try #require(rows.count > 1 && magic.composer.engineState.isComposing, "the premise: \(rows.map(\.id))")
+            for steps in [-1, 1, 1, 1, -1, 3, -3, -1] {
+                for host in [magic, plain] { host.send(.scroll(steps)) }
+                let shown = try #require(magic.panel?.shown), usual = try #require(plain.panel?.shown)
+                #expect(shown.rows.map(\.text) == usual.rows.map(\.text) && shown.highlighted == usual.highlighted,
+                        "\(steps): \(shown.rows.map(\.text)), usual \(usual.rows.map(\.text))")
+                #expect(shown.lines == usual.lines && magic.composer.engineState == plain.composer.engineState, "\(steps)")
+                #expect(magic.composer.oneAtHighlighted == 0, "\(steps): the hidden list moved")
+            }
+            #expect(magic.document.isEmpty && !magic.composer.isLevelTwo, "\(magic.document)")
         }
     }
 }

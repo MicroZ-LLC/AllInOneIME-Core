@@ -198,7 +198,7 @@ public final class LearnedStore: @unchecked Sendable {
     @discardableResult
     private func write() -> Bool {
         writeWaiting.withLock { $0 = false }
-        let kept = contents.withLock { $0 }
+        let kept = contents.withLock { $0.written }
         guard let file else { return true }
         guard writable else { return false }
         let encoder = JSONEncoder()
@@ -241,11 +241,12 @@ public final class LearnedStore: @unchecked Sendable {
         var conversations: [String: ConversationLanguage] = [:]
         var mixedSpacing = MixedSpacingHabit()
         var switchHints: [String: Int] = [:]
+        var lettersAsTyped: [String: LettersAsTyped] = [:]
 
         init() {}
 
         private enum CodingKeys: String, CodingKey {
-            case startingInputs, streaks, typosOff, picks, selectionOff, conversations, mixedSpacing, switchHints
+            case startingInputs, streaks, typosOff, picks, selectionOff, conversations, mixedSpacing, switchHints, lettersAsTyped
         }
 
         init(from decoder: Decoder) throws {
@@ -260,6 +261,7 @@ public final class LearnedStore: @unchecked Sendable {
             selectionOff = entries(.selectionOff)
             conversations = entries(.conversations)
             switchHints = entries(.switchHints)
+            lettersAsTyped = entries(.lettersAsTyped)
             mixedSpacing = (try? c.decodeIfPresent(MixedSpacingHabit.self, forKey: .mixedSpacing)).flatMap { $0 } ?? .init()
             picks = ((try? c.decodeIfPresent([Lenient<SuggestionPick>].self, forKey: .picks)).flatMap { $0 } ?? []).compactMap(\.value)
         }

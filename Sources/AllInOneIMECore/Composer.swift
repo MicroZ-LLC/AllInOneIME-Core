@@ -351,7 +351,7 @@ public final class Composer {
     public static let liveRowLimit = 8
     public var instantResults: (String) -> [SearchResult] = { _ in [] }
     var oneAtHighlight = 0
-    var oneAtTop = 0
+    var oneAtList = OneAtList()
     var oneAtHighlightMoved = false
     var oneAtHighlightedID: String?
     var oneAtCache: (key: OneAtKey, rows: [OneAt.Action])?
@@ -931,7 +931,7 @@ public final class Composer {
     }
 
     public func handleKeyDown(_ event: KeyEvent) -> Response {
-        var response = keyDown(returnForCommandDraft(event))
+        var response = keyDown(returnThatRuns(event))
         response.effects = forField(response.effects)
         return response
     }
@@ -1150,7 +1150,7 @@ public final class Composer {
     }
 
     public func deleteCandidate(index: Int) -> [Effect] {
-        guard oneAt == nil else { return [] }
+        guard oneAt == nil || oneAtTypesWords else { return [] }
         return forField(deleteRow(index))
     }
 
@@ -1170,7 +1170,7 @@ public final class Composer {
         }
         if isLevelTwo { return isQuestionChat ? commitChatPick(index) : commitChoice(at: index) }
         guard voice == .off else { return [] }
-        if oneAt != nil { return chooseOneAt(index) }
+        if oneAt != nil, !oneAtTypesWords { return chooseOneAt(index) }
         if engineState.isComposing {
             guard let engine, engine.selectCandidate(onPage: index) else { return [] }
             return afterEngineChange(engine, effects: [])
@@ -1375,7 +1375,7 @@ public final class Composer {
         if !isLevelTwo, convertingComposition, let engine, engine.snapshot().isComposing {
             insertIntoDraft(engine.commitComposition() ?? "")
         }
-        var text = draft
+        var text = convertingComposition ? draft : draftLeftAsTyped
         text += spoken.isEmpty ? "" : separator(before: spoken, after: text) + spoken
         return effects + finishAsTyped(text, typed: spoken.isEmpty)
     }
@@ -1449,7 +1449,7 @@ public final class Composer {
         }
         if !composing, let response = handlePaletteKey(event) { return response }
         if event.key == .enter || event.key == .keypadEnter, modifiers.isEmpty,
-            draftCommand != nil, let effects = actionKeyPressed()
+            draftCommand != nil, !returnPutsLetters, let effects = actionKeyPressed()
         {
             return .consumed(effects)
         }
@@ -1468,7 +1468,7 @@ public final class Composer {
         if composing { rimeEvent.modifiers.remove(.capsLock) }
         if event.key == .enter || event.key == .keypadEnter { rimeEvent.modifiers.remove(.shift) }
         if composing, !engineState.candidates.isEmpty, modifiers.isEmpty {
-            switch candidateKey(event.key, engine, inARow: horizontalCandidates || oneAt != nil) {
+            switch candidateKey(event.key, engine, inARow: horizontalCandidates || oneAt != nil && !oneAtTypesWords) {
             case let .send(key)?: rimeEvent = rimeEvent.replacingKey(key)
             case let .done(effects)?: return .consumed(effects)
             case nil: break
@@ -1899,7 +1899,7 @@ public final class Composer {
         }
         if engine.snapshot().isAsciiMode == latin {
             if !latin, engine.snapshot().isComposing {
-                let rest = apartInDraft(engine.rawInput)
+                let rest = lettersPutIn(engine)
                 engine.clearComposition()
                 if !rest.isEmpty { effects += accept(rest) }
             }
@@ -2477,7 +2477,7 @@ public final class Composer {
             let listening: Bool
             if case .listening = voice { listening = true } else { listening = false }
             return (event.key == .enter || event.key == .keypadEnter)
-                && (modifiers.isEmpty || listening && modifiers == voiceKeyWithKeys)
+                && (modifiers.isEmpty && !returnPutsLetters || listening && modifiers == voiceKeyWithKeys)
         case .optionSpace:
             return event.key == .space && modifiers == Modifiers.kind(modifierRoles.actionTap)
         case let .shortcut(key):

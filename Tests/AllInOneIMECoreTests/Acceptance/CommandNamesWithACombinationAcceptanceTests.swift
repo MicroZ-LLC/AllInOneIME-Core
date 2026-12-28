@@ -140,8 +140,9 @@ extension CommandNamesWithACombinationAcceptanceTests {
 
     static func actionKeyHelp(_ language: String, _ name: String) -> String {
         language == "en"
-            ? "Return runs a command typed with \(name), also on pinyin not yet picked. Without \(name), Return is a normal Return."
-            : "\(name) 命令写完按 ⏎ 执行，拼音没选完也能直接按。没有 \(name) 时 ⏎ 就是普通回车。"
+            ? "Return runs a command typed with \(name); while pinyin isn't picked yet, it puts in the letters as typed. "
+                + "Without \(name), Return is a normal Return."
+            : "\(name) 命令写完按 ⏎ 执行。拼音没选完时，⏎ 把字母原样放进去，和平时打字一样。没有 \(name) 时 ⏎ 就是普通回车。"
     }
 
     static func noAI(_ language: String, _ trigger: String) -> String {

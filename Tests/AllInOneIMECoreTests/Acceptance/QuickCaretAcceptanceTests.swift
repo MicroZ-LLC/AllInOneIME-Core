@@ -409,7 +409,7 @@ struct QuickCaretAcceptanceTests {
     }
 
     @Test(arguments: [true, false])
-    func oneAtsLineOfPillsIsUnchanged(horizontal: Bool) throws {
+    func afterTheMagicKeyTheArrowsAreThoseOfNormalTyping(horizontal: Bool) throws {
         let engine = QuickCaretEngine()
         let composer = Composer(engine: engine, voiceEnabled: false, actionKey: .enter)
         composer.pinyinScheme = .quick
@@ -419,11 +419,16 @@ struct QuickCaretAcceptanceTests {
         for character in "ofhi" { _ = composer.handleKeyDown(k(String(character))) }
         try #require(composer.oneAt != nil && composer.engineState.isComposing && composer.engineState.candidates.count > 1)
         engine.keys = []
-        for key in [Self.right, Self.left, Self.left] { #expect(composer.handleKeyDown(key).handled) }
-        #expect(engine.keys.map(\.keycode) == [RimeKey.down, RimeKey.up, RimeKey.up],
-                "one @'s pills: ← → move along them, as before (\(engine.keys.map(\.keycode)))")
-        #expect(composer.engineState.cursor == composer.engineState.preedit.count && composer.oneAt != nil)
-        #expect(composer.placeCaret(atIndex: 0).isEmpty && engine.caret == 4, "one @'s text: no caret to place")
+        let (plain, typed) = quick(horizontal: horizontal)
+        for key in [Self.right, Self.left, Self.left] {
+            #expect(composer.handleKeyDown(key).handled)
+            _ = plain.handleKeyDown(key)
+            #expect(composer.engineState == plain.engineState, "\(line(composer)), in normal typing \(line(plain))")
+        }
+        #expect(engine.keys.map(\.keycode) == typed.keys.map(\.keycode), "\(engine.keys.map(\.keycode)), \(typed.keys.map(\.keycode))")
+        #expect(line(composer) == (horizontal ? "ofh|i" : "ofhi|") && composer.oneAt != nil, "\(line(composer))")
+        _ = composer.placeCaret(atIndex: 0)
+        #expect(line(composer) == "|ofhi", "a click at the start of the code: \(line(composer))")
     }
 
     @Test(arguments: [true, false])

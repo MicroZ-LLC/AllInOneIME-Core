@@ -8,7 +8,7 @@ extension Composer {
 
     var hasPinyinCaret: Bool {
         guard let engine, engine.language == .chinese else { return false }
-        return engineState.isComposing && !isLevelTwo && oneAt == nil && voice == .off
+        return engineState.isComposing && !isLevelTwo && (oneAt == nil || oneAtTypesWords) && voice == .off
     }
 
     var browsesCandidates: Bool { engineState.highlighted != 0 || engineState.pageNumber != 0 }
@@ -55,6 +55,16 @@ extension Composer {
         let line = pinyinLetters
         let text = apartInDraft(line.text)
         return (text, line.caret + text.count - line.text.count)
+    }
+
+    func lettersPutIn(_ engine: PinyinEngine) -> String {
+        let raw = engine.rawInput
+        if let words = (engine as? TextReplacementsEngine)?.base,
+            EnglishWords.isAbbreviation(raw, fuzzy: words.fuzzyPinyin, scheme: words.scheme)
+        {
+            words.rawCommitted?(raw)
+        }
+        return apartInDraft(raw)
     }
 
     func apartInDraft(_ letters: String) -> String {

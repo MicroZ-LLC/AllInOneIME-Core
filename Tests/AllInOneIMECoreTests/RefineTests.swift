@@ -48,6 +48,25 @@ struct RefineTests {
         #expect(refine?.turns.last?.instruction == "warmer")
     }
 
+    @Test func commandReturnPicksTheWordsOfARefineLineAndRefines() {
+        let selected = "this sentence have a error"
+        let composer = Composer(engine: FakeEngine(), actionKey: .enter)
+        composer.setInputMode(.english)
+        composer.readSelection = { Composer.Selection(text: selected, range: 0..<selected.utf16.count) }
+        _ = composer.handleKeyDown(at)
+        _ = type("i", composer)
+        _ = composer.handleKeyDown(tab)
+        _ = type("more formal", composer)
+        _ = composer.handleKeyDown(enterKey)
+        _ = composer.receive(ConversionResult(versions: [CandidateLine("It has an error.")]), isFinal: true, id: 1)
+        composer.setInputMode(.chinese)
+        _ = type("nihao", composer)
+        #expect(composer.refineIsComposing && !composer.isQuestionChat)
+        let commandReturn = KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r", modifiers: .command)
+        let response = composer.handleKeyDown(commandReturn)
+        #expect(response.handled && started(response.effects)?.0.turns.last?.instruction == "你好", "\(response.effects)")
+    }
+
     @Test func normalRequestsAreUnchangedSinceRelease063() throws {
         let url = try #require(Bundle.module.url(forResource: "prompts-release-0.6.3", withExtension: "json", subdirectory: "Fixtures"))
         let golden = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])

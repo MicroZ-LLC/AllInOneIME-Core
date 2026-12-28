@@ -161,7 +161,7 @@ struct DeleteCandidateTests {
         #expect(engine.deleted.isEmpty, "\(engine.deleted)")
     }
 
-    @Test func oneAtsRowsAreNone() {
+    @Test func oneAtsCandidatesAreDeletedAsInNormalTyping() {
         let engine = FakeEngine()
         engine.dictionary["nihao"] = ["你好", "拟好", "泥好"]
         let c = Composer(engine: engine, actionKey: .enter)
@@ -170,12 +170,11 @@ struct DeleteCandidateTests {
                 "\(String(describing: c.oneAt)) \(c.oneAtRows.map(\.id))")
         let draft = c.draft
         let effects = c.deleteCandidate(index: 2)
-        #expect(effects.isEmpty, "\(effects)")
-        #expect(engine.deleted.isEmpty && c.removedCandidates.isEmpty, "\(engine.deleted) \(c.removedCandidates)")
-        #expect(texts(c) == ["你好", "拟好", "泥好"] && c.oneAt?.text == "你好" && c.draft == draft, "\(texts(c)) \(c.draft)")
+        #expect(effects.contains(.candidateRemoved("泥好")) && engine.deleted == [2], "\(effects) \(engine.deleted)")
+        #expect(texts(c) == ["你好", "拟好"] && c.oneAt?.text == "你好" && c.draft == draft, "\(texts(c)) \(c.draft)")
         let key = c.handleKeyDown(DeleteKeys.controlForwardDelete)
-        #expect(key.handled && key.effects.contains(.candidateRemoved("你好")) && engine.deleted == [0], "\(engine.deleted)")
-        #expect(texts(c) == ["拟好", "泥好"] && c.oneAt?.text == "拟好" && c.removedCandidates == ["你好"], "\(texts(c))")
+        #expect(key.handled && key.effects.contains(.candidateRemoved("你好")) && engine.deleted == [2, 0], "\(engine.deleted)")
+        #expect(texts(c) == ["拟好"] && c.oneAt?.text == "拟好" && Set(c.removedCandidates) == ["你好", "泥好"], "\(texts(c))")
         #expect(commits(key).isEmpty && c.engineState.isComposing && engine.input == "nihao")
 
         let other = FakeEngine()

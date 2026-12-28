@@ -21,8 +21,19 @@ extension Composer {
         if isQuestionChat, phase == .choosing, showsHandoff { return .consumed(digit >= 1 ? handOff(digit: digit) : []) }
         let question = questionRowsByPlace
         guard oneAt != nil || question > 0 else { return nil }
-        guard digit >= 1, digit <= (oneAt == nil ? question : oneAtVisible.count) else { return .consumed() }
+        if oneAt != nil { return .consumed(pickOneAt(place: digit)) }
+        guard digit >= 1, digit <= question else { return .consumed() }
         return .consumed(choose(index: digit - 1))
+    }
+
+    private func pickOneAt(place: Int) -> [Effect] {
+        guard place >= 1 else { return [] }
+        if oneAtFolded, !oneAtTypesWords {
+            if place == 1 { return choose(index: oneAtHighlighted - oneAtFirstVisible) }
+            openOneAtList()
+            return [.showPanel]
+        }
+        return place <= (oneAtTypesWords ? engineState.candidates.count : oneAtVisible.count) ? choose(index: place - 1) : []
     }
 
     var questionRowsByPlace: Int {

@@ -6,25 +6,39 @@ extension EnglishWordsEngine {
     public static let maxReturned = 10
 
     func englishFirst(_ entries: [Entry], _ snap: EngineSnapshot, raw: String) -> [Entry] {
-        guard scheme == .full, snap.isComposing, !snap.isAsciiMode, snap.pageNumber == 0, !raw.isEmpty,
-            raw.allSatisfy({ $0.isASCII && $0.isLetter }), nothingPicked(snap, raw: raw), !snap.caretInside
+        if raw.isEmpty { lettersPlaced = nil }
+        guard scheme == .full, snap.isComposing, !snap.isAsciiMode, !raw.isEmpty,
+            raw.allSatisfy({ $0.isASCII && $0.isLetter }), nothingPicked(snap, raw: raw)
         else { return entries }
         let typed = raw.lowercased()
-        func isTyped(_ entry: Entry) -> Bool {
-            let text = Self.text(of: entry, in: snap)
-            return text.allSatisfy(\.isASCII) && EnglishWords.key(text) == typed
-        }
-        guard !removedKeys.contains(typed), let first = entries.first, !isTyped(first) else { return entries }
-        let pinyin = !englishBefore && Pinyin.isPinyin(typed, fuzzy: fuzzyPinyin, scheme: scheme)
+        let placed = !snap.caretInside && !removedKeys.contains(typed)
+        guard placed, snap.pageNumber == 0 else { return lettersInPlace(entries, typed, snap, raw: raw, placed: placed) }
+        let shown = typedFirst(entries, typed, snap, raw: raw, afterEnglish: englishBefore)
+        let alone = englishBefore ? typedFirst(entries, typed, snap, raw: raw, afterEnglish: false) : shown
+        let rows = lettersInPlace(shown, typed, snap, raw: raw, placed: placed)
+        lettersPlaced?.first = alone.first.map { Self.text(of: $0, in: snap) } == raw
+        return rows
+    }
+
+    private func typedFirst(
+        _ entries: [Entry], _ typed: String, _ snap: EngineSnapshot, raw: String, afterEnglish: Bool
+    ) -> [Entry] {
+        guard let first = entries.first, !isTyped(first, typed, snap) else { return entries }
+        let pinyin = !afterEnglish && Pinyin.isPinyin(typed, fuzzy: fuzzyPinyin, scheme: scheme)
         guard !pinyin || outweighs(Self.text(of: first, in: snap), typed: typed) else { return entries }
-        if let at = entries.firstIndex(where: isTyped) {
+        if let at = entries.firstIndex(where: { isTyped($0, typed, snap) }) {
             var rest = entries
             let word = Self.text(of: rest.remove(at: at), in: snap)
             return [.word(word)] + rest
         }
-        guard englishBefore || pinyin, entries.count < 10, made.keys.contains(typed) || dictionary.contains(typed) else { return entries }
+        guard afterEnglish || pinyin, entries.count < 10, made.keys.contains(typed) || dictionary.contains(typed) else { return entries }
         let offered = index.first { $0.key == typed }?.word
         return [.word(offered ?? raw)] + entries
+    }
+
+    func isTyped(_ entry: Entry, _ typed: String, _ snap: EngineSnapshot) -> Bool {
+        let text = Self.text(of: entry, in: snap)
+        return text.allSatisfy(\.isASCII) && EnglishWords.key(text) == typed
     }
 
     func clearForOwnWord() {
@@ -32,7 +46,12 @@ extension EnglishWordsEngine {
         base.clearComposition()
     }
 
-    public func otherWordPicked() { base.otherWordPicked() }
+    public func otherWordPicked() { replacementPicked("") }
+
+    func replacementPicked(_ phrase: String) {
+        if !base.rawInput.isEmpty { otherPicked?(phrase, base.rawInput) }
+        base.otherWordPicked()
+    }
 
     private func outweighs(_ guess: String, typed: String) -> Bool {
         guess.count >= 3 && guess.unicodeScalars.allSatisfy(\.properties.isIdeographic)

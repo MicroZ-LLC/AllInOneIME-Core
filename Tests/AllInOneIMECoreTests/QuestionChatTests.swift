@@ -450,6 +450,7 @@ struct QuestionChatTests {
         _ = c.handleFlagsChanged(keyCode: VirtualKey.leftShift, modifiers: [], timestamp: 1.1)
         type("nihao", c)
         #expect(c.refineIsComposing && c.refineLine == "nihao")
+        _ = c.handleKeyDown(spaceKey)
         let run = started(c.handleKeyDown(enterKey).effects)
         #expect(run?.0.turns.last?.instruction == "你好")
     }
