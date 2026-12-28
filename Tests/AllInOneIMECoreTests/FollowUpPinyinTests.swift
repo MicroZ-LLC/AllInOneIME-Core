@@ -26,8 +26,8 @@ struct FollowUpPinyinTests {
 
     func answer(_ text: String) -> ConversionResult { ConversionResult(versions: [CandidateLine(text)]) }
 
-    func conversation(horizontal: Bool = false) throws -> Composer {
-        let c = Composer(engine: FakeEngine(), actionKey: .enter)
+    func conversation(horizontal: Bool = false, engine: FakeEngine = FakeEngine()) throws -> Composer {
+        let c = Composer(engine: engine, actionKey: .enter)
         c.remembersQuestions = false
         c.horizontalCandidates = horizontal
         c.setInputMode(.english)
@@ -60,7 +60,7 @@ struct FollowUpPinyinTests {
     }
 
     @Test func returnPutsInTheLettersWithCapsLockOnToo() throws {
-        let c = try conversation(), engine = try #require(c.engine as? FakeEngine)
+        let engine = FakeEngine(), c = try conversation(engine: engine)
         type("nihao", c)
         _ = c.handleKeyDown(KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r", modifiers: .capsLock))
         #expect(engine.keys.last?.keycode == RimeKey.returnKey && engine.keys.last?.mask == 0, "\(String(describing: engine.keys.last))")
