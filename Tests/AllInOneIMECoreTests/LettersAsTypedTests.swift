@@ -141,11 +141,11 @@ struct LettersAsTypedTests {
             let kept = Kept()
             let host = host(kept: kept)
             putInAsTyped("css", host)
-            #expect(offered("css", host).first == "测试时")
+            #expect(offered("css", host) == ["测试时", "css", "粗俗说"])
             putInAsTyped("css", host)
             #expect(offered("css", host) == ["css", "测试时", "粗俗说"])
             pick(2, for: "css", host)
-            #expect(offered("css", host).first == "测试时")
+            #expect(offered("css", host) == ["测试时", "css", "粗俗说"])
             #expect(kept.words.isEmpty, "the dictionary has it: \(kept.words)")
         }
     }
@@ -240,10 +240,10 @@ struct LettersAsTypedTests {
                 place.type("xswl")
                 let chinese = try #require(place.composer.engineState.candidates.firstIndex { $0.text == "笑死我了" })
                 place.press(k(String(chinese + 1)))
-                #expect(store.lettersComeFirst("xswl") == true, "place \(number)")
+                #expect(store.asTyped("xswl")?.comeFirst == true, "place \(number)")
             }
             pick(2, for: "xswl", host(config, store: store))
-            #expect(store.lettersComeFirst("xswl") == false)
+            #expect(store.asTyped("xswl")?.comeFirst == false)
         }
     }
 
@@ -258,7 +258,7 @@ struct LettersAsTypedTests {
             valid = true
             host.focus()
             #expect(kept.words == (letters == "css" ? [] : [letters]), "\(kept.words)")
-            #expect(store.lettersComeFirst(letters) == true)
+            #expect(store.asTyped(letters)?.comeFirst == true)
         }
     }
 
@@ -273,7 +273,7 @@ struct LettersAsTypedTests {
             return engine.snapshot().candidates.first?.text
         }
         #expect(first() == "css")
-        engine.lettersComeFirst = { _ in false }
+        engine.lettersAsTyped = { _ in LettersAsTyped(chineseFirst: true, last: Date()) }
         #expect(first() == "测试时")
     }
 
@@ -309,7 +309,7 @@ struct LettersAsTypedTests {
             let forgotten = host(config, store: Self.store(file))
             #expect(offered("xswl", forgotten).first == "笑死我了")
             try Data(#"{"lettersAsTyped":{"xswl":"yes"},"switchHints":{"a":1}}"#.utf8).write(to: file)
-            #expect(Self.store(file).keepsAnything && Self.store(file).lettersComeFirst("xswl") == nil)
+            #expect(Self.store(file).keepsAnything && Self.store(file).asTyped("xswl")?.comeFirst == nil)
         }
     }
 
@@ -320,8 +320,19 @@ struct LettersAsTypedTests {
             store.typedAsLetters(word, known: true, at: Date(timeIntervalSince1970: Double(at)))
             store.typedAsLetters(word, known: true, at: Date(timeIntervalSince1970: Double(at)))
         }
-        #expect(store.lettersComeFirst(letters[0]) == nil)
-        #expect(letters.dropFirst().allSatisfy { store.lettersComeFirst($0) == true })
+        #expect(store.asTyped(letters[0])?.comeFirst == nil)
+        #expect(letters.dropFirst().allSatisfy { store.asTyped($0)?.comeFirst == true })
+    }
+
+    @Test func lettersPickedLatelyAreKept() {
+        let store = Self.store()
+        for at in 0..<LearnedStore.lettersKept {
+            store.typedAsLetters("word\(at)", known: true, at: Date(timeIntervalSince1970: Double(at)))
+            store.typedAsLetters("word\(at)", known: true, at: Date(timeIntervalSince1970: Double(at)))
+        }
+        store.picked("word0", forLetters: "word0", at: Date(timeIntervalSince1970: 1000))
+        store.typedAsLetters("more", known: true, at: Date(timeIntervalSince1970: 1001))
+        #expect(store.asTyped("word0")?.comeFirst == true && store.asTyped("word1") == nil)
     }
 
     @Test func whichLettersCount() {

@@ -15,7 +15,7 @@ extension EnglishWordsEngine {
         return out.sorted { $0.key.count != $1.key.count ? $0.key.count < $1.key.count : $0.key < $1.key }
     }
 
-    func settledOrder(_ typed: String) -> Bool? { scheme == .full ? lettersComeFirst?(typed) : nil }
+    func settledOrder(_ typed: String) -> Bool? { scheme == .full ? lettersAsTyped?(typed)?.comeFirst : nil }
 
     static func isWord(_ entry: Entry) -> Bool {
         if case .word = entry { return true }

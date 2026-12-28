@@ -5,11 +5,11 @@ extension InputSession {
         let letters = services.learned
         englishWords.rawCommitted = { [weak self] in self?.learnEnglishWord($0) }
         englishWords.candidatePicked = { [weak self] in self?.candidatePicked($0, forLetters: $1) }
-        englishWords.lettersComeFirst = { letters.lettersComeFirst($0) }
+        englishWords.lettersAsTyped = { letters.asTyped($0) }
     }
 
     private func candidatePicked(_ text: String, forLetters letters: String) {
-        guard let englishWords, services.learned.remembers(letters), lettersMayBeKept(letters, englishWords),
+        guard let englishWords, services.learned.asTyped(letters) != nil, lettersMayBeKept(letters, englishWords),
             services.suggestions.settingsValid()
         else { return }
         services.learned.picked(text, forLetters: letters)

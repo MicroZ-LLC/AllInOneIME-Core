@@ -20,12 +20,8 @@ struct LettersAsTyped: Codable, Equatable {
 extension LearnedStore {
     static let lettersKept = 500
 
-    func lettersComeFirst(_ letters: String) -> Bool? {
-        contents.withLock { $0.lettersAsTyped[EnglishWords.key(letters)]?.comeFirst }
-    }
-
-    func remembers(_ letters: String) -> Bool {
-        contents.withLock { $0.lettersAsTyped[EnglishWords.key(letters)] != nil }
+    func asTyped(_ letters: String) -> LettersAsTyped? {
+        contents.withLock { $0.lettersAsTyped[EnglishWords.key(letters)] }
     }
 
     func typedAsLetters(_ letters: String, known: Bool, at date: Date = Date()) {
@@ -48,15 +44,12 @@ extension LearnedStore {
     func picked(_ text: String, forLetters letters: String, at date: Date = Date()) {
         let key = EnglishWords.key(letters)
         let asTyped = !text.containsHan && EnglishWords.key(text) == key
-        let changed = contents.withLock { contents -> Bool in
-            guard let before = contents.lettersAsTyped[key] else { return false }
-            var after = before
-            if asTyped { after.typedAgain() } else { after.somethingElsePicked() }
-            guard after != before else { return false }
-            after.last = date
-            contents.lettersAsTyped[key] = after
-            return true
+        contents.withLock { contents in
+            guard var kept = contents.lettersAsTyped[key] else { return }
+            if asTyped { kept.typedAgain() } else { kept.somethingElsePicked() }
+            kept.last = date
+            contents.lettersAsTyped[key] = kept
         }
-        if changed { keepSoon() }
+        keepSoon()
     }
 }

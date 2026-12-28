@@ -15,6 +15,20 @@ extension EnglishWordsEngine {
             return text.allSatisfy(\.isASCII) && EnglishWords.key(text) == typed
         }
         guard !removedKeys.contains(typed), let first = entries.first, !isTyped(first) else { return entries }
+        let ordered = typedFirst(entries, snap, raw: raw, isTyped)
+        guard lettersAsTyped?(typed) != nil, isWord(typed), ordered.count < 10, !ordered.contains(where: isTyped) else {
+            return ordered
+        }
+        return [first, .word(wordTyped(raw))] + ordered.dropFirst()
+    }
+
+    private func isWord(_ typed: String) -> Bool { made.keys.contains(typed) || dictionary.contains(typed) }
+
+    private func wordTyped(_ raw: String) -> String { index.first { $0.key == raw.lowercased() }?.word ?? raw }
+
+    private func typedFirst(_ entries: [Entry], _ snap: EngineSnapshot, raw: String, _ isTyped: (Entry) -> Bool) -> [Entry] {
+        let typed = raw.lowercased()
+        guard let first = entries.first else { return entries }
         let settled = settledOrder(typed)
         guard settled != false else { return entries }
         let pinyin = !englishBefore && Pinyin.isPinyin(typed, fuzzy: fuzzyPinyin, scheme: scheme)
@@ -24,11 +38,8 @@ extension EnglishWordsEngine {
             let word = Self.text(of: rest.remove(at: at), in: snap)
             return [.word(word)] + rest
         }
-        guard settled == true || englishBefore || pinyin, entries.count < 10,
-            made.keys.contains(typed) || dictionary.contains(typed)
-        else { return entries }
-        let offered = index.first { $0.key == typed }?.word
-        return [.word(offered ?? raw)] + entries
+        guard settled == true || englishBefore || pinyin, entries.count < 10, isWord(typed) else { return entries }
+        return [.word(wordTyped(raw))] + entries
     }
 
     private func outweighs(_ guess: String, typed: String) -> Bool {

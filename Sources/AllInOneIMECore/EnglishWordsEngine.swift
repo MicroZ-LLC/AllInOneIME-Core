@@ -23,7 +23,7 @@ public final class EnglishWordsEngine: PinyinEngine {
     public private(set) var removedKeys: Set<String>
     public var rawCommitted: ((String) -> Void)?
     var candidatePicked: ((_ text: String, _ letters: String) -> Void)?
-    var lettersComeFirst: ((String) -> Bool?)?
+    var lettersAsTyped: ((String) -> LettersAsTyped?)?
     public var fuzzyPinyin: [String] = []
     public private(set) var scheme: PinyinScheme = .full
     public var englishBefore = false
