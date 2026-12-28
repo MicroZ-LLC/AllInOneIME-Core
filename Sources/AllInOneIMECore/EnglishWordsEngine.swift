@@ -27,8 +27,8 @@ public final class EnglishWordsEngine: PinyinEngine {
     var lettersPlaced: (typed: String, place: LettersAsTyped.Place?)?
     public var fuzzyPinyin: [String] = []
     public private(set) var scheme: PinyinScheme = .full
-    public var englishBefore = false
-    public var spaceBefore = false
+    var isOfferedAsLetters: ((String) -> Bool)?
+    public var englishBefore = false, spaceBefore = false
     var picksShown = false, markTyped = false
     var mixed = MixedSpacingHook()
 
@@ -361,7 +361,7 @@ public final class EnglishWordsEngine: PinyinEngine {
         let shown = entries.map { Self.text(of: $0, in: snap) }
         let at = highlighted(snap, entries) ?? index
         if case let .base(i) = entries[index] { _ = base.deleteCandidate(onPage: i) }
-        removedCandidates = RemovedCandidates.adding(shown[index], to: removedCandidates)
+        leaveOut(shown[index])
         let page = returnToPage(snap.pageNumber)
         pagedBack = false
         skipEmptyPages(from: page)

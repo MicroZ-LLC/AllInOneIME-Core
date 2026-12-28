@@ -20,6 +20,14 @@ extension EnglishWordsEngine {
         return rest
     }
 
+    func leaveOut(_ text: String) {
+        if isOfferedAsLetters?(text) == true {
+            lettersPlaced = (EnglishWords.key(text), .never)
+        } else {
+            removedCandidates = RemovedCandidates.adding(text, to: removedCandidates)
+        }
+    }
+
     public func commitComposition() -> String? {
         let raw = base.rawInput
         guard let committed = commitHighlighted() else { return nil }

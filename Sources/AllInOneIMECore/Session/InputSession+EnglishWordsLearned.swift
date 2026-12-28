@@ -9,14 +9,13 @@ extension InputSession {
         }
         englishWords.otherPicked = { [weak self] in self?.lettersFollowedBy($0, letters: $1) }
         englishWords.lettersAsTyped = { [weak self] in self?.lettersOffered($0) }
+        englishWords.isOfferedAsLetters = { [weak self] in self?.isOfferedAsLetters($0) == true }
     }
 
     func removeCandidate(_ text: String) {
         defer { englishWords?.lettersPlaced = nil }
         if isOfferedAsLetters(text) {
-            services.learned.neverOffer(text)
-            composer.removedCandidates.removeAll { $0 == text }
-            return
+            return services.learned.neverOffer(text)
         }
         if EnglishWords.key(text) == text.lowercased() { services.learned.forgetLetters(text) }
         removedCandidates.removed(text)
