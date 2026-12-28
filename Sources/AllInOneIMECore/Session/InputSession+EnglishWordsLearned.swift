@@ -14,8 +14,9 @@ extension InputSession {
     func removeCandidate(_ text: String) {
         defer { englishWords?.lettersPlaced = nil }
         if isOfferedAsLetters(text) {
-            removedCandidates.givesTheListAgain()
-            return services.learned.neverOffer(text)
+            services.learned.neverOffer(text)
+            composer.removedCandidates.removeAll { $0 == text }
+            return
         }
         if EnglishWords.key(text) == text.lowercased() { services.learned.forgetLetters(text) }
         removedCandidates.removed(text)

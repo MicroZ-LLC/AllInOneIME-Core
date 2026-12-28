@@ -61,8 +61,6 @@ public enum RemovedCandidates {
             pending = adding(text, to: pending)
         }
 
-        mutating func givesTheListAgain() { listed = nil }
-
         public mutating func taking(_ listed: [String], unwritten: [String]? = nil) -> [String]? {
             let caughtUp = Set(listed), told = unwritten.map(Set.init)
             var adds = pending.filter { !caughtUp.contains($0) && told?.contains($0) != false }

@@ -192,8 +192,8 @@ extension LettersAsTypedTests {
             host.type("xswl")
             #expect(host.press(DeleteKeys.controlForwardDelete))
             host.press(FakeHost.escape)
+            #expect(offered("xswl", host) == ["笑死我了", "像素文理"])
             store.forgetLettersAsTyped()
-            host.focus()
             #expect(offered("xswl", host) == ["笑死我了", "像素文理"])
             putInAsTyped("xswl", host, times: 2)
             #expect(offered("xswl", host) == ["xswl", "笑死我了", "像素文理"])
@@ -396,7 +396,17 @@ extension LettersAsTypedTests {
             store.typedAsLetters("w\(number)", at: Date(timeIntervalSince1970: Double(number + 1)))
         }
         #expect(store.asTyped("xswl")?.place == .never && store.asTyped("w0") == nil)
-        #expect(store.lettersAsTypedCount == LearnedStore.lettersKept)
+        #expect(store.lettersAsTypedCount == LearnedStore.lettersKept + 1)
+    }
+
+    @Test func manyRemovedLettersLeaveRoomForNewOnes() {
+        let store = Self.store()
+        for number in 0...LearnedStore.lettersKept {
+            store.neverOffer("w\(number)", at: Date(timeIntervalSince1970: Double(number)))
+        }
+        #expect(store.lettersAsTypedCount == LearnedStore.lettersKept && store.asTyped("w0") == nil)
+        for _ in 0..<2 { store.typedAsLetters("xswl", at: Date(timeIntervalSince1970: 0)) }
+        #expect(store.asTyped("xswl")?.place == .first)
     }
 
     @Test func theLatestAreKept() {
