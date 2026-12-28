@@ -31852,6 +31852,53 @@
         }
       }
     },
+    "Get beta updates" : {
+      "comment" : "接收 beta 更新",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beta-Updates erhalten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recibir actualizaciones beta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recevoir les mises à jour bêta"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ベータ版のアップデートを受け取る"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "베타 업데이트 받기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Receber atualizações beta"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接收 beta 更新"
+          }
+        }
+      }
+    },
     "Give %@ versions:" : {
       "comment" : "给 %@ 种说法：",
       "localizations" : {
@@ -39329,6 +39376,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在 GitHub 上建立新問題"
+          }
+        }
+      }
+    },
+    "New versions before everyone else, which may have problems. When off, this Mac stays on the version it has until a newer stable one is out." : {
+      "comment" : "比别人先用上新版本，可能会有问题。关掉以后留在现在这一版，等有更新的正式版再更新。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Versionen früher als alle anderen; sie können Probleme haben. Wenn aus, bleibt dieser Mac bei seiner jetzigen Version, bis eine neuere stabile erscheint."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versiones nuevas antes que nadie; pueden tener problemas. Si está desactivado, este Mac se queda en la versión que tiene hasta que salga una estable más nueva."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les nouvelles versions avant tout le monde, avec parfois des problèmes. Désactivé, ce Mac garde sa version actuelle jusqu’à la sortie d’une version stable plus récente."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しいバージョンをいち早く使えますが、問題がある場合もあります。オフにすると、より新しい正式版が出るまで今のバージョンのままです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "새 버전을 먼저 받아 보지만 문제가 있을 수 있습니다. 끄면 더 새로운 정식 버전이 나올 때까지 지금 버전을 유지합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versões novas antes de todo mundo; podem ter problemas. Quando desativado, este Mac fica na versão atual até sair uma estável mais nova."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "比別人先用上新版本，可能會有問題。關掉以後留在現在這一版，等有更新的正式版再更新。"
           }
         }
       }

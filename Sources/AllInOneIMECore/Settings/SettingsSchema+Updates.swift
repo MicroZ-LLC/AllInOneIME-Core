@@ -31,5 +31,14 @@ extension SettingsSchema {
                     config.notifiesUpdates, platforms: [.mac]), to: &fields
             ) { store.config.notifiesUpdates = Self.bool($0) }
         }
+        add(
+            toggle(
+                "betaUpdates", tr("接收 beta 更新", "Get beta updates"),
+                tr(
+                    "比别人先用上新版本，可能会有问题。关掉以后留在现在这一版，等有更新的正式版再更新。",
+                    "New versions before everyone else, which may have problems. When off, this Mac stays on the version it has until a newer stable one is out."
+                ),
+                config.betaUpdates, platforms: [.mac]), to: &fields
+        ) { store.config.betaUpdates = Self.bool($0) }
     }
 }
