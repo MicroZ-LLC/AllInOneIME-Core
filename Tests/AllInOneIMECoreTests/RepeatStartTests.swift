@@ -94,4 +94,17 @@ struct RepeatStartTests {
         "12月31日まで毎朝7時に運動": "12/27 7:0", "12월 30일부터 1월 5일까지 매일 오전 9시 약": "12/30 9:0",
     ])
     func everyDayUntilAnEndBeginsNow(text: String, due: String) throws { #expect(try parse(text) == due) }
+
+    @Test(arguments: [
+        "毎週月曜から金曜の午前9時に朝会": "12/29 9:0", "毎週月曜から金曜まで午前9時に朝会": "12/29 9:0", "毎週月〜金の午前9時に朝会": "12/29 9:0", "毎週月曜〜金曜の午後3時に朝会": "12/28 15:0",
+        "매주 월요일부터 금요일까지 오전 9시 회의": "12/29 9:0", "매주 월~금 오전 9시 회의": "12/29 9:0", "매주 월요일~수요일 오전 9시 회의": "12/29 9:0", "毎週土曜から日曜の午前9時に掃除": "1/2 9:0",
+        "매주 금요일부터 월요일까지 오후 9시 약": "12/28 21:0", "다음 주부터 매주 월요일부터 금요일까지 오전 9시 회의": "1/4 9:0",
+    ])
+    func everyDayOfTheRangeCounts(text: String, due: String) throws { #expect(try parse(text, day: 28) == due) }
+
+    @Test(arguments: [
+        "明日までに毎日の日報をまとめる": "12/27", "내일까지 매일의 기록 정리": "매일의 기록 정리|12/27", "다음 주부터 1월 15일까지 매일 오전 9시 약": "12/28 9:0", "来週から1月15日まで毎日午前9時に薬": "12/28 9:0",
+        "1월부터 3월 31일까지 매일 아침 7시 운동": "1/1 7:0", "12月31日まで毎日の午前9時に薬": "12/27 9:0", "毎週土曜から日曜の午前9時に掃除": "12/27 9:0",
+    ])
+    func aDeadlineOrAPeriodBesideEveryDay(text: String, due: String) throws { #expect(try parse(text).replacingOccurrences(of: "|once", with: "") == due) }
 }

@@ -13,7 +13,8 @@ extension ReminderPattern.Found {
     }
 
     func followsEvery(in source: String) -> Bool {
-        source[..<range.lowerBound].range(of: "(?:매주|격주|매월|매달|격월|毎週|隔週|毎月|隔月)の?\\s*$", options: .regularExpression) != nil
+        ["month", "slashmonth", "name", "mday"].allSatisfy { groups[$0] == nil }
+            && source[..<range.lowerBound].range(of: "(?:매주|격주|매월|매달|격월|毎週|隔週|毎月|隔月)の?\\s*$", options: .regularExpression) != nil
     }
 
     func ends(with particle: String, in source: String) -> Bool {
@@ -54,16 +55,21 @@ extension ReminderParser {
             found.followsEvery(in: source)
                 || !starts.contains { $0.range == found.range } && !found.ends(with: Self.ends, in: source)
         }
-        if named == nil, starts.isEmpty, let end = all.first, source.range(of: "매일|날마다|毎[日朝晩夕]", options: .regularExpression) != nil {
-            let days = [0, 1].compactMap { calendar.date(byAdding: .day, value: $0, to: now) }
-            return RepeatingDay(
-                found: end, days: days.map { calendar.dateComponents([.year, .month, .day], from: $0) }, startsToday: true)
-        }
+        if named == nil, starts.isEmpty, let end = all.first { return everyDay(until: end, in: source, words, now: now) }
         guard let found = named, found.isDay(every: step) else { return nil }
         let start = starts.lazy.compactMap { startDate(of: $0, words, now: now) }.first ?? periodStart(in: source, words, now: now)
         let days = occurrences(of: found, words, every: step, from: start, now: now)
         guard !days.isEmpty else { return nil }
         return RepeatingDay(found: found, days: days, startsToday: start.map { calendar.isDate($0, inSameDayAs: now) } ?? false)
+    }
+
+    private func everyDay(until end: ReminderPattern.Found, in source: String, _ words: SpokenTimes, now: Date) -> RepeatingDay? {
+        let every = "매일(?!의)|날마다|毎(?:[朝晩夕]|日(?!の(?!午|朝|昼|夕|夜|[0-9])))"
+        guard !end.ends(with: "までに", in: source), source.range(of: every, options: .regularExpression) != nil else { return nil }
+        let today = calendar.startOfDay(for: now), first = max(today, periodStart(in: source, words, now: now) ?? today)
+        let days = [0, 1].compactMap { calendar.date(byAdding: .day, value: $0, to: first) }
+        return RepeatingDay(
+            found: end, days: days.map { calendar.dateComponents([.year, .month, .day], from: $0) }, startsToday: first == today)
     }
 
     private func startDate(of found: ReminderPattern.Found, _ words: SpokenTimes, now: Date) -> Date? {

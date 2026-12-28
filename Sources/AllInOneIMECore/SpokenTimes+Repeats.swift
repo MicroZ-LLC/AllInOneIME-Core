@@ -29,8 +29,12 @@ extension SpokenTimes {
 
     func weekdays(in text: String) -> Set<Int> {
         let names = text.replacingOccurrences(of: "曜日|요일", with: " ", options: .regularExpression)
-        return Set(names.compactMap(weekdays.firstIndex))
+        let days = names.compactMap(weekdays.firstIndex)
+        guard days.count == 2, names.range(of: Self.through, options: .regularExpression) != nil else { return Set(days) }
+        return Set((0...(days[1] - days[0] + 7) % 7).map { (days[0] + $0) % 7 })
     }
+
+    private static let through = "[〜～~\\-–]|から|부터"
 
     func places(in text: String) -> [Int] {
         let words: [Character: Int] = ["最": -1, "마": -1, "첫": 1, "둘": 2, "셋": 3, "넷": 4, "다": 5]
@@ -56,7 +60,8 @@ extension SpokenTimes {
         let day = "[月火水木金土日]", every = "(?<=(?:毎週|隔週|週ごと)の?\\s{0,2})", month = "(?<=(?:毎月|隔月)の?\\s{0,2})"
         let number = "(?:[0-9]{1,2}|[一二三四五六七八九十]{1,3})"
         let part = "午前|午後|正午|早朝|朝|昼|夕方|夜|晩|深夜"
-        return every + "(?<list>\(day)曜日?(?:\\s*[,、・/と]\\s*\(day)(?:曜日?)?)*|\(day)(?:[\\s,、・/と]*\(day))+(?:曜日?)?(?=\(part)|\\P{Han}|$)"
+        return every
+            + "(?<list>\(day)(?:曜日?)?\\s*(?:\(through))\\s*\(day)(?:曜日?|(?=\(part)|\\P{Han}|$))|\(day)曜日?(?:\\s*[,、・/と]\\s*\(day)(?:曜日?)?)*|\(day)(?:[\\s,、・/と]*\(day))+(?:曜日?)?(?=\(part)|\\P{Han}|$)"
             + "|\(day)(?=[のに]?\\s*(?:\(part)|[0-9]{1,2}(?:時|:))|に|$))"
             + "|(?<workdays>平日)(?=ごと|[はに]?\\s*毎[日朝晩夕])"
             + "|" + month + "(?<monthdays>(?:\(number)\\s*日?\\s*[,、・/と]\\s*)+(?:\(number)\\s*日(?![間目])|末日?))"
@@ -66,7 +71,8 @@ extension SpokenTimes {
 
     static func koreanRepeatingDays(parts: String, native: String) -> String {
         let day = "[월화수목금토일]", every = "(?<=(?:매주|격주|주마다)\\s{0,2})", month = "(?<=(?:매달|매월|격월|달마다)\\s{0,2})"
-        return every + "(?<list>\(day)요일(?:\\s*(?:[,·・/]|와|과|하고)\\s*\(day)(?:요일)?)*|\(day)(?:[\\s,·・/]*\(day))+(?:요일)?"
+        return every
+            + "(?<list>\(day)(?:요일)?\\s*(?:\(through))\\s*\(day)(?:요일)?|\(day)요일(?:\\s*(?:[,·・/]|와|과|하고)\\s*\(day)(?:요일)?)*|\(day)(?:[\\s,·・/]*\(day))+(?:요일)?"
             + "|\(day)(?=\\s*(?:\(parts)|[0-9]{1,2}(?:시|:)|(?:\(native))\\s*시)|에|마다|$))"
             + "|(?<![가-힣])(?<workdays>평일)(?=마다|에?\\s*매일)"
             + "|" + month + "(?<monthdays>(?:[0-9]{1,2}\\s*일?\\s*(?:[,·・/]|와|과|하고)\\s*)+(?:[0-9]{1,2}\\s*일(?!간|차|째)|말일?))"
