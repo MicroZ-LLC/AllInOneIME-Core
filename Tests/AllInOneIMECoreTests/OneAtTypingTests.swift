@@ -27,13 +27,15 @@ struct OneAtTypingTests {
     }
 
     func field(
-        english: Bool = false, vertical: Bool = false, selected: String? = nil, words: [String: [String]] = [:]
+        english: Bool = false, vertical: Bool = false, selected: String? = nil, words: [String: [String]] = [:],
+        commands: [CustomCommand] = [], apps: [String: SearchResult] = [:]
     ) -> (host: FakeHost, model: Model) {
         var config = Config.default
         config.uiLanguage = "en"
         config.commandTrigger = "@"
         config.provider = .apple
         config.claudeInBackground = false
+        config.customCommands = commands
         if vertical { config.candidateLayout = .vertical }
         let fixed = config, model = Model()
         var services = SessionServices(
@@ -44,6 +46,7 @@ struct OneAtTypingTests {
             return .engine(engine)
         }
         services.programInstalled = { _ in true }
+        services.instantResults = { query, _ in apps[query].map { [$0] } ?? [] }
         let host = FakeHost(services: services)
         if let selected {
             host.document = selected
@@ -252,6 +255,32 @@ struct OneAtTypingTests {
             #expect(host.panel?.shown.footer == "Space picks · ⏎ letters as typed", "\(host.panel?.shown.footer ?? "-")")
             host.press(FakeHost.enter)
             #expect(host.composer.draft == "@" + letters && host.document.isEmpty, "\(host.composer.draft) \(host.document)")
+        }
+    }
+
+    @Test(arguments: [("days", "算日子", false), ("days", "suanrizi 算日子", true)])
+    func returnRunsACommandFoundByItsTextOnlyWhenTheLettersFindIt(name: String, summary: String, runs: Bool) async {
+        await withInterfaceLanguage("en") {
+            let days = CustomCommand(name: name, type: .prompt, summary: summary, prompt: "Count the days.")
+            let (host, _) = field(words: ["suanrizi": ["算日子"]], commands: [days])
+            host.type("@suanrizi")
+            #expect(host.composer.oneAtRows.first?.command?.name == name, "the premise: \(host.composer.oneAtRows.map(\.id))")
+            host.press(FakeHost.enter)
+            #expect((host.composer.draftCommand?.name == name) == runs, "\(host.composer.draft)")
+            #expect(runs || host.composer.draft == "@suanrizi" && host.document.isEmpty, "\(host.composer.draft)")
+        }
+    }
+
+    @Test(arguments: ["音乐", "yinyue"])
+    func returnOpensAnAppOnlyWhenTheLettersFindIt(found: String) async {
+        await withInterfaceLanguage("en") {
+            let app = SearchResult(name: "网易云音乐", path: "/Applications/NeteaseMusic.app")
+            let (host, _) = field(words: ["yinyue": ["音乐"]], apps: [found: app])
+            host.type("@yinyue")
+            #expect(host.composer.oneAtRows.first == .open(app), "the premise: \(host.composer.oneAtRows.map(\.id))")
+            host.press(FakeHost.enter)
+            #expect(host.opened == (found == "yinyue" ? [app.path] : []), "\(host.opened)")
+            #expect(found == "yinyue" || host.composer.draft == "@yinyue", "\(host.composer.draft)")
         }
     }
 

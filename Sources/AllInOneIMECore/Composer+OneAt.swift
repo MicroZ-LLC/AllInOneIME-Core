@@ -93,7 +93,7 @@ extension Composer {
         var kept: KeptResult.Summary?
     }
 
-    private func commandWords() -> (Command) -> [String] {
+    func commandWords() -> (Command) -> [String] {
         if oneAtWords.generation != commandsGeneration {
             var words: [String: [String]] = [:]
             for command in commands where command.custom != nil || command.plugin != nil || command.script != nil {
