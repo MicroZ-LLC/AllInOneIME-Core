@@ -40,8 +40,10 @@ extension EnglishWordsEngine {
         base.clearComposition()
     }
 
-    public func otherWordPicked() {
-        if !base.rawInput.isEmpty { otherPicked?("", base.rawInput) }
+    public func otherWordPicked() { replacementPicked("") }
+
+    func replacementPicked(_ phrase: String) {
+        if !base.rawInput.isEmpty { otherPicked?(phrase, base.rawInput) }
         base.otherWordPicked()
     }
 

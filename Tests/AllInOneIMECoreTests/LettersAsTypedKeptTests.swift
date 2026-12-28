@@ -318,8 +318,8 @@ extension LettersAsTypedTests {
 
     @Test func aTapOfShiftPutsThemInAsReturnDoes() async {
         await withInterfaceLanguage("en") {
-            let store = Self.store()
-            let host = host(store: store)
+            let kept = Kept(), store = Self.store()
+            let host = host(kept: kept, store: store)
             func tapShift(at time: TimeInterval) {
                 host.modifiers(ModifierChange(key: .modifier(.shift, .left), modifiers: [.shift, .leftShift], timestamp: time))
                 host.modifiers(ModifierChange(key: .modifier(.shift, .left), modifiers: [], timestamp: time + 0.1))
@@ -330,6 +330,12 @@ extension LettersAsTypedTests {
                 #expect(host.document.hasSuffix("xswl") && store.asTyped("xswl")?.inARow == count, "\(host.document)")
                 tapShift(at: Double(count) * 100 + 50)
             }
+            for count in 3...5 {
+                host.type("zorblax")
+                tapShift(at: Double(count) * 100)
+                tapShift(at: Double(count) * 100 + 50)
+            }
+            #expect(kept.words.isEmpty, "\(kept.words)")
         }
     }
 

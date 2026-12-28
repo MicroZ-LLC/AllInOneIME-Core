@@ -59,7 +59,9 @@ extension Composer {
 
     func lettersPutIn(_ engine: PinyinEngine) -> String {
         let raw = engine.rawInput
-        if !raw.isEmpty, let words = (engine as? TextReplacementsEngine)?.base, words.scheme.isPinyin { words.rawCommitted?(raw) }
+        if let words = (engine as? TextReplacementsEngine)?.base, EnglishWords.isAbbreviation(raw, scheme: words.scheme) {
+            words.rawCommitted?(raw)
+        }
         return apartInDraft(raw)
     }
 

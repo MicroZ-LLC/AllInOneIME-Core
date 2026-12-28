@@ -117,16 +117,17 @@ struct LettersAsTypedTests {
         }
     }
 
-    @Test func aPhraseOfTheUsersOwnPickedStartsTheCountOverToo() async {
+    @Test(arguments: [("Example phrase", 0), ("XSWL", 2)])
+    func aPhraseOfTheUsersOwnPickedStartsTheCountOverToo(_ phrase: String, _ inARow: Int) async {
         await withInterfaceLanguage("en") {
             let store = Self.store()
-            let host = host(store: store, replacements: ["xswl": "Example phrase"])
+            let host = host(store: store, replacements: ["xswl": phrase])
             store.typedAsLetters("xswl")
             store.typedAsLetters("xswl")
             host.type("xswl")
-            let at = host.composer.engineState.candidates.firstIndex { $0.text == "Example phrase" } ?? 8
+            let at = host.composer.engineState.candidates.firstIndex { $0.text == phrase } ?? 8
             host.press(k(String(at + 1)))
-            #expect(host.document == "Example phrase" && store.asTyped("xswl")?.inARow == 0, "\(host.document)")
+            #expect(host.document == phrase && store.asTyped("xswl")?.inARow == inARow, "\(host.document)")
         }
     }
 
