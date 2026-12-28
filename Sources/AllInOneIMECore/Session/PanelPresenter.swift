@@ -352,8 +352,7 @@ public struct PanelPresenter {
                 let action = t.action(
                     command, input: composer.textLanguage(config: config), config: config, draft: composer.draft, terms: terms,
                     text: config.writtenLanguage(of: composer.sentText) == .japanese ? composer.sentText : nil, commands: composer.commands)
-                model.footer =
-                    key == .enter ? lettersFooter : t.tr("空格 选词 · \(name(key)) \(action)", "Space picks · \(name(key)) to \(action)")
+                model.footer = key == .enter ? lettersFooter : pickingFooter(name(key), action)
             } else {
                 model.footer =
                     SessionText.translateModeFooter(composer, language: language, terms: terms)

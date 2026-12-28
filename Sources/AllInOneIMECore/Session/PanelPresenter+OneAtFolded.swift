@@ -12,6 +12,10 @@ extension PanelPresenter {
         t.tr("空格 选词 · \(terms.enter) 字母原样", "Space picks · \(terms.enter) letters as typed")
     }
 
+    func pickingFooter(_ key: String, _ does: String) -> String {
+        t.tr("空格 选词 · \(key) \(does)", "Space picks · \(key) to \(does)")
+    }
+
     private func typingWords(_ list: PanelModel, _ composer: Composer) -> PanelModel {
         let state = composer.engineState
         var model = list
@@ -34,7 +38,7 @@ extension PanelPresenter {
         guard let named = composer.oneAtNamed else { return lettersFooter }
         let shown = list.highlighted.flatMap { list.rows.indices.contains($0) ? list.rows[$0].text : nil } ?? ""
         let name = named.command.map { composer.commandPrefix + $0.name } ?? shown
-        return t.tr("空格 选词 · \(terms.enter) \(name)", "Space picks · \(terms.enter) to \(name)")
+        return pickingFooter(terms.enter, name)
     }
 
     private func oneRow(_ list: PanelModel, _ composer: Composer) -> PanelModel {
