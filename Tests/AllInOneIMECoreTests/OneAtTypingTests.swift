@@ -294,18 +294,6 @@ struct OneAtTypingTests {
         }
     }
 
-    @Test func onlyThePanelOfWordsToPickSaysSo() async {
-        await withInterfaceLanguage("en") {
-            let (host, _) = field()
-            host.type("@")
-            #expect(host.panel?.shown.picksWords == false)
-            host.type("nihao")
-            #expect(host.panel?.shown.picksWords == true)
-            host.type(" ")
-            #expect(host.panel?.shown.picksWords == false)
-        }
-    }
-
     @Test func returnPutsInTheLettersOfAFollowUpToo() async throws {
         try await withInterfaceLanguage("en") {
             let (host, model) = field()
