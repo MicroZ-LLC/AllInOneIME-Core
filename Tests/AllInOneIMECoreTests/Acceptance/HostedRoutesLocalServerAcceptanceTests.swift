@@ -116,7 +116,11 @@ struct HostedRoutesLocalServerAcceptanceTests {
     func aNewConnectionHasASessionOfItsOwnThatEnds(ending: Ending) async throws {
         let stub = StubHTTP(), given = stub.session(), ended = Ended(), made = Locked<[URLSession]>(initialState: [])
         stub.register(host: "jp.allinoneime.com", .init(status: 200, headers: [:], chunks: [Data("{}".utf8)], failure: ending == .failed ? .networkConnectionLost : nil))
-        if ending == .cancelled { stub.answers { _, _ in true } }
+        let asked = Locked(initialState: 0)
+        stub.answers { _, _ in
+            asked.withLock { $0 += 1 }
+            return ending == .cancelled
+        }
         let send = HostedTransport.live { configuration in
             let session = URLSession(configuration: configuration, delegate: ended, delegateQueue: nil)
             made.withLock { $0.append(session) }
@@ -127,7 +131,7 @@ struct HostedRoutesLocalServerAcceptanceTests {
             let (body, _) = try await send(request, given, true)
             for try await _ in body {}
         }
-        #expect(await Timing.eventually { stub.allRequests.count == 1 })
+        #expect(await Timing.eventually { asked.withLock { $0 } == 1 })
         if ending == .cancelled { sending.cancel() }
         _ = await sending.result
         #expect(made.withLock { $0.count } == 1 && made.withLock { $0.first } !== given)
