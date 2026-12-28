@@ -122,7 +122,7 @@ final class CloudAutocompleteRig {
         if focused { focus() }
     }
 
-    var requests: [URLRequest] { stub.allRequests }
+    var requests: [URLRequest] { stub.allRequests.filter { $0.value(forHTTPHeaderField: "X-AIO-Attempt") != "second" } }
     var paths: [String] { requests.map { $0.url?.path ?? "" } }
     var pauses: Int { host.timerDelays.keys.filter { if case .autocomplete = $0 { true } else { false } }.count }
     var user: String { CloudAutocomplete.texts(CloudAutocomplete.sent(requests.last)).last ?? "" }

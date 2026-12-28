@@ -31,8 +31,10 @@ public enum HostedService {
         return components.url
     }
 
-    static func send(_ request: URLRequest, session: URLSession) async throws -> (Data, URLResponse) {
-        let (bytes, response) = try await HTTPStream.bytes(for: request, session: session, redirect: { _ in nil })
+    static func send(
+        _ request: URLRequest, session: URLSession, open: HTTPStream.Open = HTTPStream.unredirected
+    ) async throws -> (Data, URLResponse) {
+        let (bytes, response) = try await open(request, session)
         var data = Data()
         for try await byte in bytes { data.append(byte) }
         return (data, response)
@@ -128,10 +130,14 @@ public struct HostedAccount: Codable, Equatable, Sendable {
         idToken: String, baseURL: String = HostedService.baseURL,
         session: URLSession = .shared
     ) async throws -> HostedAccount {
+        try await signIn(idToken: idToken, baseURL: baseURL, session: session, routing: .serving(session))
+    }
+
+    static func signIn(idToken: String, baseURL: String, session: URLSession, routing: HostedRouting) async throws -> HostedAccount {
         let body = try JSONSerialization.data(withJSONObject: ["idToken": idToken])
         let object = try await call(
             "/login", method: "POST", body: body, carrying: idToken, token: nil, baseURL: baseURL,
-            session: session)
+            session: session, open: routing.opener(.login, baseURL: baseURL))
         guard let token = object["token"] as? String else { throw ProviderError.invalidResponse(.hosted, "no token") }
         let account = try account(object, token: token)
         try Task.checkCancellation()
@@ -140,10 +146,16 @@ public struct HostedAccount: Codable, Equatable, Sendable {
     }
 
     public static func current(baseURL: String = HostedService.baseURL, session: URLSession = .shared) async throws -> HostedAccount? {
+        try await current(baseURL: baseURL, session: session, routing: .serving(session))
+    }
+
+    static func current(baseURL: String, session: URLSession, routing: HostedRouting) async throws -> HostedAccount? {
         guard let token = APIKeys.keychainKey(.hosted) else { return nil }
         do {
             return try account(
-                try await call("/me", method: "GET", body: nil, token: token, baseURL: baseURL, session: session), token: token)
+                try await call(
+                    "/me", method: "GET", body: nil, token: token, baseURL: baseURL, session: session,
+                    open: routing.opener(.me, baseURL: baseURL)), token: token)
         } catch ProviderError.signedOut {
             let signedInAgain = tokenLock.withLock {
                 let stored = APIKeys.keychainKey(.hosted)
@@ -151,7 +163,7 @@ public struct HostedAccount: Codable, Equatable, Sendable {
                 try? APIKeys.remove(.hosted)
                 return false
             }
-            return signedInAgain ? try await current(baseURL: baseURL, session: session) : nil
+            return signedInAgain ? try await current(baseURL: baseURL, session: session, routing: routing) : nil
         }
     }
 
@@ -176,7 +188,7 @@ public struct HostedAccount: Codable, Equatable, Sendable {
 
     static func call(
         _ path: String, method: String, body: Data?, carrying credential: String? = nil, token: String?,
-        baseURL: String, session: URLSession
+        baseURL: String, session: URLSession, open: HTTPStream.Open = HTTPStream.unredirected
     ) async throws -> [String: Any] {
         let base = baseURL.trimmingCharacters(in: CharacterSet(charactersIn: "/ "))
         guard let url = URL(string: base + path), url.host != nil else { throw ProviderError.invalidBaseURL(baseURL) }
@@ -185,7 +197,7 @@ public struct HostedAccount: Codable, Equatable, Sendable {
         request.httpBody = body
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
-        let (data, response) = try await HostedService.send(request, session: session)
+        let (data, response) = try await HostedService.send(request, session: session, open: open)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard status == 200, let object = try? OutsideJSON.object(with: data) as? [String: Any] else {
             let raw = [token, credential].reduce(Array(data)) { HTTPProviders.hiding($1, in: $0) }

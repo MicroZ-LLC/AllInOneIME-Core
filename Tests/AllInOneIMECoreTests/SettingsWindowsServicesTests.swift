@@ -108,8 +108,9 @@ final class HostedServerStub: URLProtocol, @unchecked Sendable {
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     override func startLoading() {
+        let isSecond = request.value(forHTTPHeaderField: "X-AIO-Attempt") == "second"
         let reply = Self.state.withLock { state -> Reply in
-            state.asked += 1
+            if !isSecond { state.asked += 1 }
             return state.reply
         }
         guard reply != .waits else { return }

@@ -210,11 +210,11 @@ enum SSEStream {
 
     static func events(
         _ request: URLRequest, provider: Provider, session: URLSession, warmth: ConnectionWarmth? = nil,
-        throwingUnanswered: Bool = false, masking: Bool = true
+        throwingUnanswered: Bool = false, masking: Bool = true, open: @escaping HTTPStream.Open = HTTPStream.unredirected
     ) -> AsyncThrowingStream<BedrockStreamEvent, Error> {
         let secret = masking ? HTTPProviders.secret(of: request) : nil
         return taskStream(hiding: masking ? CredentialMask(secret) : nil, cappingLater: true) { continuation in
-            let (bytes, response) = try await HTTPStream.bytes(for: request, session: session, redirect: { _ in nil })
+            let (bytes, response) = try await open(request, session)
             guard let http = response as? HTTPURLResponse else {
                 throw ProviderError.invalidResponse(provider, "not an HTTP response")
             }

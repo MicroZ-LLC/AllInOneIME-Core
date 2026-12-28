@@ -128,14 +128,14 @@ public enum HTTPStream {
 
     public struct Body: AsyncSequence, Sendable {
         public typealias Element = UInt8
-        fileprivate let reader: Reader
+        let reader: any HTTPChunks
 
         public struct AsyncIterator: AsyncIteratorProtocol {
-            fileprivate let reader: Reader
+            private let reader: any HTTPChunks
             private var chunk = Data()
             private var index = 0
 
-            fileprivate init(reader: Reader) {
+            fileprivate init(reader: any HTTPChunks) {
                 self.reader = reader
             }
 
@@ -241,7 +241,7 @@ public enum HTTPStream {
         }
     }
 
-    fileprivate final class Reader: @unchecked Sendable {
+    fileprivate final class Reader: HTTPChunks, @unchecked Sendable {
         let receiver: Receiver
         let task: URLSessionDataTask
         let delegateQueue: OperationQueue?
