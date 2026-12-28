@@ -12,20 +12,26 @@ extension EnglishWordsEngine {
         else { return entries }
         let typed = raw.lowercased()
         let placed = !snap.caretInside && !removedKeys.contains(typed)
-        let shown = placed && snap.pageNumber == 0 ? typedFirst(entries, typed, snap, raw: raw) : entries
-        return lettersInPlace(shown, typed, snap, raw: raw, placed: placed)
+        guard placed, snap.pageNumber == 0 else { return lettersInPlace(entries, typed, snap, raw: raw, placed: placed) }
+        let shown = typedFirst(entries, typed, snap, raw: raw, afterEnglish: englishBefore)
+        let alone = englishBefore ? typedFirst(entries, typed, snap, raw: raw, afterEnglish: false) : shown
+        let rows = lettersInPlace(shown, typed, snap, raw: raw, placed: placed)
+        lettersPlaced?.first = alone.first.map { Self.text(of: $0, in: snap) } == raw
+        return rows
     }
 
-    private func typedFirst(_ entries: [Entry], _ typed: String, _ snap: EngineSnapshot, raw: String) -> [Entry] {
+    private func typedFirst(
+        _ entries: [Entry], _ typed: String, _ snap: EngineSnapshot, raw: String, afterEnglish: Bool
+    ) -> [Entry] {
         guard let first = entries.first, !isTyped(first, typed, snap) else { return entries }
-        let pinyin = !englishBefore && Pinyin.isPinyin(typed, fuzzy: fuzzyPinyin, scheme: scheme)
+        let pinyin = !afterEnglish && Pinyin.isPinyin(typed, fuzzy: fuzzyPinyin, scheme: scheme)
         guard !pinyin || outweighs(Self.text(of: first, in: snap), typed: typed) else { return entries }
         if let at = entries.firstIndex(where: { isTyped($0, typed, snap) }) {
             var rest = entries
             let word = Self.text(of: rest.remove(at: at), in: snap)
             return [.word(word)] + rest
         }
-        guard englishBefore || pinyin, entries.count < 10, made.keys.contains(typed) || dictionary.contains(typed) else { return entries }
+        guard afterEnglish || pinyin, entries.count < 10, made.keys.contains(typed) || dictionary.contains(typed) else { return entries }
         let offered = index.first { $0.key == typed }?.word
         return [.word(offered ?? raw)] + entries
     }

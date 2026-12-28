@@ -22,14 +22,15 @@ extension LettersAsTypedTests {
         }
     }
 
-    @Test(arguments: [true, false])
-    func lettersFirstOnlyAfterEnglishStartNoRecord(_ englishBefore: Bool) {
+    @Test(arguments: [("wdnmd", true, true), ("wdnmd", false, true), ("css", true, false)])
+    func lettersFirstOnlyBecauseOfEnglishBeforeStartNoRecord(_ letters: String, _ englishBefore: Bool, _ recorded: Bool) {
         let engine = EnglishWordsEngine(
-            base: FilteringEngine(["wdnmd": ["我的你们的"]]), dictionary: EnglishDictionary([]), words: ["wdnmd"])
+            base: FilteringEngine(["wdnmd": ["我的你们的"], "css": ["测试时"]]), dictionary: EnglishDictionary(["css"]),
+            words: ["wdnmd"])
         engine.lettersAsTyped = { _ in nil }
         engine.englishBefore = englishBefore
-        Self.type("wdnmd", engine)
-        #expect(engine.snapshot().candidates.first?.text == "wdnmd" && engine.cameFirst("wdnmd") != englishBefore)
+        Self.type(letters, engine)
+        #expect(engine.snapshot().candidates.first?.text == letters && engine.cameFirst(letters) == recorded)
     }
 
     @Test(arguments: [(["笑死我了"], 1), (["笑死我了"], 2), (["笑死我了", "xswl"], 2)])
