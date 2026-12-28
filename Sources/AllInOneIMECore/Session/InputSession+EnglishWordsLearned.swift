@@ -1,6 +1,41 @@
 import Foundation
 
 extension InputSession {
+    func followLetters(of englishWords: EnglishWordsEngine) {
+        englishWords.rawCommitted = { [weak self] in
+            self?.learnEnglishWord($0)
+            self?.lettersFollowedBy($0, letters: $0)
+        }
+        englishWords.otherPicked = { [weak self] in self?.lettersFollowedBy($0, letters: $1) }
+        englishWords.lettersAsTyped = { [weak self] in self?.lettersOffered($0) }
+    }
+
+    func removeCandidate(_ text: String) {
+        services.removeCandidate(text)
+        services.learned.forgetLetters(text)
+    }
+
+    private func lettersOffered(_ letters: String) -> LettersAsTyped? {
+        guard let kept = services.learned.asTyped(letters), let removed = englishWords?.removedKeys,
+            EnglishWords.remembersLetters(letters, config: services.loadSettings(), removed: removed)
+        else { return nil }
+        return kept
+    }
+
+    private func lettersFollowedBy(_ text: String, letters: String) {
+        let asTyped = !text.containsHan && EnglishWords.key(text) == EnglishWords.key(letters)
+        guard asTyped || services.learned.asTyped(letters) != nil, services.suggestions.settingsValid(),
+            let removed = englishWords?.removedKeys,
+            let config = EnglishWords.learningConfig(
+                in: FieldInfo(app: app, terminal: terminal, secure: field.secure),
+                secureInput: fieldIsPrivate(unknown: true, untold: true), config: services.loadSettings),
+            EnglishWords.remembersLetters(letters, config: config, removed: removed)
+        else { return }
+        guard asTyped else { return services.learned.otherPicked(for: letters) }
+        services.learned.typedAsLetters(letters)
+        log.notice("remembered letters put in as typed (\(letters.count) letters)")
+    }
+
     func learned(_ typed: String, _ englishWords: EnglishWordsEngine) -> Bool {
         guard services.suggestions.settingsValid() else {
             services.englishWordsHeld.hold(typed, in: app)

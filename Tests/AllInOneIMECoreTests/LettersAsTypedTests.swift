@@ -1,0 +1,263 @@
+import Foundation
+import Testing
+@testable import AllInOneIMECore
+import AllInOneIMETestSupport
+
+@Suite(.serialized)
+struct LettersAsTypedTests {
+    final class Kept: @unchecked Sendable {
+        var words: [String] = []
+        var removed: [String] = []
+    }
+
+    static let pages = [
+        "xswl": ["笑死我了", "像素文理"], "css": ["测试时", "粗俗说"], "wsm": ["为什么", "我说吗"], "women": ["我们", "我门"],
+        "nihao": ["你好", "拟好"], "hao": ["好", "号"], "ta": ["他", "她"], "wdnmd": ["我的你们的", "我的"], "hhh": ["哈哈哈", "嘿嘿嘿"],
+    ]
+
+    static var settings: Config {
+        var config = Config.default
+        config.uiLanguage = "en"
+        config.commandTrigger = "@"
+        config.setOrder([Language.chinese, .english])
+        return config
+    }
+
+    static func store(_ file: URL? = nil) -> LearnedStore {
+        LearnedStore(file: file, autocomplete: AutocompleteStore(), temperature: TemperatureSupport(file: nil))
+    }
+
+    func host(
+        _ config: Config = Self.settings, kept: Kept = Kept(), store: LearnedStore = Self.store(),
+        replacements: [String: String] = [:], secure: @escaping () -> Bool = { false },
+        valid: @escaping () -> Bool = { true }
+    ) -> FakeHost {
+        let engine = FakeEngine()
+        engine.dictionary = Self.pages
+        var services = SessionServices(loadSettings: { config })
+        services.levelOne = { .engine(engine) }
+        services.englishDictionary = { EnglishDictionary(["hello", "css", "women", "hao"]) }
+        services.learnEnglishWord = { kept.words.append($0) }
+        services.removeCandidate = { kept.removed.append($0) }
+        services.secureInputActive = secure
+        services.suggestions.settingsValid = valid
+        services.textReplacements = { replacements }
+        services.learned = store
+        let host = FakeHost(services: services)
+        host.focus()
+        return host
+    }
+
+    func putInAsTyped(_ letters: String, _ host: FakeHost, times: Int = 1) {
+        for _ in 0..<times {
+            host.type(letters)
+            host.press(FakeHost.enter)
+        }
+    }
+
+    func offered(_ letters: String, _ host: FakeHost) -> [String] {
+        host.type(letters)
+        defer { host.press(FakeHost.escape) }
+        return host.composer.engineState.candidates.map(\.text)
+    }
+
+    func pick(_ number: Int, for letters: String, _ host: FakeHost) {
+        host.type(letters)
+        host.press(k(String(number)))
+    }
+
+    @Test func rememberedTheFirstTimeAndFirstFromTheSecond() async {
+        await withInterfaceLanguage("en") {
+            let kept = Kept()
+            let host = host(kept: kept)
+            #expect(offered("xswl", host) == ["笑死我了", "像素文理"])
+            putInAsTyped("xswl", host)
+            #expect(host.document == "xswl")
+            #expect(offered("xswl", host) == ["笑死我了", "xswl", "像素文理"])
+            putInAsTyped("xswl", host)
+            #expect(offered("xswl", host) == ["xswl", "笑死我了", "像素文理"])
+            host.type("xswl")
+            host.press(FakeHost.space)
+            #expect(host.document == "xswlxswl xswl", "\(host.document)")
+            #expect(kept.words.isEmpty, "never in the settings, which iCloud syncs: \(kept.words)")
+        }
+    }
+
+    @Test func aChineseWordPickedOnceIsFirstAgain() async {
+        await withInterfaceLanguage("en") {
+            let host = host()
+            putInAsTyped("xswl", host, times: 5)
+            pick(2, for: "xswl", host)
+            #expect(host.document.hasSuffix("笑死我了"), "\(host.document)")
+            #expect(offered("xswl", host) == ["笑死我了", "xswl", "像素文理"])
+            putInAsTyped("xswl", host)
+            #expect(offered("xswl", host).first == "笑死我了", "once since")
+            putInAsTyped("xswl", host)
+            #expect(offered("xswl", host).first == "xswl", "twice since")
+        }
+    }
+
+    @Test func aChineseWordBetweenStartsTheCountOver() async {
+        await withInterfaceLanguage("en") {
+            let host = host()
+            for _ in 0..<3 {
+                putInAsTyped("xswl", host)
+                pick(1, for: "xswl", host)
+            }
+            #expect(offered("xswl", host).first == "笑死我了")
+        }
+    }
+
+    @Test func aPhraseOfTheUsersOwnPickedStartsTheCountOverToo() async {
+        await withInterfaceLanguage("en") {
+            let store = Self.store()
+            let host = host(store: store, replacements: ["xswl": "Example phrase"])
+            store.typedAsLetters("xswl")
+            store.typedAsLetters("xswl")
+            host.type("xswl")
+            let at = host.composer.engineState.candidates.firstIndex { $0.text == "Example phrase" } ?? 8
+            host.press(k(String(at + 1)))
+            #expect(host.document == "Example phrase" && store.asTyped("xswl")?.inARow == 0, "\(host.document)")
+        }
+    }
+
+    @Test func aMarkAfterEscIsNoPick() async {
+        await withInterfaceLanguage("en") {
+            let host = host()
+            putInAsTyped("xswl", host, times: 2)
+            host.type("xswl")
+            host.press(FakeHost.escape)
+            host.press(k(","))
+            #expect(host.document == "xswlxswl，", "\(host.document)")
+            #expect(offered("xswl", host).first == "xswl")
+        }
+    }
+
+    @Test func otherLettersBetweenDont() async {
+        await withInterfaceLanguage("en") {
+            let host = host()
+            putInAsTyped("xswl", host)
+            pick(1, for: "nihao", host)
+            putInAsTyped("wsm", host)
+            putInAsTyped("xswl", host)
+            #expect(offered("xswl", host).first == "xswl")
+            #expect(offered("wsm", host) == ["为什么", "wsm", "我说吗"])
+        }
+    }
+
+    @Test func theLettersPickedFromTheListCountToo() async {
+        await withInterfaceLanguage("en") {
+            let host = host()
+            putInAsTyped("xswl", host)
+            pick(2, for: "xswl", host)
+            #expect(host.document == "xswl xswl")
+            #expect(offered("xswl", host).first == "xswl")
+        }
+    }
+
+    @Test(arguments: [["css", "测试时", "粗俗说"], ["测试时", "粗俗说", "css"]])
+    func lettersLibrimeOffersItselfGoTheSameWay(_ page: [String]) {
+        let base = FakeEngine()
+        base.dictionary = ["css": page]
+        let engine = EnglishWordsEngine(base: base, dictionary: EnglishDictionary([]))
+        engine.type("css")
+        func offered(inARow: Int) -> [String] {
+            engine.lettersAsTyped = { _ in LettersAsTyped(inARow: inARow, last: Date()) }
+            return engine.snapshot().candidates.map(\.text)
+        }
+        #expect(offered(inARow: 0) == ["测试时", "css", "粗俗说"])
+        #expect(offered(inARow: 1) == (page.first == "css" ? page : ["测试时", "css", "粗俗说"]))
+        #expect(offered(inARow: LettersAsTyped.firstAfter) == ["css", "测试时", "粗俗说"])
+    }
+
+    @Test func aWordOfTheEnglishDictionaryGoesFirstTheSameWay() async {
+        await withInterfaceLanguage("en") {
+            let host = host()
+            putInAsTyped("css", host)
+            #expect(offered("css", host) == ["测试时", "css", "粗俗说"])
+            putInAsTyped("css", host)
+            #expect(offered("css", host) == ["css", "测试时", "粗俗说"])
+            pick(2, for: "css", host)
+            #expect(offered("css", host) == ["测试时", "css", "粗俗说"])
+        }
+    }
+
+    @Test func aWordOfTheUsersOwnGoesTheSameWayInItsSpelling() async {
+        await withInterfaceLanguage("en") {
+            var config = Self.settings
+            config.englishWords = ["XSWL"]
+            let host = host(config)
+            #expect(offered("xswl", host) == ["笑死我了", "XSWL", "像素文理"])
+            putInAsTyped("xswl", host, times: 2)
+            #expect(offered("xswl", host) == ["XSWL", "笑死我了", "像素文理"])
+            pick(2, for: "xswl", host)
+            #expect(offered("xswl", host) == ["笑死我了", "XSWL", "像素文理"])
+        }
+    }
+
+    @Test func lettersNoOneReadsAsPinyinAreSecondTheFirstTimeToo() async {
+        await withInterfaceLanguage("en") {
+            let host = host()
+            putInAsTyped("wdnmd", host)
+            #expect(offered("wdnmd", host) == ["我的你们的", "wdnmd", "我的"])
+            putInAsTyped("wdnmd", host)
+            #expect(offered("wdnmd", host).first == "wdnmd")
+            putInAsTyped("hhh", host, times: 2)
+            #expect(offered("hhh", host).first == "hhh")
+        }
+    }
+
+    @Test(arguments: ["women", "nihao", "hao", "ta"])
+    func wholePinyinIsNeverRemembered(_ pinyin: String) async {
+        await withInterfaceLanguage("en") {
+            let store = Self.store()
+            let host = host(store: store)
+            let before = offered(pinyin, host)
+            putInAsTyped(pinyin, host, times: 4)
+            #expect(offered(pinyin, host) == before && before == Self.pages[pinyin], "\(before)")
+            #expect(!store.keepsAnything)
+        }
+    }
+
+    @Test func aChineseWordPickedIsFirstAfterEnglishToo() {
+        let base = FakeEngine()
+        base.dictionary = Self.pages
+        let engine = EnglishWordsEngine(base: base, dictionary: EnglishDictionary(["css"]))
+        engine.englishBefore = true
+        func first() -> String? {
+            engine.type("css")
+            defer { engine.clearComposition() }
+            return engine.snapshot().candidates.first?.text
+        }
+        #expect(first() == "css")
+        engine.lettersAsTyped = { _ in LettersAsTyped(inARow: 0, last: Date()) }
+        #expect(first() == "测试时")
+    }
+
+    @Test func lettersPutIntoACommandCountToo() async {
+        await withInterfaceLanguage("en") {
+            let store = Self.store()
+            let host = host(store: store)
+            host.type("@question")
+            host.press(FakeHost.tab)
+            for _ in 0..<2 {
+                host.type("xswl")
+                host.press(FakeHost.enter)
+            }
+            #expect(host.composer.draft.components(separatedBy: "xswl").count == 3 && host.document.isEmpty, "\(host.composer.draft)")
+            #expect(store.asTyped("xswl")?.place == .first)
+            host.type("xswl")
+            #expect(host.composer.engineState.candidates.first?.text == "xswl")
+        }
+    }
+
+    @Test func whichLettersCount() {
+        for letters in ["xswl", "yyds", "wsm", "css", "hhh", "www", "gg", "LLM", "the", "main", "wdnmd", "awsl"] {
+            #expect(EnglishWords.isAbbreviation(letters), "\(letters)")
+        }
+        for letters in ["women", "nihao", "hao", "wo", "an", "xiaomi", "zhogn", "a", "x", "bedrock", "hello", "u1s1", "bcdfgh", "哈"] {
+            #expect(!EnglishWords.isAbbreviation(letters), "\(letters)")
+        }
+        #expect(!EnglishWords.isAbbreviation("xswl", scheme: .xiaohe))
+    }
+}

@@ -1,0 +1,183 @@
+import AllInOneIMETestSupport
+import Foundation
+import Testing
+@testable import AllInOneIMECore
+
+extension LettersAsTypedTests {
+    @Test func nothingIsKeptWhereTheInputMethodDoesntLearn() async {
+        await withInterfaceLanguage("en") {
+            let store = Self.store()
+            var secure = false
+            let anywhere = host(store: store, secure: { secure })
+            for _ in 0..<2 {
+                anywhere.type("xswl")
+                secure = true
+                anywhere.press(FakeHost.enter)
+                secure = false
+            }
+            let password = host(store: store)
+            (password.readsWhatIsWanted, password.passwordField) = (true, true)
+            putInAsTyped("xswl", password, times: 2)
+            let terminal = host(store: store)
+            terminal.terminal = true
+            putInAsTyped("xswl", terminal, times: 2)
+            let vault = host(store: store)
+            vault.app = "com.1password.1password"
+            vault.focus()
+            putInAsTyped("xswl", vault, times: 2)
+            var noAI = Self.settings
+            noAI.appProfiles["com.example.editor"] = AppProfile(noAI: true)
+            putInAsTyped("xswl", host(noAI, store: store), times: 2)
+            var off = Self.settings
+            off.learnsEnglishWords = false
+            putInAsTyped("xswl", host(off, store: store), times: 2)
+            var hidden = Self.settings
+            hidden.redaction.customWords = ["xswl"]
+            putInAsTyped("xswl", host(hidden, store: store), times: 2)
+            putInAsTyped("xswl", host(store: store, valid: { false }), times: 2)
+            #expect(!store.keepsAnything)
+        }
+    }
+
+    @Test func aPickWhereTheInputMethodDoesntLearnChangesNoOrder() async throws {
+        try await withInterfaceLanguage("en") {
+            let store = Self.store()
+            putInAsTyped("xswl", host(store: store), times: 2)
+            let terminal = host(store: store)
+            terminal.terminal = true
+            let vault = host(store: store)
+            vault.app = "com.1password.1password"
+            vault.focus()
+            var noAI = Self.settings
+            noAI.appProfiles["com.example.editor"] = AppProfile(noAI: true)
+            var off = Self.settings
+            off.learnsEnglishWords = false
+            let places = [terminal, vault, host(noAI, store: store), host(off, store: store), host(store: store, valid: { false })]
+            for (number, place) in places.enumerated() {
+                place.type("xswl")
+                let chinese = try #require(place.composer.engineState.candidates.firstIndex { $0.text == "笑死我了" })
+                place.press(k(String(chinese + 1)))
+                #expect(store.asTyped("xswl")?.place == .first, "place \(number)")
+            }
+            pick(2, for: "xswl", host(store: store))
+            #expect(store.asTyped("xswl")?.place == .afterTheFirst)
+        }
+    }
+
+    @Test func aPickInAPasswordFieldChangesNoOrder() async {
+        await withInterfaceLanguage("en") {
+            let host = host()
+            putInAsTyped("xswl", host, times: 2)
+            host.type("xswl")
+            host.secure = true
+            host.press(k("2"))
+            host.secure = false
+            #expect(offered("xswl", host).first == "xswl")
+        }
+    }
+
+    @Test func withLearningTurnedOffTheOrderIsLibrimes() async {
+        await withInterfaceLanguage("en") {
+            let store = Self.store()
+            putInAsTyped("xswl", host(store: store), times: 2)
+            var off = Self.settings
+            off.learnsEnglishWords = false
+            #expect(offered("xswl", host(off, store: store)) == ["笑死我了", "像素文理"])
+            #expect(offered("xswl", host(store: store)).first == "xswl")
+        }
+    }
+
+    @Test func onlyLettersPutFirstAreWrittenDown() async throws {
+        let file = TestScratch.temporary("letters-once-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        try await withInterfaceLanguage("en") {
+            let store = Self.store(file)
+            let host = host(store: store)
+            func written() throws -> String {
+                store.turnTyposOff(in: "com.example.\(UUID().uuidString)")
+                #expect(store.flush())
+                return try String(contentsOf: file, encoding: .utf8)
+            }
+            putInAsTyped("xswl", host)
+            let once = try written()
+            putInAsTyped("xswl", host)
+            let twice = try written()
+            pick(2, for: "xswl", host)
+            let chinese = try written()
+            #expect(!once.contains("xswl") && twice.contains("xswl") && !chinese.contains("xswl"))
+        }
+    }
+
+    @Test func theOrderOutlivesARestart() async throws {
+        let file = TestScratch.temporary("letters-as-typed-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        try await withInterfaceLanguage("en") {
+            let store = Self.store(file)
+            putInAsTyped("xswl", host(store: store), times: 2)
+            #expect(store.flush())
+            #expect(offered("xswl", host(store: Self.store(file))) == ["xswl", "笑死我了", "像素文理"])
+            try Data(#"{"lettersAsTyped":{"xswl":"yes"},"switchHints":{"a":1}}"#.utf8).write(to: file)
+            #expect(Self.store(file).keepsAnything && Self.store(file).asTyped("xswl") == nil)
+        }
+    }
+
+    @Test(arguments: [true, false])
+    func forgottenInTheSettings(_ everything: Bool) async throws {
+        let file = TestScratch.temporary("letters-forgotten-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        try await withInterfaceLanguage("en") {
+            let store = Self.store(file)
+            let host = host(store: store)
+            putInAsTyped("xswl", host, times: 2)
+            putInAsTyped("wsm", host)
+            #expect(store.lettersAsTypedCount == 2 && store.flush())
+            #expect(LearnedStore.lettersAsTypedText(2) == "Letters you put in as typed (such as xswl): 2")
+            if everything { store.forgetAll() } else { store.forgetLettersAsTyped() }
+            #expect(store.flush() && store.lettersAsTypedCount == 0)
+            let left = try String(contentsOf: file, encoding: .utf8)
+            #expect(!left.contains("xswl"))
+            #expect(offered("xswl", host) == ["笑死我了", "像素文理"])
+        }
+    }
+
+    @Test func removedOnceTheyArentRememberedAgain() async throws {
+        let file = TestScratch.temporary("letters-removed-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        try await withInterfaceLanguage("en") {
+            let kept = Kept(), store = Self.store(file)
+            let host = host(kept: kept, store: store)
+            putInAsTyped("xswl", host, times: 2)
+            #expect(store.flush())
+            host.type("xswl")
+            #expect(host.press(DeleteKeys.controlForwardDelete))
+            host.press(FakeHost.escape)
+            #expect(kept.removed == ["xswl"])
+            #expect(offered("xswl", host) == ["笑死我了", "像素文理"])
+            putInAsTyped("xswl", host, times: 3)
+            #expect(offered("xswl", host) == ["笑死我了", "像素文理"])
+            #expect(store.flush() && !store.keepsAnything)
+            let left = try String(contentsOf: file, encoding: .utf8)
+            #expect(!left.contains("xswl"))
+        }
+    }
+
+    @Test func aChineseWordRemovedLeavesTheLetters() {
+        let store = Self.store()
+        store.typedAsLetters("xswl")
+        store.forgetLetters("笑死我了xswl")
+        #expect(store.asTyped("xswl")?.place == .offered)
+        store.forgetLetters("XSWL")
+        #expect(store.asTyped("xswl") == nil)
+    }
+
+    @Test func theLatestAreKept() {
+        let store = Self.store()
+        for at in 0..<LearnedStore.lettersKept {
+            store.typedAsLetters("word\(at)", at: Date(timeIntervalSince1970: Double(at)))
+        }
+        store.typedAsLetters("word0", at: Date(timeIntervalSince1970: 1000))
+        store.typedAsLetters("more", at: Date(timeIntervalSince1970: 1001))
+        #expect(store.lettersAsTypedCount == LearnedStore.lettersKept)
+        #expect(store.asTyped("word0")?.place == .first && store.asTyped("word1") == nil && store.asTyped("more")?.place == .offered)
+    }
+}

@@ -10,14 +10,15 @@ extension EnglishWordsEngine {
             raw.allSatisfy({ $0.isASCII && $0.isLetter }), nothingPicked(snap, raw: raw), !snap.caretInside
         else { return entries }
         let typed = raw.lowercased()
-        func isTyped(_ entry: Entry) -> Bool {
-            let text = Self.text(of: entry, in: snap)
-            return text.allSatisfy(\.isASCII) && EnglishWords.key(text) == typed
-        }
-        guard !removedKeys.contains(typed), let first = entries.first, !isTyped(first) else { return entries }
+        guard !removedKeys.contains(typed), !entries.isEmpty else { return entries }
+        return lettersInPlace(typedFirst(entries, typed, snap, raw: raw), typed, snap, raw: raw)
+    }
+
+    private func typedFirst(_ entries: [Entry], _ typed: String, _ snap: EngineSnapshot, raw: String) -> [Entry] {
+        guard let first = entries.first, !isTyped(first, typed, snap) else { return entries }
         let pinyin = !englishBefore && Pinyin.isPinyin(typed, fuzzy: fuzzyPinyin, scheme: scheme)
         guard !pinyin || outweighs(Self.text(of: first, in: snap), typed: typed) else { return entries }
-        if let at = entries.firstIndex(where: isTyped) {
+        if let at = entries.firstIndex(where: { isTyped($0, typed, snap) }) {
             var rest = entries
             let word = Self.text(of: rest.remove(at: at), in: snap)
             return [.word(word)] + rest
@@ -27,12 +28,20 @@ extension EnglishWordsEngine {
         return [.word(offered ?? raw)] + entries
     }
 
+    func isTyped(_ entry: Entry, _ typed: String, _ snap: EngineSnapshot) -> Bool {
+        let text = Self.text(of: entry, in: snap)
+        return text.allSatisfy(\.isASCII) && EnglishWords.key(text) == typed
+    }
+
     func clearForOwnWord() {
         base.otherWordPicked()
         base.clearComposition()
     }
 
-    public func otherWordPicked() { base.otherWordPicked() }
+    public func otherWordPicked() {
+        if !base.rawInput.isEmpty { otherPicked?("", base.rawInput) }
+        base.otherWordPicked()
+    }
 
     private func outweighs(_ guess: String, typed: String) -> Bool {
         guess.count >= 3 && guess.unicodeScalars.allSatisfy(\.properties.isIdeographic)

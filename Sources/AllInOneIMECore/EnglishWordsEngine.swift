@@ -22,6 +22,8 @@ public final class EnglishWordsEngine: PinyinEngine {
     }
     public private(set) var removedKeys: Set<String>
     public var rawCommitted: ((String) -> Void)?
+    var otherPicked: ((_ text: String, _ letters: String) -> Void)?
+    var lettersAsTyped: ((String) -> LettersAsTyped?)?
     public var fuzzyPinyin: [String] = []
     public private(set) var scheme: PinyinScheme = .full
     public var englishBefore = false
@@ -103,20 +105,6 @@ public final class EnglishWordsEngine: PinyinEngine {
         scheme.isShuangpin ? !snap.preedit.containsHan : snap.preedit.filter { $0 != " " } == raw
     }
 
-    private func matches(_ typed: String) -> [(key: String, word: String)] {
-        var low = 0, high = index.count
-        while low < high {
-            let middle = (low + high) / 2
-            if index[middle].key < typed { low = middle + 1 } else { high = middle }
-        }
-        var out: [(key: String, word: String)] = []
-        for item in index[low...] {
-            guard item.key.hasPrefix(typed) else { break }
-            if item.key == typed || typed.count >= EnglishWords.minPrefix { out.append(item) }
-        }
-        return out.sorted { $0.key.count != $1.key.count ? $0.key.count < $1.key.count : $0.key < $1.key }
-    }
-
     private func current() -> (snap: EngineSnapshot, entries: [Entry]) {
         let snap = base.snapshot()
         let raw = base.rawInput
@@ -178,8 +166,7 @@ public final class EnglishWordsEngine: PinyinEngine {
     }
 
     public func processKey(_ keycode: Int32, mask: Int32) -> Bool {
-        let raw = base.rawInput
-        if !raw.isEmpty { rawBefore = raw }
+        rawBefore = base.rawInput.isEmpty ? nil : base.rawInput
         picksShown = Self.picksShown(keycode, mask: mask)
         if let handled = onPage(keycode, mask: mask) { return handled }
         let arrow = (keycode == RimeKey.up || keycode == RimeKey.down) && mask == 0
@@ -335,6 +322,7 @@ public final class EnglishWordsEngine: PinyinEngine {
 
     private func pick(_ word: String, then keycode: Int32? = nil, mask: Int32 = 0) -> Bool {
         clearForOwnWord()
+        if let rawBefore { otherPicked?(word, rawBefore) }
         picked = (picked ?? "") + word
         cursor = nil
         rawBefore = nil
@@ -348,8 +336,8 @@ public final class EnglishWordsEngine: PinyinEngine {
             picked = nil
             return spaced(word + (committed ?? ""))
         }
-        if let committed, let before = rawBefore, committed == before, !base.snapshot().isComposing, scheme.isPinyin {
-            rawCommitted?(committed)
+        if let committed, let before = rawBefore, !base.snapshot().isComposing, scheme.isPinyin {
+            if committed == before { rawCommitted?(committed) } else { otherPicked?(committed, before) }
         }
         if committed != nil { rawBefore = nil }
         return committed.map(spaced)
@@ -418,11 +406,11 @@ public final class EnglishWordsEngine: PinyinEngine {
 
     public func commitComposition() -> String? {
         let (snap, entries) = current()
+        rawBefore = nil
         if let cursor, case let .word(word) = entries[cursor] {
             _ = pick(word)
             return takeCommit().map(apart)
         }
-        rawBefore = nil
         if !Self.isLibrimes(entries, of: snap) {
             guard let at = highlighted(snap, entries) else {
                 _ = base.processKey(RimeKey.returnKey, mask: 0)
