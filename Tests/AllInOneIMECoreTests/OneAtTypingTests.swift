@@ -128,6 +128,28 @@ struct OneAtTypingTests {
         }
     }
 
+    @Test func theWheelTurnsTheCandidatesNotTheCommandsTheLettersName() async {
+        await withInterfaceLanguage("en") {
+            let (host, _) = field()
+            host.type("@re")
+            host.send(.scroll(1))
+            #expect(host.panel?.folded != nil && host.composer.oneAtTypesWords && host.composer.oneAtHighlighted == 0)
+        }
+    }
+
+    @Test func inEnglishTheLettersOfACommandFoldTheListToo() async throws {
+        try await withInterfaceLanguage("en") {
+            let (host, _) = field(english: true)
+            host.type("@re")
+            try #require(host.composer.oneAtNamed != nil && host.composer.oneAtRows.count > 1)
+            #expect(host.panel?.shown.rows.count == 1, "\(host.panel?.shown.rows.map(\.text) ?? [])")
+            pause(host)
+            #expect(host.panel?.folded == nil && (host.panel?.rows.count ?? 0) > 1)
+            host.press(FakeHost.enter)
+            #expect(host.composer.draftCommand == .reply, "\(host.composer.draft)")
+        }
+    }
+
     @Test func theCommandsAreListedAfterAPause() async throws {
         try await withInterfaceLanguage("en") {
             for english in [false, true] {

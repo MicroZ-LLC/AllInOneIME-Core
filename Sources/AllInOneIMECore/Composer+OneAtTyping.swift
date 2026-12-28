@@ -26,10 +26,10 @@ extension Composer {
     public var oneAtTypesWords: Bool { oneAt != nil && wordsToPick && !oneAtListOpen }
 
     public var oneAtFolded: Bool {
-        guard let letters = oneAt.map(\.letters), !oneAtListOpen else { return false }
+        guard oneAt != nil, !oneAtListOpen else { return false }
         if wordsToPick { return true }
         if draft == commandTrigger, hangul.isEmpty { return false }
-        return letters == nil || oneAtNamed == nil ? oneAtRows.count > 1 : false
+        return oneAtRows.count > 1
     }
 
     public var oneAtNamed: OneAt.Action? {
