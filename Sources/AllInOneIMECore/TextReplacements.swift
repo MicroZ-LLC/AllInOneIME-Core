@@ -160,6 +160,7 @@ public final class TextReplacementsEngine: PinyinEngine {
     }
 
     private func pick(_ phrase: String, then keycode: Int32? = nil, mask: Int32 = 0) -> Bool {
+        base.otherWordPicked()
         base.clearComposition()
         (picked, chosen) = ((base.takeCommit() ?? "") + phrase, false)
         guard let keycode else { return true }
@@ -213,6 +214,7 @@ public final class TextReplacementsEngine: PinyinEngine {
     public func setRemovedCandidates(_ texts: [String]) { base.setRemovedCandidates(texts) }
     public func setAsciiMode(_ on: Bool) { base.setAsciiMode(on) }
     public func forgetTypedDigit() { base.forgetTypedDigit() }
+    public func otherWordPicked() { base.otherWordPicked() }
 }
 
 enum PickKeys: Equatable {

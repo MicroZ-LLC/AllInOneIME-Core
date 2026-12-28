@@ -10,7 +10,7 @@ extension RimeSession {
     private static let printableKeys: ClosedRange<Int32> = 0x20...0x7E
 
     public func processKey(_ keycode: Int32, mask: Int32) -> Bool {
-        let handled = process(keycode, mask: mask)
+        let handled = process(keyKeepingARepeatedPick(keycode, mask: mask), mask: mask)
         if !handled, mask == 0 {
             switch keycode {
             case Self.digitKeys: typedDigit = true
@@ -36,6 +36,7 @@ extension RimeSession {
     }
 
     public func type(_ letters: String) {
+        repeatedPick.typedOn()
         guard enter() else { return }
         defer { leave() }
         _ = letters.withCString { api.pointee.set_input(id, $0) }

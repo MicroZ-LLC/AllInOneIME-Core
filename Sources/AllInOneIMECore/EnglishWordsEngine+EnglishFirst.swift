@@ -27,6 +27,13 @@ extension EnglishWordsEngine {
         return [.word(offered ?? raw)] + entries
     }
 
+    func clearForOwnWord() {
+        base.otherWordPicked()
+        base.clearComposition()
+    }
+
+    public func otherWordPicked() { base.otherWordPicked() }
+
     private func outweighs(_ guess: String, typed: String) -> Bool {
         guess.count >= 3 && guess.unicodeScalars.allSatisfy(\.properties.isIdeographic)
             && typed.contains(where: { "aeiou".contains($0) }) && dictionary.contains(typed)

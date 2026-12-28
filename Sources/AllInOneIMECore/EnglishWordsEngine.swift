@@ -334,7 +334,7 @@ public final class EnglishWordsEngine: PinyinEngine {
     }
 
     private func pick(_ word: String, then keycode: Int32? = nil, mask: Int32 = 0) -> Bool {
-        base.clearComposition()
+        clearForOwnWord()
         picked = (picked ?? "") + word
         cursor = nil
         rawBefore = nil

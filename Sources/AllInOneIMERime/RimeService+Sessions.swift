@@ -139,6 +139,7 @@ extension RimeService {
     public func handBack(_ session: RimeSession) {
         session.clearComposition()
         _ = session.takeCommit()
+        session.repeatedPick = RepeatedPick()
         session.learns = true
         guard session.isValid else { return }
         sessionState.withLock { state in
