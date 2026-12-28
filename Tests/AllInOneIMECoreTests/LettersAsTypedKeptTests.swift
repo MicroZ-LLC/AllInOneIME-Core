@@ -198,6 +198,7 @@ extension LettersAsTypedTests {
             terminal.terminal = true
             terminal.focus()
             #expect(!offered("css", terminal).contains("css"))
+            #expect(terminal.session.englishWords?.lettersAsTyped?("css")?.place == .never, "where nothing is learned too")
         }
     }
 
