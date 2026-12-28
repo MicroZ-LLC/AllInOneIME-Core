@@ -139,8 +139,8 @@ struct KeyboardLockCommandAcceptanceTests {
         }
     }
 
-    @Test(arguments: [("lock", "Lockdown Browser"), ("clean", "CleanMyMac")])
-    func anAppWithTheNameComesBeforeIt(typed: String, name: String) async throws {
+    @Test(arguments: [("clean", "CleanMyMac"), ("clea", "CleanMyMac"), ("keyboard", "Keyboard Maestro")])
+    func anAppThatMatchesAPartOfItsNameComesBeforeIt(typed: String, name: String) async throws {
         try await withInterfaceLanguage("en") {
             let app = SearchResult(name: name, path: "/Applications/\(name).app"), host = host(apps: [app])
             host.type("@" + typed)
@@ -149,7 +149,20 @@ struct KeyboardLockCommandAcceptanceTests {
             let lockPlace = try #require(rows.firstIndex(of: Self.lock), "\(typed): \(rows.map(\.id))")
             #expect(appPlace < lockPlace, "\(typed): \(rows.map(\.id))")
             expectNotTheDefault(typed, in: host)
-            #expect(host.opened == [app.path], "\(typed): \(host.opened)")
+            if rows.first == .open(app) { #expect(host.opened == [app.path], "\(typed): \(host.opened)") }
+        }
+    }
+
+    @Test(arguments: [("lock", "Lockdown Browser"), ("lock keyboard", "Lock Keyboard Pro"), ("clean keyboard", "Clean Keyboard Pro")])
+    func itsOwnNameStaysFirstWhenAnAppMatchesIt(typed: String, name: String) async {
+        await withInterfaceLanguage("en") {
+            let app = SearchResult(name: name, path: "/Applications/\(name).app"), host = host(apps: [app])
+            host.type("@" + typed)
+            let rows = host.composer.oneAtRows
+            #expect(rows.first == Self.lock && highlighted(host) == Self.lock, "\(typed): \(rows.map(\.id))")
+            #expect(rows.contains(.open(app)), "\(typed): the app is still listed: \(rows.map(\.id))")
+            host.press(FakeHost.enter)
+            expectLocked(host, "\(typed) with \(name)")
         }
     }
 
