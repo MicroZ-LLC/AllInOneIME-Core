@@ -230,6 +230,9 @@ struct LettersAsTypedTests {
             #expect(engine.snapshot().candidates.map(\.text) == ["wdnmd"] && engine.snapshot().highlighted == 0)
         }
         #expect(engine.processKey(RimeKey.space, mask: 0) && engine.takeCommit() == "wdnmd")
+        Self.type("wdnmd", engine)
+        _ = engine.processKey(RimeKey.down, mask: 0)
+        #expect(engine.commitComposition() == "wdnmd")
     }
 
     @Test func removedLettersStayAwayWhenTheyreAllLibrimeOffers() {

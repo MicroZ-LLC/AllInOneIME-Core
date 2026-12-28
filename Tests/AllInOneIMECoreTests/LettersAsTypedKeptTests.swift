@@ -287,6 +287,29 @@ extension LettersAsTypedTests {
         }
     }
 
+    @Test func lettersStillShownAfterForgettingThemAreRemovedHereOnly() async {
+        await withInterfaceLanguage("en") {
+            let kept = Kept(), store = Self.store()
+            let host = host(kept: kept, store: store)
+            putInAsTyped("xswl", host, times: 2)
+            host.type("xswl")
+            store.forgetLettersAsTyped()
+            #expect(host.press(DeleteKeys.controlForwardDelete))
+            #expect(kept.removed.isEmpty && store.asTyped("xswl")?.place == .never, "\(kept.removed)")
+        }
+    }
+
+    @Test(arguments: [true, false])
+    func onLaterPagesLibrimesRowOfTheLettersIsLeftOut(_ removed: Bool) {
+        let base = PagesEngine(["css": ["测", "试", "时", "粗", "俗", "css", "从"]])
+        let engine = EnglishWordsEngine(base: base, dictionary: EnglishDictionary([]))
+        engine.lettersAsTyped = { _ in LettersAsTyped(inARow: 2, last: Date(), removed: removed) }
+        Self.type("css", engine)
+        func shown() -> [String] { engine.snapshot().candidates.map(\.text) }
+        #expect(shown() == (removed ? [] : ["css"]) + ["测", "试", "时", "粗", "俗"])
+        #expect(engine.processKey(RimeKey.pageDown, mask: 0) && shown() == ["从"])
+    }
+
     @Test func nothingMoreIsRememberedOfRemovedLetters() {
         let store = Self.store()
         store.neverOffer("xswl", at: Date(timeIntervalSince1970: 0))

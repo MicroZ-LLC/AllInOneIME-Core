@@ -208,7 +208,7 @@ public final class EnglishWordsEngine: PinyinEngine {
         }
         guard !Self.isLibrimes(entries, of: snap) else { return nil }
         guard let at = highlighted(snap, entries) else { return nothingShown(keycode, mask: mask) }
-        let word: String? = cursor.flatMap { if case let .word(word) = entries[$0] { return word } else { return nil } }
+        let word: String? = Self.isWord(entries[at]) ? Self.text(of: entries[at], in: snap) : nil
         if mask == RimeKey.shiftMask {
             guard keycode == RimeKey.space || Self.isPunctuation(keycode) else { return nil }
             guard let word else { return toLibrime(highlighting: entries[at]) }
@@ -409,13 +409,13 @@ public final class EnglishWordsEngine: PinyinEngine {
     public func commitComposition() -> String? {
         let (snap, entries) = current()
         rawBefore = nil
-        if let cursor, case let .word(word) = entries[cursor] {
-            _ = pick(word)
-            return takeCommit().map(apart)
-        }
         if !Self.isLibrimes(entries, of: snap) {
             guard let at = highlighted(snap, entries) else {
                 _ = base.processKey(RimeKey.returnKey, mask: 0)
+                return takeCommit().map(apart)
+            }
+            if case let .word(word) = entries[at] {
+                _ = pick(word)
                 return takeCommit().map(apart)
             }
             _ = toLibrime(highlighting: entries[at])

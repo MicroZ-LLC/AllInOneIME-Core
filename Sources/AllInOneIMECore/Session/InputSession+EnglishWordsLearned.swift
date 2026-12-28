@@ -13,21 +13,19 @@ extension InputSession {
 
     func removeCandidate(_ text: String) {
         defer { englishWords?.lettersPlaced = nil }
-        if !text.containsHan, services.learned.asTyped(text) != nil {
-            if isOfferedAsLetters(text) {
-                removedCandidates.givesTheListAgain()
-                return services.learned.neverOffer(text)
-            }
-            services.learned.forgetLetters(text)
+        if isOfferedAsLetters(text) {
+            removedCandidates.givesTheListAgain()
+            return services.learned.neverOffer(text)
         }
+        if !text.containsHan { services.learned.forgetLetters(text) }
         removedCandidates.removed(text)
         services.removeCandidate(text)
     }
 
     private func isOfferedAsLetters(_ text: String) -> Bool {
-        guard let englishWords, composer.engineState.pageNumber == 0 else { return false }
-        return englishWords.rawInput == text && englishWords.lettersPlaced?.typed == EnglishWords.key(text)
-            && !englishWords.words.contains(text)
+        guard let englishWords, let placed = englishWords.lettersPlaced, placed.typed == EnglishWords.key(text) else { return false }
+        return englishWords.rawInput == text && !englishWords.words.contains(text)
+            && (placed.place != nil || services.learned.asTyped(text) != nil)
     }
 
     private func lettersOffered(_ letters: String) -> LettersAsTyped? {
