@@ -12,7 +12,7 @@ extension EnglishWordsEngine {
 
     func numbered(_ entries: [Entry], of snap: EngineSnapshot) -> [EngineCandidate] {
         entries.enumerated().map { place, entry in
-            let label = String((place + 1) % 10)
+            let label = place < 10 ? String((place + 1) % 10) : ""
             switch entry {
             case let .base(i):
                 return EngineCandidate(label: label, text: snap.candidates[i].text, comment: snap.candidates[i].comment)

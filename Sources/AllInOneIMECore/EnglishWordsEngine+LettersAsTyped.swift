@@ -7,11 +7,8 @@ extension EnglishWordsEngine {
         if at == 0, place == .offered { return entries }
         var rest = entries
         if let at { rest.remove(at: at) }
-        if place == .never { return rest.isEmpty ? entries : rest }
-        if rest.count >= 10 {
-            guard let longer = rest.lastIndex(where: Self.isWord) else { return entries }
-            rest.remove(at: longer)
-        }
+        if place == .never { return rest }
+        if rest.count >= 10, let longer = rest.lastIndex(where: Self.isWord) { rest.remove(at: longer) }
         if place == .afterTheFirst, rest.count > 1, isTyped(rest[0], typed, snap) {
             rest.insert(.word(Self.text(of: rest.remove(at: 0), in: snap)), at: 1)
         }

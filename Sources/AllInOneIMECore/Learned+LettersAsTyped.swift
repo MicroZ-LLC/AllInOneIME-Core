@@ -8,14 +8,17 @@ struct LettersAsTyped: Codable, Equatable {
     var inARow: Int
     var last: Date
     var removed = false
+    var otherPicked = false
 
     var place: Place {
         if removed { return .never }
-        return inARow >= Self.firstAfter ? .first : inARow > 0 ? .offered : .afterTheFirst
+        if inARow >= Self.firstAfter { return .first }
+        return inARow > 0 && !otherPicked ? .offered : .afterTheFirst
     }
 
     func count(_ inARow: Int, at date: Date) -> Self {
-        Self(inARow: min(inARow, Self.firstAfter), last: date, removed: removed)
+        let inARow = min(inARow, Self.firstAfter)
+        return Self(inARow: inARow, last: date, removed: removed, otherPicked: inARow == 0 || otherPicked && inARow < Self.firstAfter)
     }
 }
 

@@ -194,6 +194,29 @@ struct LettersAsTypedTests {
         }
     }
 
+    @Test func aFullPageOfLibrimesKeepsItsRowsBelowTheLetters() {
+        let base = FakeEngine()
+        let page = "测试时粗俗说从三所四".map(String.init)
+        base.dictionary = ["css": page]
+        let engine = EnglishWordsEngine(base: base, dictionary: EnglishDictionary([]))
+        engine.lettersAsTyped = { _ in LettersAsTyped(inARow: 2, last: Date()) }
+        Self.type("css", engine)
+        let shown = engine.snapshot().candidates
+        #expect(shown.map(\.text) == ["css"] + page && shown.last?.label == "" && shown[9].label == "0")
+        for _ in 0..<10 { _ = engine.processKey(RimeKey.down, mask: 0) }
+        #expect(engine.snapshot().highlighted == 10)
+    }
+
+    @Test func removedLettersStayAwayWhenTheyreAllLibrimeOffers() {
+        let base = FakeEngine()
+        base.dictionary = ["css": ["css"]]
+        let engine = EnglishWordsEngine(base: base, dictionary: EnglishDictionary([]))
+        engine.lettersAsTyped = { _ in LettersAsTyped(inARow: 0, last: Date(), removed: true) }
+        Self.type("css", engine)
+        #expect(engine.snapshot().candidates.isEmpty)
+        #expect(engine.processKey(RimeKey.space, mask: 0) && engine.takeCommit() == "css")
+    }
+
     @Test func theSpellingLibrimeOffersIsNotTheLettersTyped() {
         let base = FakeEngine()
         base.dictionary = ["css": ["CSS", "测试时"]]
@@ -290,6 +313,25 @@ struct LettersAsTypedTests {
         #expect(first() == "css")
         engine.lettersAsTyped = { _ in LettersAsTyped(inARow: 0, last: Date()) }
         #expect(first() == "测试时")
+        engine.lettersAsTyped = { _ in LettersAsTyped(inARow: 1, last: Date(), otherPicked: true) }
+        #expect(first() == "测试时", "once since the pick")
+        engine.lettersAsTyped = { _ in LettersAsTyped(inARow: 2, last: Date()) }
+        #expect(first() == "css")
+    }
+
+    @Test func onceSinceAPickIsntFirstAgain() {
+        let store = Self.store()
+        var places: [LettersAsTyped.Place?] = []
+        func step(_ change: () -> Void) {
+            change()
+            places.append(store.asTyped("css")?.place)
+        }
+        step { store.typedAsLetters("css") }
+        step { store.otherPicked(for: "css") }
+        step { store.typedAsLetters("css") }
+        step { store.typedAsLetters("css") }
+        step { store.otherPicked(for: "css") }
+        #expect(places == [.offered, .afterTheFirst, .afterTheFirst, .first, .afterTheFirst])
     }
 
     @Test func lettersPutIntoACommandCountToo() async {
