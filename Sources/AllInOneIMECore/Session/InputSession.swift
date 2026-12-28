@@ -154,12 +154,12 @@ public final class InputSession {
             case .commit, .cancel, .pointerDown: leftByCommitCancelOrClick(event)
             case let .pick(row):
                 if rowPicked(row) { return }
-                let rows = panelModel().rows
+                let rows = panelModel().shown.rows
                 guard rows.indices.contains(row), let choice = rows[row].choice else { return }
                 pickClicked(choice)
             case let .delete(row):
                 guard !clipboard.shown, !suggesting.shown else { return }
-                let rows = panelModel().rows
+                let rows = panelModel().shown.rows
                 guard rows.indices.contains(row), let choice = rows[row].choice else { return }
                 perform(composer.deleteClicked(choice))
                 lastTyped.forget()

@@ -8,6 +8,8 @@ struct OneAtList {
     var waiting: (text: String, id: Int)?
     var waits = 0
     var runsNow = false
+    var parkedRuns = false
+    var replayedRuns = false
 
     mutating func reset() {
         (top, open, waiting) = (0, nil, nil)
@@ -54,8 +56,14 @@ extension Composer {
 
     func returnThatRuns(_ event: KeyEvent) -> KeyEvent {
         let key = returnForCommandDraft(event)
-        oneAtList.runsNow = key != event
+        oneAtList.runsNow = key != event || oneAtList.replayedRuns
         return key
+    }
+
+    func replayParked(_ event: KeyEvent, runs: Bool) -> [Effect] {
+        oneAtList.replayedRuns = runs
+        defer { oneAtList.replayedRuns = false }
+        return handleKeyDown(event).effects
     }
 
     func putsLetters(_ event: KeyEvent) -> Bool {
@@ -93,6 +101,7 @@ extension Composer {
         let named = oneAtNamed != nil
         switch event.key {
         case .pageUp, .pageDown: return true
+        case .escape: return candidatesExpanded
         case .arrow(.up), .arrow(.down), .tab: return !named
         default: return putsLetters(event)
         }

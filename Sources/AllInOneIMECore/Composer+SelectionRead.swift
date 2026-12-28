@@ -32,6 +32,7 @@ extension Composer {
             guard case let .key(event) = parked, event.key == .escape else { return }
         }
         parkedForSelection = parked
+        oneAtList.parkedRuns = oneAtList.runsNow
         if case let .row(row) = parked {
             (parkedOnRow, parkedRowChosen) = (row, true)
         } else {
@@ -229,7 +230,7 @@ extension Composer {
         case let .key(event)?:
             return effects
                 + doParked(on: row, chosen: chosen, doesRow: parkedKeyDoesRow(event), run: event.key != .tab) {
-                    handleKeyDown(event).effects
+                    replayParked(event, runs: oneAtList.parkedRuns)
                 }
         case .actionKeyTap?:
             return effects + doParked(on: row, chosen: chosen, doesRow: true) { forField(actionKeyPressed() ?? []) }
