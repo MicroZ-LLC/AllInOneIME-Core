@@ -64,29 +64,31 @@ struct DownloadSources: Sendable {
             try check(hash)
         }
 
-        guard urls.count > 1 else { return try await attempt(0, pace: nil) }
-        for index in urls.indices {
+        func gets(_ index: Int, pace: DownloadPace?) async throws -> Bool {
             do {
-                return try await attempt(index, pace: pace)
-            } catch where !Self.endsTheDownload(error) {
+                try await attempt(index, pace: pace)
+                return true
+            } catch {
+                if Task.isCancelled { throw LanguagePackError.cancelled }
+                if Self.endsTheDownload(error) { throw error }
                 failures[index] = error
+                return false
             }
         }
-        guard let patient = Self.worthWaitingFor(failures, furthest: furthest.withLock { $0 }) else {
-            throw failures[0] ?? LanguagePackError.unreachable(urls[0].host ?? "")
-        }
-        try await attempt(patient, pace: nil)
+
+        guard urls.count > 1 else { return try await attempt(0, pace: nil) }
+        for index in urls.indices where try await gets(index, pace: pace) { return }
+        let shares = furthest.withLock { $0 }
+        let slow = failures.filter { $0.value is DownloadTooSlow }.keys.sorted { (shares[$0] ?? 0, $0) > (shares[$1] ?? 0, $1) }
+        for index in slow where try await gets(index, pace: nil) { return }
+        throw failures[0] ?? LanguagePackError.unreachable(urls[0].host ?? "")
     }
 
     private static func endsTheDownload(_ error: Error) -> Bool {
         switch error as? LanguagePackError {
         case .cancelled, .unpack: return true
-        default: return Task.isCancelled
+        default: return false
         }
-    }
-
-    private static func worthWaitingFor(_ failures: [Int: Error], furthest: [Int: Double]) -> Int? {
-        failures.filter { $0.value is DownloadTooSlow }.keys.max { (furthest[$0] ?? 0, $0) < (furthest[$1] ?? 0, $1) }
     }
 }
 

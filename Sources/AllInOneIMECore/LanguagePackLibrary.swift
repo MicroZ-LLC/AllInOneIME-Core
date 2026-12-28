@@ -345,9 +345,8 @@ final class Download: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     ) {
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard status == 200 else {
-            lock.withLock {
-                if failure == nil { failure = LanguagePackError.http(status: status, file: dataTask.originalRequest?.url?.lastPathComponent ?? "") }
-            }
+            let file = dataTask.originalRequest?.url?.lastPathComponent ?? ""
+            lock.withLock { if failure == nil { failure = LanguagePackError.http(status: status, file: file) } }
             #if canImport(Darwin)
             completionHandler(.cancel)
             #else
