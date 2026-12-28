@@ -136,6 +136,33 @@ struct LettersAsTypedTests {
         }
     }
 
+    @Test func lettersFromAnotherMacPickedTwiceComeFirst() async {
+        await withInterfaceLanguage("en") {
+            var config = Self.settings
+            config.englishWords = ["xswl"]
+            let host = host(config)
+            #expect(offered("xswl", host) == ["笑死我了", "xswl", "像素文理"])
+            pick(2, for: "xswl", host)
+            #expect(offered("xswl", host).first == "笑死我了")
+            pick(2, for: "xswl", host)
+            #expect(offered("xswl", host) == ["xswl", "笑死我了", "像素文理"])
+        }
+    }
+
+    @Test(arguments: [["css", "测试时", "粗俗说"], ["测试时", "粗俗说", "css"]])
+    func lettersLibrimeOffersItselfGoTheSameWay(_ page: [String]) {
+        let base = FakeEngine()
+        base.dictionary = ["css": page]
+        let engine = EnglishWordsEngine(base: base, dictionary: EnglishDictionary([]))
+        var kept = LettersAsTyped(chineseFirst: true, last: Date())
+        engine.lettersAsTyped = { [kept] _ in kept }
+        engine.type("css")
+        #expect(engine.snapshot().candidates.map(\.text) == ["测试时", "css", "粗俗说"])
+        for _ in 0..<LettersAsTyped.firstAfter { kept.typedAgain() }
+        engine.lettersAsTyped = { [kept] _ in kept }
+        #expect(engine.snapshot().candidates.map(\.text) == ["css", "测试时", "粗俗说"])
+    }
+
     @Test func aWordOfTheEnglishDictionaryGoesFirstTheSameWay() async {
         await withInterfaceLanguage("en") {
             let kept = Kept()

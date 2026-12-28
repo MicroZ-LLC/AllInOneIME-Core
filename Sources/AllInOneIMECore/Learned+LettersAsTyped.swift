@@ -7,6 +7,10 @@ struct LettersAsTyped: Codable, Equatable {
     var chineseFirst: Bool
     var last: Date
 
+    static func are(_ text: String, _ letters: String) -> Bool {
+        !text.containsHan && EnglishWords.key(text) == EnglishWords.key(letters)
+    }
+
     var comeFirst: Bool? { inARow >= Self.firstAfter ? true : chineseFirst ? false : nil }
 
     mutating func typedAgain() {
@@ -42,13 +46,11 @@ extension LearnedStore {
     }
 
     func picked(_ text: String, forLetters letters: String, at date: Date = Date()) {
-        let key = EnglishWords.key(letters)
-        let asTyped = !text.containsHan && EnglishWords.key(text) == key
+        guard !LettersAsTyped.are(text, letters) else { return typedAsLetters(letters, known: true, at: date) }
         contents.withLock { contents in
-            guard var kept = contents.lettersAsTyped[key] else { return }
-            if asTyped { kept.typedAgain() } else { kept.somethingElsePicked() }
-            kept.last = date
-            contents.lettersAsTyped[key] = kept
+            let key = EnglishWords.key(letters)
+            contents.lettersAsTyped[key]?.somethingElsePicked()
+            contents.lettersAsTyped[key]?.last = date
         }
         keepSoon()
     }

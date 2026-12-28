@@ -91,7 +91,7 @@ public final class EnglishWordsEngine: PinyinEngine {
             if found.count == Self.maxPerPage { break }
         }
         guard !found.isEmpty else { return rime }
-        let pinyin = settledOrder(typed) == false || Pinyin.isPinyin(typed, fuzzy: fuzzyPinyin, scheme: scheme)
+        let pinyin = Pinyin.isPinyin(typed, fuzzy: fuzzyPinyin, scheme: scheme)
         let maybePinyin = pinyin || Pinyin.endsInASpellingBegun(typed, fuzzy: fuzzyPinyin, scheme: scheme)
         var before = [[Entry]](repeating: [], count: rime.count + 1)
         for match in found {
