@@ -33,6 +33,7 @@ extension InputSession {
     func followSwitchForHint(from before: Input, firstInField: Bool) {
         switchHint.token += 1
         (switchHint.startsIn, switchHint.shown) = (nil, nil)
+        startingCorrection.hinted = false
         guard firstInField, composer.translateMode == nil, let app = field.app, appStartsByItself(in: before),
             services.learned.mayHintSwitch(in: app)
         else { return }
@@ -57,6 +58,7 @@ extension InputSession {
         log.notice("a switch away from the input the app starts in by itself: told")
         say(text, lasting: max(Self.switchHintLasts, SessionText.noticeDuration(text, long: false)))
         switchHint.shown = text
+        startingCorrection.hinted = true
     }
 
     func endSwitchHint() {

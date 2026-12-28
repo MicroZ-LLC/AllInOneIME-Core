@@ -683,7 +683,7 @@ public final class InputSession {
                 }
             }.joined() + (response.handled ? "" : key.printableText ?? "")
         followKey(key, handled: response.handled, inserted: put, held: held, context: context)
-        if let learned { say(learned, long: true) }
+        if let learned { sayLearned(learned) }
         return response.handled
     }
 

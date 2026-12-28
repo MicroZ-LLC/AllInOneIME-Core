@@ -51,6 +51,8 @@ private extension FakeHost {
     static func isHint(_ timer: TimerID) -> Bool { if case .switchHint = timer { true } else { false } }
 
     var hint: String? { noticeAlone.flatMap { $0.contains("This app starts in") ? $0 : nil } }
+
+    var learnedStart: String? { noticeAlone.flatMap { $0.contains("starts in English from now on") ? $0 : nil } }
 }
 
 @Suite(.serialized)
@@ -103,6 +105,37 @@ struct SwitchHintTests {
             for host in hosts { host.hintDue() }
             #expect(hosts.map { $0.hint != nil } == [true, false])
             #expect(!world.learned.takeSwitchHint(in: weChat))
+        }
+    }
+
+    @Test(arguments: [true, false]) func anAppThatLearnsAnotherStartSaysSoUnlessTheHintJustSaidTheOpposite(_ hinted: Bool) async {
+        await inEnglish { world in
+            for round in 1...2 {
+                let host = world.field()
+                host.tapShift()
+                if hinted { host.hintDue() }
+                #expect((host.hint != nil) == hinted)
+                host.type("h")
+                #expect((host.learnedStart != nil) == (round == 2 && !hinted), "round \(round): \(host.noticeAlone ?? "nothing")")
+                host.type("i")
+                #expect(host.learnedStart == nil, "typing on takes it down")
+            }
+            #expect(world.learned.startingInput(in: weChat) == .language(.english))
+        }
+    }
+
+    @Test func aHintOfAnEarlierSwitchDoesNotKeepTheLearnedStartQuiet() async {
+        await inEnglish { world in
+            for round in 1...2 {
+                let host = world.field()
+                host.tapShift()
+                host.hintDue()
+                #expect(host.hint != nil)
+                host.tapShift()
+                host.tapShift()
+                host.type("h")
+                #expect((host.learnedStart != nil) == (round == 2), "round \(round): \(host.noticeAlone ?? "nothing")")
+            }
         }
     }
 
