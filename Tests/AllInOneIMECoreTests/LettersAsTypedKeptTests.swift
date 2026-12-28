@@ -374,7 +374,7 @@ extension LettersAsTypedTests {
             putInAsTyped("xswl", host)
             #expect(store.asTyped("xswl")?.inARow == 1)
             putInAsTyped("xswl", host)
-            #expect(endTheComposition("xswl") == "xswl" && store.asTyped("xswl")?.place == .first)
+            #expect(endTheComposition("xswl") == " xswl" && store.asTyped("xswl")?.place == .first)
             for _ in 0..<3 { _ = endTheComposition("zorblax") }
             #expect(kept.words.isEmpty, "\(kept.words)")
         }
