@@ -221,7 +221,9 @@ struct OneAtTypingTests {
             let (host, model) = field(selected: "hello there")
             host.selectionReadsWait = true
             var told = host.context
+            told.selection = nil
             told.selectionFollows = true
+            told.beforeCaret = .unknown
             host.press(FakeHost.at, with: told)
             host.type("nihao")
             #expect(host.composer.selectionPending)
