@@ -66,6 +66,10 @@ struct LettersAsTypedTests {
         host.press(k(String(number)))
     }
 
+    static func type(_ letters: String, _ engine: EnglishWordsEngine) {
+        for letter in letters.utf8 { _ = engine.processKey(Int32(letter), mask: 0) }
+    }
+
     @Test func rememberedTheFirstTimeAndFirstFromTheSecond() async {
         await withInterfaceLanguage("en") {
             let kept = Kept()
@@ -160,7 +164,7 @@ struct LettersAsTypedTests {
         let base = FakeEngine()
         base.dictionary = ["css": page]
         let engine = EnglishWordsEngine(base: base, dictionary: EnglishDictionary([]))
-        engine.type("css")
+        Self.type("css", engine)
         func offered(inARow: Int) -> [String] {
             engine.lettersAsTyped = { _ in LettersAsTyped(inARow: inARow, last: Date()) }
             return engine.snapshot().candidates.map(\.text)
@@ -225,7 +229,7 @@ struct LettersAsTypedTests {
         let engine = EnglishWordsEngine(base: base, dictionary: EnglishDictionary(["css"]))
         engine.englishBefore = true
         func first() -> String? {
-            engine.type("css")
+            Self.type("css", engine)
             defer { engine.clearComposition() }
             return engine.snapshot().candidates.first?.text
         }

@@ -166,7 +166,8 @@ public final class EnglishWordsEngine: PinyinEngine {
     }
 
     public func processKey(_ keycode: Int32, mask: Int32) -> Bool {
-        rawBefore = base.rawInput.isEmpty ? nil : base.rawInput
+        let raw = base.rawInput
+        if !raw.isEmpty { rawBefore = raw }
         picksShown = Self.picksShown(keycode, mask: mask)
         if let handled = onPage(keycode, mask: mask) { return handled }
         let arrow = (keycode == RimeKey.up || keycode == RimeKey.down) && mask == 0
@@ -331,6 +332,7 @@ public final class EnglishWordsEngine: PinyinEngine {
     }
 
     public func takeCommit() -> String? {
+        defer { rawBefore = nil }
         let committed = base.takeCommit()
         if let word = picked {
             picked = nil
@@ -339,7 +341,6 @@ public final class EnglishWordsEngine: PinyinEngine {
         if let committed, let before = rawBefore, !base.snapshot().isComposing, scheme.isPinyin {
             if committed == before { rawCommitted?(committed) } else { otherPicked?(committed, before) }
         }
-        if committed != nil { rawBefore = nil }
         return committed.map(spaced)
     }
 
