@@ -1163,7 +1163,8 @@ struct ComposerTests {
         #expect(a.oneAtHighlighted == 1)
         _ = a.handleKeyDown(upKey)
         _ = a.handleKeyDown(upKey)
-        #expect(a.oneAtHighlighted == 13 && a.oneAtFirstVisible == 7)
+        #expect(a.oneAtHighlighted == 14 && a.oneAtFirstVisible == 8)
+        _ = a.handleKeyDown(upKey)
         _ = a.handleKeyDown(upKey)
         _ = a.handleKeyDown(upKey)
         _ = a.handleKeyDown(upKey)
@@ -1287,7 +1288,7 @@ struct ComposerTests {
         let python = CustomCommand(name: "python", type: .run, argv: ["python3", "-c", "{input}"])
         let respond = CustomCommand(name: "respond", type: .prompt, prompt: "Write a reply.")
         #expect(Command.catalog([python, respond]).map(\.program)
-            == [nil, nil, nil, "claude", nil, nil, nil, nil, nil, nil, nil, "/System/Applications/Messages.app", nil, nil,
+            == [nil, nil, nil, "claude", nil, nil, nil, nil, nil, nil, nil, "/System/Applications/Messages.app", nil, nil, nil,
                 "python3", nil])
     }
 

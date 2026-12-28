@@ -820,7 +820,7 @@ public final class Composer {
             candidates = paletteCache.matches[start].map { $0.positions.sorted() }
         }
         let found = Command.paletteIndices(query, in: commands, candidates: candidates, usage: commandUsage, app: app)
-        let matched = found.map { commands[$0] }
+        let matched = KeyboardLockName.matches(found.map { commands[$0] }, for: query, language: messages.language)
         paletteCache.matches[query] = (found, matched)
         return matched
     }
@@ -1913,7 +1913,7 @@ public final class Composer {
         var effects = typeWaitingAccent() + finishHangul() + endCodeWord()
         if isLevelTwo { effects += backToDraft() }
         if paletteQuery != nil, !paletteMatches.isEmpty {
-            effects += oneAt != nil ? doOneAt(.command(oneAtVoiceCommand), run: false) : complete(paletteMatches)
+            effects += oneAt != nil ? oneAtVoiceCommand.map { doOneAt(.command($0), run: false) } ?? [] : complete(paletteMatches)
         }
         if let engine, engine.snapshot().isComposing, let text = engine.commitComposition(), !text.isEmpty {
             effects += accept(text)
@@ -2466,7 +2466,7 @@ public final class Composer {
     }
 
     func used(_ command: Command) -> Effect {
-        commandUsage.record(command.name, in: appInUse())
+        if command != .lockKeyboard { commandUsage.record(command.name, in: appInUse()) }
         return .commandUsed(command.name)
     }
 

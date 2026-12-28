@@ -8,7 +8,7 @@
 693 Sources/AllInOneIMECore/Autocomplete.swift
 431 Sources/AllInOneIMECore/ClaudeSession.swift
 999 Sources/AllInOneIMECore/ClaudeSessionManager.swift
-568 Sources/AllInOneIMECore/Command.swift
+567 Sources/AllInOneIMECore/Command.swift
 407 Sources/AllInOneIMECore/CommandRunner.swift
 2445 Sources/AllInOneIMECore/Composer.swift
 555 Sources/AllInOneIMECore/Config.swift

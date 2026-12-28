@@ -159,7 +159,6 @@ public struct Command: Hashable, Sendable {
         return all.filter(\.runsHere)
     }
 
-    static let builtinNames = Set(builtins.map(\.name))
     static let offeredBuiltins = builtins.filter { !off.contains($0) }
 
     private enum Extension {
@@ -207,7 +206,7 @@ public struct Command: Hashable, Sendable {
         )
     {
         var owners: [String: ScriptCommand.Owner] = [:]
-        for command in builtins where !absent.contains(command.name) { owners[command.name] = .builtIn }
+        for name in builtinNames.subtracting(absent) { owners[name] = .builtIn }
         for plugin in plugins where owners[plugin.name] == nil { owners[plugin.name] = .plugin }
         for definition in custom where definition.isValid && owners[definition.name.lowercased()] == nil {
             owners[definition.name.lowercased()] = .custom

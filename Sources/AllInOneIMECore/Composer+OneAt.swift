@@ -259,10 +259,11 @@ extension Composer {
         return rows.indices.contains(oneAtHighlighted) && rows[oneAtHighlighted].isSystemSettings ? rows[oneAtHighlighted] : nil
     }
 
-    var oneAtVoiceCommand: Command {
+    var oneAtVoiceCommand: Command? {
         let rows = oneAtRows
-        if rows.indices.contains(oneAtHighlighted), case let .command(command) = rows[oneAtHighlighted] { return command }
-        return paletteMatches[paletteHighlighted]
+        var command = paletteMatches[paletteHighlighted]
+        if rows.indices.contains(oneAtHighlighted), case let .command(highlighted) = rows[oneAtHighlighted] { command = highlighted }
+        return command == .lockKeyboard ? nil : command
     }
 
     func chooseOneAt(_ index: Int) -> [Effect] {

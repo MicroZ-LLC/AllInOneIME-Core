@@ -11,9 +11,9 @@ struct KeyboardLockCommandTests {
     static func locks(_ host: FakeHost) -> Int { host.platformActions.filter { $0 == .lockKeyboard }.count }
 
     static func rows(_ text: String, letters: String? = nil, apps: [SearchResult] = [], commands: [Command] = Command.builtins,
-                     language: String = "en") -> [OneAt.Action] {
+                     language: String = "en", noAI: Bool = false) -> [OneAt.Action] {
         let named = letters.map { Command.palette($0, in: commands, usage: CommandUsage(), limit: .max) } ?? []
-        var input = OneAt.Input(text: text, letters: letters, commands: commands, named: named, instant: { _ in apps })
+        var input = OneAt.Input(text: text, letters: letters, commands: commands, named: named, noAI: noAI, instant: { _ in apps })
         input.language = language
         return OneAt.actions(input)
     }
@@ -25,9 +25,47 @@ struct KeyboardLockCommandTests {
         #expect(Self.rows(typed, letters: letters).first == Self.lock)
     }
 
-    @Test func itsNameInTheInterfaceLanguage() {
-        #expect(Self.rows("Tastatur sperren", language: "de").first == Self.lock)
-        #expect(Self.rows("Tastatur sperren", language: "en").first != Self.lock)
+    @Test func itsNameInTheInterfaceLanguage() throws {
+        let data = try Data(contentsOf: PinyinSchemeTests.package.appendingPathComponent("Resources/Localizable.xcstrings"))
+        let lookup = InterfaceText.tableLookup(try StringCatalog.tables(from: data))
+        for language in StringCatalogCheck.languages {
+            #expect(lookup("Lock Keyboard", language)?.isEmpty == false, "\(language)")
+        }
+        #expect(Self.rows("锁住键盘", language: "zh-Hans").first == Self.lock)
+    }
+
+    @Test(arguments: ["clean", "keyboard", "键盘", "锁", "lo", "lock", "锁键盘"])
+    func withoutAIReturnLocksOnTheSameNames(typed: String) {
+        let letters = typed.allSatisfy { $0.isASCII && $0.isLetter } ? typed : nil
+        let rows = Self.rows(typed, letters: letters, noAI: true)
+        #expect((rows.first == Self.lock) == ["lock", "锁键盘"].contains(typed), "\(rows.map(\.id))")
+        let app = SearchResult(name: "Clean", path: "/Applications/Clean.app")
+        let beside = Self.rows("clean", letters: "clean", apps: [app], noAI: true)
+        #expect(Array(beside.prefix(2)) == [.open(app), Self.lock], "\(beside.map(\.id))")
+    }
+
+    @Test(arguments: ["lo", "keyboard", "lock", "lockkeyboard"], [false, true])
+    func theVoiceKeyNeverLocks(typed: String, english: Bool) {
+        let composer = Composer(engine: FakeEngine(), voiceEnabled: true, actionKey: .enter)
+        composer.commands = Command.builtins
+        composer.setInputMode(english ? .english : .chinese)
+        for character in "@" + typed { _ = composer.handleKeyDown(KeyEvent(keyCode: 0, characters: String(character))) }
+        let effects = composer.startVoice()
+        #expect(!effects.contains(.lockKeyboard), "\(effects)")
+        #expect(effects.contains { if case .startVoice = $0 { true } else { false } }, "\(effects)")
+    }
+
+    @Test func beingUsedNeverMakesItTheFirstOfAllCommands() async {
+        await withInterfaceLanguage("en") {
+            let (host, _) = Self.typing.field(english: true)
+            for _ in 0..<5 {
+                host.type("@lock")
+                host.press(FakeHost.enter)
+            }
+            #expect(Self.locks(host) == 5)
+            host.type("@")
+            #expect(host.composer.oneAtRows.last == Self.lock, "\(host.composer.oneAtRows.map(\.id))")
+        }
     }
 
     @Test(arguments: ["clean", "keyboard", "clean the", "键盘", "锁", "擦"])
@@ -95,10 +133,17 @@ struct KeyboardLockCommandTests {
         }
     }
 
-    @Test func onlyAMacOffersIt() {
-        let windows = Platform.$override.withValue(Platform(terms: .windows)) { Command.catalog([]) }
-        #expect(!windows.contains(.lockKeyboard) && windows.contains(.stats))
-        #expect(Command.catalog([]).contains(.lockKeyboard))
-        #expect(!Self.rows("lock keyboard", commands: windows).contains(Self.lock))
+    @Test func onlyAMacOffersItAndTakesItsName() {
+        let own = CustomCommand(name: "lockkeyboard", type: .prompt, prompt: "x")
+        Platform.$override.withValue(Platform(terms: .windows)) {
+            let commands = Command.catalog([own])
+            #expect(!commands.contains(.lockKeyboard) && commands.contains(.stats))
+            #expect(commands.last?.custom == own && own.problem(among: []) == nil)
+            #expect(!Self.rows("lock keyboard", commands: commands).contains(Self.lock))
+            var config = Config.default
+            config.customCommands = [own]
+            #expect(config.freeBuiltinNames(taken: []).isEmpty && !config.isBuiltinName("lockkeyboard"))
+        }
+        #expect(Command.catalog([own]).contains(.lockKeyboard) && own.problem(among: []) == .nameTaken)
     }
 }

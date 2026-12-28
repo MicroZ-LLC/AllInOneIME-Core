@@ -23,6 +23,10 @@ enum KeyboardLockName {
         }
     }
 
+    static func matches(_ found: [Command], for letters: String, language: String) -> [Command] {
+        letters.isEmpty || isMeant(by: [letters], language: language) ? found : found.filter { $0 != .lockKeyboard }
+    }
+
     static func placing(_ input: OneAt.Input) -> (input: OneAt.Input, listed: [OneAt.Action]) {
         let typed = [input.text, input.letters].compactMap { $0 }.filter { !$0.isEmpty }
         guard !typed.isEmpty else { return (input, []) }
@@ -45,10 +49,11 @@ enum KeyboardLockName {
 extension Command {
     public static let lockKeyboard = Command(name: "lockkeyboard", kind: .settings)
 
-    var runsHere: Bool {
-        if self == .lockKeyboard { return Platform.current.terms.device == .mac }
-        return !needsChildProcess || Platform.current.processes.canLaunch
-    }
+    static var builtinNames: Set<String> { Set(builtins.filter(\.isOnThisPlatform).map(\.name)) }
+
+    var runsHere: Bool { isOnThisPlatform && (!needsChildProcess || Platform.current.processes.canLaunch) }
+
+    private var isOnThisPlatform: Bool { self != .lockKeyboard || Platform.current.terms.device == .mac }
 }
 
 extension InterfaceWords {

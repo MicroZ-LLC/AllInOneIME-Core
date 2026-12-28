@@ -167,7 +167,7 @@ public enum OneAt {
         let other = isOtherLanguage(text, main: input.mainLanguage)
         let free = !ruled && input.named.isEmpty
         if free, ai, let ask = offered(.question) { add(.write(ask)) }
-        lockKeyboard.forEach(add)
+        lockKeyboard.prefix(rows.count).forEach(add)
         if !free, isQuestion(text), ai, let ask = offered(.question), !input.named.contains(ask) { add(.write(ask)) }
         if !free, other, ai, let translate = offered(.translate), !input.named.contains(translate) { add(.write(translate)) }
         let named = Set((input.named.map(Action.command) + byWords + exact).compactMap { $0.command?.name })
