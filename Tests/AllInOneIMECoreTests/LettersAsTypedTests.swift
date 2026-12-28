@@ -326,6 +326,19 @@ struct LettersAsTypedTests {
         }
     }
 
+    @Test func removedInTheSettingsTheirOrderIsForgottenToo() throws {
+        let file = TestScratch.temporary("letters-\(UUID().uuidString).json"), url = TestScratch.temporary("\(UUID().uuidString).json")
+        defer { [file, url].forEach { try? FileManager.default.removeItem(at: $0) } }
+        var config = Self.settings
+        config.englishWords = ["xswl"]
+        try config.write(to: url)
+        let store = Self.store(file)
+        for _ in 0..<2 { store.typedAsLetters("xswl", known: true) }
+        SettingsStore(configURL: url).removeEnglishWord("xswl", forgottenBy: store)
+        #expect(store.flush() && Self.store(file).asTyped("xswl") == nil)
+        #expect(try Config.load(from: url).englishWords.isEmpty)
+    }
+
     @Test func theOrderOutlivesARestart() async throws {
         let file = TestScratch.temporary("letters-as-typed-\(UUID().uuidString).json")
         defer { try? FileManager.default.removeItem(at: file) }

@@ -61,3 +61,10 @@ extension LearnedStore {
         keepSoon()
     }
 }
+
+extension SettingsStore {
+    public func removeEnglishWord(_ word: String, forgottenBy learned: LearnedStore) {
+        removeEnglishWord(word)
+        learned.forgetLetters(word)
+    }
+}
