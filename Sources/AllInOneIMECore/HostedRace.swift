@@ -72,7 +72,9 @@ final class HostedRace: Sendable {
         guard begins else { return continuation.resume(throwing: URLError(.cancelled)) }
         send(to: routing.first(of: routes), after: 0)
         if let delay = call.delay { startTimer(delay) { $0.sendAgain() } }
-        startTimer(request.timeoutInterval + call.grace) { $0.runOut() }
+        if request.timeoutInterval > 0 {
+            startTimer(request.timeoutInterval + call.grace) { $0.runOut() }
+        }
     }
 
     private func startTimer(_ delay: TimeInterval, _ fire: @escaping @Sendable (HostedRace) -> Void) {
@@ -104,6 +106,7 @@ final class HostedRace: Sendable {
         let (request, transport) = (request(to: origin, isFirst: count == 0), routing.transport)
         let task = Task {
             do {
+                try Task.checkCancellation()
                 let answer = try await transport.send(request, session, count > 0)
                 try await heard(answer, from: count, isMain: origin == HostedService.baseURL)
             } catch {
