@@ -59,7 +59,10 @@ extension LearnedStore {
             let before = contents.written.lettersAsTyped
             contents.lettersAsTyped[key] = change(contents.lettersAsTyped[key])
             let over = contents.lettersAsTyped.count - Self.lettersKept
-            for old in contents.lettersAsTyped.sorted(by: { $0.value.last < $1.value.last }).prefix(max(over, 0)) {
+            let oldest = contents.lettersAsTyped.sorted {
+                $0.value.removed == $1.value.removed ? $0.value.last < $1.value.last : $1.value.removed
+            }
+            for old in oldest.prefix(max(over, 0)) {
                 contents.lettersAsTyped[old.key] = nil
             }
             return contents.written.lettersAsTyped != before

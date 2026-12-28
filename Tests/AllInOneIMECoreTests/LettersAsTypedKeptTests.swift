@@ -171,7 +171,7 @@ extension LettersAsTypedTests {
         }
     }
 
-    @Test func aWordTheDictionaryHasIsRemovedAsAnyCandidate() async {
+    @Test func removingAWordTheDictionaryHasStaysOffTheSettingsToo() async {
         await withInterfaceLanguage("en") {
             let kept = Kept(), store = Self.store()
             let host = host(kept: kept, store: store)
@@ -179,9 +179,34 @@ extension LettersAsTypedTests {
             host.type("css")
             #expect(host.press(DeleteKeys.controlForwardDelete))
             host.press(FakeHost.escape)
-            #expect(kept.removed == ["css"] && !store.keepsAnything)
+            #expect(kept.removed.isEmpty && store.asTyped("css")?.place == .never, "\(kept.removed)")
             #expect(offered("css", host) == ["测试时", "粗俗说"])
         }
+    }
+
+    @Test func aWordOfTheUsersOwnIsRemovedAsAnyCandidateAndOfferedOnceAdded() async {
+        await withInterfaceLanguage("en") {
+            var config = Self.settings
+            config.englishWords = ["xswl"]
+            let kept = Kept(), store = Self.store()
+            store.neverOffer("xswl")
+            let host = host(config, kept: kept, store: store)
+            #expect(offered("xswl", host).contains("xswl"))
+            host.type("xswl")
+            #expect(host.press(FakeHost.down) && host.press(DeleteKeys.controlForwardDelete))
+            host.press(FakeHost.escape)
+            #expect(kept.removed == ["xswl"] && store.asTyped("xswl") == nil, "\(kept.removed)")
+        }
+    }
+
+    @Test func removedLettersOutlastTheLatest() {
+        let store = Self.store()
+        store.neverOffer("xswl", at: Date(timeIntervalSince1970: 0))
+        for number in 0...LearnedStore.lettersKept {
+            store.typedAsLetters("w\(number)", at: Date(timeIntervalSince1970: Double(number + 1)))
+        }
+        #expect(store.asTyped("xswl")?.place == .never && store.asTyped("w0") == nil)
+        #expect(store.lettersAsTypedCount == LearnedStore.lettersKept)
     }
 
     @Test func theLatestAreKept() {

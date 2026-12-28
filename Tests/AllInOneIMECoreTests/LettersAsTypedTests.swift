@@ -190,6 +190,17 @@ struct LettersAsTypedTests {
         #expect(offered(inARow: 2) == ["css", "CSS", "测试时"])
     }
 
+    @Test(arguments: [("CSS", 1), ("css，", 2), ("CSS，", 1), ("测试时", 0), ("测试时，", 0)])
+    func whatPutsChineseFirstAgain(_ text: String, _ inARow: Int) async {
+        await withInterfaceLanguage("en") {
+            let store = Self.store()
+            let host = host(store: store)
+            putInAsTyped("css", host)
+            host.session.englishWords?.otherPicked?(text, "css")
+            #expect(store.asTyped("css")?.inARow == inARow, "\(text)")
+        }
+    }
+
     @Test(arguments: ["wdnmd", "bydxt"])
     func lettersNeverGoIntoTheSettings(_ letters: String) async {
         await withInterfaceLanguage("en") {

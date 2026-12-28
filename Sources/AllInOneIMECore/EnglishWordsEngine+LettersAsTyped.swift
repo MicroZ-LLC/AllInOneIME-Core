@@ -2,7 +2,7 @@ import Foundation
 
 extension EnglishWordsEngine {
     func lettersInPlace(_ entries: [Entry], _ typed: String, _ snap: EngineSnapshot, raw: String) -> [Entry] {
-        guard let place = lettersAsTyped?(typed)?.place else { return entries }
+        guard let place = lettersAsTyped?(typed)?.place, place != .never || !keys.contains(typed) else { return entries }
         let at = entries.firstIndex { Self.text(of: $0, in: snap) == raw }
         if at == 0, place == .offered { return entries }
         var rest = entries
