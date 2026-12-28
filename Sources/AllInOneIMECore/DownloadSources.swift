@@ -50,17 +50,13 @@ struct DownloadSources: Sendable {
         check: @Sendable (_ sha256: String) throws -> Void,
         progress: @escaping @Sendable (Double) -> Void
     ) async throws {
-        let furthest = Locked(initialState: [Int: Double]())
         var failures: [Int: Error] = [:]
 
         func attempt(_ index: Int, pace: DownloadPace?) async throws {
             let hash = try await Download.run(
                 urls[index], to: file, expectedSize: expectedSize, configuration: configuration,
-                allowsLocalHTTP: allowsLocalHTTP, allowsRedirect: allowsRedirect, pace: pace
-            ) { share in
-                furthest.withLock { $0[index] = max($0[index] ?? 0, share) }
-                progress(share)
-            }
+                allowsLocalHTTP: allowsLocalHTTP, allowsRedirect: allowsRedirect, pace: pace,
+                progress: progress)
             try check(hash)
         }
 
@@ -78,9 +74,8 @@ struct DownloadSources: Sendable {
 
         guard urls.count > 1 else { return try await attempt(0, pace: nil) }
         for index in urls.indices where try await gets(index, pace: pace) { return }
-        let shares = furthest.withLock { $0 }
-        let slow = failures.filter { $0.value is DownloadTooSlow }.keys.sorted { (shares[$0] ?? 0, $0) > (shares[$1] ?? 0, $1) }
-        for index in slow where try await gets(index, pace: nil) { return }
+        let slow = failures.compactMapValues { ($0 as? DownloadTooSlow)?.received }.sorted { ($0.value, $0.key) > ($1.value, $1.key) }
+        for (index, _) in slow where try await gets(index, pace: nil) { return }
         throw failures[0] ?? LanguagePackError.unreachable(urls[0].host ?? "")
     }
 
@@ -93,5 +88,5 @@ struct DownloadSources: Sendable {
 }
 
 struct DownloadTooSlow: Error {
-    var host: String
+    var received: Int64
 }

@@ -307,7 +307,7 @@ final class Download: NSObject, URLSessionDataDelegate, @unchecked Sendable {
         while (try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))) != nil {
             let now = lock.withLock { received }
             guard now - before >= wanted else {
-                return fail(DownloadTooSlow(host: task.originalRequest?.url?.host ?? ""), task, of: session)
+                return fail(DownloadTooSlow(received: now), task, of: session)
             }
             if restOfWindow <= 0 { before = now }
             (wait, wanted, restOfWindow) = (restOfWindow > 0 ? restOfWindow : pace.window, pace.bytesPerWindow, 0)

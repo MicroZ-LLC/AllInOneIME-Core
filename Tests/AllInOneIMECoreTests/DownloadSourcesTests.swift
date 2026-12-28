@@ -115,6 +115,31 @@ import FoundationNetworking
         #expect(server.requests(host: "allinoneime.com").isEmpty)
     }
 
+    @Test func theOneThatSentMoreBytesIsWaitedForFirst() async throws {
+        let server = StubHTTP(), file = file(), size = 200_000
+        let whole = Data((0..<size).map { UInt8($0 % 251) })
+        let asked = Locked(initialState: [String]())
+        server.answers { request, loading in
+            guard let url = request.url, let host = url.host,
+                  let head = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: [:])
+            else { return false }
+            let turn = asked.withLock { $0.append(host); return $0.count }
+            guard turn < 3 else {
+                loading.load(Self.answer(whole))
+                return true
+            }
+            loading.client?.urlProtocol(loading, didReceive: head, cacheStoragePolicy: .notAllowed)
+            for piece in host == "github.com" ? [100, 1500] : [200] {
+                loading.client?.urlProtocol(loading, didLoad: whole.prefix(piece))
+            }
+            return true
+        }
+        try await DownloadSources(listed: Self.listed, pace: DownloadPace(firstBytes: 0.3, window: 0.6, bytesPerSecond: 100_000)).download(
+            to: file, expectedSize: Int64(size), configuration: server.session().configuration, allowsLocalHTTP: false,
+            check: { guard $0 == PluginLibrary.sha256(whole) else { throw LanguagePackError.hashMismatch } }, progress: { _ in })
+        #expect(asked.withLock { $0 } == ["github.com", "allinoneime.com", "github.com"])
+    }
+
     @Test func whenBothFailTheListedAddressIsNamed() async throws {
         let server = StubHTTP()
         server.register(host: "github.com", Self.answer(Data(), failure: .cannotConnectToHost))
