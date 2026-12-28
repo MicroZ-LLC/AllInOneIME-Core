@@ -1,4 +1,4 @@
-import AllInOneIMECore
+@testable import AllInOneIMECore
 import AllInOneIMETestSupport
 import Testing
 
@@ -65,5 +65,14 @@ struct RepeatedPickTests {
         words.type("zorblax")
         let own = try #require(words.snapshot().candidates.firstIndex { $0.text == "zorblax" })
         #expect(words.selectCandidate(onPage: own) && words.takeCommit() == "zorblax" && base.otherWordsPicked == 1)
+    }
+
+    @Test func aTextReplacementPickedIsToldToTheEngineBelow() throws {
+        let base = FakeEngine()
+        let words = EnglishWordsEngine(base: base, dictionary: EnglishDictionary([]))
+        let engine = TextReplacementsEngine(base: words, read: { ["omw": "on my way"] })
+        engine.type("omw")
+        let own = try #require(engine.snapshot().candidates.firstIndex { $0.text == "on my way" })
+        #expect(engine.selectCandidate(onPage: own) && engine.takeCommit() == "on my way" && base.otherWordsPicked == 1)
     }
 }

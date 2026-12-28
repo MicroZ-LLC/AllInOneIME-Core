@@ -3,17 +3,18 @@ import Foundation
 public struct RepeatedPick: Sendable {
     static let secondsLibrimeUndoesWithin = 3
 
-    private var lastPicked: String?
+    private var lastPicked: Int?
     private var lastPickedAt = 0
-    private var lastUndone: String?
+    private var lastUndone: Int?
 
     public init() {}
 
     public static func now() -> Int { Int(Date().timeIntervalSince1970) }
 
     public mutating func picked(_ text: String, at second: Int = RepeatedPick.now()) {
-        if text != lastUndone { lastUndone = nil }
-        (lastPicked, lastPickedAt) = (text, second)
+        let fingerprint = text.hashValue
+        if fingerprint != lastUndone { lastUndone = nil }
+        (lastPicked, lastPickedAt) = (fingerprint, second)
     }
 
     public mutating func typedOn() { lastPicked = nil }
