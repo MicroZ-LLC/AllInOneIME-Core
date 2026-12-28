@@ -74,8 +74,8 @@ import FoundationNetworking
         #expect(try Data(contentsOf: file) == Self.pack)
     }
 
-    @Test func aHostThatStopsHalfwayIsLeftForTheSite() async throws {
-        let server = StubHTTP(), file = file()
+    private func serverThatStopsHalfway() -> StubHTTP {
+        let server = StubHTTP()
         server.answers { request, loading in
             guard request.url?.host == "github.com", let url = request.url,
                   let head = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: [:])
@@ -85,8 +85,21 @@ import FoundationNetworking
             return true
         }
         server.register(host: "allinoneime.com", Self.answer(Self.pack))
-        try await download(from: server, to: file)
+        return server
+    }
+
+    @Test func aHostThatStopsHalfwayIsLeftForTheSite() async throws {
+        let file = file()
+        try await download(from: serverThatStopsHalfway(), to: file)
         #expect(try Data(contentsOf: file) == Self.pack)
+    }
+
+    @Test func theFirstWindowCountsFromTheStart() async throws {
+        let file = file(), start = ContinuousClock.now
+        let pace = DownloadPace(firstBytes: 3, window: 4, bytesPerSecond: 1000)
+        try await download(from: serverThatStopsHalfway(), to: file, pace: pace)
+        #expect(try Data(contentsOf: file) == Self.pack)
+        #expect((.seconds(3.5)...(.seconds(6.5))).contains(ContinuousClock.now - start))
     }
 
     @Test func aSlowLineStillGetsTheFile() async throws {

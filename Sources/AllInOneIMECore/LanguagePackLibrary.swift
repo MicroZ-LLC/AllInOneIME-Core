@@ -302,14 +302,15 @@ final class Download: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     }
 
     private func keep(_ pace: DownloadPace, _ task: URLSessionTask, of session: URLSession) async {
-        var before: Int64 = 0
-        var (wait, wanted) = (pace.firstBytes, Int64(1))
+        let first = min(pace.firstBytes, pace.window)
+        var (before, wait, wanted, restOfWindow) = (Int64(0), first, Int64(1), pace.window - first)
         while (try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))) != nil {
             let now = lock.withLock { received }
             guard now - before >= wanted else {
                 return fail(DownloadTooSlow(host: task.originalRequest?.url?.host ?? ""), task, of: session)
             }
-            (before, wait, wanted) = (now, pace.window, pace.bytesPerWindow)
+            if restOfWindow <= 0 { before = now }
+            (wait, wanted, restOfWindow) = (restOfWindow > 0 ? restOfWindow : pace.window, pace.bytesPerWindow, 0)
         }
     }
 
