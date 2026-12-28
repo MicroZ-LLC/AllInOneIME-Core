@@ -22,6 +22,7 @@ public final class FakeEngine: PinyinEngine {
     public var ascii = false
     public var keys: [(keycode: Int32, mask: Int32)] = []
     public var deleted: [Int] = []
+    public var otherWords: [String] = []
     private var pendingCommit: String?
 
     public init() {}
@@ -122,6 +123,7 @@ public final class FakeEngine: PinyinEngine {
     public var rawInput: String { input }
     public func clearComposition() { input = "" }
     public func setAsciiMode(_ on: Bool) { ascii = on }
+    public func otherWordPicked(_ text: String) { otherWords.append(text) }
 }
 
 public func commits(_ r: Composer.Response) -> [String] { commits(r.effects) }

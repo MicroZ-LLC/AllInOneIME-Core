@@ -312,7 +312,8 @@ struct LettersAsTypedTests {
             let host = host(kept: kept, store: store)
             putInAsTyped("xswl", host, times: 2)
             #expect(store.flush())
-            #expect(try String(contentsOf: file, encoding: .utf8).contains("xswl"))
+            let learned = try String(contentsOf: file, encoding: .utf8)
+            #expect(learned.contains("xswl"))
             host.type("xswl")
             #expect(host.press(DeleteKeys.controlForwardDelete))
             host.press(FakeHost.escape)
@@ -322,7 +323,8 @@ struct LettersAsTypedTests {
             #expect(offered("xswl", host) == ["笑死我了", "像素文理"])
             #expect(kept.words == ["xswl"], "\(kept.words)")
             #expect(store.flush())
-            #expect(try !String(contentsOf: file, encoding: .utf8).contains("xswl"))
+            let forgotten = try String(contentsOf: file, encoding: .utf8)
+            #expect(!forgotten.contains("xswl"))
         }
     }
 

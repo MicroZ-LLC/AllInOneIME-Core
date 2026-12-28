@@ -29,13 +29,18 @@ extension LearnedStore {
     }
 
     func typedAsLetters(_ letters: String, known: Bool, at date: Date = Date()) {
+        keep(letters, at: date) { before in
+            var kept = (known ? before : nil) ?? LettersAsTyped(chineseFirst: !known, last: date)
+            kept.typedAgain()
+            return kept
+        }
+    }
+
+    private func keep(_ letters: String, at date: Date, _ change: (LettersAsTyped?) -> LettersAsTyped) {
         contents.withLock { contents in
             let key = EnglishWords.key(letters)
-            var kept = known ? contents.lettersAsTyped[key] : nil
-            kept = kept ?? LettersAsTyped(chineseFirst: !known, last: date)
-            kept?.typedAgain()
-            kept?.last = date
-            contents.lettersAsTyped[key] = kept
+            contents.lettersAsTyped[key] = change(contents.lettersAsTyped[key])
+            contents.lettersAsTyped[key]?.last = date
             let over = contents.lettersAsTyped.count - Self.lettersKept
             guard over > 0 else { return }
             for old in contents.lettersAsTyped.sorted(by: { $0.value.last < $1.value.last }).prefix(over) {
@@ -53,12 +58,11 @@ extension LearnedStore {
 
     func picked(_ text: String, forLetters letters: String, at date: Date = Date()) {
         guard !LettersAsTyped.are(text, letters) else { return typedAsLetters(letters, known: true, at: date) }
-        contents.withLock { contents in
-            let key = EnglishWords.key(letters)
-            contents.lettersAsTyped[key]?.somethingElsePicked()
-            contents.lettersAsTyped[key]?.last = date
+        keep(letters, at: date) { before in
+            var kept = before ?? LettersAsTyped(chineseFirst: true, last: date)
+            kept.somethingElsePicked()
+            return kept
         }
-        keepSoon()
     }
 }
 

@@ -15,6 +15,16 @@ extension EnglishWordsEngine {
         return out.sorted { $0.key.count != $1.key.count ? $0.key.count < $1.key.count : $0.key < $1.key }
     }
 
+    func clearForOwnWord(_ word: String) {
+        base.otherWordPicked(word)
+        base.clearComposition()
+    }
+
+    public func otherWordPicked(_ text: String) {
+        if !base.rawInput.isEmpty { candidatePicked?(text, base.rawInput) }
+        base.otherWordPicked(text)
+    }
+
     static func isWord(_ entry: Entry) -> Bool {
         if case .word = entry { return true }
         return false

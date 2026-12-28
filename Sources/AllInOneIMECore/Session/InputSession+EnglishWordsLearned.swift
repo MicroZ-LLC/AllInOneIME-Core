@@ -14,7 +14,9 @@ extension InputSession {
     }
 
     private func candidatePicked(_ text: String, forLetters letters: String) {
-        guard let englishWords, LettersAsTyped.are(text, letters) || services.learned.asTyped(letters) != nil,
+        guard let englishWords,
+            LettersAsTyped.are(text, letters) || englishWords.keys.contains(EnglishWords.key(letters))
+                || services.learned.asTyped(letters) != nil,
             lettersMayBeKept(letters, englishWords), services.suggestions.settingsValid()
         else { return }
         services.learned.picked(text, forLetters: letters)
