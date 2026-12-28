@@ -1,37 +1,40 @@
 import Foundation
 
 extension ReminderParser {
-    func occurrences(of found: ReminderPattern.Found, _ words: SpokenTimes, every step: DateComponents, now: Date) -> [DateComponents] {
-        let today = calendar.startOfDay(for: now), index = Self.mondayFirst(calendar.component(.weekday, from: today))
-        let weeks = max(7, step.day ?? 7), months = step.month ?? 1
-        func after(_ days: Int) -> DateComponents? {
-            calendar.date(byAdding: .day, value: days, to: today).map { calendar.dateComponents([.year, .month, .day], from: $0) }
+    func occurrences(
+        of found: ReminderPattern.Found, _ words: SpokenTimes, every step: DateComponents, from start: Date? = nil, now: Date
+    ) -> [DateComponents] {
+        let today = calendar.startOfDay(for: now), weeks = max(1, (step.day ?? 7) / 7), months = step.month ?? 1
+        let first = start.map { (found.isMonthly ? months : weeks) > 1 ? $0 : max($0, today) } ?? today
+        if found.isMonthly, let days = daysOfAMonth(found, words) {
+            return coming(from: first, notBefore: today, every: months) { days($0, first) }
         }
-        if let named = found["workdays"].map({ _ in Set(0..<5) }) ?? found["list"].map({ words.weekdays(in: $0) }) {
-            return coming(from: today, every: found["workdays"] == nil ? weeks / 7 : 1) { week in
-                named.compactMap { after(7 * week + $0 - index) }
+        if let named = words.namedWeekdays(found, from: start) {
+            let index = Self.mondayFirst(calendar.component(.weekday, from: first))
+            return coming(from: first, notBefore: today, every: found["workdays"] == nil ? weeks : 1) { week in
+                named.compactMap { calendar.date(byAdding: .day, value: 7 * week + $0 - index, to: first) }
             }
         }
-        if let nth = found["nth"], let weekday = found["nthday"].flatMap({ words.weekdays(in: $0).first }) {
-            let places = words.places(in: nth)
-            return coming(from: today, every: months) { month in places.compactMap { self.weekday(weekday, $0, inMonths: month, of: today) }
-            }
-        }
-        if let numbers = words.daysOfMonth(found) {
-            return coming(from: today, every: months) { month in numbers.compactMap { self.day($0, inMonths: month, of: today) } }
-        }
-        guard let day = date(of: found, words, now: now) else { return [] }
-        guard found["weekday"] != nil, found["week"] == nil, let date = calendar.date(from: day),
-            let later = calendar.date(byAdding: .day, value: weeks, to: date)
-        else { return [day] }
-        return [day, calendar.dateComponents([.year, .month, .day], from: later)]
+        return date(of: found, words, now: now).map { [$0] } ?? []
     }
 
-    private func coming(from today: Date, every step: Int, in days: (Int) -> [DateComponents]) -> [DateComponents] {
-        func ahead(_ period: Int) -> [Date] { Set(days(period).compactMap(calendar.date)).filter { $0 >= today }.sorted() }
+    private func daysOfAMonth(_ found: ReminderPattern.Found, _ words: SpokenTimes) -> ((Int, Date) -> [Date])? {
+        if let nth = found["nth"], let weekday = found["nthday"].flatMap({ words.weekdays(in: $0).first }) {
+            let places = words.places(in: nth)
+            return { month, start in places.compactMap { self.weekday(weekday, $0, inMonths: month, of: start) }.compactMap(calendar.date) }
+        }
+        guard let numbers = words.daysOfMonth(found) else { return nil }
+        return { month, start in numbers.compactMap { self.day($0, inMonths: month, of: start) }.compactMap(calendar.date) }
+    }
+
+    private func coming(from start: Date, notBefore today: Date, every step: Int, in days: (Int) -> [Date]) -> [DateComponents] {
+        func ahead(_ period: Int) -> [Date] { Set(days(period)).filter { $0 >= start }.sorted() }
         guard let first = (0...12).first(where: { !ahead($0).isEmpty }) else { return [] }
-        let later = (1...12).map { ahead(first + $0 * step) }.first { !$0.isEmpty } ?? []
-        return (ahead(first) + later).map { calendar.dateComponents([.year, .month, .day], from: $0) }
+        var found: [Date] = []
+        for period in stride(from: first, through: first + 6000, by: step) where found.count < 2 {
+            found += ahead(period).filter { $0 >= today }
+        }
+        return found.map { calendar.dateComponents([.year, .month, .day], from: $0) }
     }
 
     private func day(_ number: Int, inMonths months: Int, of date: Date) -> DateComponents? {

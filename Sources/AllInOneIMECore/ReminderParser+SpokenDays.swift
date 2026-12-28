@@ -1,12 +1,12 @@
 import Foundation
 
 extension ReminderParser {
-    func date(of found: ReminderPattern.Found, _ words: SpokenTimes, now: Date) -> DateComponents? {
+    func date(of found: ReminderPattern.Found, _ words: SpokenTimes, asStart: Bool = false, now: Date) -> DateComponents? {
         let today = calendar.startOfDay(for: now)
         func after(_ days: Int) -> DateComponents? {
             calendar.date(byAdding: .day, value: days, to: today).map { calendar.dateComponents([.year, .month, .day], from: $0) }
         }
-        if found["month"] != nil || found["slashmonth"] != nil { return monthAndDay(found, words, now: now) }
+        if found["month"] != nil || found["slashmonth"] != nil { return monthAndDay(found, words, asStart: asStart, now: now) }
         if let day = found["mday"].flatMap(words.number) {
             guard let months = found["which"].flatMap({ words.months[$0] }),
                 let month = calendar.date(byAdding: .month, value: months, to: today)
@@ -25,7 +25,7 @@ extension ReminderParser {
         return after(weeks == 0 && index >= 5 ? 0 : 7 * weeks + 5 - index)
     }
 
-    private func monthAndDay(_ found: ReminderPattern.Found, _ words: SpokenTimes, now: Date) -> DateComponents? {
+    private func monthAndDay(_ found: ReminderPattern.Found, _ words: SpokenTimes, asStart: Bool, now: Date) -> DateComponents? {
         guard let month = (found["month"] ?? found["slashmonth"]).flatMap(words.number),
             let day = (found["day"] ?? found["slashday"]).flatMap(words.number)
         else { return nil }
@@ -35,8 +35,9 @@ extension ReminderParser {
             (found["year"] ?? found["slashyear"]).flatMap(words.number) ?? found["era"].flatMap(words.number).map { $0 + 2018 }
             ?? named.map { thisYear + $0 }
         guard let date = valid(DateComponents(year: year ?? thisYear, month: month, day: day)) else { return nil }
-        if found["slashname"] != nil, let start = calendar.date(from: date), start < calendar.startOfDay(for: now) { return nil }
-        return year == nil ? notPast(date, now: now) : date
+        if !asStart, found["slashname"] != nil, let start = calendar.date(from: date), start < calendar.startOfDay(for: now) { return nil }
+        if year != nil { return date }
+        return asStart ? nearestStart(date, now: now) : notPast(date, now: now)
     }
 
     func valid(_ day: DateComponents) -> DateComponents? {

@@ -60,16 +60,18 @@ struct HangulWordTests {
     }
 
     @Test func nothingOfTheWordIsKeptOnceTheLineIsGone() {
-        let taken = composer("dusck")
-        #expect(taken.hangulWord != nil)
-        _ = taken.appTookMarkedText()
-        #expect(taken.hangulWord == nil && taken.hangul.isEmpty)
-        let done = composer("dusck")
-        _ = done.handleKeyDown(escKey)
-        #expect(done.hangulWord == nil && done.hangul.isEmpty)
-        let left = composer("dusck")
-        _ = left.commitAsTyped()
-        #expect(left.hangulWord == nil && left.hangul.isEmpty)
+        for leave in [{ _ = $0.appTookMarkedText() }, { _ = $0.handleKeyDown(escKey) }, { _ = $0.commitAsTyped() }] as [(Composer) -> Void] {
+            let c = composer("dusck")
+            #expect(c.markedText.contains("연차"))
+            leave(c)
+            #expect(c.draft.isEmpty && c.oneAt == nil && !c.markedText.contains("연") && c.hangul.isEmpty)
+            _ = c.handleKeyDown(FakeHost.at)
+            #expect(c.draft == "@" && !c.markedText.contains("연") && !c.markedText.contains("dusck"))
+            type("dkssud", c)
+            #expect(c.markedText.contains("안녕") && !c.markedText.contains("연"))
+            _ = c.handleKeyDown(enterKey)
+            #expect(c.draft == "@question 안녕")
+        }
     }
 
     private func answered() throws -> Composer {
@@ -118,7 +120,7 @@ struct HangulWordTests {
         #expect(c.refineText == "안녕" && c.draft == draft && c.hangul.isEmpty)
         let word = composer("dusck")
         word.hangulTables = nil
-        #expect(word.draft == "@연차" && word.hangulWord == nil)
+        #expect(word.draft == "@연차" && word.markedText.contains("연차") && !word.markedText.contains("dusck"))
         let line = composer("dusck wha")
         line.hangulTables = HangulTables.none
         #expect(line.draft == "@연차 좀")

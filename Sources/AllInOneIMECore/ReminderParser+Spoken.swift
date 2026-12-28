@@ -74,7 +74,7 @@ extension ReminderParser {
         if let (phrase, taken) = afterAWhile(in: source, words, now: now) {
             (reading, ranges, dayRange, clockRange) = (phrase, taken, taken.first, taken.last)
         } else {
-            var day = day(in: source, words, every: words.step(of: source), now: now)
+            var day = day(in: source, words, every: words.step(of: source), repeats: repeats, now: now)
             let clock =
                 clock(in: source, words, besides: day?.phrase.range, now: now)
                 ?? day.flatMap { partOfDay(in: source, words, after: $0.phrase.range) }
@@ -173,20 +173,26 @@ extension ReminderParser {
         return nil
     }
 
-    private func day(in source: String, _ words: SpokenTimes, every step: DateComponents, now: Date) -> Day? {
+    private func day(in source: String, _ words: SpokenTimes, every step: DateComponents, repeats: Bool, now: Date) -> Day? {
         let all = words.dates.all(in: source)
+        if repeats || all.contains(where: \.namesARepeat), let named = repeatingDay(in: source, all, words, every: step, now: now) {
+            return day(named.found, named.days, isWritten: named.startsToday)
+        }
         for (index, found) in all.enumerated() {
             let days = occurrences(of: found, words, every: step, now: now)
-            guard let day = days.first, !isMeantByAnother(day, found, Array(all.dropFirst(index + 1)), every: step, now: now) else {
+            guard let first = days.first, !isMeantByAnother(first, found, Array(all.dropFirst(index + 1)), every: step, now: now) else {
                 continue
             }
-            let namesWeekday = ["weekday", "list", "nth"].contains { found[$0] != nil }
-            return Day(
-                phrase: Phrase(range: found.range, day: day), later: days.dropFirst().first, skipsToday: namesWeekday,
-                repeats: SpokenTimes.repeatingDayGroups.contains { found[$0] != nil },
-                needsClock: isLikeAFraction(found))
+            return day(found, days)
         }
         return nil
+    }
+
+    private func day(_ found: ReminderPattern.Found, _ days: [DateComponents], isWritten: Bool = false) -> Day {
+        let namesWeekday = ["weekday", "list", "nth"].contains { found[$0] != nil }
+        return Day(
+            phrase: Phrase(range: found.range, day: days.first), later: days.dropFirst().first, skipsToday: namesWeekday && !isWritten,
+            repeats: found.namesARepeat, needsClock: isLikeAFraction(found))
     }
 
     private func isLikeAFraction(_ found: ReminderPattern.Found) -> Bool {

@@ -102,7 +102,7 @@ extension SpokenTimes {
 
     private static func japaneseDates(_ n: String, start: String, end: String) -> ReminderPattern {
         let weekday = "(?:[(（][月火水木金土日](?:曜日?)?(?:[・･]?祝)?[)）]|[月火水木金土日]曜日?)", alone = "(?<![\\p{Hiragana}&&[^とでにはをがもへのらる]])",
-            stops = "(?=[\\s、の0-9は]|に|ま|\\p{Han}|$)"
+            stops = "(?=[\\s、の0-9は]|に|ま|から|\\p{Han}|$)"
         return ReminderPattern(
             "(?:" + japaneseRepeatingDays + "|" + start
                 + "(?:(?<year>[0-9]{4}|[〇零一二三四五六七八九]{4})年|令和(?<era>\(n))年|(?<yearname>再来年|来年|今年)の?)?\\s*(?<month>\(n))\\s*月\\s*(?<day>\(n))\\s*日(?![間目])"
@@ -121,7 +121,7 @@ extension SpokenTimes {
     }
 
     private static let native = "열두|열한|다섯|여섯|일곱|여덟|아홉|한|두|세|네|열"
-    private static let koreanEnd = "(?:마다는|마다|까지는|까지|부터|에는|에|의|쯤에|쯤|경에|경|전까지|은|는)?"
+    private static let koreanEnd = "(?:마다는|마다|까지는|까지|부터는|부터|에는|에|의|쯤에|쯤|경에|경|전까지|은|는)?"
 
     static let korean: SpokenTimes = {
         let n = "[0-9]{1,2}", start = "(?<![0-9])(?<![0-9]\\.)", word = "(?<![가-힣])",

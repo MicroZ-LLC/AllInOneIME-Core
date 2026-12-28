@@ -229,7 +229,8 @@ extension UIText {
 
     public static func inputLanguagesHelp(_ config: Config) -> String {
         let help = inputLanguagesHelp(config.switchKey, switches: config.inputs.count > 1)
-        return config.readsKanjiAsJapanese ? help + "\n" + japaneseInputNote : help
+        let isFull = config.inputLanguages.count >= Config.maxInputLanguages && config.codingLanguage != nil
+        return config.readsKanjiAsJapanese || isFull ? help + "\n" + japaneseInputNote : help
     }
 
     public static var japaneseInputNote: String {

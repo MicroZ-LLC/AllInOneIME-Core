@@ -83,3 +83,7 @@ extension SpokenTimes {
             "\(word)(?:매(?:주|일|달|월|년)|격(?:주|일|월))(?=[\\s0-9]|$|로|[월화수목금토일]요일|\(parts))|(?:\(times))마다(?=[^가-힣]|는|$)", groups: [])
     }
 }
+
+extension ReminderPattern.Found {
+    var namesARepeat: Bool { SpokenTimes.repeatingDayGroups.contains { groups[$0] != nil } }
+}

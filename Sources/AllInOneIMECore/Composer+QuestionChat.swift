@@ -339,8 +339,7 @@ extension Composer {
 
     public func handOff(to destination: ChatHandoff.Destination) -> [Effect] {
         guard isQuestionChat, phase == .choosing, destination != .claudeSession || offersSession else { return [] }
-        _ = finishSyllable()
-        if let engine, engine.snapshot().isComposing { _ = convertComposition(engine) }
+        _ = finishFollowUpWord()
         if destination != .copy {
             if secureInputActive() { return [.notice(chatMessages.secureInput), .showPanel] }
             if let refusal = aiRefusal() { return [.notice(refusal), .showPanel] }
