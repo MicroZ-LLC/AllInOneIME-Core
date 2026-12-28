@@ -170,7 +170,7 @@ struct OneAtTypingTests {
             #expect(host.panel?.folded == nil && host.composer.draft == "@hello there" && !host.composer.isLevelTwo, "the first lists them")
             #expect(host.composer.oneAtRows == rows && host.composer.oneAtHighlighted == 0 && model.requests.isEmpty)
             host.press(optionTwo)
-            #expect(host.settle { !model.requests.isEmpty } && host.composer.activeCommand != .question, "\(host.composer.draft)")
+            #expect(rows[1].command != nil && host.composer.draftCommand == rows[1].command, "\(host.composer.draft)")
         }
     }
 
