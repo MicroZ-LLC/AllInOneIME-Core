@@ -190,6 +190,35 @@ struct MagicKeyTypingAcceptanceTests {
         }
     }
 
+    @Test(arguments: Rig.MagicKey.allCases, [("jintian", "今天"), ("mingtian", "明天")])
+    func returnPutsInTheLettersOfADateUntilItsWordIsPicked(magicKey: Rig.MagicKey, date: (letters: String, word: String)) async {
+        await withInterfaceLanguage("en") {
+            let (letters, picked) = (Field(magicKey), Field(magicKey))
+            for field in [letters, picked] {
+                field.engine.dictionary[date.letters] = [date.word]
+                field.command(date.letters)
+                #expect(field.composer.engineState.isComposing && Self.isDate(field.composer.oneAtRows.first), "the premise: \(field.rows)")
+                #expect(field.shown.footer == "Space picks · ⏎ letters as typed", "\(field.shown.footer)")
+            }
+            letters.press(FakeHost.enter)
+            letters.expectOnly(date.letters, "the first Return")
+            letters.press(FakeHost.enter)
+            letters.expectAsked(date.letters, "the second Return")
+
+            picked.press(FakeHost.space)
+            picked.expectOnly(date.word, "picked")
+            let day = picked.host.panel?.rows.first?.text
+            #expect(Self.isDate(picked.composer.oneAtRows.first), "\(picked.rows)")
+            picked.press(FakeHost.enter)
+            #expect(day != nil && picked.host.document == day, "\(picked.host.document)")
+            #expect(picked.model.requests.isEmpty)
+        }
+    }
+
+    static func isDate(_ row: OneAt.Action?) -> Bool {
+        if case let .insert(insert)? = row { insert.kind == .date } else { false }
+    }
+
     @Test(arguments: [false, true])
     func onceNothingIsComposedOneRowIsShownUntilAPause(english: Bool) async {
         await withInterfaceLanguage("en") {

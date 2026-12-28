@@ -38,12 +38,9 @@ extension Composer {
         guard rows.indices.contains(oneAtHighlighted) else { return nil }
         let row = rows[oneAtHighlighted]
         switch row {
-        case .open: return row
-        case let .insert(insert): return insert.strong ? row : nil
-        case let .command(command):
-            let name = command.name.lowercased()
-            let begins = name.hasPrefix(letters) || command.script?.searchTerms.contains { $0.hasPrefix(letters) } == true
-            return begins || !name.contains(letters) ? row : nil
+        case let .open(result): return row.isSystemSettings || lettersName(result, letters) ? row : nil
+        case let .insert(insert): return insert.strong && lettersName(insert, letters) ? row : nil
+        case let .command(command): return lettersName(command, letters) ? row : nil
         default: return nil
         }
     }
@@ -58,6 +55,8 @@ extension Composer {
         if isLevelTwo { return typesRefine }
         return oneAt == nil ? draftCommand != nil : !oneAtListOpen && oneAtNamed == nil
     }
+
+    var draftLeftAsTyped: String { oneAt != nil && engineState.isComposing && draft == commandTrigger ? "" : draft }
 
     var followUpWordsToPick: Bool { isLevelTwo && canRefine && !showsHandoff && wordsToPick }
 
