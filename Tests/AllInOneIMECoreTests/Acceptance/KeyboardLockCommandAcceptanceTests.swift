@@ -5,6 +5,9 @@ import Testing
 
 @Suite(.serialized, MacTerms())
 struct KeyboardLockCommandAcceptanceTests {
+    typealias Rows = SystemSettingsRowAcceptanceTests
+    typealias Voice = SystemSettingsRowVoiceAcceptanceTests
+
     static let lock = OneAt.Action.command(.lockKeyboard)
     static let document = "hello\n"
     static let names = [
@@ -13,13 +16,15 @@ struct KeyboardLockCommandAcceptanceTests {
     ]
     static let pinyin = [("suojianpan", "锁键盘"), ("suozhujianpan", "锁住键盘"), ("cajianpan", "擦键盘"), ("jianpan", "键盘")]
 
-    func host(chinese: Bool = false, language: String = "en", selected: String? = nil, apps: [SearchResult] = []) -> FakeHost {
+    func host(chinese: Bool = false, language: String = "en", selected: String? = nil, apps: [SearchResult] = [],
+              noAI: Bool = false, used: Locked<CommandUsage> = Locked(initialState: CommandUsage())) -> FakeHost {
         NamedGlyphs.load()
         var config = Config.default
         config.uiLanguage = language
         config.commandTrigger = "@"
         config.provider = .apple
         config.claudeInBackground = false
+        if noAI { config.appProfiles[Rows.editor] = AppProfile(noAI: true) }
         let settings = config, engine = FakeEngine()
         for (letters, word) in Self.pinyin { engine.dictionary[letters] = [word] }
         var services = SessionServices(
@@ -28,7 +33,10 @@ struct KeyboardLockCommandAcceptanceTests {
         services.levelOne = { .engine(engine) }
         services.programInstalled = { _ in true }
         services.instantResults = { _, _ in apps }
+        services.loadCommandUsage = { used.withLock { $0 } }
+        services.saveCommandUsage = { saved in used.withLock { $0 = saved } }
         let host = FakeHost(services: services)
+        host.app = Rows.editor
         host.document = selected ?? Self.document
         if let selected { host.selection = 0..<(selected as NSString).length }
         host.focus()
@@ -234,11 +242,139 @@ struct KeyboardLockCommandAcceptanceTests {
 
     @Test func onAPCTypingItsNameLocksNothing() async {
         await withInterfaceLanguage("en") {
-            SystemSettingsRowAcceptanceTests.onPC {
+            Rows.onPC {
                 let host = host()
                 host.type("@lock keyboard")
                 #expect(!host.composer.oneAtRows.contains(Self.lock), "\(host.composer.oneAtRows.map(\.id))")
                 expectNotTheDefault("lock keyboard", in: host)
+            }
+        }
+    }
+
+    @Test(arguments: ["clean", "clea", "keyboard", "键盘"], [false, true])
+    func withoutAIAPartOfItsNameDoesNotLock(typed: String, anAppMatches: Bool) async {
+        await withInterfaceLanguage("en") {
+            let apps = anAppMatches ? [Rows.app("CleanMyMac")] : []
+            for chinese in [false, true] {
+                let host = host(chinese: chinese, apps: apps, noAI: true)
+                host.type("@" + typed)
+                for time in 1...2 {
+                    host.press(FakeHost.enter)
+                    #expect(locks(host) == 0, "\(typed), chinese \(chinese), app \(anAppMatches): Return \(time) locked")
+                }
+            }
+        }
+    }
+
+    @Test func withoutAIPinyinForKeyboardPickedDoesNotLock() async throws {
+        try await withInterfaceLanguage("zh-Hans") {
+            let host = host(chinese: true, language: "zh-Hans", noAI: true)
+            host.type("@jianpan ")
+            try #require(host.composer.draft == "@键盘", "\(host.composer.draft)")
+            host.press(FakeHost.enter)
+            #expect(locks(host) == 0, "Return locked")
+        }
+    }
+
+    @Test(arguments: ["lock", "lock keyboard", "clean keyboard", "锁键盘"], [false, true])
+    func withoutAIItsNamesStillLock(typed: String, anAppMatches: Bool) async {
+        await withInterfaceLanguage("en") {
+            let host = host(apps: anAppMatches ? [Rows.app("Lockdown Browser")] : [], noAI: true)
+            host.type("@" + typed)
+            #expect(highlighted(host) == Self.lock, "\(typed): \(host.composer.oneAtRows.map(\.id))")
+            host.press(FakeHost.enter)
+            expectLocked(host, "\(typed), app \(anAppMatches)")
+        }
+    }
+
+    @Test(arguments: Voice.VoiceStart.allCases, ["lo", "keyboard", "lock", "lockkeyboard", "lock keyboard", "clean", "锁键盘"])
+    func startingVoiceInputNeverLocks(start: Voice.VoiceStart, typed: String) async {
+        await withInterfaceLanguage("en") {
+            for chinese in [false, true] {
+                let rig = Voice.Rig(chinese: chinese), note = "\(typed), \(start), chinese \(chinese)"
+                rig.host.type("@" + typed)
+                rig.startVoice(start)
+                #expect(rig.starts == 1 && rig.host.composer.voice.isListening, "\(note): \(rig.host.platformActions)")
+                #expect(locks(rig.host) == 0, "\(note): the voice key locked")
+                rig.wait(1)
+                rig.releaseVoiceKey()
+                #expect(locks(rig.host) == 0, "\(note): letting go of the voice key locked")
+            }
+        }
+    }
+
+    @Test(arguments: Voice.VoiceStart.allCases)
+    func startingVoiceInputOnItsChosenRowDoesNotLock(start: Voice.VoiceStart) async throws {
+        try await withInterfaceLanguage("en") {
+            for chinese in [false, true] {
+                let rig = Voice.Rig(chinese: chinese)
+                rig.host.type("@")
+                rig.highlight(try #require(rig.host.composer.oneAtRows.firstIndex(of: Self.lock)))
+                rig.startVoice(start)
+                #expect(rig.starts == 1 && rig.host.composer.voice.isListening, "chinese \(chinese): \(rig.host.platformActions)")
+                #expect(locks(rig.host) == 0, "chinese \(chinese)")
+            }
+        }
+    }
+
+    @Test(arguments: [1, 20, 500], [false, true])
+    func usingItOftenNeverMakesItTheFirstRowOfTheBareList(times: Int, noAI: Bool) async {
+        await withInterfaceLanguage("en") {
+            var usage = CommandUsage()
+            for _ in 0..<times { usage.record("lockkeyboard", in: Rows.editor) }
+            for chinese in [false, true] {
+                for selected in [nil, "The board meets on Thursday."] {
+                    let host = host(chinese: chinese, selected: selected, noAI: noAI, used: Locked(initialState: usage))
+                    let note = "chinese \(chinese), selection \(selected != nil)"
+                    host.type("@")
+                    if selected == nil { #expect(host.composer.oneAtRows.contains(Self.lock), "\(note): still listed") }
+                    #expect(!host.composer.oneAtRows.isEmpty, "\(note)")
+                    expectNotTheDefault(note, in: host)
+                }
+            }
+        }
+    }
+
+    @Test func lockingAgainAndAgainLeavesTheBareListsFirstRow() async {
+        await withInterfaceLanguage("en") {
+            let host = host()
+            for _ in 0..<5 {
+                host.type("@lock")
+                host.press(FakeHost.enter)
+            }
+            #expect(locks(host) == 5, "the premise: \(host.platformActions)")
+            host.type("@")
+            #expect(host.composer.oneAtRows.first != Self.lock, "\(host.composer.oneAtRows.map(\.id))")
+            host.press(FakeHost.enter)
+            #expect(locks(host) == 5, "Return on the bare list locked")
+        }
+    }
+
+    @Test func onAPCItsNameIsFreeForTheUsersOwnCommand() async throws {
+        let own = CustomCommand(name: "lockkeyboard", type: .prompt, prompt: "x")
+        let script = ScriptCommand(file: URL(fileURLWithPath: "/tmp/keyboard-lock/lockkeyboard.sh"), name: "lockkeyboard")
+        #expect(own.problem(among: []) == .nameTaken, "on a Mac it is the built-in's")
+        try await withInterfaceLanguage("en") {
+            try Rows.onPC {
+                #expect(own.problem(among: []) == nil, "\(String(describing: own.problem(among: [])))")
+                #expect(Config.default.aiCommandProblem(own, editing: nil) == nil)
+                #expect(Command.catalog([own]).filter { $0.name == own.name }.map(\.custom) == [own])
+                #expect(Command.catalog([], scripts: [script]).contains { $0.script == script })
+                #expect(Command.hiddenScripts([script], custom: []).isEmpty)
+
+                var config = Config.default
+                config.customCommands = [own]
+                #expect(!config.isBuiltinName(own.name))
+                let renamed = config.freeBuiltinNames(taken: [])
+                #expect(renamed.isEmpty && config.customCommands == [own], "\(config.customCommands.map(\.name))")
+
+                let host = Rows().host(custom: [own.name])
+                host.type("@" + own.name)
+                let offered = try #require(host.composer.commands.first { $0.name == own.name })
+                #expect(offered.custom == own && host.composer.oneAtRows.first == .command(offered),
+                        "\(host.composer.oneAtRows.map(\.id))")
+                host.press(FakeHost.enter)
+                #expect(host.composer.draftCommand == offered && locks(host) == 0, "\(host.composer.draft)")
             }
         }
     }
