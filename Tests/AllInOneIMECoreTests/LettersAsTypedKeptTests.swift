@@ -308,6 +308,29 @@ extension LettersAsTypedTests {
         func shown() -> [String] { engine.snapshot().candidates.map(\.text) }
         #expect(shown() == (removed ? [] : ["css"]) + ["测", "试", "时", "粗", "俗"])
         #expect(engine.processKey(RimeKey.pageDown, mask: 0) && shown() == ["从"])
+        base.pages["css"] = ["测", "试", "时", "粗", "俗", "css"]
+        engine.clearComposition()
+        _ = engine.snapshot()
+        Self.type("css", engine)
+        let first = shown()
+        #expect(engine.processKey(RimeKey.pageDown, mask: 0) && shown() == first && !first.isEmpty, "never an empty page")
+    }
+
+    @Test func aTapOfShiftPutsThemInAsReturnDoes() async {
+        await withInterfaceLanguage("en") {
+            let store = Self.store()
+            let host = host(store: store)
+            func tapShift(at time: TimeInterval) {
+                host.modifiers(ModifierChange(key: .modifier(.shift, .left), modifiers: [.shift, .leftShift], timestamp: time))
+                host.modifiers(ModifierChange(key: .modifier(.shift, .left), modifiers: [], timestamp: time + 0.1))
+            }
+            for count in 1...2 {
+                host.type("xswl")
+                tapShift(at: Double(count) * 100)
+                #expect(host.document.hasSuffix("xswl") && store.asTyped("xswl")?.inARow == count, "\(host.document)")
+                tapShift(at: Double(count) * 100 + 50)
+            }
+        }
     }
 
     @Test func nothingMoreIsRememberedOfRemovedLetters() {

@@ -277,7 +277,7 @@ public final class EnglishWordsEngine: PinyinEngine {
     }
 
     func changing(arrow: Bool = false, _ change: () -> Bool) -> Bool {
-        guard !removed.isEmpty else { return change() }
+        guard !removed.isEmpty || lettersPlaced?.place != nil else { return change() }
         let page = base.snapshot().pageNumber
         let done = change()
         skipEmptyPages(from: page, arrow: arrow)
