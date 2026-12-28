@@ -27,7 +27,7 @@ struct LettersAsTypedTests {
     }
 
     func host(_ config: Config = Self.settings, kept: Kept = Kept(), store: LearnedStore = Self.store(),
-              secure: @escaping () -> Bool = { false }) -> FakeHost {
+              secure: @escaping () -> Bool = { false }, valid: @escaping () -> Bool = { true }) -> FakeHost {
         let engine = FakeEngine()
         engine.dictionary = Self.pages
         var services = SessionServices(loadSettings: { config })
@@ -36,6 +36,7 @@ struct LettersAsTypedTests {
         services.learnEnglishWord = { kept.words.append($0) }
         services.removeCandidate = { kept.removed.append($0) }
         services.secureInputActive = secure
+        services.suggestions.settingsValid = valid
         services.learned = store
         let host = FakeHost(services: services)
         host.focus()
@@ -217,6 +218,63 @@ struct LettersAsTypedTests {
             host.secure = false
             #expect(offered("xswl", host).first == "xswl")
         }
+    }
+
+    @Test func aPickWhereTheInputMethodDoesntLearnChangesNoOrder() async throws {
+        try await withInterfaceLanguage("en") {
+            let store = Self.store()
+            var config = Self.settings
+            config.englishWords = ["xswl"]
+            putInAsTyped("xswl", host(config, store: store), times: 2)
+            let terminal = host(config, store: store)
+            terminal.terminal = true
+            let vault = host(config, store: store)
+            vault.app = "com.1password.1password"
+            vault.focus()
+            var noAI = config
+            noAI.appProfiles["com.example.editor"] = AppProfile(noAI: true)
+            var off = config
+            off.learnsEnglishWords = false
+            let places = [terminal, vault, host(noAI, store: store), host(off, store: store), host(config, store: store, valid: { false })]
+            for (number, place) in places.enumerated() {
+                place.type("xswl")
+                let chinese = try #require(place.composer.engineState.candidates.firstIndex { $0.text == "笑死我了" })
+                place.press(k(String(chinese + 1)))
+                #expect(store.lettersComeFirst("xswl") == true, "place \(number)")
+            }
+            pick(2, for: "xswl", host(config, store: store))
+            #expect(store.lettersComeFirst("xswl") == false)
+        }
+    }
+
+    @Test(arguments: ["xswl", "css"])
+    func nothingIsKeptUntilTheSettingsParse(_ letters: String) async {
+        await withInterfaceLanguage("en") {
+            let kept = Kept(), store = Self.store()
+            var valid = false
+            let host = host(kept: kept, store: store, valid: { valid })
+            putInAsTyped(letters, host, times: 2)
+            #expect(kept.words.isEmpty && !store.keepsAnything)
+            valid = true
+            host.focus()
+            #expect(kept.words == (letters == "css" ? [] : [letters]), "\(kept.words)")
+            #expect(store.lettersComeFirst(letters) == true)
+        }
+    }
+
+    @Test func aChineseWordPickedIsFirstAfterEnglishToo() {
+        let base = FakeEngine()
+        base.dictionary = Self.pages
+        let engine = EnglishWordsEngine(base: base, dictionary: EnglishDictionary(["css"]))
+        engine.englishBefore = true
+        func first() -> String? {
+            for letter in "css" { _ = engine.processKey(Int32(letter.asciiValue ?? 0), mask: 0) }
+            defer { engine.clearComposition() }
+            return engine.snapshot().candidates.first?.text
+        }
+        #expect(first() == "css")
+        engine.lettersComeFirst = { _ in false }
+        #expect(first() == "测试时")
     }
 
     @Test func removedOnceTheyArentRememberedAgain() async {

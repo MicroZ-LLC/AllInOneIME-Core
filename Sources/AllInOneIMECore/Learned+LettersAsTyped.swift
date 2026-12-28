@@ -24,6 +24,10 @@ extension LearnedStore {
         contents.withLock { $0.lettersAsTyped[EnglishWords.key(letters)]?.comeFirst }
     }
 
+    func remembers(_ letters: String) -> Bool {
+        contents.withLock { $0.lettersAsTyped[EnglishWords.key(letters)] != nil }
+    }
+
     func typedAsLetters(_ letters: String, known: Bool, at date: Date = Date()) {
         contents.withLock { contents in
             let key = EnglishWords.key(letters)

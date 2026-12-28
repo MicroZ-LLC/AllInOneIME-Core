@@ -22,7 +22,7 @@ extension EnglishWords {
     ) -> Bool {
         guard config.learnsEnglishWords, config.allowsAI(in: app) else { return false }
         if isAbbreviation(typed, fuzzy: config.fuzzyPinyin, scheme: config.typedPinyin) {
-            return !known.contains(key(typed)) && abbreviationMayBeKept(typed, config: config, removed: removed)
+            return abbreviationMayBeKept(typed, config: config, removed: removed)
         }
         return learnable(
             typed, known: known, dictionary: dictionary, hidden: config.redaction.customWords,

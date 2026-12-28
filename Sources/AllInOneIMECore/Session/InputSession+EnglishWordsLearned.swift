@@ -9,8 +9,17 @@ extension InputSession {
     }
 
     private func candidatePicked(_ text: String, forLetters letters: String) {
-        guard englishWords?.scheme == .full, !field.secure, !fieldIsPrivate(unknown: false) else { return }
+        guard let englishWords, services.learned.remembers(letters), lettersMayBeKept(letters, englishWords),
+            services.suggestions.settingsValid()
+        else { return }
         services.learned.picked(text, forLetters: letters)
+    }
+
+    private func lettersMayBeKept(_ letters: String, _ englishWords: EnglishWordsEngine) -> Bool {
+        EnglishWords.learningConfig(
+            in: FieldInfo(app: app, terminal: terminal, secure: field.secure),
+            secureInput: fieldIsPrivate(unknown: true, untold: true), config: services.loadSettings
+        ).map { EnglishWords.abbreviationMayBeKept(letters, config: $0, removed: englishWords.removedKeys) } ?? false
     }
 
     private func learnEnglishWord(_ typed: String) {
@@ -30,21 +39,25 @@ extension InputSession {
     }
 
     private func learnAbbreviation(_ typed: String, _ englishWords: EnglishWordsEngine) {
-        guard
-            let config = EnglishWords.learningConfig(
-                in: FieldInfo(app: app, terminal: terminal, secure: field.secure),
-                secureInput: fieldIsPrivate(unknown: true, untold: true), config: services.loadSettings),
-            EnglishWords.abbreviationMayBeKept(typed, config: config, removed: englishWords.removedKeys)
-        else { return }
+        guard lettersMayBeKept(typed, englishWords) else { return }
+        guard services.suggestions.settingsValid() else { return holdEnglishWord(typed) }
+        keepLetters(typed, englishWords)
+    }
+
+    private func keepLetters(_ typed: String, _ englishWords: EnglishWordsEngine) {
         let known = englishWords.keys.contains(EnglishWords.key(typed)) || englishWords.dictionary.contains(typed)
         services.learned.typedAsLetters(typed, known: known)
         if !known, learned(typed, englishWords) { log.notice("remembered letters put in as typed (\(typed.count) letters)") }
     }
 
+    private func holdEnglishWord(_ typed: String) {
+        services.englishWordsHeld.hold(typed, in: app)
+        log.notice("held an English word until the settings parse (\(typed.count) letters)")
+    }
+
     func learned(_ typed: String, _ englishWords: EnglishWordsEngine) -> Bool {
         guard services.suggestions.settingsValid() else {
-            services.englishWordsHeld.hold(typed, in: app)
-            log.notice("held an English word until the settings parse (\(typed.count) letters)")
+            holdEnglishWord(typed)
             return false
         }
         englishWords.words.append(typed)
@@ -69,6 +82,10 @@ extension InputSession {
             typed, in: app, config: config, known: englishWords.keys,
             dictionary: englishWords.dictionary, removed: englishWords.removedKeys)
         {
+            if EnglishWords.isAbbreviation(typed, fuzzy: config.fuzzyPinyin, scheme: config.typedPinyin) {
+                keepLetters(typed, englishWords)
+                continue
+            }
             guard learned(typed, englishWords) else { continue }
             log.notice("learned an English word held while the settings didn't parse (\(typed.count) letters)")
         }
