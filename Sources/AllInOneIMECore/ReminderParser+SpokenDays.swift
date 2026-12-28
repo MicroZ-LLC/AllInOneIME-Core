@@ -35,7 +35,7 @@ extension ReminderParser {
             (found["year"] ?? found["slashyear"]).flatMap(words.number) ?? found["era"].flatMap(words.number).map { $0 + 2018 }
             ?? named.map { thisYear + $0 }
         guard let date = valid(DateComponents(year: year ?? thisYear, month: month, day: day)) else { return nil }
-        if named != nil, let start = calendar.date(from: date), start < calendar.startOfDay(for: now) { return nil }
+        if found["slashname"] != nil, let start = calendar.date(from: date), start < calendar.startOfDay(for: now) { return nil }
         return year == nil ? notPast(date, now: now) : date
     }
 

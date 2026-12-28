@@ -116,11 +116,28 @@ struct SpokenRepeatTests {
     @Test(arguments: [
         "今年4月1日から毎月1日の午前9時に家賃": "1/1 9:0", "올해 9월 25일부터 매월 25일 오전 9시 월급": "1/25 9:0", "올해 10월 20일부터 매일 아침 7시 약": "12/27 7:0",
         "올해 3월 2일부터 매주 월요일 오전 9시 회의": "12/28 9:0", "今年3月2日から毎週月曜の午前9時に会議": "12/28 9:0", "올해 12월 30일부터 매일 아침 7시 약": "12/30 7:0",
+        "올해 12월 25일부터 이틀마다 오전 9시 약": "12/27 9:0", "올해 12월 1일부터 매주 오전 9시 보고": "12/29 9:0", "올해 5월 1일부터 매년 오전 9시 점검": "5/1 9:0",
+        "今年12月24日から3日ごとに午前9時に薬": "12/27 9:0", "올해 12월 7일부터 격주 월요일 오전 9시 회의": "1/4 9:0", "今年12月21日から隔週月曜の午前9時に会議": "1/4 9:0",
+        "今年11月10日から毎月午前9時に点検": "1/10 9:0", "2026年4月1日から毎月1日の午前9時に家賃": "1/1 9:0", "올해 3월 3일부터 매주 월요일 오전 9시 회의": "12/28 9:0",
+        "今年3月5日の領収書を明日の午後3時に出す": "今年3月5日の領収書を出す|12/27 15:0|once", "今年12月25日の午後3時の会議の議事録": "会議の議事録|12/25 15:0|once",
+        "12/30 정도 오후 3시 방문": "정도 방문|12/30 15:0|once", "내년 10/20 갱신": "갱신|10/20|once",
         "올해 3/4 분기 보고서 내일 오후 3시": "올해 3/4 분기 보고서|12/27 15:0|once", "今年の1/2の目標を明日9時に確認する": "今年の1/2の目標を確認する|12/27 9:0|once",
     ])
     func aDayOfThisYearThatIsPastIsNotTheNextOne(text: String, due: String) throws { #expect(try parse(text) == due) }
 
     @Test func everyOtherSundayAndWednesday() throws {
         #expect(try parse("隔週日・水の午前9時に掃除", day: 27) == "1/6 9:0")
+    }
+
+    @Test func aPastStartKeepsItsRepeatBesideTheDetector() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Asia/Tokyo"))
+        let now = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 26, hour: 10)))
+        let start = try #require(calendar.date(from: DateComponents(year: 2026, month: 10, day: 20, hour: 12)))
+        let parser = ReminderParser(calendar: calendar) { text in
+            text.range(of: "10월 20일").map { [ReminderParser.Match(range: $0, date: start)] } ?? []
+        }
+        let draft = parser.parse("올해 10월 20일부터 매일 아침 7시 약", now: now)
+        #expect(draft.writtenAsRepeating && draft.due?.month == 12 && draft.due?.day == 27 && draft.due?.hour == 7)
     }
 }

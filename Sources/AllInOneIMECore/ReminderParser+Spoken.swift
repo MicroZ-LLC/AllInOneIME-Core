@@ -174,16 +174,24 @@ extension ReminderParser {
     }
 
     private func day(in source: String, _ words: SpokenTimes, every step: DateComponents, now: Date) -> Day? {
-        for found in words.dates.all(in: source) {
+        let all = words.dates.all(in: source)
+        for (index, found) in all.enumerated() {
             let days = occurrences(of: found, words, every: step, now: now)
-            guard let day = days.first else { continue }
+            guard let day = days.first, !isMeantByAnother(day, found, Array(all.dropFirst(index + 1)), every: step, now: now) else {
+                continue
+            }
             let namesWeekday = ["weekday", "list", "nth"].contains { found[$0] != nil }
             return Day(
                 phrase: Phrase(range: found.range, day: day), later: days.dropFirst().first, skipsToday: namesWeekday,
                 repeats: SpokenTimes.repeatingDayGroups.contains { found[$0] != nil },
-                needsClock: found["slashday"] != nil)
+                needsClock: isLikeAFraction(found))
         }
         return nil
+    }
+
+    private func isLikeAFraction(_ found: ReminderPattern.Found) -> Bool {
+        guard let month = found["slashmonth"].flatMap(Int.init), let day = found["slashday"].flatMap(Int.init) else { return false }
+        return found["slashname"] == nil || month < day && day <= 12
     }
 
     private func partOfDay(in source: String, _ words: SpokenTimes, after day: Range<String.Index>) -> Phrase? {

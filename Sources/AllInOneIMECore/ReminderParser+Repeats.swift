@@ -63,28 +63,24 @@ extension ReminderParser {
         return (parts.day ?? 0) <= last ? parts : nil
     }
 
-    func sameDay(_ date: Date, everyMonths months: Int) -> Date? {
-        let day = calendar.component(.day, from: date), start = calendar.dateComponents([.year, .month], from: date)
-        return (1...12).lazy.compactMap { step -> Date? in
-            guard let month = calendar.date(from: start).flatMap({ calendar.date(byAdding: .month, value: step * months, to: $0) }) else {
-                return nil
-            }
-            let parts = calendar.dateComponents([.year, .month], from: month)
-            return valid(DateComponents(year: parts.year, month: parts.month, day: day)).flatMap(calendar.date)
-        }.first
+    func isMeantByAnother(
+        _ day: DateComponents, _ found: ReminderPattern.Found, _ rest: [ReminderPattern.Found], every step: DateComponents, now: Date
+    ) -> Bool {
+        guard found["month"] != nil || found["slashday"] != nil, let date = calendar.date(from: day), date < calendar.startOfDay(for: now),
+            (step.day ?? 7) <= 7, (step.month ?? 1) == 1
+        else { return false }
+        return rest.contains { $0["month"] == nil && $0["slashday"] == nil }
     }
 
     func comingRepeat(of date: Date, hasTime: Bool, every step: DateComponents, now: Date) -> Date {
         let isPast = hasTime ? date <= now : date < calendar.startOfDay(for: now)
         guard isPast else { return date }
-        if let months = step.month {
-            let time = calendar.dateComponents([.hour, .minute], from: date)
-            return sameDay(date, everyMonths: months).flatMap {
-                calendar.date(bySettingHour: time.hour ?? 0, minute: time.minute ?? 0, second: 0, of: $0)
-            } ?? date
-        }
-        return (1...31).lazy.compactMap { count in
-            calendar.date(byAdding: DateComponents(year: (step.year ?? 0) * count, day: (step.day ?? 0) * count), to: date)
+        let day = calendar.component(.day, from: date)
+        return (1...4000).lazy.compactMap { count -> Date? in
+            let ahead = DateComponents(
+                year: step.year.map { $0 * count }, month: step.month.map { $0 * count }, day: step.day.map { $0 * count })
+            guard let next = calendar.date(byAdding: ahead, to: date) else { return nil }
+            return step.day != nil || calendar.component(.day, from: next) == day ? next : nil
         }.first { hasTime ? $0 > now : $0 >= calendar.startOfDay(for: now) } ?? date
     }
 }
