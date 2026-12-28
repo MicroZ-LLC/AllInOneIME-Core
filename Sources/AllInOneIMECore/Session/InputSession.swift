@@ -683,7 +683,7 @@ public final class InputSession {
                 }
             }.joined() + (response.handled ? "" : key.printableText ?? "")
         followKey(key, handled: response.handled, inserted: put, held: held, context: context)
-        if let learned { say(learned, long: true) }
+        if let learned { sayLearned(learned) }
         return response.handled
     }
 
@@ -716,7 +716,7 @@ public final class InputSession {
 
     public static var aiRefusal: String {
         Platform.current.terms.device == .mac
-            ? tr("这个 App 里关了 AI，没有发给 AI（设置 →「更多设置」→「隐私」）", "AI is off in this app: nothing was sent (Settings → More Settings → Privacy)")
+            ? tr("这个 App 里关了 AI，没有发给 AI（设置 →「隐私」）", "AI is off in this app: nothing was sent (Settings → Privacy)")
             : tr("这个 App 里关了 AI，没有发给 AI（设置 → 按 App 设置）", "AI is off in this app: nothing was sent (Settings → Apps)")
     }
 

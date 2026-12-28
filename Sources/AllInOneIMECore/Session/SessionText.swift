@@ -95,7 +95,7 @@ public enum SessionText {
     }
 
     public static func noTranslationTarget(_ terms: PlatformTerms) -> String {
-        let (enter, page) = (terms.enter, terms.device == .mac ? tr("常用", "Common") : tr("翻译与改写", "Translate & Rewrite"))
+        let (enter, page) = (terms.enter, terms.device == .mac ? tr("AI 命令", "AI commands") : tr("翻译与改写", "Translate & Rewrite"))
         return tr(
             "还没有要翻译成的语言：按 \(enter) 打开设置 →「\(page)」加一种", "No language to translate into yet: \(enter) opens Settings → \(page) to add one")
     }

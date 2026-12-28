@@ -396,7 +396,7 @@ struct ClipboardHistoryAcceptanceTests {
             h.firstClipboardPanel = true
             open(h)
             #expect(h.panel?.footer.contains("Kept on this Mac only") == true)
-            #expect(h.panel?.footer.contains("Settings → Common → Clipboard history") == true)
+            #expect(h.panel?.footer.contains("Settings → Typing → Clipboard history") == true)
             h.press(FakeHost.escape)
             open(h)
             #expect(h.panel?.footer.contains("Kept on this Mac only") == false)
