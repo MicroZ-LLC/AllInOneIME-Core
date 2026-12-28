@@ -46,6 +46,16 @@ struct RepeatedPickTests {
         #expect(!kept, "it was never undone")
     }
 
+    @Test mutating func aBackspaceTooLateForLibrimeToUndoIsNoMistake() {
+        picks.picked("笑死我了", at: 100)
+        let late = picks.deletingKeepsItLearned(at: 104)
+        picks.picked("笑死我了", at: 110)
+        let corrected = picks.deletingKeepsItLearned(at: 113)
+        picks.picked("笑死我了", at: 120)
+        let again = picks.deletingKeepsItLearned(at: 121)
+        #expect(!late && !corrected && again)
+    }
+
     @Test func aWordOfTheUsersOwnPickedIsToldToTheEngineBelow() throws {
         let base = FakeEngine()
         base.dictionary["zorblax"] = ["组织"]
