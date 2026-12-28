@@ -279,7 +279,7 @@ public final class Composer {
     public var refineIsComposing: Bool { typesRefine && engineState.isComposing }
 
     public var refineLine: String? {
-        guard typesRefine, !refineText.isEmpty || engineState.isComposing else { return nil }
+        guard typesRefine, !refineText.isEmpty || engineState.isComposing || !hangul.isEmpty else { return nil }
         return refineLineShown.text
     }
 
@@ -498,12 +498,12 @@ public final class Composer {
     private var draftEndsWithVoice = false
 
     public private(set) var pendingAccent: String?
-    public private(set) var hangul = HangulComposer(tables: .none)
+    public internal(set) var hangul = HangulComposer(tables: .none)
+    var hangulWord: HangulWord?
     public var hangulTables: HangulTables? {
         didSet {
             guard hangulTables != oldValue else { return }
-            let typed = hangul.flush()
-            if !typed.isEmpty, !draft.isEmpty { insertIntoDraft(typed) }
+            keepTypedHangul()
             hangul = HangulComposer(tables: hangulTables ?? .none)
             if hangulTables == nil, inputLanguage == .korean { enter(fallbackLanguage(for: .korean)) }
             if !isLevelTwo { setLevelOnePhase() }
@@ -554,7 +554,7 @@ public final class Composer {
     }
 
     public var markedCursor: Int {
-        let before = shownDraft.count - Self.shownLength(tail) + (pendingAccent?.count ?? 0) + hangul.preedit.count
+        let before = shownDraft.count - Self.shownLength(tail) + (pendingAccent?.count ?? 0) + (isLevelTwo ? 0 : hangul.preedit.count)
         if voice != .off { return before + appendix(voice.text).count }
         guard !isLevelTwo, engineState.isComposing else { return before }
         return before + pinyinLine.caret
@@ -629,7 +629,7 @@ public final class Composer {
         if let (text, letters) = oneAt, draft.count > 1 || engineState.isComposing {
             if letters == text, !text.isEmpty, !paletteMatches.isEmpty { return String(draft.dropFirst(commandTrigger.count)) }
             return (draftOpenedByChord ? "" : hiddenTrigger)
-                + draft.dropFirst(commandTrigger.count).map {
+                + (hangulWordShown ?? String(draft.dropFirst(commandTrigger.count))).map {
                     $0 == trigger ? hiddenTrigger : $0.isNewline ? Self.lineBreak : String($0)
                 }.joined()
         }
@@ -956,49 +956,11 @@ public final class Composer {
 
     private func typedKeyDown(_ event: KeyEvent) -> Response {
         if let response = handleHangulKey(event) { return response }
-        let finished = finishHangul()
+        if hangulGoesToTheLine(event) { return handleOtherKeyDown(event) }
+        if let response = handleHangulWordKey(event) { return response }
+        let finished = finishSyllable()
         let response = handleOtherKeyDown(event)
         return finished.isEmpty ? response : Response(effects: finished + response.effects, handled: response.handled)
-    }
-
-    private var typesHangul: Bool {
-        inputLanguage == .korean && !isLevelTwo && voice == .off && engine != nil && secondName == nil
-            && draftCommand?.typesLatin != true && nestedLatinFrom == nil && !(draftStartsWithTrigger && draftCommand == nil)
-    }
-
-    private func handleHangulKey(_ event: KeyEvent) -> Response? {
-        guard typesHangul else { return nil }
-        let modifiers = event.modifiers.subtracting(.capsLock)
-        let back = event.key == .backspace && modifiers.isEmpty && !hangul.isEmpty
-        let jamo = modifiers.isSubset(of: .shift) ? hangul.tables.jamo(usage: event.usage, shift: modifiers.contains(.shift)) : nil
-        guard back || jamo != nil else { return nil }
-        shiftPressedAt = nil
-        optionPressed = nil
-        voiceKeys.keyPressed()
-        var effects: [Effect] = []
-        if back {
-            _ = hangul.backspace()
-        } else if let jamo {
-            let done = hangul.feed(jamo)
-            if !done.isEmpty { effects += typeFinished(done) }
-        }
-        setLevelOnePhase()
-        return .consumed(effects + [.updateMarkedText] + (draft.isEmpty ? [] : [.showPanel]))
-    }
-
-    private func finishHangul() -> [Effect] {
-        guard !hangul.isEmpty else { return [] }
-        let text = hangul.flush()
-        let effects = typeFinished(text)
-        setLevelOnePhase()
-        return effects + [.updateMarkedText]
-    }
-
-    private func typeFinished(_ text: String) -> [Effect] {
-        guard !draft.isEmpty || modeCollects(text) else { return asTyped([.commit(text)]) }
-        appendTyped(text)
-        setLevelOnePhase()
-        return []
     }
 
     func handleOtherKeyDown(_ event: KeyEvent) -> Response {
@@ -1427,11 +1389,15 @@ public final class Composer {
     }
 
     public var textAsTyped: String {
-        let composed = isLevelTwo ? nil : engine.flatMap { $0.snapshot().isComposing ? apartInDraft($0.rawInput) : nil }
-        return beforeCursor + hangul.preedit + (pendingAccent ?? "") + (composed ?? "") + tail
+        guard !isLevelTwo else { return beforeCursor + (pendingAccent ?? "") + tail }
+        let composed = engine.flatMap { $0.snapshot().isComposing ? apartInDraft($0.rawInput) : nil } ?? ""
+        let written = hangulWordShown.map { commandTrigger + $0 } ?? String(beforeCursor)
+        return written + hangul.preedit + (pendingAccent ?? "") + composed + tail
     }
 
     func typePendingAccent() {
+        settleHangulWord()
+        if isLevelTwo { _ = finishSyllable() }
         if !hangul.isEmpty { insertIntoDraft(hangul.flush()) }
         guard let accent = pendingAccent else { return }
         pendingAccent = nil
@@ -1549,7 +1515,7 @@ public final class Composer {
 
     private func pasteIntoDraft(evenWhereTheAppPastes: Bool = false) -> Response? {
         guard pastesIntoDraft || evenWhereTheAppPastes, takesPasteAnywhere else { return nil }
-        var effects: [Effect] = []
+        var effects = finishHangul()
         if paletteQuery != nil, oneAt == nil { _ = complete(paletteMatches) }
         if let engine, engine.snapshot().isComposing { effects += convertComposition(engine) }
         setLevelOnePhase()
@@ -1740,6 +1706,7 @@ public final class Composer {
     }
 
     func commitPalette(then event: KeyEvent) -> Response {
+        settleHangulWord()
         let typed = typedByUser(draft)
         let effects = finish(committing: typed, typed: typed)
         let next = handleLevelOne(event)
@@ -1755,7 +1722,7 @@ public final class Composer {
         return .consumed(afterKey + next.effects)
     }
 
-    private func appendTyped(_ text: String, afterVoice: Bool = false) {
+    func appendTyped(_ text: String, afterVoice: Bool = false) {
         insertIntoDraft(afterVoice ? appendix(text) : text)
         if let from = nestedLatinFrom, text == " ", draft.count > from + 1 {
             nestedLatinFrom = nil
@@ -2028,6 +1995,7 @@ public final class Composer {
     }
 
     func runRefine(fresh: Bool = false) -> [Effect] {
+        _ = finishSyllable()
         if let engine, engine.snapshot().isComposing {
             _ = convertComposition(engine)
             engineState = engine.snapshot()
@@ -2060,14 +2028,10 @@ public final class Composer {
         guard let last = popRound() else { return backToDraft() }
         var effects: [Effect] = []
         if case .translating = phase { effects.append(.cancelConversion) }
-        if let engine, engine.snapshot().isComposing {
-            engine.clearComposition()
-            engineState = engine.snapshot()
-        }
+        dropNextQuestion()
         result = last.answer
         refineID = nil
         refineError = nil
-        (refineText, replyState.linePasted) = ("", false)
         highlightOverride = nil
         phase = .choosing
         return effects + [.showPanel]
@@ -2077,7 +2041,7 @@ public final class Composer {
         guard let last = popRound(failed: true) else { return [.showPanel] }
         result = last.answer
         refineID = nil
-        if refineText.isEmpty, !engineState.isComposing {
+        if refineText.isEmpty, !composesLine {
             (refineText, replyState.linePasted) = (last.instruction, replyState.sentLinePasted)
         }
         refineError = message
@@ -2087,10 +2051,7 @@ public final class Composer {
     }
 
     private func resetRefine() {
-        if isLevelTwo, let engine, engine.snapshot().isComposing {
-            engine.clearComposition()
-            engineState = engine.snapshot()
-        }
+        if isLevelTwo { dropNextQuestion() }
         (refineText, replyState.followUp, replyState.followUpImage, replyState.followUpRecognition, replyState.kept.reopened) = (
             "", nil, nil, nil, nil
         )
@@ -2489,7 +2450,7 @@ public final class Composer {
         draft = ""
         draftOpenedByChord = false
         pendingAccent = nil
-        _ = hangul.flush()
+        clearHangul()
         messageRecipient = nil
         engine?.clearComposition()
         engineState = engine?.snapshot() ?? .empty
@@ -2569,7 +2530,7 @@ public final class Composer {
     }
 
     private func acceptInLevelTwo() -> [Effect] {
-        if typesRefine, actionKey != .enter, !refineText.isEmpty || engineState.isComposing { return runRefine() }
+        if typesRefine, actionKey != .enter, refineLine != nil { return runRefine() }
         if case .failed = phase {
             if let place = failureFixedIn { return openFailureFix(place) }
             return activeCommand?.kind == .reminder ? backToDraft() : startAction().effects
@@ -2648,7 +2609,7 @@ public final class Composer {
         engineState = engine?.snapshot() ?? .empty
         (draft, draftOpenedByChord) = ("", false)
         pendingAccent = nil
-        _ = hangul.flush()
+        clearHangul()
         messageRecipient = nil
         clearRecipientResults()
         draftEndsWithVoice = false

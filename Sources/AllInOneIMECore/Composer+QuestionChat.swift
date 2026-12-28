@@ -59,6 +59,7 @@ extension Composer {
             engine.clearComposition()
             engineState = engine.snapshot()
         }
+        clearHangul()
         (refineText, replyState.linePasted) = ("", false)
     }
 
@@ -251,7 +252,7 @@ extension Composer {
         }
         if event.key == .backspace, modifiers.isEmpty, chatHighlight != nil {
             highlightOverride = nil
-            let typing = !refineText.isEmpty || (engine?.snapshot().isComposing ?? false)
+            let typing = !refineText.isEmpty || composesLine
             return typing ? nil : .consumed([.showPanel])
         }
         if event.key == .escape, refineLine != nil {
@@ -263,7 +264,7 @@ extension Composer {
         }
         let plain = modifiers.isEmpty
         if !plain { return handleChatReturn(event) }
-        if event.key == .space, refineText.isEmpty, !(engine?.snapshot().isComposing ?? false) { return .consumed() }
+        if event.key == .space, refineText.isEmpty, !composesLine { return .consumed() }
         return handleChatReturn(event)
     }
 
@@ -338,7 +339,7 @@ extension Composer {
 
     public func handOff(to destination: ChatHandoff.Destination) -> [Effect] {
         guard isQuestionChat, phase == .choosing, destination != .claudeSession || offersSession else { return [] }
-        if let engine, engine.snapshot().isComposing { _ = convertComposition(engine) }
+        _ = finishFollowUpWord()
         if destination != .copy {
             if secureInputActive() { return [.notice(chatMessages.secureInput), .showPanel] }
             if let refusal = aiRefusal() { return [.notice(refusal), .showPanel] }

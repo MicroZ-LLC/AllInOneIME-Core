@@ -172,7 +172,7 @@ public struct ReminderParser: Sendable {
 
     public static let readLength = 500
 
-    public func parse(_ text: String, now: Date) -> ReminderDraft {
+    func written(_ text: String, now: Date) -> ReminderDraft {
         let written = Written(text, reading: Self.readLength)
         let source = written.text
         let night = source.contains("凌晨") || source.contains("半夜")
@@ -231,14 +231,14 @@ public struct ReminderParser: Sendable {
         return draft(Self.title(written.original, without: ranges.map(written.originalRange)), date: date, hasTime: hasTime)
     }
 
-    private func draft(_ title: String, date: Date, hasTime: Bool, repeating: Bool = false) -> ReminderDraft {
+    func draft(_ title: String, date: Date, hasTime: Bool, repeating: Bool = false) -> ReminderDraft {
         let fields: Set<Calendar.Component> = hasTime ? [.year, .month, .day, .hour, .minute] : [.year, .month, .day]
         return ReminderDraft(
             title: title, due: calendar.dateComponents(fields, from: date), hasTime: hasTime,
             date: hasTime ? date : nil, writtenAsRepeating: repeating)
     }
 
-    private func reading(of duration: Duration, now: Date) -> Phrase {
+    func reading(of duration: Duration, now: Date) -> Phrase {
         let today = calendar.startOfDay(for: now), amount = Int(duration.amount)
         let day: Date?
         switch duration.unit {
@@ -268,7 +268,7 @@ public struct ReminderParser: Sendable {
     struct Time: Equatable {
         var hour: Int
         var minute: Int
-        var ambiguous = false
+        var ambiguous = false, minutesEarlier = 0, mayBeTonights = false
 
         func within(_ part: String) -> Time {
             guard ambiguous, let hour = ReminderParser.hour(hour, in: part) else { return self }
@@ -276,7 +276,7 @@ public struct ReminderParser: Sendable {
         }
     }
 
-    private func moment(of phrase: Phrase, now: Date, night: Bool) -> (date: Date, hasTime: Bool)? {
+    func moment(of phrase: Phrase, now: Date, night: Bool) -> (date: Date, hasTime: Bool)? {
         if let exact = phrase.exact { return (exact, true) }
         let day = phrase.day.flatMap { calendar.date(from: $0) }
         guard let time = phrase.time else { return day.map { ($0, false) } }
@@ -300,7 +300,7 @@ public struct ReminderParser: Sendable {
         return today
     }
 
-    private func moment(_ time: Time, on day: Date?, now: Date, night: Bool) -> Date? {
+    func moment(_ time: Time, on day: Date?, now: Date, night: Bool) -> Date? {
         var hours = [time.hour]
         if time.ambiguous, time.hour < 12 { hours = [time.hour, time.hour + 12].filter { night || $0 >= 6 } }
         func candidates(on day: Date) -> [Date] {
@@ -308,15 +308,15 @@ public struct ReminderParser: Sendable {
                 calendar.date(byAdding: .day, value: hour / 24, to: day).flatMap {
                     calendar.date(bySettingHour: hour % 24, minute: time.minute, second: 0, of: $0)
                 }
-            }.sorted()
+            }.map { $0.addingTimeInterval(TimeInterval(-60 * time.minutesEarlier)) }.sorted()
         }
         if let day {
             let all = candidates(on: day)
             return calendar.isDate(day, inSameDayAs: now) ? all.first { $0 > now } ?? all.last : all.first
         }
         let today = calendar.startOfDay(for: now)
-        if let next = candidates(on: today).first(where: { $0 > now }) { return next }
-        return calendar.date(byAdding: .day, value: 1, to: today).flatMap { candidates(on: $0).first }
+        return ((time.mayBeTonights ? -1 : 0)...2).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }.flatMap(candidates)
+            .first { $0 > now }
     }
 
     private func detected(in source: String, now: Date, weekdays: [Phrase]) -> [Phrase] {
@@ -352,7 +352,7 @@ public struct ReminderParser: Sendable {
         }
     }
 
-    private func notPast(_ day: DateComponents, now: Date) -> DateComponents {
+    func notPast(_ day: DateComponents, now: Date) -> DateComponents {
         guard let date = calendar.date(from: day), date < calendar.startOfDay(for: now),
             let next = calendar.date(byAdding: .year, value: 1, to: date)
         else { return day }
@@ -483,7 +483,7 @@ public struct ReminderParser: Sendable {
         return calendar.dateComponents([.year, .month, .day], from: date)
     }
 
-    private func dayOfMonth(_ number: Int, now: Date) -> DateComponents? {
+    func dayOfMonth(_ number: Int, now: Date) -> DateComponents? {
         let today = calendar.startOfDay(for: now)
         var month = calendar.dateComponents([.year, .month], from: today)
         for _ in 0..<12 {

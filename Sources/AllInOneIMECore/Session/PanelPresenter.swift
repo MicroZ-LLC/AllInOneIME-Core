@@ -351,7 +351,7 @@ public struct PanelPresenter {
             if let command = composer.draftCommand {
                 let action = t.action(
                     command, input: composer.textLanguage(config: config), config: config, draft: composer.draft, terms: terms,
-                    text: Language.isJapanese(composer.sentText) ? composer.sentText : nil, commands: composer.commands)
+                    text: config.writtenLanguage(of: composer.sentText) == .japanese ? composer.sentText : nil, commands: composer.commands)
                 model.footer = t.tr("空格 选词 · \(name(key)) \(action)", "Space picks · \(name(key)) to \(action)")
             } else {
                 model.footer =

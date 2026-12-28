@@ -61,9 +61,13 @@ extension Composer {
     public var takesFollowUpPaste: Bool { isQuestionChat && typesRefine && !showsHandoff }
 
     func followUpPaste() -> Response {
-        var effects: [Effect] = []
-        if let engine, engine.snapshot().isComposing { effects += convertComposition(engine) }
-        return .consumed(effects + [.showPanel, requestClipboard()])
+        .consumed(finishFollowUpWord() + [.showPanel, requestClipboard()])
+    }
+
+    func finishFollowUpWord() -> [Effect] {
+        let effects = finishSyllable()
+        guard let engine, engine.snapshot().isComposing else { return effects }
+        return effects + convertComposition(engine)
     }
 
     func followUpPasted(_ content: ClipboardContent) -> [Effect] {
@@ -122,7 +126,7 @@ extension Composer {
         if event.key == .enter || event.key == .keypadEnter, case .screenshot(.recognizing)? = replyState.followUp {
             return .consumed([.notice(messages.reply.reading), .showPanel])
         }
-        if event.key == .backspace, refineText.isEmpty, !(engine?.snapshot().isComposing ?? false) {
+        if event.key == .backspace, refineText.isEmpty, !composesLine {
             replyState.followUpEnded()
             return .consumed([.showPanel])
         }
