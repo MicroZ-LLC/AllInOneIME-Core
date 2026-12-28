@@ -21,7 +21,9 @@ extension Updater {
         updater.installID = nil
         do {
             let beta = try await updater.found(isBeta: true)
-            return beta.isPreferred(to: stable) ? beta : stable
+            guard beta.isPreferred(to: stable) else { return stable }
+            if beta.availability == .available { _ = try updater.archiveURL(beta.manifest) }
+            return beta
         } catch UpdateError.http(status: 404, _) {
             return stable
         } catch {

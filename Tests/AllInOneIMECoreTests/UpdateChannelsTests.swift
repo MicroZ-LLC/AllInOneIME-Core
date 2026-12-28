@@ -79,6 +79,19 @@ struct UpdateChannelsTests {
         }
     }
 
+    @Test(arguments: ["sha256", "size", "url"])
+    func aSignedBetaThatCouldNeverBeDownloadedLeavesTheStableUpdate(_ field: String) async throws {
+        let feeds = Feeds()
+        try feeds.stable.serve(feeds.stable.manifest(version: "0.8.0"))
+        var fields = feeds.stable.manifest(version: "0.9.0")
+        fields[field] = field == "size" ? 0 : "http://example.com/beta.zip"
+        let data = try JSONSerialization.data(withJSONObject: fields)
+        LibraryStubProtocol.serve(feeds.betaURL.absoluteString, data)
+        LibraryStubProtocol.serve(feeds.betaURL.absoluteString + ".sig",
+                                  Data(try feeds.stable.key.signature(for: data).base64EncodedString().utf8))
+        #expect(try await feeds.stable.updater(current: "0.7.9").latest(beta: feeds.betaURL).manifest.version == "0.8.0")
+    }
+
     @Test func theInstallIDIsSentOnceNotWithTheBetasRequest() async throws {
         let feeds = Feeds()
         try feeds.stable.serve(feeds.stable.manifest(version: "0.7.9"))
