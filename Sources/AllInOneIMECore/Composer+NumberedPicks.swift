@@ -27,11 +27,13 @@ extension Composer {
     }
 
     private func pickOneAt(place: Int) -> [Effect] {
-        guard place >= 1, place <= (oneAtTypesWords ? engineState.candidates.count : oneAtVisible.count) else { return [] }
-        guard oneAtFolded, !oneAtTypesWords else { return choose(index: place - 1) }
-        if place == 1 { return choose(index: oneAtHighlighted - oneAtFirstVisible) }
-        openOneAtList()
-        return [.showPanel]
+        guard place >= 1 else { return [] }
+        if oneAtFolded, !oneAtTypesWords {
+            if place == 1 { return choose(index: oneAtHighlighted - oneAtFirstVisible) }
+            openOneAtList()
+            return [.showPanel]
+        }
+        return place <= (oneAtTypesWords ? engineState.candidates.count : oneAtVisible.count) ? choose(index: place - 1) : []
     }
 
     var questionRowsByPlace: Int {
