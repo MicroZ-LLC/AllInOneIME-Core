@@ -59,6 +59,14 @@ struct FollowUpPinyinTests {
         return c
     }
 
+    @Test func returnPutsInTheLettersWithCapsLockOnToo() throws {
+        let c = try conversation(), engine = try #require(c.engine as? FakeEngine)
+        type("nihao", c)
+        _ = c.handleKeyDown(KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r", modifiers: .capsLock))
+        #expect(engine.keys.last?.keycode == RimeKey.returnKey && engine.keys.last?.mask == 0, "\(String(describing: engine.keys.last))")
+        #expect(c.refineLine == "nihao" && !c.refineIsComposing, "\(c.refineLine ?? "-")")
+    }
+
     @Test func theConversationStaysWithThePinyinOnALineOfItsOwn() throws {
         let c = try conversation()
         let shown = (en: en.model(for: c), zh: zh.model(for: c))
