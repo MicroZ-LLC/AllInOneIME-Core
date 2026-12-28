@@ -37,7 +37,7 @@ extension PanelPresenter {
             model.detail = t.tr("第 \(state.pageNumber + 1) 页", "page \(state.pageNumber + 1)")
         }
         expandedCandidates(composer, into: &model)
-        if composer.oneAtNamed != nil, composer.oneAtRows.count > 1 { model.detail = moreHint }
+        if let moreHint, composer.oneAtNamed != nil, composer.oneAtRows.count > 1 { model.detail = moreHint }
         model.detail = notice ?? detail(model.detail, whileReading: composer)
         for index in model.rows.indices { model.rows[index].choice = index }
         return model
@@ -67,5 +67,5 @@ extension PanelPresenter {
         return model
     }
 
-    private var moreHint: String { "↓ " + t.tr("更多", "more") }
+    private var moreHint: String? { config.keyHints ? "↓ " + t.tr("更多", "more") : nil }
 }

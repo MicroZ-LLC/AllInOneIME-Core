@@ -296,6 +296,10 @@ struct OneAtTypingTests {
             #expect(host.composer.selectionPending)
             host.press(FakeHost.enter)
             #expect(host.composer.parkedForSelection == nil && host.composer.draft == "@nihao", "\(host.composer.draft)")
+            var quiet = Config.default
+            quiet.keyHints = false
+            let hintless = PanelPresenter(config: quiet, language: "en").model(for: host.composer).shown
+            #expect(hintless.rows.count == 1 && hintless.detail == "Reading the selection…", "\(hintless.detail ?? "-")")
             host.answerFieldReads()
             #expect(host.composer.selection?.text == "hello there" && model.requests.isEmpty)
         }
