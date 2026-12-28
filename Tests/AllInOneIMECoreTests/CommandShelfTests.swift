@@ -22,6 +22,28 @@ struct CommandShelfTests {
         #expect(shelf(.mine, own: []).sections.isEmpty)
     }
 
+    private func together(_ query: String = "", own: [CommandShelf.Named]? = nil, builtins: [CommandShelf.Named]? = nil, adds: Bool = true) -> CommandShelf {
+        CommandShelf.together(query: query, plugins: query.isEmpty ? plugins : PluginShelf(installed: [], available: [], builtins: []),
+                              unloaded: unloaded, builtins: builtins ?? self.builtins, own: own ?? self.own, adds: adds)
+    }
+
+    @Test func togetherWhatYouHaveComesFirstAndAddingIsItsLastTile() {
+        #expect(together().sections == [
+            .init(heading: .yours, tiles: [.builtin("translate"), .builtin("note"), .own("weekly"), .refused(0), .plugin("days"), .unloaded("broken"), .add]),
+            .init(heading: .available, tiles: [.plugin("xe")]),
+        ])
+        #expect(together(own: []).tiles.contains(.add))
+        #expect(together(own: [], builtins: [], adds: false).sections.first == .init(heading: .yours, tiles: [.plugin("days"), .unloaded("broken")]))
+    }
+
+    @Test func aSearchTogetherFindsWhatTheTabsFind() {
+        for query in ["NOTE", "brok", "note qwertz"] {
+            let tabs = CommandShelf.build(tab: .mine, query: query, plugins: PluginShelf(installed: [], available: [], builtins: []),
+                                          unloaded: unloaded, builtins: builtins, own: own)
+            #expect(together(query) == tabs)
+        }
+    }
+
     @Test func aSearchCoversEveryTabWhicheverIsOpen() {
         for tab in CommandShelf.Tab.allCases {
             #expect(shelf(tab, "NOTE").sections == [.init(heading: .builtin, tiles: [.builtin("note")]), .init(heading: .mine, tiles: [.own("weekly")])])

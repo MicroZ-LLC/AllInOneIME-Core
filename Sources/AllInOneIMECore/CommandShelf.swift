@@ -29,7 +29,7 @@ public struct CommandShelf: Equatable, Sendable {
         }
     }
 
-    public enum Heading: String, Sendable { case installed, available, plugins, builtin, mine }
+    public enum Heading: String, Sendable { case yours, installed, available, plugins, builtin, mine }
 
     public struct Section: Equatable, Sendable {
         public var heading: Heading
@@ -83,6 +83,17 @@ public struct CommandShelf: Equatable, Sendable {
             ]
         }
         return CommandShelf(sections: all.filter { !$0.tiles.isEmpty })
+    }
+
+    public static func together(
+        query: String, plugins: PluginShelf, unloaded: [Named], addons: [NamedAddon] = [], builtins: [Named], own: [Named], adds: Bool
+    ) -> CommandShelf {
+        var shelf = build(tab: .plugins, query: query, plugins: plugins, unloaded: unloaded, addons: addons, builtins: builtins, own: own)
+        guard terms(query).isEmpty else { return shelf }
+        let installed = shelf.sections.filter { $0.heading == .installed }.flatMap(\.tiles)
+        let yours = Section(heading: .yours, tiles: (builtins + own).map(\.tile) + installed + (adds ? [.add] : []))
+        shelf.sections = ([yours] + shelf.sections.filter { $0.heading == .available }).filter { !$0.tiles.isEmpty }
+        return shelf
     }
 
     private static func byName(_ plugins: [PluginShelf.Item], _ addons: [NamedAddon]) -> [Tile] {

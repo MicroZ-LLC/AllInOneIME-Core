@@ -470,8 +470,8 @@ public enum Doctor {
                     area: .config, status: .problem, title: t.tr("config.json 读不了", "config.json can't be read"),
                     detail: error
                         + t.tr(
-                            "（打开设置 →「更多设置」→「高级」→ 配置文件修正它；不会自动删除）",
-                            " (fix it in the file, Settings → More Settings → Advanced; it's never deleted for you)"))
+                            "（打开设置 →「通用」→「高级」→ 配置文件修正它；不会自动删除）",
+                            " (fix it in the file, Settings → General → Advanced; it's never deleted for you)"))
             ]
         }
         guard let config else { return [] }
@@ -619,8 +619,8 @@ public enum Doctor {
             event = t.tr("之前运行 Rime 时缺少 lua/lunar.db；此版本已提供该文件", "Earlier Rime run: lua/lunar.db was missing; this version provides it")
         case failedOpenCC:
             event = t.tr(
-                "Rime：繁体字的转换数据（OpenCC）缺少或读不出来；请重新安装 AllInOneIME（先删掉你自己放进 Rime 用户目录 opencc 文件夹里的文件），或在设置 →「常用」→「字形」里选「简体」",
-                "Rime: the data for Traditional characters (OpenCC) is missing or can't be read; reinstall AllInOneIME (first remove any files of your own from the Rime folder's opencc), or choose Simplified under Settings → Common → Characters"
+                "Rime：繁体字的转换数据（OpenCC）缺少或读不出来；请重新安装 AllInOneIME（先删掉你自己放进 Rime 用户目录 opencc 文件夹里的文件），或在设置 →「打字」→「字形」里选「简体」",
+                "Rime: the data for Traditional characters (OpenCC) is missing or can't be read; reinstall AllInOneIME (first remove any files of your own from the Rime folder's opencc), or choose Simplified under Settings → Typing → Characters"
             )
         case providedOpenCC:
             event = t.tr(

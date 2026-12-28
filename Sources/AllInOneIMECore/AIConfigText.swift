@@ -78,9 +78,9 @@ extension AIConfig {
         public func onOff(_ on: Bool) -> String { on ? tr("开", "on") : tr("关", "off") }
 
         var questionsKept: String {
-            Platform.current.terms.device == .mac
-                ? tr("（已存的问题保留；要删除，在设置 → AI 里点「忘掉」）", " (saved questions are kept; Settings → AI → “Forget” deletes them)")
-                : tr("（已存的问题保留；要删除，在设置 → AI 里点「忘掉」）", " (saved questions are kept; Settings → AI → “Forget” deletes them)")
+            tr(
+                "（已存的问题保留；要删除，在设置 →「命令」→「AI 命令」里点「忘掉」）",
+                " (saved questions are kept; Settings → Commands → AI commands → “Forget” deletes them)")
         }
 
         public func outputs(_ languages: [OutputLanguage]) -> String {
@@ -162,11 +162,11 @@ extension AIConfig {
         func needsPack(_ language: Language) -> String {
             Platform.current.terms.device == .mac
                 ? tr(
-                    "需要\(language.displayName)语言包（在设置 →「常用」里下载）",
-                    "needs the \(language.englishName) language pack (download it in Settings → Common)")
+                    "需要\(language.displayName)语言包（在设置 →「打字」里下载）",
+                    "needs the \(language.englishName) language pack (download it in Settings → Typing)")
                 : tr(
-                    "需要\(language.displayName)语言包（在设置 →「常用」里下载）",
-                    "needs the \(language.englishName) language pack (download it in Settings → Common)")
+                    "需要\(language.displayName)语言包（在设置 →「打字」里下载）",
+                    "needs the \(language.englishName) language pack (download it in Settings → Typing)")
         }
         func notAnInputLanguage(_ language: Language) -> String {
             tr("\(language.displayName)还不是输入语言", "\(language.englishName) isn't one of your input languages")

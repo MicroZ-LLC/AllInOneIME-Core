@@ -44,8 +44,8 @@ extension InputSession {
         let filtered = !clipboard.filter.isEmpty, paged = ListPage.turns(rows)
         if clipboard.first, terms.device == .pc {
             return t.tr(
-                "Ctrl+V 再按一次直接粘贴 · 只存在这台电脑上，在设置 →「常用」里可以关掉",
-                "Ctrl+V again pastes as usual · Kept on this PC only; turn it off in Settings → Common")
+                "Ctrl+V 再按一次直接粘贴 · 只存在这台电脑上，在设置 →「打字」里可以关掉",
+                "Ctrl+V again pastes as usual · Kept on this PC only; turn it off in Settings → Typing")
         }
         if terms.device == .pc, rows > 0, !selecting, !filtered {
             return clipboardFilters
@@ -55,8 +55,8 @@ extension InputSession {
         }
         if clipboard.first {
             return t.tr(
-                "只存在这台 Mac 上；在设置 →「常用」→「剪贴板历史」里可以关掉",
-                "Kept on this Mac only; turn it off in Settings → Common → Clipboard history")
+                "只存在这台 Mac 上；在设置 →「打字」→「剪贴板历史」里可以关掉",
+                "Kept on this Mac only; turn it off in Settings → Typing → Clipboard history")
         }
         if rows == 0 { return t.tr("\(backspace) 删字 · Esc 关闭", "\(backspace) delete · Esc close") }
         if selecting {

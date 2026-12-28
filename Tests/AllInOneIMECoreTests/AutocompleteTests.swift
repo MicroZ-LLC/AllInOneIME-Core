@@ -851,7 +851,7 @@ struct AutocompleteTests {
             #expect(metrics.accepted == 0 && metrics.undone == 1 && metrics.dismissed == 1 && metrics.acceptedCharacters == 0)
             #expect(store.learning.apps["com.example.editor"]?.outcomes.contains(true) == false)
             #expect(store.stopped(in: "com.example.editor") && metrics.stoppedApps == 1)
-            #expect(r.host.noticeAlone == "Autocomplete wasn't used in Editor, so it stopped there (Settings → More Settings → Privacy → Learned… can undo it)")
+            #expect(r.host.noticeAlone == "Autocomplete wasn't used in Editor, so it stopped there (Settings → Privacy → Learned… can undo it)")
             for (wait, key) in [(6.0, nil), (0.5, FakeHost.space)] as [(TimeInterval, KeyEvent?)] {
                 let later = rig()
                 later.host.type("Hello wor")
@@ -1170,7 +1170,7 @@ struct AutocompleteTests {
             r.pauseEnds(expecting: "x")
             #expect(r.host.press(FakeHost.escape))
             #expect(store.stopped(in: "com.example.editor") && store.metrics.stoppedApps == 1)
-            #expect(r.host.noticeAlone == "Autocomplete wasn't used in Editor, so it stopped there (Settings → More Settings → Privacy → Learned… can undo it)")
+            #expect(r.host.noticeAlone == "Autocomplete wasn't used in Editor, so it stopped there (Settings → Privacy → Learned… can undo it)")
             r.host.type("l")
             #expect(r.pauses.isEmpty)
             let settings = Settings()
