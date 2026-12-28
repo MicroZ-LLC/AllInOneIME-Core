@@ -91,7 +91,7 @@ public struct Config: Codable, Equatable, Sendable {
     public var switchKey: SwitchKey
     public var checkForUpdates: Bool
     public var notifiesUpdates: Bool
-    public var installsUpdates: Bool = true
+    public var installsUpdates = true, betaUpdates = false
     public var sendsInstallID: Bool
     public var useSelection: Bool
     public var appProfiles: [String: AppProfile]
@@ -228,7 +228,7 @@ public struct Config: Codable, Equatable, Sendable {
             shapeCode, keyboardLayouts, candidateLayout, keyHints, textReplacements
         case switchKey, magicChord
         case englishWords, addedEnglishWords, learnsEnglishWords, removedCandidates
-        case checkForUpdates, notifiesUpdates, installsUpdates, sendsInstallID, useSelection, appProfiles
+        case checkForUpdates, notifiesUpdates, installsUpdates, betaUpdates, sendsInstallID, useSelection, appProfiles
         case rememberQuestions, questionRounds, questionContinueIn, questionBackend, sessionMCP
         case redaction, autocomplete, cloudAutocompleteMac
         case iCloudSync
@@ -326,7 +326,7 @@ public struct Config: Codable, Equatable, Sendable {
         (candidateLayout, keyHints, textReplacements) = try Self.decodePanel(c, default: d)
         switchKey = (try? c.decodeIfPresent(SwitchKey.self, forKey: .switchKey)).flatMap { $0 } ?? d.switchKey
         (checkForUpdates, notifiesUpdates, installsUpdates) = try Self.decodeUpdates(c, default: d)
-        sendsInstallID = try c.decodeIfPresent(Bool.self, forKey: .sendsInstallID) ?? d.sendsInstallID
+        (betaUpdates, sendsInstallID) = try Self.decodeUpdateRequests(c, default: d)
         useSelection = try c.decodeIfPresent(Bool.self, forKey: .useSelection) ?? d.useSelection
         appProfiles = AppProfile.decodeAll(c, forKey: .appProfiles)
         redaction = try c.decodeIfPresent(RedactionSettings.self, forKey: .redaction) ?? d.redaction

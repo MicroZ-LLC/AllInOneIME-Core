@@ -37,7 +37,7 @@ public enum ICloudSync {
         "autocomplete", "cloudAutocompleteMac",
         "suggestions", "completionSources", "completionSourcesOff", "pluginsSeen", "pluginPreferences", "unconfirmedCommands",
         "clipboardHistory", "clipboardHistoryLimit", "sendsInstallID", "questionBackend", "sessionMCP", "questionRounds", "rewriteStyles",
-        "magicChord",
+        "magicChord", "betaUpdates",
     ]
 
     public static func category(of key: String) -> Category? {
