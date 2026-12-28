@@ -115,7 +115,9 @@ enum AskRowsRig {
         case .click:
             waitForTheList(field.host)
             field.host.send(.pick(row))
-        case .digit: field.press(optionDigit(row + 1))
+        case .digit:
+            if row > 0 { waitForTheList(field.host) }
+            field.press(optionDigit(row + 1))
         }
     }
 

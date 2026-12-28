@@ -119,12 +119,8 @@ struct SelectionReadChosenRowAcceptanceTests {
                 let rig = Rig(told: told)
                 rig.type(Self.sentence)
                 let row = try #require(rig.composer.oneAtRows.firstIndex { $0.id == "write:translate" }, "\(rig.shown)")
-                if click {
-                    AskRowsRig.waitForTheList(rig.host)
-                    rig.host.send(.pick(row))
-                } else {
-                    rig.press(AskRowsRig.optionDigit(row + 1))
-                }
+                AskRowsRig.waitForTheList(rig.host)
+                if click { rig.host.send(.pick(row)) } else { rig.press(AskRowsRig.optionDigit(row + 1)) }
                 rig.expectStillReading("told \(told)")
                 rig.host.answerFieldReads()
                 rig.expectAskedOnce(aboutSelection: true, holding: [Self.sentence], "told \(told)")

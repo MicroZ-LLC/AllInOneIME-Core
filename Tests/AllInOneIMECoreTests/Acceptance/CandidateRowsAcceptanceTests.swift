@@ -530,3 +530,40 @@ struct CandidateRowsAcceptanceTests {
         }
     }
 }
+
+extension CandidateRowsAcceptanceTests {
+    @Test(arguments: ["shi", "re"], [false, true])
+    func theWheelTurnsTheCandidatesOnScreenAfterTheMagicKeyToo(letters: String, rowsOpen: Bool) async throws {
+        guard !rowsOpen || letters == "shi" else { return }
+        try await withInterfaceLanguage("en") {
+            func field() -> FakeHost {
+                var config = Config.default
+                config.uiLanguage = "en"
+                let fixed = config
+                var services = SessionServices(loadSettings: { fixed })
+                services.levelOne = { .engine(RowsEngine(pages: 3)) }
+                let host = FakeHost(services: services)
+                host.focus()
+                host.composer.setInputMode(.chinese)
+                return host
+            }
+            let magic = field(), plain = field()
+            magic.press(FakeHost.at)
+            for host in [magic, plain] {
+                host.type(letters)
+                if rowsOpen { host.press(FakeHost.down) }
+            }
+            let rows = magic.composer.oneAtRows
+            try #require(rows.count > 1 && magic.composer.engineState.isComposing, "the premise: \(rows.map(\.id))")
+            for steps in [-1, 1, 1, 1, -1, 3, -3, -1] {
+                for host in [magic, plain] { host.send(.scroll(steps)) }
+                let shown = try #require(magic.panel?.shown), usual = try #require(plain.panel?.shown)
+                #expect(shown.rows.map(\.text) == usual.rows.map(\.text) && shown.highlighted == usual.highlighted,
+                        "\(steps): \(shown.rows.map(\.text)), usual \(usual.rows.map(\.text))")
+                #expect(shown.lines == usual.lines && magic.composer.engineState == plain.composer.engineState, "\(steps)")
+                #expect(magic.composer.oneAtHighlighted == 0, "\(steps): the hidden list moved")
+            }
+            #expect(magic.document.isEmpty && !magic.composer.isLevelTwo, "\(magic.document)")
+        }
+    }
+}

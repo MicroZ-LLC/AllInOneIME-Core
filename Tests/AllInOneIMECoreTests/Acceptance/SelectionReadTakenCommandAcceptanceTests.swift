@@ -11,6 +11,7 @@ struct SelectionReadTakenCommandAcceptanceTests {
 
         func take(_ rig: Rig) throws {
             let row = try #require(rig.host.panel?.rows.firstIndex { $0.text == "translate" }, "\(rig.shown)")
+            if self != .tab, row > 0 { AskRowsRig.waitForTheList(rig.host) }
             switch self {
             case .tab:
                 for _ in 0..<row { rig.press(FakeHost.down) }
@@ -65,6 +66,7 @@ struct SelectionReadTakenCommandAcceptanceTests {
             let (rig, outside) = SelectionReadWithoutWaitingAcceptanceTests.reading()
             rig.type("note")
             let row = try #require(rig.host.panel?.rows.firstIndex { $0.text == "note" })
+            if take != .tab, row > 0 { AskRowsRig.waitForTheList(rig.host) }
             switch take {
             case .tab: rig.press(FakeHost.tab)
             case .click: rig.host.send(.pick(row))

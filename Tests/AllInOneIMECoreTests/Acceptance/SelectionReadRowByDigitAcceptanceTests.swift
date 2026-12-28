@@ -24,6 +24,7 @@ struct SelectionReadRowByDigitAcceptanceTests {
 
     static func digit(of id: String, in rig: Rig, sourceLocation: SourceLocation = #_sourceLocation) throws -> KeyEvent {
         let row = try #require(rig.composer.oneAtRows.firstIndex { $0.id == id }, "\(rig.shown)", sourceLocation: sourceLocation)
+        if row > 0 { AskRowsRig.waitForTheList(rig.host) }
         return AskRowsRig.optionDigit(row + 1)
     }
 

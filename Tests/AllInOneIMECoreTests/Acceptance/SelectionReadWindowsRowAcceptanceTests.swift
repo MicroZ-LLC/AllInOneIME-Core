@@ -81,7 +81,9 @@ struct SelectionReadWindowsRowAcceptanceTests {
             case .secondRowClicked:
                 Rows.waitForTheList(field.host)
                 field.host.send(.pick(1))
-            case .secondRowByDigit: press(Rows.optionDigit(2))
+            case .secondRowByDigit:
+                Rows.waitForTheList(field.host)
+                press(Rows.optionDigit(2))
             }
         }
     }
