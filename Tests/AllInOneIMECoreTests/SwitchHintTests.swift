@@ -124,6 +124,21 @@ struct SwitchHintTests {
         }
     }
 
+    @Test func aHintOfAnEarlierSwitchDoesNotKeepTheLearnedStartQuiet() async {
+        await inEnglish { world in
+            for round in 1...2 {
+                let host = world.field()
+                host.tapShift()
+                host.hintDue()
+                #expect(host.hint != nil)
+                host.tapShift()
+                host.tapShift()
+                host.type("h")
+                #expect((host.learnedStart != nil) == (round == 2), "round \(round): \(host.noticeAlone ?? "nothing")")
+            }
+        }
+    }
+
     @Test func theCountAloneIsKeptUntilForgetAll() async {
         await inEnglish { world in
             #expect(!world.learned.keepsAnything)

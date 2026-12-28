@@ -33,6 +33,7 @@ extension InputSession {
     func followSwitchForHint(from before: Input, firstInField: Bool) {
         switchHint.token += 1
         (switchHint.startsIn, switchHint.shown) = (nil, nil)
+        startingCorrection.hinted = false
         guard firstInField, composer.translateMode == nil, let app = field.app, appStartsByItself(in: before),
             services.learned.mayHintSwitch(in: app)
         else { return }
