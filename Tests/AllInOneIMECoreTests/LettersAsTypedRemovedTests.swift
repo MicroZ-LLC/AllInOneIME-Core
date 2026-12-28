@@ -14,11 +14,13 @@ extension LettersAsTypedTests {
             store.typedAsLetters("xswl")
             var services = SessionServices(loadSettings: { settings })
             services.levelOne = { .engine(engine) }
+            services.englishDictionary = { EnglishDictionary(["hello"]) }
             services.learned = store
             let host = FakeHost(services: services)
             host.focus()
             host.type("xswl")
             #expect(host.press(FakeHost.down) && host.composer.engineState.highlighted == 1)
+            #expect(host.composer.engineState.candidates.map(\.text) == ["笑死我了", "xswl", "像素文理"])
             engine.told = []
             #expect(host.press(DeleteKeys.controlForwardDelete))
             #expect(host.composer.engineState.candidates.map(\.text) == ["笑死我了", "像素文理"])
