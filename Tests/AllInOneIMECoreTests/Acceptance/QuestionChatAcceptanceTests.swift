@@ -417,6 +417,7 @@ struct QuestionChatAcceptanceTests {
         await rig.ask("greet me")
         rig.shiftTap(at: 10)
         await rig.type("nihao")
+        await rig.key(spaceKey)
         #expect(rig.requestCount == 1)
         await rig.key(enterKey)
         #expect(rig.requestCount == 2)

@@ -47,8 +47,10 @@ struct SelectionReadTakenCommandAcceptanceTests {
         try await withInterfaceLanguage("en") {
             let rig = Rig(chinese: true)
             rig.type("tr")
+            [FakeHost.down, FakeHost.up].forEach { rig.press($0) }
+            try #require(rig.host.panel?.shown.rows.contains { $0.text == "translate" } == true, "the list is open: \(rig.shown)")
             try take.take(rig)
-            rig.type("gaiduanyidian")
+            rig.type("gaiduanyidian ")
             rig.expectStillReading("typed on")
             rig.press(FakeHost.enter)
             rig.host.answerFieldReads()

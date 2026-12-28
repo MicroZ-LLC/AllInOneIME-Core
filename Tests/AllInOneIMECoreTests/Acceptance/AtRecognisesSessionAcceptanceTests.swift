@@ -102,6 +102,8 @@ struct AtRecognisesSessionAcceptanceTests {
         await withInterfaceLanguage("en") {
             let h = typed("hello", in: host(app: Self.bankApp))
             h.press(FakeHost.enter)
+            #expect(h.composer.draft == "@hello" && h.document.isEmpty, "\(h.composer.draft) | \(h.document)")
+            h.press(FakeHost.enter)
             #expect(h.document == "@hello", "\(h.document)")
         }
     }

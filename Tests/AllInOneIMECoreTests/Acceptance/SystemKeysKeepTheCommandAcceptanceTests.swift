@@ -138,6 +138,7 @@ struct SystemKeysKeepTheCommandAcceptanceTests {
         }
 
         func runs() async -> String? {
+            if host.composer.engineState.isComposing { host.press(FakeHost.space) }
             host.press(FakeHost.enter)
             guard host.composer.isLevelTwo else { return nil }
             await host.settled { !model.requests.isEmpty }

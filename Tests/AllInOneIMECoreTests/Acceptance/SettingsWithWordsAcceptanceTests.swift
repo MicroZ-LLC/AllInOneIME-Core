@@ -80,6 +80,15 @@ struct SettingsWithWordsAcceptanceTests {
         return host
     }
 
+    func run(_ host: FakeHost, _ note: String, sourceLocation: SourceLocation = #_sourceLocation) {
+        if host.composer.engineState.isComposing {
+            host.press(FakeHost.enter)
+            #expect(!host.composer.engineState.isComposing && host.opened.isEmpty && host.settingsOpened.isEmpty,
+                    "\(note), the letters go in: \(host.composer.draft)", sourceLocation: sourceLocation)
+        }
+        host.press(FakeHost.enter)
+    }
+
     func expectOpened(_ host: FakeHost, system: [String] = [], ours: [SettingsPlace?] = [], _ note: String,
                       sourceLocation: SourceLocation = #_sourceLocation) {
         #expect(host.opened == system, "\(note): \(host.opened)", sourceLocation: sourceLocation)
@@ -94,7 +103,7 @@ struct SettingsWithWordsAcceptanceTests {
                 let note = "\(key) \(words), name in pinyin mode \(nameInPinyin)"
                 let host = try hostWith("settings", words, key, nameInPinyin: nameInPinyin)
                 #expect(host.document == "hello\n" && host.opened.isEmpty && host.settingsOpened.isEmpty, "\(note): \(host.document)")
-                host.press(FakeHost.enter)
+                run(host, note)
                 expectOpened(host, system: [Self.systemPath], note)
             }
         }
@@ -104,8 +113,18 @@ struct SettingsWithWordsAcceptanceTests {
     func statsWithWordsBehindItOpensTheWeeksNumbers(key: MagicKey, words: Words) async throws {
         try await withInterfaceLanguage("en") {
             let host = try hostWith("stats", words, key)
-            host.press(FakeHost.enter)
+            run(host, "\(key) \(words)")
             expectOpened(host, ours: [.weekStats], "\(key) \(words)")
+        }
+    }
+
+    @Test(arguments: MagicKey.allCases, [Words.pinyinComposing, .lettersComposing])
+    func commandReturnOpensThemWithThePinyinStillComposed(key: MagicKey, words: Words) async throws {
+        try await withInterfaceLanguage("en") {
+            let settings = try hostWith("settings", words, key), stats = try hostWith("stats", words, key)
+            for host in [settings, stats] { host.press(SelectionReadRig.commandReturn) }
+            expectOpened(settings, system: [Self.systemPath], "\(key) \(words)")
+            expectOpened(stats, ours: [.weekStats], "\(key) \(words)")
         }
     }
 
@@ -142,12 +161,12 @@ struct SettingsWithWordsAcceptanceTests {
             try Rows.onPC {
                 for nameInPinyin in words.namesInPinyin {
                     let settings = try hostWith("settings", words, key, nameInPinyin: nameInPinyin)
-                    settings.press(FakeHost.enter)
+                    run(settings, "\(key) \(words)")
                     expectOpened(settings, system: ["ms-settings:"], "\(key) \(words), name in pinyin mode \(nameInPinyin)")
                 }
 
                 let stats = try hostWith("stats", words, key)
-                stats.press(FakeHost.enter)
+                run(stats, "\(key) \(words)")
                 expectOpened(stats, ours: [.weekStats], "\(key) \(words)")
             }
         }
@@ -215,7 +234,7 @@ struct SettingsWithWordsAcceptanceTests {
                 #expect(host.opened.isEmpty && host.settingsOpened.isEmpty, "\(note): \(host.opened) \(host.settingsOpened)")
                 guard leaving == .blurAndBack else { continue }
                 #expect(host.composer.draftCommand == .settings, "\(note): \(host.composer.draft)")
-                host.press(FakeHost.enter)
+                run(host, note)
                 expectOpened(host, system: [Self.systemPath], note)
             }
         }

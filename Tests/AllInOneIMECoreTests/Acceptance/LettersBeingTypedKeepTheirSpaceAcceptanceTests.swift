@@ -205,11 +205,13 @@ extension LettersBeingTypedKeepTheirSpaceAcceptanceTests {
 
     @Test func theQuestionAskedHasTheSpaceOnce() async throws {
         try await withInterfaceLanguage("en") {
-            let host = try Self.question("please check")
-            host.type("this")
-            host.press(FakeHost.enter)
-            #expect(host.settle { host.composer.chatRounds.first?.answer == "OK" })
-            #expect(host.composer.chatRounds.first?.question == "please check this", "\(host.composer.chatRounds)")
+            for keys in [[FakeHost.enter, FakeHost.enter], [SelectionReadRig.commandReturn]] {
+                let host = try Self.question("please check")
+                host.type("this")
+                keys.forEach { host.press($0) }
+                #expect(host.settle { host.composer.chatRounds.first?.answer == "OK" }, "\(host.composer.draft)")
+                #expect(host.composer.chatRounds.first?.question == "please check this", "\(host.composer.chatRounds)")
+            }
         }
     }
 }

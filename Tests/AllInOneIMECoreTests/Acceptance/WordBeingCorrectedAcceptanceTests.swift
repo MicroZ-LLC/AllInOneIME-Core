@@ -120,7 +120,18 @@ extension WordBeingCorrectedAcceptanceTests {
         try await withInterfaceLanguage("en") {
             let typing = try Typing(line, correction)
             try typing.type(correction.typed)
+            typing.host.press(FakeHost.enter)
+            try #require(!typing.host.composer.engineState.isComposing && typing.text == correction.wanted, "\(line): \(typing.text)")
             #expect(typing.questionAsked(FakeHost.enter) == correction.wanted, "\(line)")
+        }
+    }
+
+    @Test(arguments: corrections + notJoined)
+    func commandReturnAsksTheQuestionAsShown(_ correction: Correction) async throws {
+        try await withInterfaceLanguage("en") {
+            let typing = try Typing(.question, correction)
+            try typing.type(correction.typed)
+            #expect(typing.questionAsked(SelectionReadRig.commandReturn) == correction.wanted)
         }
     }
 

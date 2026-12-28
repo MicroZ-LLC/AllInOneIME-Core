@@ -114,7 +114,7 @@ struct PinyinCaretAcceptanceTests {
     }
 
     @Test(arguments: [true, false])
-    func oneAtsLineOfPillsIsUnchanged(horizontal: Bool) throws {
+    func afterTheMagicKeyTheArrowsAreThoseOfNormalTyping(horizontal: Bool) throws {
         let engine = FakeEngine()
         let composer = Composer(engine: engine, voiceEnabled: false, actionKey: .enter)
         composer.commands = Command.builtins
@@ -124,8 +124,8 @@ struct PinyinCaretAcceptanceTests {
         try #require(composer.oneAt != nil && composer.engineState.isComposing && composer.engineState.candidates.count > 1)
         engine.keys = []
         for key in [Self.right, Self.left, Self.left] { #expect(composer.handleKeyDown(key).handled) }
-        #expect(engine.keys.map(\.keycode) == [RimeKey.down, RimeKey.up, RimeKey.up],
-                "one @'s pills: ← → move along them, as before (\(engine.keys.map(\.keycode)))")
+        let wanted = horizontal ? [RimeKey.down, RimeKey.up, RimeKey.up] : [RimeKey.pageDown, RimeKey.pageUp, RimeKey.pageUp]
+        #expect(engine.keys.map(\.keycode) == wanted, "after the magic key: ← → as in normal typing (\(engine.keys.map(\.keycode)))")
         #expect(caretKeys(engine).isEmpty && composer.oneAt != nil && composer.engineState.isComposing)
     }
 

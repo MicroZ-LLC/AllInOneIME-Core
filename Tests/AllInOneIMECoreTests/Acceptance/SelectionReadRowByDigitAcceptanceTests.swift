@@ -54,7 +54,7 @@ struct SelectionReadRowByDigitAcceptanceTests {
         try await withInterfaceLanguage("en") {
             for told in [Rig.Told.notEmpty, .untold] {
                 let rig = Rig(told: told, chinese: chinese), words = chinese ? "改短一点" : "make it shorter"
-                rig.type(chinese ? "gaiduanyidian" : words)
+                rig.type(chinese ? "gaiduanyidian " : words)
                 again.press(try Self.digit(of: "write:translate", in: rig), in: rig)
                 rig.expectStillReading("told \(told)")
                 rig.host.answerFieldReads()

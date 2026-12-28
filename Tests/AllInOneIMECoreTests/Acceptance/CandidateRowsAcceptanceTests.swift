@@ -350,16 +350,22 @@ struct CandidateRowsAcceptanceTests {
         #expect(!c.candidatesExpanded && c.candidateRows == nil)
     }
 
-    @Test func theAtListNeverOpens() throws {
+    @Test func afterTheMagicKeyTheRowsOpenAsInNormalTyping() throws {
         let c = Composer(engine: RowsEngine(), voiceEnabled: false, actionKey: .enter)
         c.commands = Command.builtins
         c.horizontalCandidates = true
         _ = c.handleKeyDown(atKey)
         for character in "shi" { _ = c.handleKeyDown(k(String(character))) }
         try #require(c.oneAt != nil && c.engineState.isComposing)
-        let row = c.oneAtHighlighted
-        _ = c.handleKeyDown(downKey)
-        #expect(!c.candidatesExpanded && c.oneAtHighlighted == row + 1 && c.engineState.pageNumber == 0)
+        let t = Typing()
+        for key in [downKey, rightKey] {
+            _ = c.handleKeyDown(key)
+            t.press(key)
+            #expect(c.candidatesExpanded && c.candidateRows == t.composer.candidateRows && c.engineState == t.state)
+        }
+        #expect(c.candidateRows?.current == 1 && c.oneAt != nil && c.oneAtHighlighted == 0)
+        let shown = PanelPresenter(config: .default, language: "en").model(for: c).shown
+        #expect(shown.rows == t.model.rows && shown.lines == t.model.lines && shown.highlighted == t.model.highlighted)
     }
 
     @Test func aFollowUpLineNeverOpens() throws {
@@ -370,6 +376,7 @@ struct CandidateRowsAcceptanceTests {
         _ = c.handleKeyDown(k("i"))
         _ = c.handleKeyDown(KeyEvent(keyCode: VirtualKey.tab, characters: "\t"))
         for character in "hello" { _ = c.handleKeyDown(k(String(character))) }
+        _ = c.handleKeyDown(enterKey)
         _ = c.handleKeyDown(enterKey)
         _ = c.receive(ConversionResult(versions: [CandidateLine("Hi."), CandidateLine("Howdy.")]), isFinal: true, id: 1)
         try #require(c.canRefine)

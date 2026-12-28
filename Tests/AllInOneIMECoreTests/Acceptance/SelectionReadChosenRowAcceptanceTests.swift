@@ -69,7 +69,7 @@ struct SelectionReadChosenRowAcceptanceTests {
     func theRowReachedWithAnArrowKeyIsDoneWithAWordTypedInPinyin(_ magicKey: Rig.MagicKey) async throws {
         try await withInterfaceLanguage("en") {
             let rig = Rig(magicKey, chinese: true)
-            try Self.typed("gaiduanyidian", into: rig, then: Path.all[0])
+            try Self.typed("gaiduanyidian ", into: rig, then: Path.all[0])
             rig.press(FakeHost.enter)
             rig.expectStillReading("Return")
             rig.host.answerFieldReads()
