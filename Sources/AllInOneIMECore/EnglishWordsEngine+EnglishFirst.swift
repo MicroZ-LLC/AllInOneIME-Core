@@ -11,9 +11,9 @@ extension EnglishWordsEngine {
             raw.allSatisfy({ $0.isASCII && $0.isLetter }), nothingPicked(snap, raw: raw)
         else { return entries }
         let typed = raw.lowercased()
-        guard !removedKeys.contains(typed) else { return entries }
-        let shown = snap.pageNumber == 0 && !snap.caretInside ? typedFirst(entries, typed, snap, raw: raw) : entries
-        return lettersInPlace(shown, typed, snap, raw: raw)
+        let placed = !snap.caretInside && !removedKeys.contains(typed)
+        let shown = placed && snap.pageNumber == 0 ? typedFirst(entries, typed, snap, raw: raw) : entries
+        return lettersInPlace(shown, typed, snap, raw: raw, placed: placed)
     }
 
     private func typedFirst(_ entries: [Entry], _ typed: String, _ snap: EngineSnapshot, raw: String) -> [Entry] {

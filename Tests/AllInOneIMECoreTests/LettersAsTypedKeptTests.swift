@@ -351,6 +351,15 @@ extension LettersAsTypedTests {
         }
     }
 
+    @Test func removedLettersStayAwayWithAnotherSpellingRemovedToo() {
+        let base = FakeEngine()
+        base.dictionary = ["css": ["测试时", "CSS", "css"]]
+        let engine = EnglishWordsEngine(base: base, dictionary: EnglishDictionary([]), removedCandidates: ["CSS"])
+        engine.lettersAsTyped = { _ in LettersAsTyped(inARow: 0, last: Date(), removed: true) }
+        Self.type("css", engine)
+        #expect(engine.snapshot().candidates.map(\.text) == ["测试时"])
+    }
+
     @Test func nothingMoreIsRememberedOfRemovedLetters() {
         let store = Self.store()
         store.neverOffer("xswl", at: Date(timeIntervalSince1970: 0))

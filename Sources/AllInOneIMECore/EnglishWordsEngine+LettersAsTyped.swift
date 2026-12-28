@@ -1,13 +1,13 @@
 import Foundation
 
 extension EnglishWordsEngine {
-    func lettersInPlace(_ entries: [Entry], _ typed: String, _ snap: EngineSnapshot, raw: String) -> [Entry] {
+    func lettersInPlace(_ entries: [Entry], _ typed: String, _ snap: EngineSnapshot, raw: String, placed: Bool) -> [Entry] {
         guard let place = lettersPlace(typed), place != .never || !words.contains(raw) else { return entries }
         let at = entries.firstIndex { Self.text(of: $0, in: snap) == raw }
         var rest = entries
         if let at { rest.remove(at: at) }
         if place == .never { return rest }
-        if snap.caretInside || at == 0 && place == .offered && snap.pageNumber == 0 { return entries }
+        if !placed || at == 0 && place == .offered && snap.pageNumber == 0 { return entries }
         if snap.pageNumber > 0 { return rest }
         let librimes = Set(snap.candidates.map(\.text))
         if rest.count >= 10, let longer = rest.lastIndex(where: { !librimes.contains(Self.text(of: $0, in: snap)) }) {
