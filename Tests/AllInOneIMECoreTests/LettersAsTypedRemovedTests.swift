@@ -22,6 +22,16 @@ extension LettersAsTypedTests {
         }
     }
 
+    @Test(arguments: [true, false])
+    func lettersFirstOnlyAfterEnglishStartNoRecord(_ englishBefore: Bool) {
+        let engine = EnglishWordsEngine(
+            base: FilteringEngine(["wdnmd": ["我的你们的"]]), dictionary: EnglishDictionary([]), words: ["wdnmd"])
+        engine.lettersAsTyped = { _ in nil }
+        engine.englishBefore = englishBefore
+        Self.type("wdnmd", engine)
+        #expect(engine.snapshot().candidates.first?.text == "wdnmd" && engine.cameFirst("wdnmd") != englishBefore)
+    }
+
     @Test(arguments: [(["笑死我了"], 1), (["笑死我了"], 2), (["笑死我了", "xswl"], 2)])
     func downStaysOnTheLastRow(_ librimes: [String], _ inARow: Int) {
         let engine = EnglishWordsEngine(base: FilteringEngine(["xswl": librimes]), dictionary: EnglishDictionary([]))

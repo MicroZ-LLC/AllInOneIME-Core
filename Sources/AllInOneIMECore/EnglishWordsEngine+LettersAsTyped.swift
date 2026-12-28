@@ -3,7 +3,9 @@ import Foundation
 extension EnglishWordsEngine {
     func lettersInPlace(_ entries: [Entry], _ typed: String, _ snap: EngineSnapshot, raw: String, placed: Bool) -> [Entry] {
         guard let place = lettersPlace(typed), place != .never || !words.contains(raw) else {
-            if snap.pageNumber == 0 { lettersPlaced?.first = entries.first.map { Self.text(of: $0, in: snap) } == raw }
+            if snap.pageNumber == 0 {
+                lettersPlaced?.first = !englishBefore && entries.first.map { Self.text(of: $0, in: snap) } == raw
+            }
             return entries
         }
         let at = entries.firstIndex { Self.text(of: $0, in: snap) == raw }
