@@ -5,9 +5,9 @@ import Testing
 
 struct EffectPrivilegeTableAcceptanceTests {
 
-    @Test func theTableHasFiftyThreeCases() {
-        #expect(EffectCase.allCases.count == 53)
-        #expect(EffectTable.rows.count == 60)
+    @Test func theTableHasFiftyFourCases() {
+        #expect(EffectCase.allCases.count == 54)
+        #expect(EffectTable.rows.count == 61)
     }
 
     @Test func everyCaseHasARow() {
