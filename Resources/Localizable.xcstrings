@@ -31505,6 +31505,100 @@
         }
       }
     },
+    "lock it" : {
+      "comment" : "锁住",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sperren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "bloquear"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "verrouiller"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ロック"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "잠그기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "bloquear"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "鎖住"
+          }
+        }
+      }
+    },
+    "Lock Keyboard" : {
+      "comment" : "锁住键盘",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tastatur sperren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloquear el teclado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verrouiller le clavier"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーボードをロック"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "키보드 잠그기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloquear o teclado"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "鎖住鍵盤"
+          }
+        }
+      }
+    },
     "Look up as you type (what you type after the prefix goes to the program)" : {
       "comment" : "边打边查（把前缀后面打的字交给程序）",
       "localizations" : {
@@ -60102,6 +60196,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "逾時 %@ 秒"
+          }
+        }
+      }
+    },
+    "To clean it; hold the mouse for 3 seconds to unlock" : {
+      "comment" : "擦键盘用，按住鼠标 3 秒解锁",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zum Reinigen; zum Entsperren die Maustaste 3 Sekunden gedrückt halten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para limpiarlo; mantén pulsado el ratón 3 segundos para desbloquear"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour le nettoyer ; maintenez la souris enfoncée 3 secondes pour déverrouiller"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "掃除用。マウスを3秒間長押しで解除"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "닦을 때 쓰기, 마우스를 3초 동안 누르면 잠금 해제"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para limpar; mantenha o mouse pressionado por 3 segundos para desbloquear"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "擦鍵盤用，按住滑鼠 3 秒解鎖"
           }
         }
       }

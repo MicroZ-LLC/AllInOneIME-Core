@@ -17,7 +17,6 @@ public struct AICommandRow: Identifiable, Equatable, Sendable {
         (self.id, self.name, self.summary, self.prompt, self.preset, self.command) = (id, name, summary, prompt, preset, command)
     }
 
-    public var deleteAsksFirst: Bool { command != nil }
 }
 
 extension Config {

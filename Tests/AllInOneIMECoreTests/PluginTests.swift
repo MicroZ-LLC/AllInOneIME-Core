@@ -94,7 +94,7 @@ struct PluginTests {
         let custom = [CustomCommand(name: "stock", type: .run, argv: ["x"]), CustomCommand(name: "bc", type: .run, argv: ["bc"])]
         let catalog = Command.catalog(custom, plugins: [stock, tone, open])
         #expect(catalog.map(\.name) == ["improve", "translate", "question", "agent", "open", "reply", "note", "reminder", "js", "tasks",
-                                         "settings", "imessage", "reportissue", "stats", "stock", "tone", "bc"])
+                                         "settings", "imessage", "reportissue", "stats", "lockkeyboard", "stock", "tone", "bc"])
         let stockCommand = try #require(catalog.first { $0.name == "stock" })
         #expect(stockCommand.kind == .run && stockCommand.plugin == stock && stockCommand.custom == nil)
         #expect(stockCommand.typesLatin && stockCommand.program == nil)
@@ -249,6 +249,19 @@ struct PluginRemovalTests {
         #expect(PluginStore.load(from: root).plugins.isEmpty, "removed")
         #expect(FileManager.default.contents(atPath: trash.appendingPathComponent("tone/notes.md").path) == Data("ideas for the next version".utf8))
         #expect(FileManager.default.fileExists(atPath: trash.appendingPathComponent("stock/install.json").path))
+    }
+
+    @Test(OwnTrash()) func aPluginThatDidntLoadGoesToTheTrashAndItsNeighboursStay() throws {
+        let (root, _) = try plugins()
+        defer { try? FileManager.default.removeItem(at: root.deletingLastPathComponent()) }
+        let trash = try #require(OwnTrash.folder), broken = root.appendingPathComponent("broken")
+        try FileManager.default.createDirectory(at: broken, withIntermediateDirectories: true)
+        try Data("{".utf8).write(to: broken.appendingPathComponent("plugin.json"))
+        let skipped = try #require(PluginStore.load(from: root).skipped.first)
+        try PluginStore.uninstall(skipped, from: root)
+        let left = PluginStore.load(from: root)
+        #expect(left.skipped.isEmpty && left.plugins.map(\.name) == ["stock", "tone"])
+        #expect(FileManager.default.contents(atPath: trash.appendingPathComponent("broken/plugin.json").path) == Data("{".utf8))
     }
 
     @Test func aFolderTheTrashCantTakeStays() throws {

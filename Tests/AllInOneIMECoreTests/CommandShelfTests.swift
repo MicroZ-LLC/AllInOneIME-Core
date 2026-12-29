@@ -27,13 +27,26 @@ struct CommandShelfTests {
                               unloaded: unloaded, builtins: builtins ?? self.builtins, own: own ?? self.own, adds: adds)
     }
 
-    @Test func togetherWhatYouHaveComesFirstAndAddingIsItsLastTile() {
+    @Test func togetherWhatCanBeRemovedIsApartFromWhatCannot() {
         #expect(together().sections == [
-            .init(heading: .yours, tiles: [.builtin("translate"), .builtin("note"), .own("weekly"), .refused(0), .plugin("days"), .unloaded("broken"), .add]),
+            .init(heading: .removable, tiles: [.builtin("translate"), .own("weekly"), .refused(0), .plugin("days"), .unloaded("broken"), .add]),
+            .init(heading: .fixed, tiles: [.builtin("note")]),
             .init(heading: .available, tiles: [.plugin("xe")]),
         ])
         #expect(together(own: []).tiles.contains(.add))
-        #expect(together(own: [], builtins: [], adds: false).sections.first == .init(heading: .yours, tiles: [.plugin("days"), .unloaded("broken")]))
+        #expect(together(own: [], builtins: [], adds: false).sections.map(\.heading) == [.removable, .available])
+    }
+
+    @Test func ofTheBuiltInCommandsOnlyTheAIPresetsArentFixed() {
+        let removable = Command.included.filter { !CommandShelf.Tile.of($0).isFixed }.map(\.name)
+        #expect(Set(removable) == Set(PresetCommand.allCases.map(\.defaultName)))
+    }
+
+    @Test func aRenamedAIPresetKeepsItsTileAndIsntFixed() throws {
+        let commands = Command.catalog([], presets: ["translate": PresetOverride(name: "trans")])
+        let renamed = try #require(Command.preset(.translate, in: commands))
+        #expect(renamed.name == "trans")
+        #expect(CommandShelf.Tile.of(renamed) == .builtin("translate") && !CommandShelf.Tile.of(renamed).isFixed)
     }
 
     @Test func aSearchTogetherFindsWhatTheTabsFind() {

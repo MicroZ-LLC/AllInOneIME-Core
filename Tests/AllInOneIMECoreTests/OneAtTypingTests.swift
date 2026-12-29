@@ -28,10 +28,10 @@ struct OneAtTypingTests {
 
     func field(
         english: Bool = false, vertical: Bool = false, selected: String? = nil, words: [String: [String]] = [:],
-        commands: [CustomCommand] = [], apps: [String: SearchResult] = [:]
+        commands: [CustomCommand] = [], apps: [String: SearchResult] = [:], language: String = "en"
     ) -> (host: FakeHost, model: Model) {
         var config = Config.default
-        config.uiLanguage = "en"
+        config.uiLanguage = language
         config.commandTrigger = "@"
         config.provider = .apple
         config.claudeInBackground = false

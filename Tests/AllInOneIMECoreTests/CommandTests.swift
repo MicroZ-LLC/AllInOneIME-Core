@@ -22,7 +22,7 @@ struct CommandTests {
         #expect(Command.matching("ag") == [.agent])
         #expect(Command.matching("x").isEmpty)
         #expect(Command.builtins.map(\.kind) == [.convert, .convert, .generate, .terminal, .search, .generate, .note, .reminder, .run,
-                                                      .agents, .settings, .message, .report, .settings])
+                                                      .agents, .settings, .message, .report, .settings, .settings])
     }
 
     @Test func notesAndRemindersAreBuiltIn() {
@@ -65,7 +65,7 @@ struct CommandTests {
             CustomCommand(name: "noargv", type: .run),
         ])
         #expect(catalog.map(\.name) == ["improve", "translate", "question", "agent", "open", "reply", "note", "reminder", "js",
-                                        "tasks", "settings", "imessage", "reportissue", "stats", "python", "respond", "sh"])
+                                        "tasks", "settings", "imessage", "reportissue", "stats", "lockkeyboard", "python", "respond", "sh"])
         #expect(catalog.suffix(3).map(\.kind) == [.run, .generate, .terminal])
         #expect(Command.matching("p", in: catalog).map(\.name) == ["python"])
         #expect(Command.parse("@python print(1)", in: catalog)?.command.custom == python)

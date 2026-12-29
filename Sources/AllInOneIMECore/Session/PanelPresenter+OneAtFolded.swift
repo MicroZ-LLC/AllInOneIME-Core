@@ -48,14 +48,18 @@ extension PanelPresenter {
         let row = list.highlighted.flatMap { list.rows.indices.contains($0) ? list.rows[$0] : nil }
         let does: String
         switch named {
-        case let .command(command): does = composer.commandPrefix + command.name
+        case let .command(command): does = shownName(command, composer)
         case let .insert(insert): does = [row?.action, insert.text].compactMap { $0 }.joined(separator: " ")
         default: does = row?.text ?? ""
         }
         guard let command = composer.oneAtSpelledOut else { return pickingFooter(terms.enter, does) }
-        let enter = terms.enter, spelled = composer.commandPrefix + command.name
+        let enter = terms.enter, spelled = shownName(command, composer)
         if spelled == does { return t.tr("空格 / \(enter) \(does)", "Space / \(enter) to \(does)") }
         return t.tr("空格 \(spelled) · \(enter) \(does)", "Space for \(spelled) · \(enter) to \(does)")
+    }
+
+    private func shownName(_ command: Command, _ composer: Composer) -> String {
+        command == .lockKeyboard ? t.lockKeyboard : composer.commandPrefix + command.name
     }
 
     private func oneRow(_ list: PanelModel, _ composer: Composer) -> PanelModel {

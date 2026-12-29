@@ -59,6 +59,14 @@ extension PanelPresenter {
         return composer.oneAtUnavailable(.askFront) == empty ? empty.reason(t) : FrontContext.cantRead(t, terms: terms)
     }
 
+    private func rowName(_ command: Command, _ composer: Composer) -> String {
+        switch command {
+        case .settings where composer.oneAtRows.contains(where: \.isSystemSettings): return t.tr("AllInOneIME 设置", "AllInOneIME Settings")
+        case .lockKeyboard: return t.lockKeyboard
+        default: return command.name
+        }
+    }
+
     private func oneAtRow(_ action: OneAt.Action, _ composer: Composer) -> PanelModel.Row {
         typealias Row = PanelModel.Row
         let trigger = composer.commandPrefix
@@ -78,11 +86,11 @@ extension PanelPresenter {
                     icon: IconToken.command(command), pickable: false, saysWhy: true)
             }
             let runs = command.script?.input == ScriptCommand.Input.none
-            let ours = command == .settings && composer.oneAtRows.contains(where: \.isSystemSettings)
+            let does = command == .lockKeyboard ? t.action(command, input: composer.inputLanguage, config: config) : t.tr("选择", "choose")
             return Row(
-                label: "", text: ours ? t.tr("AllInOneIME 设置", "AllInOneIME Settings") : command.name,
+                label: "", text: rowName(command, composer),
                 comment: Self.withTrigger(t.summary(command, status: command.script.flatMap(scriptStatus), terms: terms), trigger),
-                kind: .candidate, icon: IconToken.command(command), action: runs ? t.tr("运行", "run") : t.tr("选择", "choose"),
+                kind: .candidate, icon: IconToken.command(command), action: runs ? t.tr("运行", "run") : does,
                 commentDescribes: Command.builtins.contains(command))
         case let .value(value):
             let sum = (composer.oneAt?.text ?? "").trimmingCharacters(in: .whitespaces)

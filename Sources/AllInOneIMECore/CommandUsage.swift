@@ -92,7 +92,8 @@ extension Command {
             } else {
                 return nil
             }
-            return (group, usage.score(command.name, in: app, now: now), usage.score(command.name, now: now), index)
+            let used = command == .lockKeyboard ? CommandUsage() : usage
+            return (group, used.score(command.name, in: app, now: now), used.score(command.name, now: now), index)
         }
         return ranked.sorted { ($0.group, -$0.inApp, -$0.score, $0.index) < ($1.group, -$1.inApp, -$1.score, $1.index) }.map(\.index)
     }

@@ -20,6 +20,7 @@ enum BuiltinSearchWords {
             "imessage": ["imessage", "message", "sms"],
             "reportissue": ["report", "issue", "bug", "feedback"],
             "stats": ["stats", "statistics", "usage"],
+            "lockkeyboard": ["lock keyboard", "keyboard lock", "clean keyboard"],
         ],
         "zh-Hans": [
             "improve": ["润色", "改写", "语法", "校对"],
@@ -36,6 +37,7 @@ enum BuiltinSearchWords {
             "imessage": ["信息", "短信", "消息"],
             "reportissue": ["报告问题", "反馈"],
             "stats": ["统计", "用量"],
+            "lockkeyboard": ["锁住键盘", "锁键盘", "擦键盘"],
         ],
         "zh-Hant": [
             "improve": ["潤飾", "改寫", "語法", "校對"],
@@ -52,6 +54,7 @@ enum BuiltinSearchWords {
             "imessage": ["訊息", "簡訊"],
             "reportissue": ["回報問題", "意見回饋"],
             "stats": ["統計", "用量"],
+            "lockkeyboard": ["鎖住鍵盤", "鎖鍵盤", "擦鍵盤"],
         ],
     ]
 

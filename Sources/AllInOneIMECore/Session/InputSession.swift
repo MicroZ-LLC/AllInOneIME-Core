@@ -860,8 +860,8 @@ public final class InputSession {
                 addToReminders(reminder, from: .command(input: input))
             case let .copy(text): emit(.copy(text))
             case let .report(step): reportStep(step)
-            case .copyWeekStatsImage:
-                emit(.platform(.copyWeekStatsImage))
+            case .copyWeekStatsImage, .lockKeyboard:
+                emit(.platform(effect == .lockKeyboard ? .lockKeyboard : .copyWeekStatsImage))
             case let .sendMessage(recipient, text, command):
                 sendMessage(text, to: recipient, command: command)
             case let .readClipboard(id):
