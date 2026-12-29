@@ -34,7 +34,7 @@ enum KeyboardLockName {
         input.named.removeAll { $0 == .lockKeyboard }
         guard input.commands.contains(.lockKeyboard) else { return (input, []) }
         if isMeant(by: typed, language: input.language) {
-            let spelledOut = input.named.first.map { typed.contains($0.name) } ?? false
+            let spelledOut = input.named.first.map { typed.map(plain).contains($0.name) } ?? false
             input.named.insert(.lockKeyboard, at: spelledOut ? 1 : 0)
             return (input, [])
         }

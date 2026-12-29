@@ -83,10 +83,10 @@ struct KeyboardLockCommandTests {
         #expect(!Self.rows(typed, letters: letters).contains(Self.lock))
     }
 
-    @Test func aCommandOfTheUsersNamedLockStaysFirst() throws {
+    @Test(arguments: ["lock", "Lock", "LOCK"]) func aCommandOfTheUsersNamedLockStaysFirst(typed: String) throws {
         let commands = Command.catalog([CustomCommand(name: "lock", type: .prompt, prompt: "x")])
         let own = try #require(commands.first { $0.name == "lock" })
-        #expect(Array(Self.rows("lock", letters: "lock", commands: commands).prefix(2)) == [.command(own), Self.lock])
+        #expect(Array(Self.rows(typed, letters: typed, commands: commands).prefix(2)) == [.command(own), Self.lock])
     }
 
     @Test func returnLocksWithTheWholeNameShown() async throws {
