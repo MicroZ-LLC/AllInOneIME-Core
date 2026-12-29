@@ -119,6 +119,29 @@ struct KeyboardLockCommandTests {
         }
     }
 
+    @Test func itsPinyinPickedAsOtherCharactersStillLocks() async {
+        await withInterfaceLanguage("en") {
+            let words = ["suojianpan": ["所见盘", "锁键盘"], "suojian": ["所见"]]
+            let (host, _) = Self.typing.field(words: words)
+            host.type("@suojianpan ")
+            #expect(host.composer.draft == "@所见盘" && Self.locks(host) == 0)
+            #expect(host.composer.oneAtRows.first == Self.lock, "\(host.composer.oneAtRows.map(\.id))")
+            #expect(host.press(FakeHost.enter))
+            #expect(Self.locks(host) == 1 && host.document.isEmpty)
+            let (letters, _) = Self.typing.field(words: words)
+            letters.type("@suojianpan")
+            #expect(letters.press(FakeHost.enter))
+            #expect(Self.locks(letters) == 0 && letters.composer.draft == "@suojianpan")
+            #expect(letters.press(FakeHost.enter))
+            #expect(Self.locks(letters) == 1)
+            let (other, _) = Self.typing.field(words: words)
+            other.type("@suojian ")
+            #expect(other.composer.draft == "@所见" && !other.composer.oneAtRows.contains(Self.lock))
+            other.type("pan")
+            #expect(other.composer.oneAtRows.first != Self.lock, "\(other.composer.oneAtRows.map(\.id))")
+        }
+    }
+
     @Test func inChineseTheNameInLettersLocksAndOtherLettersGoIn() async {
         await withInterfaceLanguage("en") {
             let (host, _) = Self.typing.field()

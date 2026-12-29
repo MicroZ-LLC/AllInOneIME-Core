@@ -75,6 +75,7 @@ public enum OneAt {
         public var pointed = false
         public var language = "en"
         public var inserts: [OneAtInsert] = []
+        public var spelled: String?
 
         public init(
             text: String, letters: String? = nil, selection: String? = nil, commands: [Command], named: [Command] = [],

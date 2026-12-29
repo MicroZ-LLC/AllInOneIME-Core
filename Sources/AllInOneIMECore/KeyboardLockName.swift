@@ -7,6 +7,7 @@ enum KeyboardLockName {
         "锁键盘", "锁住键盘", "锁定键盘", "键盘锁", "擦键盘", "清洁键盘",
         "鎖鍵盤", "鎖住鍵盤", "鎖定鍵盤", "鍵盤鎖", "擦鍵盤", "清潔鍵盤",
     ].map(plain)
+    private static let pinyin = ["suojianpan", "suozhujianpan", "suodingjianpan", "jianpansuo", "cajianpan", "qingjiejianpan"]
 
     static func isMeant(by typed: [String], language: String) -> Bool {
         let names = names + [plain(InterfaceWords(language: language).lockKeyboard)]
@@ -33,7 +34,7 @@ enum KeyboardLockName {
         var input = input
         input.named.removeAll { $0 == .lockKeyboard }
         guard input.commands.contains(.lockKeyboard) else { return (input, []) }
-        if isMeant(by: typed, language: input.language) {
+        if isMeant(by: typed, language: input.language) || input.spelled.map({ pinyin.contains(plain($0)) }) == true {
             let spelledOut = input.named.first.map { typed.map(plain).contains($0.name) } ?? false
             input.named.insert(.lockKeyboard, at: spelledOut ? 1 : 0)
             return (input, [])
