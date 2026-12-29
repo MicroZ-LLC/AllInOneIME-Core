@@ -35,7 +35,7 @@ public final class ClipboardStore: @unchecked Sendable {
         var items: [ClipboardHistoryItem] = []
         var noteShown = false
         var generation = 0
-        var limit = Int.max
+        var lowestLimit = Int.max
         var unread = false
         var wasRead = false
         var saveFailed = false
@@ -89,11 +89,11 @@ public final class ClipboardStore: @unchecked Sendable {
             guard state.generation == generation else { return false }
             let newer = state.items
             let all = newer + read.filter { old in !newer.contains { Self.same($0, old) } }
-            state.items = Array(all.prefix(state.limit))
+            state.items = Array(all.prefix(state.lowestLimit))
             state.noteShown = state.noteShown || file.noteShown == true
             state.savedImages = Self.images(read)
             (state.unread, state.wasRead) = (false, true)
-            return all.count > state.limit
+            return all.count > state.lowestLimit
         }
         if tooMany, savesWhatIsLeft { write() } else { removeUnusedImages() }
     }
@@ -126,7 +126,7 @@ public final class ClipboardStore: @unchecked Sendable {
 
     public func trim(to limit: Int) {
         let toSave = state.withLock { state -> Bool in
-            state.limit = limit
+            state.lowestLimit = min(state.lowestLimit, limit)
             guard state.items.count > limit else { return state.unread || state.saveFailed }
             state.items = Array(state.items.prefix(limit))
             return true
@@ -135,7 +135,7 @@ public final class ClipboardStore: @unchecked Sendable {
     }
 
     public func clear() {
-        state.withLock { $0 = State(generation: $0.generation + 1, limit: $0.limit, wasRead: true, emptying: $0.emptying + 1) }
+        state.withLock { $0 = State(generation: $0.generation + 1, wasRead: true, emptying: $0.emptying + 1) }
         defer { state.withLock { $0.emptying -= 1 } }
         writes.sync {
             fileInUse.lock()
@@ -175,10 +175,10 @@ public final class ClipboardStore: @unchecked Sendable {
     private func insert(_ item: ClipboardHistoryItem, limit: Int, generation: Int? = nil) -> Bool {
         let added = state.withLock { state -> Bool in
             guard generation == nil || generation == state.generation else { return false }
-            state.limit = max(limit, 1)
+            state.lowestLimit = min(state.lowestLimit, max(limit, 1))
             if let first = state.items.first, Self.same(first, item) { return false }
             state.items.removeAll { Self.same($0, item) }
-            state.items = Array(([item] + state.items).prefix(state.limit))
+            state.items = Array(([item] + state.items).prefix(max(limit, 1)))
             return true
         }
         if added { write() } else { removeUnusedImages() }

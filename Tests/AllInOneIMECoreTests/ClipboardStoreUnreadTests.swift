@@ -150,7 +150,7 @@ struct ClipboardStoreUnreadTests {
                 loaded.signal()
             }
         } else {
-            store.trim(to: 1)
+            for limit in [1, 20] { store.trim(to: limit) }
             loaded.signal()
         }
         try beingRead.write(contentsOf: saved)
