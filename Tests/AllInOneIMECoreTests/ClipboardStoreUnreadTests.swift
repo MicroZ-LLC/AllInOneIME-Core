@@ -254,9 +254,8 @@ struct ClipboardStoreUnreadTests {
         #expect(store.items.map(\.text) == ["after"] && kept.opened().items == store.items, "\(store.items)")
     }
 
-    @Test func aFileReadWhileTheHistoryIsBeingEmptiedDoesNotComeBack() async {
-        _ = before()
-        let (store, held, emptied) = (ClipboardStore(url: kept.url), HeldFiles(), DispatchSemaphore(value: 0))
+    func whileEmptying(_ store: ClipboardStore, after queued: () -> Void = {}, _ body: () -> Void) async {
+        let (held, emptied) = (HeldFiles(), DispatchSemaphore(value: 0))
         var platform = Platform.current
         platform.files = held
         let (slow, image) = (platform, kept.image(2))
@@ -264,18 +263,48 @@ struct ClipboardStoreUnreadTests {
             Platform.$override.withValue(slow) { _ = store.record(image, at: ClipboardStoreTests.start, limit: 20, generation: 0) }
         }
         #expect(await Timing.eventually { held.started.wait(timeout: .now()) == .success }, "an image is being written")
+        queued()
         Thread.detachNewThread {
             store.clear()
             emptied.signal()
         }
         #expect(await Timing.eventually { store.generation == 1 }, "emptying waits for the image")
-        store.load(limit: 20)
+        body()
         for _ in 0..<4 { held.released.signal() }
         #expect(await Timing.eventually { emptied.wait(timeout: .now()) == .success })
         store.waitForWrites()
+    }
+
+    @Test func aFileReadWhileTheHistoryIsBeingEmptiedDoesNotComeBack() async {
+        _ = before()
+        let store = ClipboardStore(url: kept.url)
+        await whileEmptying(store) { store.load(limit: 20) }
         #expect(store.items.isEmpty && kept.files().isEmpty, "\(store.items) \(kept.files())")
         kept.copy("after", 3, to: store)
         store.waitForWrites()
         #expect(kept.opened().items.map(\.text) == ["after"], "\(kept.opened().items)")
+    }
+
+    @Test func whatIsCopiedWhileTheHistoryIsBeingEmptiedIsKept() async {
+        let store = kept.opened()
+        await whileEmptying(store, after: { kept.copy("old", 2, to: store) }) { kept.copy("new", 3, to: store) }
+        store.waitForWrites()
+        #expect(store.items.map(\.text) == ["new"] && kept.opened().items == store.items, "\(store.items) \(kept.files())")
+    }
+
+    @Test func anImageCopiedWhileTheHistoryIsBeingEmptiedIsKept() async throws {
+        let (store, image) = (kept.opened(), kept.image(3))
+        let copied = DispatchSemaphore(value: 0)
+        await whileEmptying(store) {
+            Thread.detachNewThread {
+                _ = store.record(image, at: ClipboardStoreTests.start, limit: 20, generation: 1)
+                copied.signal()
+            }
+        }
+        #expect(await Timing.eventually { copied.wait(timeout: .now()) == .success })
+        store.waitForWrites()
+        let id = try #require(store.items.first?.image?.id)
+        #expect(try Data(contentsOf: #require(store.imageFile(id))) == image.png)
+        #expect(kept.opened().items == store.items && store.items.count == 1, "\(store.items) \(kept.files())")
     }
 }

@@ -151,13 +151,22 @@ public final class ClipboardStore: @unchecked Sendable {
         writes.sync {
             fileInUse.lock()
             defer { fileInUse.unlock() }
-            state.withLock { $0.savedImages = [] }
+            let keepsImages = state.withLock { state -> Bool in
+                state.savedImages = []
+                return !Self.images(state.items).isEmpty
+            }
+            if keepsImages { deleteUnusedImages() }
             let folder = url.deletingLastPathComponent()
             let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
             let aside = names.filter { $0.hasPrefix(asidePrefix) }.map { folder.appendingPathComponent($0) }
-            for file in [url, imagesURL] + aside where FileManager.default.fileExists(atPath: file.path) {
+            for file in [url] + (keepsImages ? [] : [imagesURL]) + aside where FileManager.default.fileExists(atPath: file.path) {
                 do { try FileManager.default.removeItem(at: file) } catch { failed("delete", error) }
             }
+            let changedMeanwhile = state.withLock { state -> Bool in
+                state.unsaved = !state.items.isEmpty || state.noteShown
+                return state.unsaved
+            }
+            if changedMeanwhile { write() }
         }
     }
 
