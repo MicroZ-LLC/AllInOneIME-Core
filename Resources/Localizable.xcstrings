@@ -1805,7 +1805,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "@%@ vient d’être modifié ou supprimé : rien n’a été changé"
+            "value" : "@%@ vient d’être modifié ou retiré : rien n’a été changé"
           }
         },
         "ja" : {
@@ -1852,7 +1852,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Après plusieurs essais, le script s’arrête toujours sur une erreur : %@"
+            "value" : "Après plusieurs essais, le script s’arrête toujours sur une erreur : %@"
           }
         },
         "ja" : {
@@ -1899,7 +1899,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apple Intelligence ne peut pas écrire de scripts : choisissez un autre fournisseur d’IA dans les réglages"
+            "value" : "Apple Intelligence ne peut pas écrire de scripts : choisissez un autre fournisseur d’IA dans les réglages"
           }
         },
         "ja" : {
@@ -53455,7 +53455,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Toujours pas correct après plusieurs essais : %@"
+            "value" : "Toujours pas correct après plusieurs essais : %@"
           }
         },
         "ja" : {
@@ -56364,7 +56364,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L’IA n’a pas écrit de script qui fonctionne : reformulez et réessayez"
+            "value" : "L’IA n’a pas écrit de script qui fonctionne : reformulez et réessayez"
           }
         },
         "ja" : {
@@ -60312,7 +60312,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossible d’installer ce script : %@"
+            "value" : "Impossible d’installer ce script : %@"
           }
         },
         "ja" : {

@@ -43,6 +43,7 @@ struct AnswerShape: Sendable {
     var secondReplaces = false
     var wrapper: String?
     var pairedTag: String?
+    var lastPieceFence: String?
 
     static let otherSeparators = ["***", "___", "———", "–––", "- - -", "* * *", "-----"]
 
@@ -50,7 +51,7 @@ struct AnswerShape: Sendable {
         let joiner = joiner(deviations, &random)
         var body = ""
         for (index, piece) in pieces.enumerated() {
-            body += (index == 0 ? "" : joiner) + written(piece, index, deviations, &random)
+            body += (index == 0 ? "" : joiner) + block(written(piece, index, deviations, &random), index, deviations)
         }
         var out = surrounded(fenced(body, deviations, &random), deviations)
         if deviations.contains(.extraBlankLines) { out = "\n\n" + out + "\n\n" }
@@ -81,10 +82,17 @@ struct AnswerShape: Sendable {
         return "\n" + extra + mark + "\n" + extra
     }
 
+    private func block(_ text: String, _ index: Int, _ deviations: Set<AnswerDeviation>) -> String {
+        guard let lastPieceFence, index == pieces.count - 1, !deviations.contains(.fenceMissing) else { return text }
+        let edge = deviations.contains(.spacesAround) ? "  " : ""
+        let unclosed = deviations.contains(.fenceUnclosed) && !deviations.contains(.fencedAll)
+        return edge + lastPieceFence + edge + "\n" + text + (unclosed ? "" : "\n" + edge + "```" + edge)
+    }
+
     private func fenced(_ body: String, _ deviations: Set<AnswerDeviation>,
                         _ random: inout DraftsParserPropertyTests.Seeded) -> String {
         var open = fence
-        if deviations.contains(.fencedAll) || (open == nil && deviations.contains(.fenceUnclosed)) {
+        if deviations.contains(.fencedAll) || (open == nil && lastPieceFence == nil && deviations.contains(.fenceUnclosed)) {
             open = otherFences.randomElement(using: &random)
         }
         if deviations.contains(.fenceMissing) { open = nil }

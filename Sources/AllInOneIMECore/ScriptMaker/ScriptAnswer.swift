@@ -42,12 +42,16 @@ enum ScriptAnswer: Equatable {
     private static func parts(of text: String) throws -> (head: String, source: String?) {
         let lines = text.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
         func fence(_ line: String) -> String { line.trimmingCharacters(in: .whitespaces).lowercased() }
-        guard let open = lines.firstIndex(where: { ["```js", "```javascript"].contains(fence($0)) }) else {
+        func opensScript(_ line: String) -> Bool { ["```js", "```javascript"].contains(fence(line)) }
+        guard let open = lines.firstIndex(where: opensScript) else {
             return (text, nil)
         }
         let head = lines[..<open].joined(separator: "\n")
         let body = lines[(open + 1)...]
         guard let close = body.firstIndex(where: { fence($0) == "```" }) else { return (head, nil) }
+        guard !body[close...].contains(where: opensScript) else {
+            throw Problem(reason: "there is more than one ```js block: give one script")
+        }
         return (head, body[..<close].joined(separator: "\n") + "\n")
     }
 
