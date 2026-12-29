@@ -16,6 +16,12 @@ extension InlineAnswer {
         return typedMoney(line, codes: worldCurrencies.contains).flatMap { target(of: $0, setting) } != nil
     }
 
+    static func mayEndACurrency(_ typed: String) -> Bool {
+        guard !typed.isEmpty else { return false }
+        return worldCurrencies.contains { $0.hasSuffix(typed) } || currencyCodes.keys.contains { $0.hasSuffix(typed) }
+            || typed.count > 1 && englishNames.contains { $0.hasSuffix(typed.lowercased()) }
+    }
+
     static func mayNameATarget(_ afterMoney: String) -> Bool {
         let typed = afterMoney.drop(while: \.isWhitespace)
         return (intoInChinese + intoInEnglish).contains { into in

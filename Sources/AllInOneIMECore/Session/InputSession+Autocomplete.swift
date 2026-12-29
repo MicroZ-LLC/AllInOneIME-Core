@@ -33,7 +33,7 @@ struct AutocompleteField {
     var keyWatch = 0
     var taken: Taken?
     var told: FieldText?
-    var readsForAnswer = false
+    var readsForAnswer = false, readsWithoutAI: Int?
     var typedAfterMoney: String?
     var answersWaitForRoute: (pause: Int, before: String, seen: Date?)?
     var typedFromLineStart = false
@@ -265,7 +265,7 @@ extension InputSession {
     func autocompletePaused(_ token: Int) {
         guard token == autocomplete.pause, autocomplete.suggestion == nil else { return }
         if autocomplete.promise.waited, autocompleteMayShow() { return promiseReadField() }
-        guard autocompleteMayRun() else { return }
+        guard autocompleteMayRun() || autocomplete.readsWithoutAI == token && autocompleteMayShow() else { return }
         (autocomplete.reading, autocomplete.readsForAnswer) = (token, false)
         emit(.readField(id: token, focus: fieldSession))
     }

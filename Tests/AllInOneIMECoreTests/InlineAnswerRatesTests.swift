@@ -148,14 +148,17 @@ import AllInOneIMETestSupport
         }
     }
 
-    @Test func anAmountThatWasPartlyThereAlreadyGetsItsRates() async {
+    @Test(arguments: [("300 US", "D"), ("300美", "元"), ("300 E", "uro"), ("300 USD to JP", "Y")], [true, false])
+    func anAmountThatWasPartlyThereAlreadyGetsItsRates(_ amount: (there: String, typed: String), usedUp: Bool) async {
         await withInterfaceLanguage("en") {
             let r = InlineAnswerSessionTests().rig(
                 wantedOnly: true, services: { $0.currencyRates = CurrencyRatesStore(file: nil) { InlineAnswerMoreKindsTests.rates } })
-            r.start("300 US")
-            r.host.type("D")
+            r.start(amount.there)
+            if usedUp { r.store.cloudFailed(ProviderError.quotaExhausted, uptime: r.clock.now) }
+            r.host.type(amount.typed)
             r.pauseEnds()
-            #expect(r.host.settle(timeout: 10) { r.host.ghost == " (≈ ¥2,100)" }, "\(r.host.ghost ?? "nothing")")
+            #expect(r.host.settle(timeout: 10) { r.host.ghost?.contains { "≈约".contains($0) } == true }, "\(r.host.ghost ?? "nothing")")
+            #expect(!usedUp || r.model.requests.isEmpty)
         }
     }
 

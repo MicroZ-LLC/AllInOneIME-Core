@@ -19,7 +19,7 @@ extension InputSession {
         return setting
     }
 
-    private func autocompleteShowsOn() -> Bool {
+    func autocompleteShowsOn() -> Bool {
         let signedIn = (autocomplete.fastRoute ?? nil) != nil
         return Autocomplete.switchState(services.loadSettings(), signedIn: signedIn, cloud: services.autocomplete.cloudState()).on
     }

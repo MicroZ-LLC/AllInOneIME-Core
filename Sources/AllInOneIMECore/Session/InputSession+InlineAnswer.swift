@@ -46,8 +46,13 @@ extension InputSession {
         currencyGoesOn(with: inserted, found: found)
         inlineAnswerTakeDown(for: found, inserted: inserted)
         if let text, let found { return inlineAnswerShow(found, in: text) }
-        guard mayShow, text == nil, autocomplete.suggestion == nil, inlineAnswerFound(before: autocomplete.typed.text) != nil
-        else { return false }
+        guard mayShow, text == nil, autocomplete.suggestion == nil else { return false }
+        guard inlineAnswerFound(before: autocomplete.typed.text) != nil else {
+            guard InlineAnswer.mayEndACurrency(autocomplete.typed.text), !autocompleteMayRun(), autocompleteShowsOn() else { return false }
+            autocompleteSchedulePause()
+            autocomplete.readsWithoutAI = autocomplete.pause
+            return true
+        }
         autocompleteSchedulePause()
         (autocomplete.reading, autocomplete.readsForAnswer) = (autocomplete.pause, true)
         emit(.readField(id: autocomplete.pause, focus: fieldSession))
