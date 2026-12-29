@@ -74,14 +74,16 @@ public final class ClipboardStore: @unchecked Sendable {
         decoder.dateDecodingStrategy = .secondsSince1970
         guard let file = try? decoder.decode(File.self, from: data) else { return moveAside() }
         let read = file.items.compactMap(item)
-        state.withLock { state in
-            guard state.generation == generation else { return }
+        let tooMany = state.withLock { state -> Bool in
+            guard state.generation == generation else { return false }
             let newer = state.items
-            state.items = Array((newer + read.filter { old in !newer.contains { Self.same($0, old) } }).prefix(limit))
+            let all = newer + read.filter { old in !newer.contains { Self.same($0, old) } }
+            state.items = Array(all.prefix(limit))
             state.noteShown = state.noteShown || file.noteShown == true
             state.savedImages = Self.images(read)
+            return all.count > limit
         }
-        removeUnusedImages()
+        if tooMany { write() } else { removeUnusedImages() }
     }
 
     @discardableResult

@@ -106,6 +106,17 @@ struct ClipboardStoreTests {
         #expect(opened().items == store.items)
     }
 
+    @Test func whatALowerNumberLeavesOutWhenOpenedIsGoneFromTheDisk() throws {
+        let store = opened()
+        copy(image(1), 1, to: store)
+        for second in 2...4 { copy("text \(second)", Double(second), to: store) }
+        store.waitForWrites()
+        #expect(imageFiles().count == 2, "\(files())")
+        #expect(opened(limit: 2).items.map(\.text) == ["text 4", "text 3"])
+        #expect(imageFiles().isEmpty, "\(files())")
+        #expect(opened().items.map(\.text) == ["text 4", "text 3"])
+    }
+
     @Test func aListThatCouldNotBeSavedKeepsTheImagesOfTheOneThatWas() throws {
         let store = opened()
         copy(image(1), 1, to: store)
