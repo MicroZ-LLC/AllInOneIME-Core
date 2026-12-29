@@ -15,8 +15,8 @@ import Testing
         ("每周300美元", "约 2012 元"), ("每週300美元", "约 2012 元"), ("涨到300美元", "约 2012 元"), ("跌到300美元", "约 2012 元"), ("再加上一百美元", "约 671 元"),
         ("周三花了300美元", "约 2012 元"),
     ])
-    func anAmountAfterSuchAWordStillIsOne(_ before: String, _ alone: String) {
-        Answers.expect(before, .currency, "（\(alone)）", alone: alone)
+    func anAmountAfterSuchAWordStillIsOne(_ before: String, _ written: String) {
+        Answers.expect(before, .currency, "（\(written)）")
     }
 
     @Test(arguments: [
@@ -29,7 +29,7 @@ import Testing
 
     @Test(arguments: [("480三个人分", "160"), ("480十二个人分", "40"), ("480三個人分", "160"), ("480三人平分", "160"), ("480十个人分", "48")])
     func peopleRightAfterTheAmount(_ before: String, _ each: String) {
-        Answers.expect(before, .portion, "，每人 \(each)", alone: "每人 \(each)")
+        Answers.expect(before, .portion, "，每人 \(each)")
     }
 
     @Test(arguments: ["480两三个人分", "480兩三個人分", "480三四个人分", "480 两三个人分"])
@@ -43,7 +43,7 @@ import Testing
 
     @Test(arguments: [("days until Christmas", 361), ("How many days until Christmas", 361), ("how many days until Halloween", 306)])
     func theDaysAreAskedFor(_ before: String, _ days: Int) {
-        Answers.expect(before, .countdown, " = \(days)", alone: nil)
+        Answers.expect(before, .countdown, " = \(days)")
     }
 
     @Test(arguments: ["差一点到三点", "差一點到三點"])
@@ -51,7 +51,7 @@ import Testing
 
     @Test(arguments: ["一点到三点", "下午一点到三点"])
     func fromOneToThreeStillIsOne(_ before: String) {
-        Answers.expect(before, .duration, "（2 小时）", alone: "2 小时")
+        Answers.expect(before, .duration, "（2 小时）")
     }
 
     @Test(arguments: ["三点一二五元，大写：", "三点一二五 元，大写:", "三點一二五元，大寫："])
@@ -65,7 +65,7 @@ import Testing
 
     @Test(arguments: ["我的 email 是", "我的 Email 是", "你好，我的 email 是"])
     func spacesMayStandAroundEmail(_ before: String) {
-        Answers.expect(before, .mail, Answers.mail, alone: nil)
+        Answers.expect(before, .mail, Answers.mail)
     }
 
     static func won(_ perDollar: Double) -> InlineAnswer.Setting {

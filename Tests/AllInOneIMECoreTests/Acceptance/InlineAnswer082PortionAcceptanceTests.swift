@@ -11,9 +11,9 @@ import Testing
     ]
 
     @Test(arguments: shares)
-    func aShareOfAnAmount(_ before: String, _ alone: String) {
+    func aShareOfAnAmount(_ before: String, _ written: String) {
         for ui in ["en", "zh-Hans", "zh-Hant"] {
-            Answers.expect(before, .portion, " = \(alone)", alone: alone, Answers.knowingAll(ui: ui))
+            Answers.expect(before, .portion, " = \(written)", Answers.knowingAll(ui: ui))
         }
     }
 
@@ -25,8 +25,8 @@ import Testing
     ]
 
     @Test(arguments: discounts)
-    func aDiscountTheChineseWay(_ before: String, _ alone: String) {
-        Answers.expect(before, .portion, " = \(alone)", alone: alone)
+    func aDiscountTheChineseWay(_ before: String, _ written: String) {
+        Answers.expect(before, .portion, " = \(written)")
     }
 
     static let splits: [(String, String)] = [
@@ -37,8 +37,8 @@ import Testing
 
     @Test(arguments: splits)
     func anAmountSharedAmongPeople(_ before: String, _ each: String) {
-        Answers.expect(before, .portion, "，每人 \(each)", alone: "每人 \(each)")
-        Answers.expect(before + "，", .portion, "每人 \(each)", alone: "每人 \(each)")
+        Answers.expect(before, .portion, "，每人 \(each)")
+        Answers.expect(before + "，", .portion, "每人 \(each)")
     }
 
     @Test(arguments: [
@@ -46,7 +46,7 @@ import Testing
         ("5000 split 1000 ways", "5"),
     ])
     func anAmountSplit(_ before: String, _ each: String) {
-        Answers.expect(before, .portion, " = \(each) each", alone: "\(each) each")
+        Answers.expect(before, .portion, " = \(each) each")
     }
 
     @Test(arguments: [

@@ -81,7 +81,7 @@ struct AutocompleteChatReadAcceptanceTests {
             let rig = AutocompleteChatRig()
             rig.type("The total is 12*3=")
             rig.pauseEnds()
-            #expect(rig.nothingGoes() && rig.reader.runs == 0 && rig.host.ghost == "→ 36")
+            #expect(rig.nothingGoes() && rig.reader.runs == 0 && rig.host.ghost == "36")
         }
     }
 

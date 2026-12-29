@@ -17,21 +17,21 @@ import Testing
     func anAmountInCapitals(_ amount: String, _ text: String) {
         for before in ["\(amount) 元，大写：", "¥\(amount)（大写：", "\(amount)元（大写:"] {
             for ui in ["en", "zh-Hans"] {
-                Answers.expect(before, .capitals, text, alone: nil, Answers.knowingAll(ui: ui))
+                Answers.expect(before, .capitals, text, Answers.knowingAll(ui: ui))
             }
         }
     }
 
     @Test(arguments: ["3200 大写：", "3200元大写：", "3200元整，大写：", "￥3200，大写：", "合计：3200 元，大写：", "合计3200元（大写：", "合同\n3200 元，大写："])
     func punctuationSpacesAndYuanMayStandBetween(_ before: String) {
-        Answers.expect(before, .capitals, "叁仟贰佰元整", alone: nil)
+        Answers.expect(before, .capitals, "叁仟贰佰元整")
     }
 
     @Test(arguments: [
         ("3200 元，大寫：", "參仟貳佰元整"), ("¥126800（大寫：", "壹拾貳萬陸仟捌佰元整"), ("100000000 元，大寫:", "壹億元整"), ("100.05 元，大寫：", "壹佰元零伍分"),
     ])
     func traditionalCharacters(_ before: String, _ text: String) {
-        Answers.expect(before, .capitals, text, alone: nil, Answers.knowingAll(region: "TW", ui: "zh-Hant"))
+        Answers.expect(before, .capitals, text, Answers.knowingAll(region: "TW", ui: "zh-Hant"))
     }
 
     @Test(arguments: [

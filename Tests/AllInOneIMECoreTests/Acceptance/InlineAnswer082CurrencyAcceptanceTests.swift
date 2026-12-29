@@ -11,8 +11,7 @@ import Testing
                          sourceLocation: SourceLocation = #_sourceLocation) {
         let answer = Answers.answer(before, setting), told: Comment = "\(before) gave \(answer?.text ?? "nil")"
         #expect(answer?.kind == .currency, told, sourceLocation: sourceLocation)
-        #expect(amount(answer?.text) == value && amount(answer?.alone) == value, told, sourceLocation: sourceLocation)
-        #expect(answer?.replaces == false, told, sourceLocation: sourceLocation)
+        #expect(amount(answer?.text) == value, told, sourceLocation: sourceLocation)
     }
 
     @Test(arguments: [
@@ -22,9 +21,9 @@ import Testing
         ("100万美元", "约 670.69 万元"), ("300美元换成日元", "约 47486 日元"), ("20美元换成日元", "约 3166 日元"),
         ("0.5美元换成日元", "约 79 日元"), ("机票 1,200.50 EUR", "约 8946 元"),
     ])
-    func chineseInARegionOfTheYuan(_ before: String, _ alone: String) {
+    func chineseInARegionOfTheYuan(_ before: String, _ written: String) {
         for ui in ["en", "zh-Hans"] {
-            Answers.expect(before, .currency, "（\(alone)）", alone: alone, Answers.knowingAll(ui: ui))
+            Answers.expect(before, .currency, "（\(written)）", Answers.knowingAll(ui: ui))
         }
     }
 
@@ -32,23 +31,23 @@ import Testing
         ("1491万美元", "约 9999.91 万元"), ("1500万美元", "约 1.01 亿元"), ("2000万美元", "约 1.34 亿元"), ("1000000000美元", "约 67.07 亿元"),
         ("100万美元换成日元", "约 1.58 亿日元"), ("300000000日元", "约 1271.14 万元"),
     ])
-    func from100MillionOnInHundredMillions(_ before: String, _ alone: String) {
-        Answers.expect(before, .currency, "（\(alone)）", alone: alone)
+    func from100MillionOnInHundredMillions(_ before: String, _ written: String) {
+        Answers.expect(before, .currency, "（\(written)）")
     }
 
     @Test func exactly100MillionIsOneYi() {
         let five = Answers.setting(rates: CurrencyRates(perDollar: ["USD": 1, "CNY": 5], fetchedAt: Answers.tuesday))
-        Answers.expect("1999万美元", .currency, "（约 9995 万元）", alone: "约 9995 万元", five)
-        Answers.expect("2000万美元", .currency, "（约 1 亿元）", alone: "约 1 亿元", five)
+        Answers.expect("1999万美元", .currency, "（约 9995 万元）", five)
+        Answers.expect("2000万美元", .currency, "（约 1 亿元）", five)
     }
 
     @Test(arguments: [("3萬美元", "約 95.88 萬新台幣"), ("1000萬美元", "約 3.2 億新台幣")])
-    func largeAmountsInTraditionalCharacters(_ before: String, _ alone: String) {
-        Answers.expect(before, .currency, "（\(alone)）", alone: alone, Answers.knowingAll(region: "TW", ui: "zh-Hant"))
+    func largeAmountsInTraditionalCharacters(_ before: String, _ written: String) {
+        Answers.expect(before, .currency, "（\(written)）", Answers.knowingAll(region: "TW", ui: "zh-Hant"))
     }
 
     @Test func anAmountOnItsOwnFollowsTheInterface() {
-        Answers.expect("300 USD", .currency, "（约 2012 元）", alone: "约 2012 元", Answers.knowingAll(ui: "zh-Hans"))
+        Answers.expect("300 USD", .currency, "（约 2012 元）", Answers.knowingAll(ui: "zh-Hans"))
         Self.converts("300 USD", to: 2012)
         #expect(Answers.answer("300 USD")?.text.hasPrefix(" (≈ ") == true)
     }
@@ -56,7 +55,7 @@ import Testing
     @Test(arguments: ["機票 300 USD", "300美元", "300 美元兌新台幣"])
     func traditionalInTaiwan(_ before: String) {
         let taiwan = Answers.knowingAll(region: "TW", ui: "zh-Hant")
-        Answers.expect(before, .currency, "（約 9588 新台幣）", alone: "約 9588 新台幣", taiwan)
+        Answers.expect(before, .currency, "（約 9588 新台幣）", taiwan)
     }
 
     @Test(arguments: [
@@ -65,8 +64,8 @@ import Testing
         ("300 euros", "US", "≈ $333"), ("1 euro", "US", "≈ $1.11"), ("300 USD", "DE", "≈ €270"), ("300 USD", "GB", "≈ £225"),
         ("300 GBP to USD", "CN", "≈ $400"), ("1,500,000 JPY", "US", "≈ $9,476"),
     ])
-    func english(_ before: String, _ region: String, _ alone: String) {
-        Answers.expect(before, .currency, " (\(alone))", alone: alone, Answers.knowingAll(region: region))
+    func english(_ before: String, _ region: String, _ written: String) {
+        Answers.expect(before, .currency, " (\(written))", Answers.knowingAll(region: region))
     }
 
     @Test(arguments: [

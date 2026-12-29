@@ -33,7 +33,7 @@ enum InlineAnswer079Session {
 
     static func stopSums(_ r: Rig) {
         for number in 1...10 {
-            #expect(notTaken(r, "\(number)+1=") == "→ \(number + 1)", "answer \(number) of ten")
+            #expect(notTaken(r, "\(number)+1=") == "\(number + 1)", "answer \(number) of ten")
         }
     }
 }

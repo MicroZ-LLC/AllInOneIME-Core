@@ -18,13 +18,13 @@ import AllInOneIMETestSupport
     ])
     func rightAfterTheChineseWords(_ before: String) {
         for ui in ["en", "zh-Hans", "zh-Hant"] {
-            Answers.expect(before, .link, Answers.link, alone: nil, Answers.knowingAll(ui: ui))
+            Answers.expect(before, .link, Answers.link, Answers.knowingAll(ui: ui))
         }
     }
 
     @Test(arguments: ["link:", "Meeting link:", "here's the link:", "Here's the link:", "Hi, here's the link:"])
     func afterTheEnglishWordsWithASpace(_ before: String) {
-        Answers.expect(before, .link, " " + Answers.link, alone: nil)
+        Answers.expect(before, .link, " " + Answers.link)
     }
 
     @Test(arguments: ["链接：", "网址是", "在这里：", "link:", "here's the link:"])
@@ -103,7 +103,7 @@ struct InlineAnswer082LinkSessionAcceptanceTests {
             r.host.type(typed)
             #expect(r.host.ghost == String(before.dropFirst(typed.count)) + InlineAnswer082.link)
             r.clock.advance(0.5)
-            Session.takes(r, FakeHost.tab, leaving: before + InlineAnswer082.link)
+            Session.takes(r, leaving: before + InlineAnswer082.link)
         }
     }
 

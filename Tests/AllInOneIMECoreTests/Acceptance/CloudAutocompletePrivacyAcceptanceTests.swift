@@ -90,7 +90,7 @@ struct CloudAutocompletePrivacyAcceptanceTests {
                 for config in [CloudAutocomplete.config(), CloudAutocomplete.config { $0.cloudAutocompleteMac = nil }] {
                     let rig = CloudAutocompleteRig(config, key: config.cloudAutocompleteMac == nil ? CloudAutocomplete.session : nil)
                     rig.write("3+5=")
-                    #expect(rig.host.ghost == "→ 8", "\(rig.host.ghost ?? "nothing")")
+                    #expect(rig.host.ghost == "8", "\(rig.host.ghost ?? "nothing")")
                     #expect(rig.requests.isEmpty && rig.model.requests.isEmpty)
                 }
             }

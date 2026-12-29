@@ -14,16 +14,16 @@ import Testing
     ]
 
     @Test(arguments: chinese)
-    func inChinese(_ before: String, _ alone: String) {
+    func inChinese(_ before: String, _ written: String) {
         for ui in ["en", "zh-Hans"] {
-            Answers.expect(before, .duration, "（\(alone)）", alone: alone, Answers.knowingAll(ui: ui))
+            Answers.expect(before, .duration, "（\(written)）", Answers.knowingAll(ui: ui))
         }
     }
 
     @Test func inTraditionalCharacters() {
         let traditional = Answers.knowingAll(region: "TW", ui: "zh-Hant")
-        Answers.expect("9:30 到 11:15", .duration, "（1 小時 45 分鐘）", alone: "1 小時 45 分鐘", traditional)
-        Answers.expect("下午3點到5點半", .duration, "（2 小時 30 分鐘）", alone: "2 小時 30 分鐘", traditional)
+        Answers.expect("9:30 到 11:15", .duration, "（1 小時 45 分鐘）", traditional)
+        Answers.expect("下午3點到5點半", .duration, "（2 小時 30 分鐘）", traditional)
     }
 
     static let english: [(String, String)] = [
@@ -34,8 +34,8 @@ import Testing
     ]
 
     @Test(arguments: english)
-    func inEnglish(_ before: String, _ alone: String) {
-        Answers.expect(before, .duration, " (\(alone))", alone: alone)
+    func inEnglish(_ before: String, _ written: String) {
+        Answers.expect(before, .duration, " (\(written))")
     }
 
     @Test(arguments: [
@@ -65,7 +65,7 @@ import Testing
     ])
     func theSpecsOwnWords(_ before: String, _ days: Int) {
         for ui in ["en", "zh-Hans", "zh-Hant"] {
-            Answers.expect(before, .countdown, " \(days) 天", alone: nil, Answers.knowingAll(ui: ui))
+            Answers.expect(before, .countdown, " \(days) 天", Answers.knowingAll(ui: ui))
         }
     }
 
@@ -79,7 +79,7 @@ import Testing
     func theDaysWithAName(_ names: [String], _ days: Int) {
         for name in names {
             for words in ["离\(name)还有", "距离\(name)还有", "距\(name)还有"] {
-                Answers.expect(words, .countdown, " \(days) 天", alone: nil)
+                Answers.expect(words, .countdown, " \(days) 天")
             }
         }
     }
@@ -89,7 +89,7 @@ import Testing
         ("days until Valentine's Day", 47), ("days until Halloween", 306),
     ])
     func inEnglish(_ before: String, _ days: Int) {
-        Answers.expect(before, .countdown, " = \(days)", alone: nil)
+        Answers.expect(before, .countdown, " = \(days)")
     }
 
     @Test func theNextOneFromTodayOnAndNothingOnTheDay() {

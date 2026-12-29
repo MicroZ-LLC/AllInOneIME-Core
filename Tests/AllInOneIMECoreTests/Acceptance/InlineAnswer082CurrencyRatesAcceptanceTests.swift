@@ -51,23 +51,15 @@ struct InlineAnswer082CurrencyRatesAcceptanceTests {
         }
     }
 
-    @Test func withTheRatesTabAddsAndShiftTabPutsItInItsPlace() async {
-        await withInterfaceLanguage("en") {
-            for (key, document) in [(FakeHost.tab, "机票 300 USD（约 2012 元）"), (Session.shiftTab, "机票 约 2012 元")] {
-                let bank = Bank(), store = bank.store(), r = Self.rig(bank, store)
-                Self.ratesCome(r, bank, store)
-                Session.shows(r, "机票 300 USD", "（约 2012 元）")
-                Session.takes(r, key, leaving: document)
-            }
-        }
-    }
-
-    @Test func shiftTabTakesTheNamedTargetWithIt() async {
+    @Test(arguments: [("机票 300 USD", "（约 2012 元）"), ("It was 300 USD to TWD", " (≈ NT$9,588)")])
+    func withTheRatesTabAddsItAndShiftTabIsTheApps(_ typed: String, _ ghost: String) async {
         await withInterfaceLanguage("en") {
             let bank = Bank(), store = bank.store(), r = Self.rig(bank, store)
             Self.ratesCome(r, bank, store)
-            Session.shows(r, "It was 300 USD to TWD", " (≈ NT$9,588)")
-            Session.takes(r, Session.shiftTab, leaving: "It was ≈ NT$9,588")
+            Session.shows(r, typed, ghost)
+            Session.takes(r, leaving: typed + ghost)
+            Session.shows(r, typed, ghost)
+            Session.leavesToTheApp(r, Session.shiftTab)
         }
     }
 
@@ -86,7 +78,7 @@ struct InlineAnswer082CurrencyRatesAcceptanceTests {
             #expect(r.host.ghost == "（约 2012 元）", "no key since the amount")
             #expect(bank.downloads == 1 && model.requests.isEmpty && r.host.noticeAlone == nil)
             r.clock.advance(0.5)
-            Session.takes(r, FakeHost.tab, leaving: "机票 300 USD（约 2012 元）")
+            Session.takes(r, leaving: "机票 300 USD（约 2012 元）")
         }
     }
 

@@ -29,13 +29,11 @@ enum InlineAnswer082 {
         InlineAnswer.answer(before: before, after: after, in: setting)
     }
 
-    static func expect(_ before: String, _ kind: InlineAnswer.Kind, _ text: String, alone: String?, replaces: Bool = false,
+    static func expect(_ before: String, _ kind: InlineAnswer.Kind, _ text: String,
                        _ setting: InlineAnswer.Setting = knowingAll(), sourceLocation: SourceLocation = #_sourceLocation) {
         let answer = answer(before, setting), told: Comment = "\(before.debugDescription)"
         #expect(answer?.kind == kind, told, sourceLocation: sourceLocation)
         #expect(answer?.text == text, told, sourceLocation: sourceLocation)
-        #expect(answer?.alone == alone, told, sourceLocation: sourceLocation)
-        #expect(answer?.replaces == replaces, told, sourceLocation: sourceLocation)
     }
 
     static func nothingInAnySetting(_ before: String, after: String = "", sourceLocation: SourceLocation = #_sourceLocation) {
@@ -70,8 +68,8 @@ enum InlineAnswer082Session {
         r.clock.advance(0.5)
     }
 
-    static func takes(_ r: Rig, _ key: KeyEvent, leaving document: String, sourceLocation: SourceLocation = #_sourceLocation) {
-        #expect(r.host.press(key), "the key is the answer's", sourceLocation: sourceLocation)
+    static func takes(_ r: Rig, leaving document: String, sourceLocation: SourceLocation = #_sourceLocation) {
+        #expect(r.host.press(FakeHost.tab), "Tab is the answer's", sourceLocation: sourceLocation)
         #expect(r.host.document == document, sourceLocation: sourceLocation)
         #expect(r.host.ghost == nil, sourceLocation: sourceLocation)
     }

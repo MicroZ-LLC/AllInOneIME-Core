@@ -13,20 +13,20 @@ import AllInOneIMETestSupport
     ])
     func addedAfterTheChineseWords(_ before: String) {
         for ui in ["en", "zh-Hans", "zh-Hant"] {
-            Answers.expect(before, .mail, Answers.mail, alone: nil, Answers.knowingAll(ui: ui))
+            Answers.expect(before, .mail, Answers.mail, Answers.knowingAll(ui: ui))
         }
     }
 
     @Test(arguments: ["my email is", "My email is", "my email address is", "Sure, my email address is", "Hi, I'm Chen and my email is"])
     func addedAfterTheEnglishWordsWithASpace(_ before: String) {
-        Answers.expect(before, .mail, " " + Answers.mail, alone: nil)
+        Answers.expect(before, .mail, " " + Answers.mail)
     }
 
     @Test(arguments: ["我的邮箱", "我的郵箱", "我的信箱", "你好\n我的邮箱"])
-    func inThePlaceOfTheBareWords(_ before: String) throws {
-        let answer = try #require(Answers.answer(before))
-        #expect(answer.kind == .mail && answer.replaces && answer.alone == Answers.mail)
-        #expect(answer.text.hasSuffix(Answers.mail))
+    func addedWithAColonAfterTheBareWords(_ before: String) {
+        for ui in ["en", "zh-Hans", "zh-Hant"] {
+            Answers.expect(before, .mail, "：" + Answers.mail, Answers.knowingAll(ui: ui))
+        }
     }
 
     @Test(arguments: ["我的邮箱是", "我的邮箱：", "我的邮箱", "我的email是", "my email is", "my email address is"])
@@ -53,7 +53,7 @@ struct InlineAnswer082MailSessionAcceptanceTests {
     typealias Session = InlineAnswer082Session
 
     @Test(arguments: [
-        ("我的邮箱", "→ chen@example.com", "chen@example.com"), ("我的邮箱是", "chen@example.com", "我的邮箱是chen@example.com"),
+        ("我的邮箱", "：chen@example.com", "我的邮箱：chen@example.com"), ("我的邮箱是", "chen@example.com", "我的邮箱是chen@example.com"),
         ("my email is", " chen@example.com", "my email is chen@example.com"),
     ])
     func tabPutsInTheSignInsEmail(_ typed: String, _ ghost: String, _ document: String) async {
@@ -62,17 +62,17 @@ struct InlineAnswer082MailSessionAcceptanceTests {
             r.host.type(typed)
             #expect(r.host.ghost == ghost)
             r.clock.advance(0.5)
-            Session.takes(r, FakeHost.tab, leaving: document)
+            Session.takes(r, leaving: document)
             #expect(r.model.requests.isEmpty)
         }
     }
 
     @Test(arguments: ["  我的邮箱", "你好\n  我的邮箱"])
-    func spacesBeforeTheBareWordsStay(_ typed: String) async {
+    func spacesBeforeTheBareWordsChangeNothing(_ typed: String) async {
         await withInterfaceLanguage("en") {
             let r = Session.rig { $0.accountMail = { InlineAnswer082.mail } }
-            Session.shows(r, typed, "→ chen@example.com")
-            Session.takes(r, FakeHost.tab, leaving: typed.replacingOccurrences(of: "我的邮箱", with: InlineAnswer082.mail))
+            Session.shows(r, typed, "：chen@example.com")
+            Session.takes(r, leaving: typed + "：chen@example.com")
         }
     }
 

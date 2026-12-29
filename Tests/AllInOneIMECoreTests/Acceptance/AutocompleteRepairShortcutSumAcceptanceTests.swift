@@ -15,7 +15,7 @@ struct AutocompleteRepairShortcutSumAcceptanceTests {
             rig.host.document = "The total is 12*3="
             rig.pauseEnds(after: 0.3)
             #expect(rig.nothingGoes() && rig.reader.runs == 0)
-            #expect(rig.host.ghost == (shortcut ? nil : "→ 36"))
+            #expect(rig.host.ghost == (shortcut ? nil : "36"))
         }
     }
 }

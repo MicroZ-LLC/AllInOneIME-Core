@@ -30,7 +30,7 @@ struct InlineAnswer079WhereAcceptanceTests {
             let settings = Session.Settings()
             let r = Session.rig(settings)
             r.host.type("3+5=")
-            #expect(r.host.ghost == "→ 8")
+            #expect(r.host.ghost == "8")
             settings.config.autocomplete = false
             r.host.send(.configChanged)
             r.host.document = ""
@@ -87,7 +87,7 @@ struct InlineAnswer079WhereAcceptanceTests {
             settings.config.setOrder([Language.chinese, .english])
             let r = Session.rig(settings)
             r.host.type("3+5=")
-            #expect(r.host.ghost == "→ 8")
+            #expect(r.host.ghost == "8")
             r.host.type("ni")
             #expect(r.host.ghost == nil)
         }
@@ -104,7 +104,7 @@ struct InlineAnswer079WhereAcceptanceTests {
             next.host.document = "3+5\napples"
             next.host.caretOffset = 3
             next.host.type("=")
-            #expect(next.host.document == "3+5=\napples" && next.host.ghost == "→ 8")
+            #expect(next.host.document == "3+5=\napples" && next.host.ghost == "8")
         }
     }
 
@@ -117,7 +117,7 @@ struct InlineAnswer079WhereAcceptanceTests {
             #expect(Session.notTaken(r, "5 miles") == " (8 km)", "another kind")
             #expect(!store.stopped(in: "com.example.editor") && store.metrics.stoppedApps == 0, "Autocomplete itself goes on")
             let other = Session.rig(app: "com.example.other", store: store)
-            #expect(Session.notTaken(other, "3+5=") == "→ 8", "another app")
+            #expect(Session.notTaken(other, "3+5=") == "8", "another app")
         }
     }
 
@@ -127,9 +127,9 @@ struct InlineAnswer079WhereAcceptanceTests {
             for number in 1...9 { #expect(Session.notTaken(r, "\(number)+1=") != nil) }
             r.host.document = ""
             r.host.focus()
-            Session.showsAndTakes(r, "20+1=", "→ 21")
+            Session.showsAndTakes(r, "20+1=", "21")
             for number in 30...38 { #expect(Session.notTaken(r, "\(number)+1=") != nil) }
-            #expect(Session.notTaken(r, "50+1=") == "→ 51", "only nine since the one taken, then the tenth")
+            #expect(Session.notTaken(r, "50+1=") == "51", "only nine since the one taken, then the tenth")
             #expect(Session.notTaken(r, "60+1=") == nil)
         }
     }
@@ -146,7 +146,7 @@ struct InlineAnswer079WhereAcceptanceTests {
             r.host.focus()
             _ = AIConfig.apply([.autocomplete(true)], to: &settings.config)
             r.host.send(.configChanged)
-            #expect(Session.notTaken(r, "41+1=") == "→ 42")
+            #expect(Session.notTaken(r, "41+1=") == "42")
         }
     }
 }

@@ -158,11 +158,11 @@ struct PromiseReminder079SessionAcceptanceTests {
         await withInterfaceLanguage("en") {
             let r = Session.rig()
             r.host.type("I'll send the total tomorrow, 3+5=")
-            #expect(r.host.ghost == "→ 8")
+            #expect(r.host.ghost == "8")
             r.clock.advance(0.5)
             #expect(r.host.press(FakeHost.tab))
             r.host.settle(timeout: 0.2) { false }
-            #expect(r.reminders.added.isEmpty && r.host.document.hasSuffix("tomorrow, 8"))
+            #expect(r.reminders.added.isEmpty && r.host.document.hasSuffix("3+5=8"))
         }
     }
 }

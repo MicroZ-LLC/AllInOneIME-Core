@@ -340,7 +340,7 @@ struct CloudAutocompleteConsentAcceptanceTests {
                 hadItOn.expectSilence("on before the session ended, signed in elsewhere")
                 hadItOn.edit { _ in }
                 hadItOn.writeInANewField("3+5=")
-                #expect(hadItOn.host.ghost == "→ 8" && hadItOn.requests.isEmpty, "the sums in gray stay")
+                #expect(hadItOn.host.ghost == "8" && hadItOn.requests.isEmpty, "the sums in gray stay")
             }
         }
     }
