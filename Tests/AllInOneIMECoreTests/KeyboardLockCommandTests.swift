@@ -143,7 +143,11 @@ struct KeyboardLockCommandTests {
             var config = Config.default
             config.customCommands = [own]
             #expect(config.freeBuiltinNames(taken: []).isEmpty && !config.isBuiltinName("lockkeyboard"))
+            #expect(!Command.included.contains(.lockKeyboard) && !Composer(engine: FakeEngine()).commands.contains(.lockKeyboard))
+            #expect(["keyboard", "lock keyboard", "擦键盘"].allSatisfy { !BuiltinSearchWords.matching($0).contains("lockkeyboard") })
         }
+        #expect(BuiltinSearchWords.matching("lock keyboard") == ["lockkeyboard"])
+        #expect(Composer(engine: FakeEngine()).commands.contains(.lockKeyboard))
         #expect(Command.catalog([own]).contains(.lockKeyboard) && own.problem(among: []) == .nameTaken)
     }
 }

@@ -71,7 +71,7 @@ public struct Command: Hashable, Sendable {
 
     public static let edit = Command(name: "edit", kind: .generate)
 
-    public static let builtins: [Command] = [
+    static let builtinsOfAllPlatforms: [Command] = [
         .improve, .translate, .question, .agent, .open, .reply, .note, .reminder,
         .js, .tasks, .settings, .imessage, .reportIssue, .stats, .lockKeyboard,
     ]
@@ -103,7 +103,7 @@ public struct Command: Hashable, Sendable {
         scripts: [ScriptCommand] = [], snippets: [BundleSnippet] = [], hidden: [String] = [],
         presets: [String: PresetOverride] = [:], absent: Set<String> = []
     ) -> [Command] {
-        let builtins = withPresets(presets, custom: custom, plugins: plugins.map(\.name), absent: absent).filter(\.isOnThisPlatform)
+        let builtins = withPresets(presets, custom: custom, plugins: plugins.map(\.name), absent: absent)
         let builtinNames = builtinNames.subtracting(absent)
         var taken = builtinNames.union(builtins.map(\.name))
         let fromPlugins = plugins.compactMap { plugin -> Command? in
@@ -156,10 +156,10 @@ public struct Command: Hashable, Sendable {
                     }
                 }
             }
-        return all.filter(\.runsHere)
+        return Platform.current.processes.canLaunch ? all : all.filter { !$0.needsChildProcess }
     }
 
-    static let offeredBuiltins = builtins.filter { !off.contains($0) }
+    static var offeredBuiltins: [Command] { builtins.filter { !off.contains($0) } }
 
     private enum Extension {
         case script(ScriptCommand)

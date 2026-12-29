@@ -49,11 +49,11 @@ enum KeyboardLockName {
 extension Command {
     public static let lockKeyboard = Command(name: "lockkeyboard", kind: .settings)
 
-    static var builtinNames: Set<String> { Set(builtins.filter(\.isOnThisPlatform).map(\.name)) }
+    public static var builtins: [Command] {
+        Platform.current.terms.device == .mac ? builtinsOfAllPlatforms : builtinsOfAllPlatforms.filter { $0 != .lockKeyboard }
+    }
 
-    var runsHere: Bool { isOnThisPlatform && (!needsChildProcess || Platform.current.processes.canLaunch) }
-
-    var isOnThisPlatform: Bool { self != .lockKeyboard || Platform.current.terms.device == .mac }
+    static var builtinNames: Set<String> { Set(builtins.map(\.name)) }
 }
 
 extension InterfaceWords {
