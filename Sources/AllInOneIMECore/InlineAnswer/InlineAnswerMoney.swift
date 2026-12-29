@@ -93,9 +93,11 @@ extension InlineAnswerLine {
 }
 
 extension InlineAnswer {
-    static func twoDecimals(_ value: Double) -> String {
-        let rounded = String(format: "%.2f", (value * 100 + 1e-7).rounded() / 100)
-        for zeros in [".00", "0"] where rounded.hasSuffix(zeros) { return String(rounded.dropLast(zeros.count)) }
+    static func exact(_ value: Double) -> Decimal { Decimal(string: String(format: "%.15g", value)) ?? Decimal(value) }
+
+    static func twoDecimals(_ value: Decimal) -> Decimal {
+        var (value, rounded) = (value, Decimal())
+        NSDecimalRound(&rounded, &value, 2, .plain)
         return rounded
     }
 }

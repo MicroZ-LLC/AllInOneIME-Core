@@ -24,9 +24,23 @@ extension InputSession {
         return Autocomplete.switchState(services.loadSettings(), signedIn: signedIn, cloud: services.autocomplete.cloudState()).on
     }
 
+    func inlineAnswerLooksUp(after inserted: String, seen: Date?) {
+        currencyRatesFollow(inserted, seen: seen)
+        if !inserted.isEmpty { accountMailWanted(before: autocompleteLine(after: inserted)) }
+    }
+
+    func inlineAnswerLooksUp(before: String) {
+        currencyRatesWanted(before: before, seen: services.currencyRates.current(now: Platform.current.clock.now)?.fetchedAt)
+        accountMailWanted(before: before)
+    }
+
+    private func autocompleteLine(after inserted: String) -> String {
+        autocomplete.told.map { $0.before + inserted } ?? autocomplete.typed.text
+    }
+
     func currencyRatesFollow(_ inserted: String, seen: Date?) {
         guard inserted.last?.isLetter == true, autocompleteMayShow() else { return }
-        let before = autocomplete.told.map { $0.before + inserted } ?? autocomplete.typed.text
+        let before = autocompleteLine(after: inserted)
         guard currencyRatesWanted(before: before, seen: seen) else { return }
         if autocomplete.fastRoute == nil, services.loadSettings().cloudAutocompleteAllowed {
             autocomplete.ratesWaitForRoute = (autocomplete.pause, inserted.count, seen)
@@ -39,7 +53,7 @@ extension InputSession {
             InlineAnswer.wantsRates(before: before, in: inlineAnswerSetting(before: before))
         else { return false }
         let post = tasks.poster(), pause = autocomplete.pause
-        let arrived: @Sendable () -> Void = { post(.suggested(.ratesArrived(pause: pause))) }
+        let arrived: @Sendable () -> Void = { post(.suggested(.answersArrived(pause: pause))) }
         services.currencyRates.wanted(mayDownload: autocompleteShowsOn(), arrived: arrived)
         if services.currencyRates.current(now: Platform.current.clock.now)?.fetchedAt != seen { arrived() }
         return true
@@ -52,6 +66,15 @@ extension InputSession {
             let typed = String(autocomplete.typed.text.suffix(waiting.characters))
             currencyRatesFollow(typed, seen: waiting.seen)
         }
+    }
+
+    private func accountMailWanted(before: String) {
+        let setting = inlineAnswerSetting(before: before)
+        guard setting.mail == nil, InlineAnswer.asks(for: InlineAnswer.mail, before: before, in: setting), autocompleteMayShow(),
+            autocompleteShowsOn()
+        else { return }
+        let post = tasks.poster(), pause = autocomplete.pause
+        AccountMail.whenFound { post(.suggested(.answersArrived(pause: pause))) }
     }
 
     func inlineAnswerSignedOut() {
@@ -89,7 +112,7 @@ extension InputSession {
         suggestion.map { $0.isAIs || $0.answer == .currency } ?? true
     }
 
-    func currencyRatesArrived(_ pause: Int) {
+    func inlineAnswersArrived(_ pause: Int) {
         guard pause == autocomplete.pause, autocomplete.reading == nil, ratesMayChange(autocomplete.suggestion), autocompleteMayShow(),
             !caretMayHaveMovedSinceKey()
         else { return }

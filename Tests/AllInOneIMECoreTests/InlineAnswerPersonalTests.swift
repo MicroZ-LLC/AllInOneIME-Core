@@ -49,6 +49,33 @@ import AllInOneIMETestSupport
         }
     }
 
+    @Test(arguments: ["my email is", "s"], [true, false]) func anEmailThatIsStillLookedUpIsAnsweredWhenItComes(typed: String, found: Bool) async throws {
+        try await AccountMailTests.withDefaults {
+            await withInterfaceLanguage("en") {
+                let mail = Locked<String?>(initialState: nil), (opened, gate) = AsyncStream.makeStream(of: Void.self)
+                let r = InlineAnswerSessionTests().rig(
+                    wantedOnly: true,
+                    services: {
+                        $0.accountMail = {
+                            if let mail = mail.withLock({ $0 }) { return mail }
+                            return AccountMail.current {
+                                for await _ in opened { break }
+                                if found { mail.withLock { $0 = "li@example.com" } }
+                                return found
+                            }
+                        }
+                    })
+                r.start(String("my email is".dropLast(typed.count)))
+                r.host.type(typed)
+                r.pauseEnds()
+                #expect(r.host.ghost == " and more.")
+                gate.yield()
+                let comes = r.host.settle(timeout: found ? 10 : 0.3) { r.host.ghost == " li@example.com" }
+                #expect(comes == found, "\(r.host.ghost ?? "nothing")")
+            }
+        }
+    }
+
     @Test func noEmailWithoutASignIn() async {
         await withInterfaceLanguage("en") {
             let r = InlineAnswerMoreKindsTests.rig { $0.accountMail = { "li@example.com" } }

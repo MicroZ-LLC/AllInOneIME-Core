@@ -3,7 +3,7 @@ import Foundation
 public enum AutocompleteUpdate: Sendable {
     case answered(Result<Autocomplete.Answer, any Error>, request: Int)
     case routed(Autocomplete.Route?, lookup: Int)
-    case ratesArrived(pause: Int)
+    case answersArrived(pause: Int)
 }
 
 extension InputSession {
@@ -60,7 +60,7 @@ extension InputSession {
                 if case ProviderError.signedOut = error { inlineAnswerSignedOut() }
             }
             autocompleteAnswered(result, request: request)
-        case let .ratesArrived(pause): currencyRatesArrived(pause)
+        case let .answersArrived(pause): inlineAnswersArrived(pause)
         case let .routed(route, lookup):
             guard lookup == autocomplete.routeLookup else { return }
             autocomplete.fastRoute = .some(route)

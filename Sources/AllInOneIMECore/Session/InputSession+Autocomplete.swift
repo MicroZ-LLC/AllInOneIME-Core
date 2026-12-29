@@ -184,7 +184,7 @@ extension InputSession {
         }
         if composer.isComposing { return autocompleteHeldBack(.dismissed) }
         let seen = services.currencyRates.current(now: Platform.current.clock.now)?.fetchedAt
-        defer { currencyRatesFollow(inserted, seen: seen) }
+        defer { inlineAnswerLooksUp(after: inserted, seen: seen) }
         if inlineAnswerAfterKey(inserted) || promiseAfterKey(inserted) { return }
         if var suggestion = autocomplete.suggestion {
             if !inserted.isEmpty, suggestion.text.hasPrefix(inserted), autocompleteMayRun() {
@@ -294,7 +294,7 @@ extension InputSession {
             return log.notice("autocomplete \(id): a key only the app saw since the last one typed; not asked")
         }
         if !readsForAnswer, selection?.isEmpty != false, let line, Autocomplete.isBlankToTheLineEnd(line.after) {
-            currencyRatesWanted(before: line.before, seen: services.currencyRates.current(now: Platform.current.clock.now)?.fetchedAt)
+            inlineAnswerLooksUp(before: line.before)
         }
         if selection?.isEmpty != false, let line, inlineAnswerRead(line) || suggested == nil && promiseRead(line) { return }
         if suggested?.answer == .currency { autocompleteEnded(.unseen) }

@@ -7,9 +7,10 @@ extension InlineAnswer {
 
     private static let sharedBy = 2...1000
 
-    private static func equal(_ value: Double, _ line: InlineAnswerLine, each: String = "") -> Match? {
-        guard value >= 0.005 else { return nil }
-        let result = twoDecimals(value) + each
+    private static func equal(_ value: Decimal, _ line: InlineAnswerLine, each: String = "") -> Match? {
+        let rounded = twoDecimals(value)
+        guard rounded > 0 else { return nil }
+        let result = "\(rounded)" + each
         return Match(length: line.length) { _ in " = " + result }
     }
 
@@ -18,7 +19,7 @@ extension InlineAnswer {
         guard let share = line.takePercent() else { return nil }
         line.skipSpaces()
         guard line.take("的"), let amount = line.takeAmountMaybeInYuan() else { return nil }
-        return equal(amount * share, line)
+        return equal(exact(amount) * exact(share), line)
     }
 
     @Sendable private static func englishShare(_ typed: InlineAnswerLine) -> Match? {
@@ -26,7 +27,7 @@ extension InlineAnswer {
         guard let amount = line.takeNumber(), line.skipSpaces(), let of = line.take(longestOf: ["of", "off"]), line.skipSpaces(),
             let share = line.takePercent()
         else { return nil }
-        return equal(amount * (of == "off" ? 1 - share : share), line)
+        return equal(exact(amount) * (of == "off" ? 1 - exact(share) : exact(share)), line)
     }
 
     @Sendable private static func discount(_ typed: InlineAnswerLine) -> Match? {
@@ -36,7 +37,7 @@ extension InlineAnswer {
         guard let paid = line.takeTenths() else { return nil }
         line.skipSpaces()
         guard line.take("打"), let amount = line.takePrice() else { return nil }
-        return equal(amount * paid, line)
+        return equal(exact(amount) * exact(paid), line)
     }
 
     @Sendable private static func chineseSplit(_ typed: InlineAnswerLine) -> Match? {
@@ -44,10 +45,11 @@ extension InlineAnswer {
         let comma = line.take("，") || line.take(",")
         guard line.take(longestOf: ["分", "平分"]) != nil, line.take(longestOf: ["人", "个人", "個人"]) != nil else { return nil }
         line.skipSpaces()
-        guard let people = line.takePeople(), sharedBy.contains(people), let amount = line.takeAmountMaybeInYuan(),
-            amount / Double(people) >= 0.005
+        guard let people = line.takePeople(), sharedBy.contains(people), let amount = line.takeAmountMaybeInYuan()
         else { return nil }
-        let each = "每人 " + twoDecimals(amount / Double(people))
+        let share = twoDecimals(exact(amount) / Decimal(people))
+        guard share > 0 else { return nil }
+        let each = "每人 \(share)"
         return Match(length: line.length) { _ in (comma ? "" : "，") + each }
     }
 
@@ -56,7 +58,7 @@ extension InlineAnswer {
         guard line.take(longestOf: ["ways"]) != nil, line.skipSpaces(), let people = line.takeWhole(sharedBy), line.skipSpaces(),
             line.take(longestOf: ["split"]) != nil, line.skipSpaces(), let amount = line.takeAmount()
         else { return nil }
-        return equal(amount / Double(people), line, each: " each")
+        return equal(exact(amount) / Decimal(people), line, each: " each")
     }
 }
 
