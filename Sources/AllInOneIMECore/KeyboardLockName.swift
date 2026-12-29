@@ -50,7 +50,15 @@ extension Command {
     public static let lockKeyboard = Command(name: "lockkeyboard", kind: .settings)
 
     public static var builtins: [Command] {
-        Platform.current.terms.device == .mac ? builtinsOfAllPlatforms : builtinsOfAllPlatforms.filter { $0 != .lockKeyboard }
+        keyboardCanLock ? builtinsOfAllPlatforms : builtinsOfAllPlatforms.filter { $0 != .lockKeyboard }
+    }
+
+    private static var keyboardCanLock: Bool {
+        #if os(macOS) || os(Linux)
+        return Platform.current.terms.device == .mac
+        #else
+        return false
+        #endif
     }
 
     static var builtinNames: Set<String> { Set(builtins.map(\.name)) }
