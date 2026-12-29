@@ -65,15 +65,13 @@ struct AICommandsListReviewTests {
         }
     }
 
-    @Test func aPromptCommandsDeleteAsksFirstAndDeletesTheCommandItsRowShows() throws {
+    @Test func aPromptCommandsDeleteDeletesTheCommandItsRowShows() throws {
         let url = try file(#"{"customCommands":[{"name":"weekly","type":"run","argv":["/usr/bin/true"]},{"name":"weekly","type":"prompt","prompt":"Sum up the week."}]}"#)
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
         let store = SettingsStore(configURL: url)
         let rows = store.config.aiCommandRows(language: "en")
         #expect(rows.map(\.id) == ["preset:improve", "preset:translate", "weekly"])
-        #expect(rows.filter { $0.preset != nil }.allSatisfy { !$0.deleteAsksFirst })
         let row = try #require(rows.last)
-        #expect(row.deleteAsksFirst, "your own prompt command is deleted at once, and nothing brings it back")
 
         store.deleteCommand(named: row.id, shown: row.command)
         let left = try Config.load(from: url).customCommands
