@@ -59,9 +59,8 @@ public final class ClipboardStore: @unchecked Sendable {
 
         var needsSaving: Bool { unsaved || writing || imagesLeft || asideLeft }
 
-        mutating func markRead(imagesLeft: Bool) {
-            (wasRead, unreadCopies, imagesAddedUnread) = (true, ClipboardUnreadCopies(), [])
-            self.imagesLeft = self.imagesLeft || imagesLeft
+        mutating func markRead() {
+            (wasRead, imagesLeft, unreadCopies, imagesAddedUnread) = (true, true, ClipboardUnreadCopies(), [])
         }
     }
 
@@ -97,7 +96,7 @@ public final class ClipboardStore: @unchecked Sendable {
         guard !emptying else { return }
         let data: Data
         do { data = try Data(contentsOf: url) } catch CocoaError.fileReadNoSuchFile {
-            return state.withLock { $0.markRead(imagesLeft: true) }
+            return state.withLock { $0.markRead() }
         } catch {
             var folder: ObjCBool = false
             if FileManager.default.fileExists(atPath: url.path, isDirectory: &folder), folder.boolValue { return moveAside() }
@@ -106,17 +105,21 @@ public final class ClipboardStore: @unchecked Sendable {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .secondsSince1970
         guard let file = try? decoder.decode(File.self, from: data) else { return moveAside() }
-        let read: [ClipboardHistoryItem]
-        do { read = try file.items.compactMap(item) } catch { return failed("read the images of", error) }
-        state.withLock { state in
-            guard state.generation == generation else { return }
-            let items = state.items + state.unreadCopies.left(of: read)
+        var unreachable: [String: Error] = [:]
+        let read = file.items.compactMap { item($0, unreachable: &unreachable) }
+        let unread = state.withLock { state -> Error? in
+            guard state.generation == generation else { return nil }
+            let left = state.unreadCopies.left(of: read)
+            if let error = left.lazy.compactMap({ $0.image.flatMap { unreachable[$0.id] } }).first { return error }
+            let items = state.items + left
             state.items = items
             state.noteShown = state.noteShown || file.noteShown == true
             state.savedImages = Self.images(read)
-            state.markRead(imagesLeft: true)
+            state.markRead()
             if items != read || read.count < file.items.count { state.unsaved = true }
+            return nil
         }
+        if let unread { failed("read the images of", unread) }
     }
 
     @discardableResult
@@ -214,9 +217,10 @@ public final class ClipboardStore: @unchecked Sendable {
 
     private static func images(_ items: [ClipboardHistoryItem]) -> Set<String> { Set(items.compactMap { $0.image?.id }) }
 
-    private func item(_ read: File.Item) throws -> ClipboardHistoryItem? {
+    private func item(_ read: File.Item, unreachable: inout [String: Error]) -> ClipboardHistoryItem? {
         guard let image = read.image else { return ClipboardHistoryItem(text: read.text, copiedAt: read.copiedAt) }
-        guard Self.isID(image.id), try isThere(imageURL(image.id)) else { return nil }
+        guard Self.isID(image.id) else { return nil }
+        do { guard try isThere(imageURL(image.id)) else { return nil } } catch { unreachable[image.id] = error }
         return ClipboardHistoryItem(
             image: ClipboardHistoryImage(
                 id: image.id, width: image.width, height: image.height, bytes: image.bytes,
@@ -338,11 +342,19 @@ public final class ClipboardStore: @unchecked Sendable {
     }
 
     private func moveAside() {
-        let name = "\(asidePrefix)\(Int(Date().timeIntervalSince1970 * 1000)).json"
-        let moved = unlessMissing("move an unreadable file aside") {
-            try FileManager.default.moveItem(at: url, to: url.deletingLastPathComponent().appendingPathComponent(name))
+        let aside = url.deletingLastPathComponent().appendingPathComponent("\(asidePrefix)\(Int(Date().timeIntervalSince1970 * 1000))")
+        let newer = state.withLock { $0.imagesAddedUnread.union(Self.images($0.items)) }
+        let moved = unlessMissing("move the images of an unreadable file aside") {
+            let images = try FileManager.default.contentsOfDirectory(atPath: imagesURL.path).filter { !newer.contains(String($0.prefix(64))) }
+            let folder = URL(fileURLWithPath: aside.path + "-images", isDirectory: true)
+            if !images.isEmpty { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
+            for name in images {
+                try FileManager.default.moveItem(at: imagesURL.appendingPathComponent(name), to: folder.appendingPathComponent(name))
+            }
+        } && unlessMissing("move an unreadable file aside") {
+            try FileManager.default.moveItem(at: url, to: aside.appendingPathExtension("json"))
         }
-        if moved { state.withLock { $0.markRead(imagesLeft: false) } }
+        if moved { state.withLock { $0.markRead() } }
     }
 
     private func failed(_ what: String, _ error: Error) {

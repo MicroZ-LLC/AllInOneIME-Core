@@ -222,7 +222,30 @@ struct ClipboardStoreUnreadTests {
     @Test func aDamagedHistoryPutAsideKeepsItsImagesWhenOpened() throws {
         _ = before()
         try Data("cut off".utf8).write(to: kept.url)
-        #expect(kept.opened().items.isEmpty && kept.imageFiles().count == 2, "\(kept.files())")
+        for _ in 0..<2 { #expect(kept.opened().items.isEmpty && kept.imageFiles().count == 2, "\(kept.files())") }
+        let store = kept.opened()
+        kept.copy(kept.image(2), 3, to: store)
+        store.waitForWrites()
+        #expect(kept.opened().items == store.items && kept.imageFiles().count == 4, "\(kept.files())")
+        store.clear()
+        store.waitForWrites()
+        #expect(kept.imageFiles().isEmpty && !kept.files().contains { $0.contains("unreadable") }, "\(kept.files())")
+    }
+
+    @Test(arguments: Hindrance.allCases, [1, 2] as [UInt8])
+    func anImageCopiedBeforeTheHistoryIsFoundDamagedIsKept(hindrance: Hindrance, image: UInt8) throws {
+        _ = before()
+        try Data("cut off".utf8).write(to: kept.url)
+        let store = ClipboardStore(url: kept.url)
+        guard try whileUnreadable(hindrance, {
+            kept.copy(kept.image(image), 3, to: store)
+            store.waitForWrites()
+        }) else { return }
+        store.load(limit: 20)
+        store.waitForWrites()
+        let id = try #require(store.items.first?.image?.id)
+        #expect(try Data(contentsOf: #require(store.imageFile(id))) == kept.image(image).png)
+        #expect(kept.opened().items == store.items && kept.imageFiles().count == 2 * Int(image), "\(kept.files())")
     }
 
     @Test(arguments: [false, true])
@@ -319,6 +342,17 @@ struct ClipboardStoreUnreadTests {
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: images.path)
         store.load(limit: 20)
         try expectAll(["new"], then: old, in: store)
+    }
+
+    @Test func aNumberOfZeroHoldsWhileTheImagesCouldNotBeReached() throws {
+        _ = before()
+        let images = kept.folder.appendingPathComponent(kept.url.deletingPathExtension().lastPathComponent + "-images")
+        let store = ClipboardStore(url: kept.url)
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: images.path)
+        store.load(limit: 0)
+        store.waitForWrites()
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: images.path)
+        #expect(kept.opened().items.isEmpty && kept.imageFiles().isEmpty, "\(kept.files())")
     }
 
     @Test func aLowerNumberThatCouldNotBeSavedIsSavedTheNextTimeItIsSet() throws {
