@@ -54,9 +54,12 @@ extension InputSession {
         return now?.answer.text == suggestion.text
     }
 
+    func ratesMayChange(_ suggestion: AutocompleteField.Suggestion?) -> Bool {
+        suggestion.map { $0.isAIs || $0.answer == .currency } ?? true
+    }
+
     func currencyRatesArrived(_ pause: Int) {
-        guard pause == autocomplete.pause, autocomplete.reading == nil, autocomplete.suggestion?.isAIs != false,
-            autocompleteMayShow()
+        guard pause == autocomplete.pause, autocomplete.reading == nil, ratesMayChange(autocomplete.suggestion), autocompleteMayShow()
         else { return }
         (autocomplete.reading, autocomplete.readsForAnswer) = (pause, true)
         emit(.readField(id: pause, focus: fieldSession))

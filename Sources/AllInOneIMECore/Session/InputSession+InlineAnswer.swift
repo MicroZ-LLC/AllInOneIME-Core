@@ -94,7 +94,8 @@ extension InputSession {
 
     private func inlineAnswerShow(_ found: InlineAnswer.Found, in text: FieldText) -> Bool {
         let leftToTheSystem = found.answer.kind == .sum && services.systemAnswersSums(app)
-        guard !leftToTheSystem else { return true }
+        guard !leftToTheSystem, autocomplete.suggestion?.answer != found.answer.kind || autocomplete.suggestion?.text != found.answer.text
+        else { return true }
         autocompleteEnded(.unseen)
         autocomplete.suggestion = AutocompleteField.Suggestion(
             text: found.answer.text, shownAt: services.uptime(), kept: inlineAnswerEntry(found, text), answer: found.answer.kind,

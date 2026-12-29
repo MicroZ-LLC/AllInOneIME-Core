@@ -38,7 +38,8 @@ extension InlineAnswer {
 extension InlineAnswerLine {
     fileprivate mutating func takeCents() -> Int? {
         let start = end
-        guard let value = takeNumber(longest: "999,999,999,999.99".count, after: ["¥", "￥"]), isWholeAmount(characters[end..<start])
+        guard let value = takeNumber(longest: "999,999,999,999.99".count, after: ["¥", "￥"]), isWholeAmount(characters[end..<start]),
+            !isNegative
         else { return nil }
         let decimals = characters[end..<start].drop { !".点點".contains($0) }.dropFirst().count
         guard decimals <= 2, value > 0, value < 1e12 else { return nil }

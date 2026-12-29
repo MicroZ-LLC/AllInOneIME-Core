@@ -27,7 +27,7 @@ import AllInOneIMETestSupport
         "two days until Halloween", "三点一二五元，大写：", "差一点到三点", "问题就出在这里：", "没有链接：", "这不是我的邮箱：", "1 300元，大写：", "12 300元，大写：", "100到200元，大写：",
         "1 300 打八折", "1 300 的 15%", "2 300 split 3 ways", "满 300 打八折", "买 2 打 8 折", "消费300元打八折", "十一打八折", "618打八折", "200 to 300 EUR",
         "between 200 and 300 EUR", "200或300美元", "每一美元", "There aren't many days until Christmas", "3+ days until Christmas",
-        "(3) days until Christmas", "问题在这里：", "Not sure if my email is", "What my email is", "-¥3200元，大写：", "−￥3200，大写：", "－¥3200元，大写：", "－3200元，大写：", "-¥ 3200元，大写：", "负¥3200元，大写：", "¥-3200元，大写：", "100到¥200元，大写：",
+        "(3) days until Christmas", "问题在这里：", "Not sure if my email is", "What my email is", "-¥3200元，大写：", "−￥3200，大写：", "－¥3200元，大写：", "－3200元，大写：", "-¥ 3200元，大写：", "- 3200 元，大写：", "- ¥ 3200 元，大写：", "负 3200元，大写：", "负 ¥3200元，大写：", "負 300美元", "负¥3200元，大写：", "¥-3200元，大写：", "100到¥200元，大写：",
     ])
     func wordsThatOnlyLookLikeIt(_ typed: String) { #expect(Self.text(typed) == nil) }
 
@@ -37,7 +37,7 @@ import AllInOneIMETestSupport
         ("How many days until Christmas", " = 361"),
         ("How many more days until Christmas", " = 361"), ("Number of days until Christmas", " = 361"), ("周三 300美元", "（约 2100 元）"),
         ("12/29 300美元", "（约 2100 元）"), ("12:30 300美元", "（约 2100 元）"), ("PS5 500美元", "（约 3500 元）"), ("加上十美元", "（约 70 元）"),
-        ("每单三美元", "（约 21 元）"), ("同期三美元", "（约 21 元）"), ("输出链接：", "https://example.com/a"), ("学费3000打八折", " = 2400"), ("合计¥3200元，大写：", "叁仟贰佰元整"), ("合计 ￥ 3200，大写：", "叁仟贰佰元整"),
+        ("每单三美元", "（约 21 元）"), ("同期三美元", "（约 21 元）"), ("输出链接：", "https://example.com/a"), ("学费3000打八折", " = 2400"), ("- 300美元", "（约 2100 元）"), ("一双 300美元", "（约 2100 元）"), ("合计¥3200元，大写：", "叁仟贰佰元整"), ("合计 ￥ 3200，大写：", "叁仟贰佰元整"),
     ])
     func wordsAroundIt(_ typed: String, _ answer: String) { #expect(Self.text(typed) == answer) }
 
@@ -150,6 +150,58 @@ import AllInOneIMETestSupport
             #expect(r.host.settle(timeout: 10) { r.host.ghost == " (≈ ¥2,100)" }, "\(r.host.ghost ?? "nothing")")
             r.take()
             #expect(r.host.document == "300 USD (≈ ¥2,100)" && r.model.requests.count == 1)
+        }
+    }
+
+    @Test func anOldTablesAnswerIsWorkedOutAgainWithTheNewOne() async throws {
+        let file = TestScratch.temporary("rates-\(UUID().uuidString)/rates.json"), now = Platform.current.clock.now
+        let old = CurrencyRates(perDollar: ["USD": 1, "CNY": 8], fetchedAt: now.addingTimeInterval(-48 * 3600))
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(old).write(to: file)
+        let fails = Locked(initialState: true), (opened, gate) = AsyncStream.makeStream(of: Void.self)
+        let time = Locked(initialState: now)
+        let store = CurrencyRatesStore(file: file, now: { time.withLock { $0 } }, download: {
+            if fails.withLock({ $0 }) { throw URLError(.timedOut) }
+            for await _ in opened { break }
+            return Self.rates
+        })
+        await CurrencyRatesStoreTests.arrives(store)
+        fails.withLock { $0 = false }
+        time.withLock { $0 += 2 * 3600 }
+        await withInterfaceLanguage("en") {
+            let r = Self.rig { $0.currencyRates = store }
+            r.start()
+            r.host.type("300 USD")
+            #expect(r.host.ghost == " (≈ ¥2,400)")
+            gate.yield()
+            #expect(r.host.settle(timeout: 10) { r.host.ghost == " (≈ ¥2,100)" }, "\(r.host.ghost ?? "nothing")")
+            r.take()
+            #expect(r.host.document == "300 USD (≈ ¥2,100)")
+        }
+        try FileManager.default.removeItem(at: file.deletingLastPathComponent())
+    }
+
+    @Test func anEmailPutInIsNotSentToTheAIByItself() async {
+        await withInterfaceLanguage("en") {
+            let r = Self.rig {
+                $0.accountMail = { "li@example.com" }
+                $0.clipboardHistory = ClipboardHistoryServices(
+                    state: { .recording },
+                    items: { [ClipboardHistoryItem(text: "https://example.com/a?token=b", copiedAt: Platform.current.clock.now)] })
+            }
+            for typed in ["my email is", "link:"] {
+                r.start()
+                r.host.type(typed)
+                r.take()
+                #expect(r.host.document != typed)
+                r.pauseEnds()
+                #expect(r.model.requests.isEmpty, "\(typed)")
+            }
+            r.start()
+            r.host.type("We ran 5 miles")
+            r.take()
+            r.pauseEnds()
+            #expect(r.model.requests.count == 1, "other answers are gone on from, as before")
         }
     }
 

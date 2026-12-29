@@ -5,7 +5,9 @@ extension InlineAnswerLine {
     private static let yuan = ["元", "块", "块钱", "塊", "塊錢"]
     private static let beforeAWeekday = ["周", "週", "礼拜", "禮拜", "星期"]
     private static let beforeOne: Set<Character> = Set("统統唯之单單专專同另某每")
-    private static let beforeAnyNumber: Set<Character> = Set("双雙负負")
+    private static let beforeAnyNumber: Set<Character> = Set("双雙")
+    private static let minusWords: Set<Character> = Set("负負")
+    private static let minusSigns: Set<Character> = Set("-－−–")
     private static let ranges = ["到", "至", "~", "～", "-", "–", "—", "to", "and", "or", "或"]
     private static let conditions = ["满", "滿", "买", "買", "过", "過", "够", "夠", "充", "消费", "消費"]
     private static let saleDays: Set<String> = ["十一", "618", "6.18", "11.11", "12.12"]
@@ -50,7 +52,20 @@ extension InlineAnswerLine {
         } else {
             before = self
         }
-        return !before.isPartOfAWord(number) && !before.endsARange && !isTheLastGroup(number)
+        return !before.isPartOfAWord(number) && !before.follows(Self.minusWords) && !before.endsARange && !isTheLastGroup(number)
+    }
+
+    var isNegative: Bool {
+        var before = self
+        before.skipSpaces()
+        _ = before.take("¥") || before.take("￥")
+        return before.follows(Self.minusSigns)
+    }
+
+    private func follows(_ characters: Set<Character>) -> Bool {
+        var before = self
+        before.skipSpaces()
+        return before.last.map(characters.contains) == true
     }
 
     private func isPartOfAWord(_ number: ArraySlice<Character>) -> Bool {

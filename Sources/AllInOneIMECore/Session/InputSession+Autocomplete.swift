@@ -136,7 +136,7 @@ extension InputSession {
             autocomplete.typedAt = now
             autocomplete.taken = .init(at: now, characters: suggestion.typed + suggestion.text.count, answer: answer)
             autocomplete.keyOpen = false
-            autocompleteSchedulePause()
+            if suggestion.answer != .mail, suggestion.answer != .link { autocompleteSchedulePause() }
             return true
         }
         if event.key == .escape, event.modifiers.subtracting(.capsLock).subtracting(.sides).isEmpty {
@@ -270,7 +270,7 @@ extension InputSession {
         guard id == autocomplete.reading, id == autocomplete.pause else { return }
         let (readsForAnswer, suggested) = (autocomplete.readsForAnswer, autocomplete.suggestion)
         (autocomplete.reading, autocomplete.readsForAnswer) = (nil, false)
-        guard suggested == nil || readsForAnswer && suggested?.isAIs == true else { return }
+        guard suggested == nil || readsForAnswer && ratesMayChange(suggested) else { return }
         guard context.read.contains(.secure), !context.secure else { return }
         if passwordField == .yes {
             autocompleteForgetTyped()
