@@ -6,6 +6,7 @@ import FoundationNetworking
 
 public final class CurrencyRatesStore: Sendable {
     static let retryAfter: TimeInterval = 3600
+    static let longestHold: TimeInterval = 24 * 3600
     static let source = "https://open.er-api.com/v6/latest/USD"
 
     private struct State {
@@ -13,19 +14,19 @@ public final class CurrencyRatesStore: Sendable {
         var fileRead = false
         var fetching = false
         var waiting: [@Sendable () -> Void] = []
-        var failedAt: Date?
+        var heldUntil: Date?
         var mayDownload = false
 
         func needsDownload(at now: Date) -> Bool {
-            let failedJustNow = failedAt.map { (0..<retryAfter).contains(now.timeIntervalSince($0)) } ?? false
-            return rates?.isFresh(at: now) != true && !failedJustNow
+            let left = heldUntil?.timeIntervalSince(now) ?? 0
+            return rates?.isFresh(at: now) != true && !(left > 0 && left <= longestHold)
         }
     }
 
     private struct Kept: Codable {
         var perDollar: [String: Double]
         var fetchedAt: Date
-        var failedAt: Date?
+        var heldUntil: Date?
 
         var rates: CurrencyRates? { perDollar.isEmpty ? nil : CurrencyRates(perDollar: perDollar, fetchedAt: fetchedAt) }
     }
@@ -83,24 +84,30 @@ public final class CurrencyRatesStore: Sendable {
     private func readFile() {
         guard !state.withLock({ $0.fileRead }) else { return }
         let kept = file.flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode(Kept.self, from: $0) }
-        state.withLock { ($0.rates, $0.failedAt, $0.fileRead) = (kept?.rates, kept?.failedAt, true) }
+        state.withLock { ($0.rates, $0.heldUntil, $0.fileRead) = (kept?.rates, kept?.heldUntil, true) }
     }
 
     private func fetch() async {
-        let startedAt = now()
-        let old = state.withLock { state in
-            state.failedAt = startedAt
-            return state.rates
+        let old = state.withLock { $0.rates }
+        guard hold(old, for: Self.longestHold), let rates = try? await download() else {
+            hold(old, for: Self.retryAfter)
+            return
         }
-        guard keep(old, failedAt: startedAt), let rates = try? await download() else { return }
-        state.withLock { ($0.rates, $0.failedAt) = (rates, nil) }
-        keep(rates, failedAt: nil)
+        state.withLock { ($0.rates, $0.heldUntil) = (rates, nil) }
+        keep(rates, heldUntil: nil)
     }
 
     @discardableResult
-    private func keep(_ rates: CurrencyRates?, failedAt: Date?) -> Bool {
+    private func hold(_ rates: CurrencyRates?, for time: TimeInterval) -> Bool {
+        let until = now().addingTimeInterval(time)
+        state.withLock { $0.heldUntil = until }
+        return keep(rates, heldUntil: until)
+    }
+
+    @discardableResult
+    private func keep(_ rates: CurrencyRates?, heldUntil: Date?) -> Bool {
         guard let file else { return true }
-        let kept = Kept(perDollar: rates?.perDollar ?? [:], fetchedAt: rates?.fetchedAt ?? .distantPast, failedAt: failedAt)
+        let kept = Kept(perDollar: rates?.perDollar ?? [:], fetchedAt: rates?.fetchedAt ?? .distantPast, heldUntil: heldUntil)
         do {
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try Platform.current.files.writePrivate(JSONEncoder().encode(kept), to: file)

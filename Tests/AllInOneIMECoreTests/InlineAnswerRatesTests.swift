@@ -175,6 +175,28 @@ import AllInOneIMETestSupport
         }
     }
 
+    @Test(arguments: [true, false]) func aClickIntoAnAmountDownloadsNothing(clicks: Bool) async {
+        await withInterfaceLanguage("en") {
+            let asked = Locked(initialState: 0), clickedAt = Locked<TimeInterval?>(initialState: nil)
+            let r = InlineAnswerSessionTests().rig(
+                wantedOnly: true,
+                services: {
+                    $0.currencyRates = CurrencyRatesStore(file: nil) {
+                        asked.withLock { $0 += 1 }
+                        return InlineAnswerMoreKindsTests.rates
+                    }
+                })
+            let clock = r.clock
+            r.host.session.services.buttonUsedWithin = { seconds in clickedAt.withLock { $0 }.map { clock.now - $0 <= seconds } ?? false }
+            r.start("300 US")
+            r.host.type("D")
+            clock.advance(0.1)
+            if clicks { clickedAt.withLock { $0 = clock.now } }
+            r.pauseEnds()
+            #expect(r.host.settle(timeout: clicks ? 0.5 : 10) { asked.withLock { $0 } > 0 } == !clicks)
+        }
+    }
+
     @Test func theAnswerStaysWhenTheAIAnswersAfterIt() async {
         await withInterfaceLanguage("en") {
             let (r, arrive) = Self.waitingForRates()

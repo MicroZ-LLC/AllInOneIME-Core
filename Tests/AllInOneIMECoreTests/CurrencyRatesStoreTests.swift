@@ -63,9 +63,9 @@ struct CurrencyRatesStoreTests {
         if hasOldRates { await Self.arrives(source.store(file)) }
         source.state.withLock { ($0.downloads, $0.fails) = (0, true) }
         source.pass(hours: 48)
-        let before = try? Data(contentsOf: file), first = source.store(file)
+        let first = source.store(file)
         first.wanted {}
-        #expect(await Timing.eventually { source.downloads == 1 && (try? Data(contentsOf: file)) != before })
+        #expect(await Timing.eventually { Self.heldUntil(file) == source.now.addingTimeInterval(3600) })
         let restarted = source.store(file)
         restarted.wanted {}
         #expect(await !Timing.eventually(within: 0.3) { source.downloads > 1 }, "not again within the hour")
@@ -75,6 +75,32 @@ struct CurrencyRatesStoreTests {
         await Self.arrives(source.store(file))
         #expect(source.downloads == 2)
         try FileManager.default.removeItem(at: file.deletingLastPathComponent())
+    }
+
+    static func heldUntil(_ file: URL) -> Date? {
+        let kept = (try? Data(contentsOf: file)).flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
+        return (kept?["heldUntil"] as? Double).map(Date.init(timeIntervalSinceReferenceDate:))
+    }
+
+    @Test func ratesThatCouldNotBeKeptAreNotDownloadedAgainTheSameDay() async throws {
+        let folder = TestScratch.temporary("rates-\(UUID().uuidString)"), file = folder.appendingPathComponent("rates.json")
+        let aside = folder.appendingPathExtension("aside"), source = Source()
+        let first = CurrencyRatesStore(file: file, now: { source.now }, download: {
+            try FileManager.default.moveItem(at: folder, to: aside)
+            try Data().write(to: folder)
+            return CurrencyRates(perDollar: ["USD": 1], fetchedAt: source.now)
+        })
+        await Self.arrives(first)
+        #expect(first.current(now: source.now) != nil)
+        try FileManager.default.removeItem(at: folder)
+        try FileManager.default.moveItem(at: aside, to: folder)
+        source.pass(hours: 23)
+        source.store(file).wanted {}
+        #expect(await !Timing.eventually(within: 0.3) { source.downloads > 0 })
+        source.pass(hours: 1.1)
+        await Self.arrives(source.store(file))
+        #expect(source.downloads == 1)
+        try FileManager.default.removeItem(at: folder)
     }
 
     @Test func nothingIsDownloadedWhereItCannotBeKept() async throws {
