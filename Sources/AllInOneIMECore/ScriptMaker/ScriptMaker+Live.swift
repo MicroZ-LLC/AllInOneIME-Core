@@ -1,0 +1,63 @@
+import Foundation
+
+extension ScriptMaker {
+    static let maxTokens = 2000
+
+    public static func live(
+        config: Config, client: ChatClient = ChatClient(),
+        loadCredentials: @escaping ChatClient.CredentialLoader = { try await AWSCredentialResolver.shared.resolve(profile: $0) },
+        loadKey: @escaping ChatClient.KeyLoader = { try APIKeys.load($0, for: $1) },
+        executable: String = Bundle.main.executablePath ?? CommandLine.arguments[0]
+    ) -> ScriptMaker {
+        ScriptMaker(
+            ask: { messages in
+                guard config.provider != .apple else { throw Failure.onDeviceOnly }
+                let (request, redaction) = request(messages, config: config)
+                let stream = client.stream(request, config: config, loadCredentials: loadCredentials, loadKey: loadKey)
+                let answer = try await collect(stream)
+                return redaction?.restore(answer) ?? answer
+            },
+            run: { try await trial($0, input: $1, executable: executable) })
+    }
+
+    static func request(_ messages: [ConverseRequest.Message], config: Config) -> (ConverseRequest, Redaction?) {
+        var system = ScriptPrompt.system
+        var messages = messages
+        var redaction = Redaction(config.redaction)
+        let texts = messages.map { PromptText($0.content.map(\.text).joined(separator: "\n")) }
+        if let hidden = redaction?.hide(texts) {
+            for (index, text) in hidden.enumerated() { messages[index].content = [.init(text)] }
+            if redaction?.count ?? 0 > 0 { system += "\n\n" + Redaction.note }
+        }
+        let tokens = config.provider == .hosted ? maxTokens : max(config.maxTokens, 2 * maxTokens)
+        return (
+            ConverseRequest(system: [.init(system)], messages: messages, inferenceConfig: .init(maxTokens: tokens, temperature: nil)),
+            redaction
+        )
+    }
+
+    private static func collect(_ stream: AsyncThrowingStream<BedrockStreamEvent, Error>) async throws -> String {
+        var text = ""
+        for try await event in stream {
+            _ = event.apply(to: &text)
+            if text.utf8.count > PluginManifest.maxScriptBytes { break }
+        }
+        try Task.checkCancellation()
+        return text
+    }
+
+    static func trial(_ draft: ScriptDraft, input: String, executable: String) async throws -> String {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("allinoneime-script-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try draft.write(to: folder)
+        let plugin = InstalledPlugin(manifest: draft.manifest, directory: folder, isLocal: true)
+        let language: Language = UIText.language.hasPrefix("zh") ? .chinese : .english
+        var output = ""
+        for try await update in PluginRunner.run(plugin, input: input, language: language, executable: executable) where update.isFinal {
+            output = update.rawText
+        }
+        try Task.checkCancellation()
+        return output
+    }
+}
