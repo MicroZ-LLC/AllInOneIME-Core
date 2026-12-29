@@ -298,7 +298,10 @@ public final class ClipboardStore: @unchecked Sendable {
     private func deleteLeftovers() {
         let imagesLeft = !deleteUnusedImages()
         let asideLeft = state.withLock { $0.asideLeft } && !deleteAside()
-        state.withLock { ($0.imagesLeft, $0.asideLeft) = (imagesLeft, asideLeft) }
+        state.withLock { state in
+            (state.imagesLeft, state.asideLeft) = (imagesLeft, asideLeft)
+            if !imagesLeft { state.imagesAddedUnread.formIntersection(Self.images(state.items)) }
+        }
     }
 
     private func deleteUnusedImages() -> Bool {
