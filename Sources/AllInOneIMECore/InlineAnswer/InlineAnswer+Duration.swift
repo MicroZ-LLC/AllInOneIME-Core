@@ -15,6 +15,10 @@ extension InlineAnswer {
     private static func minutes(from start: ClockTime, to end: ClockTime) -> Int? {
         let first = start.hour * 60 + start.minute, last = end.hour * 60 + end.minute
         guard first != last else { return nil }
+        if end.saysHalfDay, !start.saysHalfDay, (1...12).contains(start.hour) {
+            let halfDay = 12 * 60, mayBeInTheSameHalfDay = first % halfDay <= last % halfDay
+            return mayBeInTheSameHalfDay ? nil : [first, first + halfDay].map { (last - $0 + 4 * halfDay) % (2 * halfDay) }.min()
+        }
         if last > first { return last - first }
         let halfDaysAreOpen = !end.saysHalfDay && (1...12).contains(end.hour) && start.typedHour ?? start.hour <= 12
         if halfDaysAreOpen {

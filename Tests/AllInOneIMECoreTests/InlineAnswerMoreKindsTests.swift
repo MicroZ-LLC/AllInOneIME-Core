@@ -80,7 +80,10 @@ import AllInOneIMETestSupport
         #expect(Self.text("3萬美元", region: "TW", language: "zh-Hant") == "（約 96 萬新台幣）")
     }
 
-    @Test(arguments: [("下午3点到2点", "（11 小时）"), ("晚上10点到6点", "（8 小时）"), ("上午9点到9点", nil), ("12:00 到 0:00", "（12 小时）")])
+    @Test(arguments: [("下午3点到2点", "（11 小时）"), ("晚上10点到6点", "（8 小时）"), ("上午9点到9点", nil), ("12:00 到 0:00", "（12 小时）"),
+        ("1:00-3:00pm", nil), ("2:00 - 3:30pm", nil), ("8:00 to 10:00pm", nil), ("1点到下午3点", nil), ("8点到晚上10点", nil), ("9:00-9:00pm", nil), ("12:00-1:00pm", nil),
+        ("9:30-5pm", "（7 小时 30 分钟）"), ("11:00-1:00pm", "（2 小时）"), ("9点到下午5点", "（8 小时）"), ("10:00-2:00am", "（4 小时）"), ("13:00-3:00pm", "（2 小时）"), ("1pm-3:00", "（2 小时）"), ("下午1点到3点", "（2 小时）"),
+    ])
     func moreTimes(_ typed: String, _ answer: String?) { #expect(Self.text(typed) == answer) }
 
     @Test func aDayThatIsOnlyInALeapYear() {
