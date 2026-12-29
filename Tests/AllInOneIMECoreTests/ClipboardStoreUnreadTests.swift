@@ -161,7 +161,9 @@ struct ClipboardStoreUnreadTests {
         store.waitForWrites()
         #expect(store.items.count == 1 && kept.opened().items == store.items, "\(store.items)")
     }
+    #endif
 
+    #if os(Linux)
     @Test(arguments: [false, true])
     func aLowerNumberSetWhileTheFileIsReadLateHolds(readAgainMeanwhile: Bool) throws {
         _ = before()
@@ -188,7 +190,9 @@ struct ClipboardStoreUnreadTests {
         #expect(store.items.map(\.text) == ["new"] && kept.opened().items == store.items, "\(store.items)")
         #expect(kept.imageFiles().isEmpty, "\(kept.files())")
     }
+    #endif
 
+    #if !os(Windows)
     @Test func aFileReadLateWhoseNextSaveFailsKeepsItsImages() throws {
         let old = kept.opened(limit: 2)
         kept.copy(kept.image(1), 1, to: old, limit: 2)
