@@ -5,20 +5,69 @@ import AllInOneIMETestSupport
 
 @Suite(.serialized) struct InlineAnswerPutInTests {
     static let shiftTab = KeyEvent(keyCode: VirtualKey.tab, characters: "\u{19}", modifiers: .shift)
-    static let rates = CurrencyRates(perDollar: ["USD": 1, "CNY": 7, "TWD": 32, "SEK": 9, "KWD": 0.3], fetchedAt: Platform.current.clock.now)
+    static let rates = CurrencyRates(
+        perDollar: ["USD": 1, "EUR": 0.9, "JPY": 150, "CNY": 7, "TWD": 32, "SEK": 9, "KWD": 0.3], fetchedAt: Platform.current.clock.now)
 
     static func text(_ before: String, region: String = "CN", language: String = "zh-Hans") -> String? {
-        var setting = InlineAnswerTests.setting(region: region, language: language)
-        setting.now = rates.fetchedAt
-        setting.rates = rates
+        var setting = InlineAnswerTests.setting(region: region, language: language, now: "2026-12-29T04:00:00Z")
+        setting.rates = CurrencyRates(perDollar: rates.perDollar, fetchedAt: setting.now)
+        (setting.mail, setting.link) = ("li@example.com", "https://example.com/a")
         return InlineAnswer.answer(before: before, after: "", in: setting)?.text
     }
 
     @Test(arguments: [
-        ("3 万美元", "（约 21 万元）"), ("三万美元", "（约 21 万元）"), ("十五万美元", "（约 105 万元）"), ("两三万美元", nil), ("几万美元", nil), ("1亿美元", "（约 70000 万元）"),
+        ("3 万美元", "（约 21 万元）"), ("三万美元", "（约 21 万元）"), ("十五万美元", "（约 105 万元）"), ("两三万美元", nil), ("几万美元", nil), ("1亿美元", "（约 7 亿元）"),
+        ("999999999999亿美元", nil),
         ("100 SEK", "（约 77.78 元）"), ("100 usd to SEK", "（约 900 SEK）"), ("100 USD to USD", nil), ("0 USD", nil),
     ])
     func moreAmounts(_ typed: String, _ answer: String?) { #expect(Self.text(typed) == answer) }
+
+    @Test(arguments: [
+        "周三美元", "下周一欧元", "统一日元", "唯一欧元", "上百美元", "200到300美元", "200~300 USD", "1 300 USD", "负300美元", "每周三打八折", "周五打八折", "双十一打八折",
+        "双11打八折", "满300打八折", "买2打8折", "唯一的 15%", "其中之一的15%", "周三 三个人分", "480两三个人分", "3 days until Christmas", "A few days until Christmas",
+        "two days until Halloween", "三点一二五元，大写：", "差一点到三点", "问题就出在这里：", "没有链接：", "这不是我的邮箱：", "What my email is",
+    ])
+    func wordsThatOnlyLookLikeIt(_ typed: String) { #expect(Self.text(typed) == nil) }
+
+    @Test(arguments: [
+        ("每周300美元", "（约 2100 元）"), ("合同300美元", "（约 2100 元）"), ("涨到300美元", "（约 2100 元）"), ("再加上一百美元", "（约 700 元）"), ("480三个人分", "，每人 160"),
+        ("480十二个人分", "，每人 40"), ("480 100个人分", "，每人 4.8"), ("15% of 230.5", " = 34.58"), ("我的 email 是", "li@example.com"),
+        ("How many days until Christmas", " = 361"),
+    ])
+    func wordsAroundIt(_ typed: String, _ answer: String) { #expect(Self.text(typed) == answer) }
+
+    @Test func onlyTheWordsAreReplacedNotTheSpaceBeforeThem() async {
+        await withInterfaceLanguage("en") {
+            let r = Self.rig { $0.accountMail = { "li@example.com" } }
+            r.start("  我的邮")
+            r.host.type("箱")
+            #expect(r.host.ghost == "→ li@example.com")
+            r.take()
+            #expect(r.host.document == "  li@example.com")
+        }
+    }
+
+    @Test func theClipboardsHistoryIsReadOnlyAfterItsWords() async {
+        await withInterfaceLanguage("en") {
+            let reads = Locked(initialState: 0)
+            let r = Self.rig {
+                $0.clipboardHistory = ClipboardHistoryServices(
+                    state: { .recording },
+                    items: {
+                        reads.withLock { $0 += 1 }
+                        return [ClipboardHistoryItem(text: "https://example.com/a", copiedAt: Platform.current.clock.now)]
+                    })
+            }
+            for typed in ["他是", "Note:", "我们说：", "3+5=", "https:"] {
+                r.start()
+                r.host.type(typed)
+            }
+            #expect(reads.withLock { $0 } == 0)
+            r.start()
+            r.host.type("链接：")
+            #expect(r.host.ghost == "https://example.com/a" && reads.withLock { $0 } > 0)
+        }
+    }
 
     @Test func aTraditionalAmountNamesTheYuan() {
         #expect(Self.text("300美元", language: "zh-Hant") == "（約 2100 人民幣）")
@@ -51,9 +100,9 @@ import AllInOneIMETestSupport
         }
     }
 
-    @Test func theAnswerComesUpWhenTheRatesArrive() async {
+    @Test(arguments: [true, false]) func theAnswerComesUpWhenTheRatesArrive(cloudAgreed: Bool) async {
         await withInterfaceLanguage("en") {
-            let r = Self.rig {
+            let r = InlineAnswerSessionTests().rig(change: { if !cloudAgreed { $0.cloudAutocompleteMac = nil } }) {
                 $0.inlineAnswerPlace = { .init(timeZone: .gmt, region: "CN") }
                 $0.currencyRates = CurrencyRatesStore(file: nil) { Self.rates }
             }

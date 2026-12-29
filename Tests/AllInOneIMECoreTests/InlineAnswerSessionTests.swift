@@ -225,7 +225,7 @@ struct InlineAnswerSessionTests {
             r.start()
             func press(_ text: String) { r.host.press(KeyEvent(keyCode: 0, characters: text), with: FieldContext(read: [.secure])) }
             for key in ["3", "+", "5", "="] { press(key) }
-            #expect(r.host.ghost == "→ 8" && r.model.requests.isEmpty)
+            #expect(r.host.ghost == "8" && r.model.requests.isEmpty)
         }
     }
 

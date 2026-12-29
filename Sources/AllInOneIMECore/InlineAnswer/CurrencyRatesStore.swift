@@ -66,9 +66,9 @@ public final class CurrencyRatesStore: Sendable {
     }
 
     private func keep(_ rates: CurrencyRates) {
-        guard let file else { return }
+        guard let file, let data = try? JSONEncoder().encode(rates) else { return }
         try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? JSONEncoder().encode(rates).write(to: file, options: .atomic)
+        try? Platform.current.files.writePrivate(data, to: file)
     }
 }
 
@@ -78,8 +78,13 @@ extension CurrencyRatesStore {
         var rates: [String: Double]
     }
 
-    public static func fromExchangeRateAPI(session: URLSession = .shared) async throws -> CurrencyRates {
+    public static func fromExchangeRateAPI() async throws -> CurrencyRates {
         guard let url = URL(string: source) else { throw URLError(.badURL) }
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.httpAdditionalHeaders = ["User-Agent": "AllInOneIME", "Accept-Language": "en"]
+        configuration.timeoutIntervalForRequest = 15
+        let session = URLSession(configuration: configuration)
+        defer { session.finishTasksAndInvalidate() }
         let (data, response) = try await session.data(from: url)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
         return try read(data, fetchedAt: Platform.current.clock.now)

@@ -47,7 +47,7 @@ extension InlineAnswer {
     static func about(_ value: Double, _ code: String, _ wording: Wording) -> String? {
         let decimals = value >= 100 || withoutDecimals.contains(code) ? 0 : 2
         let rounded = decimals == 0 ? value.rounded() : (value * 100).rounded() / 100
-        guard rounded > 0 else { return nil }
+        guard rounded > 0, rounded < 1e15 else { return nil }
         let currency = currencies.first { $0.code == code }
         guard wording.isChinese else {
             let sign = currency?.sign ?? "\(code) "
@@ -55,7 +55,8 @@ extension InlineAnswer {
         }
         let unit = currency?.unit[wording] ?? code, about = wording == .traditional ? "約" : "约"
         guard rounded >= 100_000 else { return "\(about) \(Arithmetic.format(rounded)) \(unit)" }
-        return "\(about) \(twoDecimals(value / 10_000)) \(wording == .traditional ? "萬" : "万")\(unit)"
+        let big = rounded >= 1e8 ? (1e8, "亿", "億") : (1e4, "万", "萬")
+        return "\(about) \(twoDecimals(value / big.0)) \(wording == .traditional ? big.2 : big.1)\(unit)"
     }
 
     private static func grouped(_ value: Double, decimals: Int) -> String {

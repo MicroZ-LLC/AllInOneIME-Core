@@ -35,6 +35,7 @@ struct AutocompleteField {
     var taken: Taken?
     var told: FieldText?
     var readsForAnswer = false
+    var waitsForRates: Int?
     var typedFromLineStart = false
     var warmed = false
     var known: (text: FieldText, readAt: TimeInterval, followedAt: TimeInterval)?
@@ -248,8 +249,9 @@ extension InputSession {
     func autocompletePaused(_ token: Int) {
         guard token == autocomplete.pause, autocomplete.suggestion == nil else { return }
         if autocomplete.promise.waited, autocompleteMayShow() { return promiseReadField() }
-        guard autocompleteMayRun() else { return }
-        (autocomplete.reading, autocomplete.readsForAnswer) = (token, false)
+        let runs = autocompleteMayRun()
+        guard runs || autocomplete.waitsForRates == token && autocompleteMayShow() else { return }
+        (autocomplete.reading, autocomplete.readsForAnswer) = (token, !runs)
         emit(.readField(id: token, focus: fieldSession))
     }
 

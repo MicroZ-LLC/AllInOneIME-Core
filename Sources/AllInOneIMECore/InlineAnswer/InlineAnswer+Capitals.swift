@@ -39,7 +39,7 @@ extension InlineAnswerLine {
     fileprivate mutating func takeCents() -> Int? {
         let start = end
         guard let value = takeNumber(longest: "999,999,999,999.99".count, after: ["¥", "￥"]) else { return nil }
-        let decimals = characters[end..<start].drop { $0 != "." }.dropFirst().count
+        let decimals = characters[end..<start].drop { !".点點".contains($0) }.dropFirst().count
         guard decimals <= 2, value > 0, value < 1e12 else { return nil }
         let cents = Int((value * 100).rounded())
         return cents > 0 ? cents : nil

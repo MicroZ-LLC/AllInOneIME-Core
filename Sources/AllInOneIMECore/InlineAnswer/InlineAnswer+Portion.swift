@@ -35,7 +35,7 @@ extension InlineAnswer {
         line.skipSpaces()
         guard let paid = line.takeTenths() else { return nil }
         line.skipSpaces()
-        guard line.take("打"), let amount = line.takeAmountMaybeInYuan() else { return nil }
+        guard line.take("打"), let amount = line.takePrice() else { return nil }
         return equal(amount * paid, line)
     }
 
@@ -44,7 +44,8 @@ extension InlineAnswer {
         let comma = line.take("，") || line.take(",")
         guard line.take(longestOf: ["分", "平分"]) != nil, line.take(longestOf: ["人", "个人", "個人"]) != nil else { return nil }
         line.skipSpaces()
-        guard let people = line.takeWhole(sharedBy), let amount = line.takeAmountMaybeInYuan(), amount / Double(people) >= 0.005
+        guard let people = line.takePeople(), sharedBy.contains(people), let amount = line.takeAmountMaybeInYuan(),
+            amount / Double(people) >= 0.005
         else { return nil }
         let each = "每人 " + twoDecimals(amount / Double(people))
         return Match(length: line.length) { _ in Written(added: (comma ? "" : "，") + each, alone: each) }
@@ -61,6 +62,15 @@ extension InlineAnswer {
 
 extension InlineAnswerLine {
     private static let tenths: [Character: Int] = ["一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9]
+
+    fileprivate mutating func takePeople() -> Int? {
+        let start = self
+        if let whole = takeWhole(1...9999) { return whole }
+        self = start
+        guard let count = takeChineseCount(), last?.isASCII == true, last?.isNumber == true else { return nil }
+        let written = characters[end..<start.end]
+        return written.count == 1 || written.contains("十") ? count : nil
+    }
 
     fileprivate mutating func takePercent() -> Double? {
         guard take("%") || take("％"), let value = takeNumber(), value > 0, value < 100 else { return nil }

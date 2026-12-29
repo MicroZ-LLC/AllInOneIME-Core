@@ -25,9 +25,17 @@ extension InlineAnswer {
     private static func englishCountdown(_ typed: InlineAnswerLine) -> (NamedDay, Int)? {
         var line = typed
         guard let day = line.take(longestOf: englishDays.keys).flatMap({ englishDays[$0] }), line.skipSpaces(),
-            line.take(longestOf: ["until"]) != nil, line.skipSpaces(), line.take(longestOf: ["days"]) != nil, line.startsWord
+            line.take(longestOf: ["until"]) != nil, line.skipSpaces(), line.take(longestOf: ["days"]) != nil, line.startsWord,
+            !countsAlready(line)
         else { return nil }
         return (day, line.length)
+    }
+
+    private static func countsAlready(_ beforeDays: InlineAnswerLine) -> Bool {
+        var line = beforeDays
+        line.skipSpaces()
+        guard let last = line.last, last.isLetter || last.isNumber, !last.isWide else { return false }
+        return line.take(longestOf: ["many"]) == nil || !line.startsWord
     }
 
     private static let yearsAhead = 8

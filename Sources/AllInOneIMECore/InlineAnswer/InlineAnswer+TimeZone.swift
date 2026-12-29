@@ -152,7 +152,7 @@ extension InlineAnswerLine {
         return nil
     }
 
-    private mutating func takeChineseCount() -> Int? {
+    mutating func takeChineseCount() -> Int? {
         let numerals = Set("零〇一二两兩三四五六七八九十")
         let written = String(characters[..<end].reversed().prefix(while: numerals.contains).reversed())
         guard (1...3).contains(written.count), let value = RewriteNumbers.chineseValue(written), let count = Int(exactly: value) else {

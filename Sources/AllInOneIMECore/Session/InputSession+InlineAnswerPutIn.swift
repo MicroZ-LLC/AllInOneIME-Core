@@ -85,10 +85,12 @@ extension InputSession {
     }
 
     func currencyRatesFollow(_ inserted: String) {
-        guard inserted.last?.isLetter == true, autocompleteMayShow() else { return }
+        guard inserted.last?.isLetter == true, autocompleteMayShow(), !services.autocomplete.learning.answersStopped(.currency, in: app)
+        else { return }
         let before = autocomplete.told.map { $0.before + inserted } ?? autocomplete.typed.text
         guard InlineAnswer.wantsRates(before: before, in: inlineAnswerSetting(before: before)) else { return }
         let deliver = tasks.deliver, pause = autocomplete.pause
+        autocomplete.waitsForRates = pause
         services.currencyRates.wanted { deliver(.timer(.autocomplete(pause))) }
     }
 }

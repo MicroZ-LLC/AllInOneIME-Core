@@ -147,7 +147,7 @@ public struct HostedAccount: Codable, Equatable, Sendable {
         do {
             let account = try account(
                 try await call("/me", method: "GET", body: nil, token: token, baseURL: baseURL, session: session), token: token)
-            tokenLock.withLock { if APIKeys.keychainKey(.hosted) == token { AccountMail.keep(account.email) } }
+            keepMail(account.email, signedInWith: token)
             return account
         } catch ProviderError.signedOut {
             let signedInAgain = tokenLock.withLock {
@@ -159,6 +159,10 @@ public struct HostedAccount: Codable, Equatable, Sendable {
             }
             return signedInAgain ? try await current(baseURL: baseURL, session: session) : nil
         }
+    }
+
+    static func keepMail(_ mail: String?, signedInWith token: String) {
+        tokenLock.withLock { if APIKeys.keychainKey(.hosted) == token { AccountMail.keep(mail) } }
     }
 
     public static func signOut() throws {

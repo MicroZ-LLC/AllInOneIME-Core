@@ -3,7 +3,7 @@ import Foundation
 extension InlineAnswer {
     static let duration = Finder(kind: .duration) { typed, _ in
         var line = typed
-        guard let end = line.takeTime(afterZone: true), line.takeUntil(), let start = line.takeTime(),
+        guard let end = line.takeTime(afterZone: true), line.takeUntil(), let start = line.takeTime(), line.last != "差",
             let minutes = minutes(from: start, to: end)
         else { return [] }
         return [Match(length: line.length) { $0.written(lasting(minutes, in: $0)) }]

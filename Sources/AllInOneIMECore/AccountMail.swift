@@ -31,8 +31,8 @@ public enum AccountMail {
     static func fetch(baseURL: String = HostedService.baseURL, session: URLSession = .shared) async {
         guard let token = APIKeys.keychainKey(.hosted),
             let object = try? await HostedAccount.call("/me", method: "GET", body: nil, token: token, baseURL: baseURL, session: session),
-            let account = try? HostedAccount.account(object, token: token), APIKeys.keychainKey(.hosted) == token
+            let account = try? HostedAccount.account(object, token: token)
         else { return }
-        keep(account.email)
+        HostedAccount.keepMail(account.email, signedInWith: token)
     }
 }

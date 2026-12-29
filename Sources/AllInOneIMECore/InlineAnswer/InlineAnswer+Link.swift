@@ -4,7 +4,10 @@ extension InlineAnswer {
     static let link = Finder(kind: .link) { typed, setting in
         guard let link = setting.link else { return [] }
         var line = typed
-        if line.take(longestOf: linkPhrases) != nil { return [Match(length: line.length) { _ in Written(added: link) }] }
+        if line.take(longestOf: linkPhrases) != nil {
+            let length = line.length
+            return line.take(longestOf: ["出", "出现", "出現", "没有", "沒有"]) == nil ? [Match(length: length) { _ in Written(added: link) }] : []
+        }
         guard line.take(longestOf: ["link:"]) != nil, line.last.map({ $0.isWhitespace || $0.isWide }) ?? line.startsLine else { return [] }
         return [Match(length: line.length) { _ in Written(added: " " + link) }]
     }
@@ -17,8 +20,14 @@ extension InlineAnswer {
 
     private static let recentFor: TimeInterval = 30 * 60
     private static let longestLink = 2000
+    private static let longestPhrase = 10
+    private static let mostBytes = 10_000
 
-    static func mayTakeLink(_ before: String) -> Bool { before.last.map { ":：是".contains($0) } ?? false }
+    static func mayTakeLink(_ before: String) -> Bool {
+        guard let last = before.last, ":：是".contains(last) else { return false }
+        var line = InlineAnswerLine(before.suffix(longestPhrase))
+        return line.take(longestOf: linkPhrases + ["link:"]) != nil
+    }
 
     static func recentLink(in items: [ClipboardHistoryItem], now: Date) -> String? {
         for item in items where item.image == nil && now.timeIntervalSince(item.copiedAt) <= recentFor {
@@ -28,7 +37,7 @@ extension InlineAnswer {
     }
 
     private static func onlyLink(_ text: String) -> String? {
-        guard text.utf8.count <= ClipboardHistoryItem.maxLength else { return nil }
+        guard text.utf8.count <= mostBytes else { return nil }
         let link = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard (1...longestLink).contains(link.count), !link.contains(where: \.isWhitespace), let parts = URLComponents(string: link),
             let scheme = parts.scheme?.lowercased(), scheme == "http" || scheme == "https", parts.host?.isEmpty == false,
