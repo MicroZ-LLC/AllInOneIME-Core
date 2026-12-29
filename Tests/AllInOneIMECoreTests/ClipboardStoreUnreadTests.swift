@@ -571,8 +571,8 @@ struct ClipboardStoreUnreadTests {
                 store.load(limit: 20)
                 loaded.signal()
             }
+            #expect(loaded.wait(timeout: .now() + 30) == .success, "read before the history is empty")
         }
-        #expect(await Timing.eventually { loaded.wait(timeout: .now()) == .success })
         store.waitForWrites()
         #expect(store.items.isEmpty && kept.files().isEmpty, "\(store.items) \(kept.files())")
         kept.copy("after", 3, to: store)
@@ -585,6 +585,20 @@ struct ClipboardStoreUnreadTests {
         await whileEmptying(store, after: { kept.copy("old", 2, to: store) }) { kept.copy("new", 3, to: store) }
         store.waitForWrites()
         #expect(store.items.map(\.text) == ["new"] && kept.opened().items == store.items, "\(store.items) \(kept.files())")
+    }
+
+    @Test(arguments: [0, 1])
+    func aTextCopiedBeforeTheNumberIsSetOrTheHistoryEmptiedFollowsIt(limit: Int) {
+        let store = kept.opened()
+        kept.copy("one", 1, to: store)
+        let copied = store.now
+        store.trim(to: limit)
+        #expect(store.record("two", at: ClipboardStoreTests.start + 2, limit: 20, asOf: copied) == (limit == 1))
+        #expect(store.items.map(\.text) == (limit == 1 ? ["two"] : []))
+        store.clear()
+        #expect(!store.record("three", at: ClipboardStoreTests.start + 3, limit: 20, asOf: copied))
+        store.waitForWrites()
+        #expect(store.items.isEmpty && kept.opened().items.isEmpty, "\(store.items)")
     }
 
     @Test func anImageFromBeforeTheHistoryIsEmptiedIsNotWritten() async throws {

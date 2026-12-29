@@ -31,11 +31,16 @@ public final class ClipboardStore: @unchecked Sendable {
         var noteShown: Bool?
     }
 
+    struct Moment: Equatable {
+        var generation = 0
+        var timesSet = 0
+    }
+
     private struct State {
         var items: [ClipboardHistoryItem] = []
         var noteShown = false
-        var generation = 0
-        var lastSet: (limit: Int, times: Int) = (0, 0)
+        var now = Moment()
+        var lastLimit = 0
         var unreadCopies = ClipboardUnreadCopies()
         var wasRead = false
         var unsaved = false
@@ -47,12 +52,13 @@ public final class ClipboardStore: @unchecked Sendable {
         var savedImages: Set<String> = []
         var imagesAddedUnread: Set<String> = []
 
-        func limit(_ asked: Int, asOf timesSet: Int) -> Int {
-            timesSet == lastSet.times ? asked : lastSet.limit
+        func limit(_ asked: Int, asOf copied: Moment) -> Int {
+            if copied.generation != now.generation { return 0 }
+            return copied.timesSet == now.timesSet ? asked : lastLimit
         }
 
         mutating func set(_ limit: Int) {
-            lastSet = (limit, lastSet.times + 1)
+            (lastLimit, now.timesSet) = (limit, now.timesSet + 1)
             keep(limit)
         }
 
@@ -88,7 +94,8 @@ public final class ClipboardStore: @unchecked Sendable {
     }
 
     public var items: [ClipboardHistoryItem] { state.withLock { $0.items } }
-    public var generation: Int { state.withLock { $0.generation } }
+    var now: Moment { state.withLock { $0.now } }
+    public var generation: Int { state.withLock { $0.now.generation } }
 
     private var imagesURL: URL {
         url.deletingLastPathComponent().appendingPathComponent(baseName + "-images", isDirectory: true)
@@ -103,7 +110,7 @@ public final class ClipboardStore: @unchecked Sendable {
     }
 
     private func read() {
-        let (generation, emptying) = state.withLock { ($0.generation, $0.emptying > 0) }
+        let (generation, emptying) = state.withLock { ($0.now.generation, $0.emptying > 0) }
         guard !emptying else { return }
         let data: Data
         do { data = try Data(contentsOf: url) } catch CocoaError.fileReadNoSuchFile {
@@ -118,7 +125,7 @@ public final class ClipboardStore: @unchecked Sendable {
         guard let file = try? decoder.decode(File.self, from: data) else { return moveAside() }
         let read = file.items.compactMap(item)
         state.withLock { state in
-            guard state.generation == generation else { return }
+            guard state.now.generation == generation else { return }
             let items = state.items + state.unreadCopies.left(of: read)
             state.items = items
             state.noteShown = state.noteShown || file.noteShown == true
@@ -130,26 +137,28 @@ public final class ClipboardStore: @unchecked Sendable {
 
     @discardableResult
     public func record(_ text: String, at date: Date, limit: Int) -> Bool {
-        let (generation, timesSet) = state.withLock { ($0.generation, $0.lastSet.times) }
+        record(text, at: date, limit: limit, asOf: now)
+    }
+
+    func record(_ text: String, at date: Date, limit: Int, asOf copied: Moment) -> Bool {
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
             ClipboardHistoryItem.keeps(text)
         else { return false }
-        return insert(ClipboardHistoryItem(text: text, copiedAt: date), limit: limit, generation: generation, timesSet: timesSet)
+        return insert(ClipboardHistoryItem(text: text, copiedAt: date), limit: limit, asOf: copied)
     }
 
     @discardableResult
     public func record(_ image: CopiedImage, at date: Date, limit: Int, generation: Int) -> Bool {
-        let (current, timesSet) = state.withLock { ($0.generation, $0.lastSet.times) }
-        guard image.png.count <= ClipboardHistoryImage.maxBytes, current == generation else { return false }
+        let copied = now
+        guard image.png.count <= ClipboardHistoryImage.maxBytes, copied.generation == generation else { return false }
         let id = Self.id(image)
         return writes.sync {
             fileInUse.lock()
             defer { fileInUse.unlock() }
-            let isWanted = state.withLock { $0.generation == generation && $0.limit(limit, asOf: timesSet) > 0 }
-            guard isWanted, save(image, id: id) else { return false }
+            guard state.withLock({ $0.limit(limit, asOf: copied) > 0 }), save(image, id: id) else { return false }
             let kept = ClipboardHistoryImage(
                 id: id, width: image.width, height: image.height, bytes: image.png.count, thumbnail: thumbnail(id))
-            return insert(ClipboardHistoryItem(image: kept, copiedAt: date), limit: limit, generation: generation, timesSet: timesSet)
+            return insert(ClipboardHistoryItem(image: kept, copiedAt: date), limit: limit, asOf: copied)
         }
     }
 
@@ -168,7 +177,10 @@ public final class ClipboardStore: @unchecked Sendable {
     }
 
     public func clear() {
-        state.withLock { $0 = State(generation: $0.generation + 1, lastSet: $0.lastSet, wasRead: true, emptying: $0.emptying + 1) }
+        state.withLock {
+            let now = Moment(generation: $0.now.generation + 1, timesSet: $0.now.timesSet)
+            $0 = State(now: now, lastLimit: $0.lastLimit, wasRead: true, emptying: $0.emptying + 1)
+        }
         defer { state.withLock { $0.emptying -= 1 } }
         writes.sync {
             fileInUse.lock()
@@ -220,12 +232,10 @@ public final class ClipboardStore: @unchecked Sendable {
 
     public func waitForWrites() { writes.sync {} }
 
-    private func insert(_ item: ClipboardHistoryItem, limit: Int, generation: Int, timesSet: Int) -> Bool {
+    private func insert(_ item: ClipboardHistoryItem, limit: Int, asOf copied: Moment) -> Bool {
         let added = state.withLock { state -> Bool in
-            guard generation == state.generation else { return false }
-            if let first = state.items.first, first.hasSameContent(as: item) { return false }
-            let limit = state.limit(limit, asOf: timesSet)
-            guard limit > 0 else { return false }
+            let limit = state.limit(limit, asOf: copied)
+            guard limit > 0, state.items.first?.hasSameContent(as: item) != true else { return false }
             state.keep(limit, copied: item)
             return true
         }
