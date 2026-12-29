@@ -134,16 +134,20 @@ struct ClipboardStoreUnreadTests {
         try FileManager.default.removeItem(at: kept.url)
         try #require(mkfifo(kept.url.path, 0o600) == 0)
         kept.copy("new", 3, to: store)
+        let loaded = DispatchSemaphore(value: 0)
         let beingRead = try FileHandle(forWritingTo: kept.url)
         if readAgainMeanwhile {
-            try FileManager.default.removeItem(at: kept.url)
-            try saved.write(to: kept.url)
-            for limit in [1, 20] { store.load(limit: limit) }
+            Thread.detachNewThread {
+                for limit in [1, 20] { store.load(limit: limit) }
+                loaded.signal()
+            }
         } else {
             store.trim(to: 1)
+            loaded.signal()
         }
         try beingRead.write(contentsOf: saved)
         try beingRead.close()
+        #expect(loaded.wait(timeout: .now() + 60) == .success)
         store.waitForWrites()
         #expect(store.items.map(\.text) == ["new"] && kept.opened().items == store.items, "\(store.items)")
         #expect(kept.imageFiles().isEmpty, "\(kept.files())")

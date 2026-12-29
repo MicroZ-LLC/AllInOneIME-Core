@@ -46,6 +46,7 @@ public final class ClipboardStore: @unchecked Sendable {
 
     public let url: URL
     private let state = Locked(initialState: State())
+    private let fileInUse = NSLock()
     private let writes = DispatchQueue(label: "com.allinoneime.inputmethod.clipboard-store", qos: .utility)
     private let log = CoreLog(subsystem: "com.allinoneime.inputmethod.AllInOneIME", category: "ime")
 
@@ -64,7 +65,7 @@ public final class ClipboardStore: @unchecked Sendable {
 
     public func load(limit: Int) {
         trim(to: limit)
-        if state.withLock({ !$0.wasRead }) { read(savesWhatIsLeft: true) }
+        fileInUse.withLock { if state.withLock({ !$0.wasRead }) { read(savesWhatIsLeft: true) } }
     }
 
     private func read(savesWhatIsLeft: Bool) {
@@ -76,7 +77,7 @@ public final class ClipboardStore: @unchecked Sendable {
         } catch {
             var folder: ObjCBool = false
             if FileManager.default.fileExists(atPath: url.path, isDirectory: &folder), folder.boolValue { return moveAside() }
-            state.withLock { if $0.generation == generation, !$0.wasRead { $0.unread = true } }
+            state.withLock { if $0.generation == generation { $0.unread = true } }
             return failed("read", error)
         }
         let decoder = JSONDecoder()
@@ -84,7 +85,7 @@ public final class ClipboardStore: @unchecked Sendable {
         guard let file = try? decoder.decode(File.self, from: data) else { return moveAside() }
         let read = file.items.compactMap(item)
         let tooMany = state.withLock { state -> Bool in
-            guard state.generation == generation, !state.wasRead else { return false }
+            guard state.generation == generation else { return false }
             let newer = state.items
             let all = newer + read.filter { old in !newer.contains { Self.same($0, old) } }
             state.items = Array(all.prefix(state.limit))
@@ -136,6 +137,8 @@ public final class ClipboardStore: @unchecked Sendable {
         state.withLock { $0 = State(generation: $0.generation + 1, limit: $0.limit, emptying: $0.emptying + 1) }
         defer { state.withLock { $0.emptying -= 1 } }
         writes.sync {
+            fileInUse.lock()
+            defer { fileInUse.unlock() }
             state.withLock { $0.savedImages = [] }
             let folder = url.deletingLastPathComponent()
             let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
@@ -222,26 +225,28 @@ public final class ClipboardStore: @unchecked Sendable {
     }
 
     private func write() {
-        writes.async { [self] in
-            guard readWhatWasUnread() else { return }
-            let (items, noteShown) = state.withLock { ($0.items, $0.noteShown) }
-            guard !items.isEmpty || noteShown else { return }
-            let file = File(
-                items: items.map { item in
-                    File.Item(
-                        text: item.text,
-                        image: item.image.map { File.Image(id: $0.id, width: $0.width, height: $0.height, bytes: $0.bytes) },
-                        copiedAt: item.copiedAt)
-                }, noteShown: noteShown)
-            let encoder = JSONEncoder()
-            encoder.dateEncodingStrategy = .secondsSince1970
-            do {
-                try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try Platform.current.files.writePrivate(try encoder.encode(file), to: url)
-                state.withLock { $0.savedImages = Self.images(items) }
-            } catch { failed("save", error) }
-            deleteUnusedImages()
-        }
+        writes.async { [self] in fileInUse.withLock { save() } }
+    }
+
+    private func save() {
+        guard readWhatWasUnread() else { return }
+        let (items, noteShown) = state.withLock { ($0.items, $0.noteShown) }
+        guard !items.isEmpty || noteShown else { return }
+        let file = File(
+            items: items.map { item in
+                File.Item(
+                    text: item.text,
+                    image: item.image.map { File.Image(id: $0.id, width: $0.width, height: $0.height, bytes: $0.bytes) },
+                    copiedAt: item.copiedAt)
+            }, noteShown: noteShown)
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .secondsSince1970
+        do {
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Platform.current.files.writePrivate(try encoder.encode(file), to: url)
+            state.withLock { $0.savedImages = Self.images(items) }
+        } catch { failed("save", error) }
+        deleteUnusedImages()
     }
 
     private func readWhatWasUnread() -> Bool {
