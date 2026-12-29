@@ -39,6 +39,7 @@ public final class ClipboardStore: @unchecked Sendable {
         var unread = false
         var wasRead = false
         var unsaved = false
+        var eraseFailed = false
         var emptying = 0
         var savedImages: Set<String> = []
 
@@ -140,7 +141,7 @@ public final class ClipboardStore: @unchecked Sendable {
     public func trim(to limit: Int) {
         let toSave = state.withLock { state -> Bool in
             state.keep(limit)
-            return state.unread || state.unsaved
+            return state.unread || state.unsaved || state.eraseFailed
         }
         if toSave { write() }
     }
@@ -151,23 +152,33 @@ public final class ClipboardStore: @unchecked Sendable {
         writes.sync {
             fileInUse.lock()
             defer { fileInUse.unlock() }
-            let keepsImages = state.withLock { state -> Bool in
-                state.savedImages = []
-                return !Self.images(state.items).isEmpty
-            }
-            if keepsImages { deleteUnusedImages() }
-            let folder = url.deletingLastPathComponent()
-            let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
-            let aside = names.filter { $0.hasPrefix(asidePrefix) }.map { folder.appendingPathComponent($0) }
-            for file in [url] + (keepsImages ? [] : [imagesURL]) + aside where FileManager.default.fileExists(atPath: file.path) {
-                do { try FileManager.default.removeItem(at: file) } catch { failed("delete", error) }
-            }
-            let changedMeanwhile = state.withLock { state -> Bool in
-                state.unsaved = !state.items.isEmpty || state.noteShown
-                return state.unsaved
-            }
-            if changedMeanwhile { write() }
+            erase()
+            if state.withLock({ $0.unsaved }) { write() }
         }
+    }
+
+    private func erase() {
+        let keepsImages = state.withLock { state -> Bool in
+            state.savedImages = []
+            return !Self.images(state.items).isEmpty
+        }
+        if keepsImages { deleteUnusedImages() }
+        let folder = url.deletingLastPathComponent()
+        var files = [url] + (keepsImages ? [] : [imagesURL])
+        var erased = unlessMissing("list") {
+            let names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+            files += names.filter { $0.hasPrefix(asidePrefix) }.map { folder.appendingPathComponent($0) }
+        }
+        for file in files { erased = unlessMissing("delete") { try FileManager.default.removeItem(at: file) } && erased }
+        state.withLock { ($0.eraseFailed, $0.unsaved) = (!erased, !$0.items.isEmpty || $0.noteShown) }
+    }
+
+    private func unlessMissing(_ what: String, _ body: () throws -> Void) -> Bool {
+        do { try body() } catch CocoaError.fileNoSuchFile { return true } catch CocoaError.fileReadNoSuchFile { return true } catch {
+            failed(what, error)
+            return false
+        }
+        return true
     }
 
     public func firstShowing() -> Bool {
@@ -246,6 +257,7 @@ public final class ClipboardStore: @unchecked Sendable {
 
     private func save() {
         guard readWhatWasUnread() else { return }
+        if state.withLock({ $0.eraseFailed }) { erase() }
         let (items, noteShown, unsaved) = state.withLock { state in
             defer { state.unsaved = false }
             return (state.items, state.noteShown, state.unsaved)

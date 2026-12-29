@@ -178,6 +178,21 @@ struct ClipboardStoreUnreadTests {
         #expect(kept.opened().items.isEmpty && kept.imageFiles().isEmpty, "\(kept.files())")
     }
 
+    @Test(arguments: [0o555, 0], [false, true])
+    func whatCouldNotBeEmptiedIsEmptiedTheNextTime(permissions: Int, copiesNext: Bool) throws {
+        _ = before()
+        let aside = kept.folder.appendingPathComponent(kept.url.deletingPathExtension().lastPathComponent + "-unreadable-1.json")
+        try Data("old".utf8).write(to: aside)
+        let store = kept.opened()
+        try FileManager.default.setAttributes([.posixPermissions: permissions], ofItemAtPath: kept.folder.path)
+        store.clear()
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: kept.folder.path)
+        if copiesNext { kept.copy("new", 3, to: store) } else { store.load(limit: 20) }
+        store.waitForWrites()
+        #expect(kept.opened().items.map(\.text) == (copiesNext ? ["new"] : []), "\(kept.files())")
+        #expect(kept.imageFiles().isEmpty && !kept.files().contains { $0.contains("unreadable") }, "\(kept.files())")
+    }
+
     @Test func aLowerNumberThatCouldNotBeSavedIsSavedTheNextTimeItIsSet() throws {
         _ = before()
         let store = ClipboardStore(url: kept.url)
