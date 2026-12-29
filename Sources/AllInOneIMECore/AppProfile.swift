@@ -105,6 +105,10 @@ extension Config {
         profileKey(for: app).flatMap { appProfiles[$0] }
     }
 
+    public func translatesAlways(in app: String?) -> Bool {
+        translateAsYouType && profile(for: app)?.translateAlways == true
+    }
+
     public func profileKey(for app: String?) -> String? {
         guard let app, !app.isEmpty else { return nil }
         return AppProfile.preferredKey(for: app, in: appProfiles)

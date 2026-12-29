@@ -55,7 +55,7 @@ public enum TranslateMode {
 
         @discardableResult
         public mutating func enter(last: OutputLanguage?, config: Config) -> Session? {
-            guard config.hasLanguageToTranslateInto,
+            guard config.translateAsYouType, config.hasLanguageToTranslateInto,
                 let target = TranslateMode.target(
                     last: last, outputs: config.outputLanguages, inputs: config.inputLanguages,
                     chinese: config.typedChinese)
@@ -103,7 +103,7 @@ public enum TranslateMode {
             let same = sawApp && app?.lowercased() == self.app?.lowercased()
             (self.app, sawApp) = (app, true)
             guard !same else { return .unchanged }
-            if config.profile(for: app)?.translateAlways == true {
+            if config.translatesAlways(in: app) {
                 guard session == nil, let session = enter(last: last, config: config) else { return .unchanged }
                 return .entered(session)
             }
@@ -115,7 +115,7 @@ public enum TranslateMode {
         public mutating func appActivated(_ app: String?, config: Config) -> Transition {
             guard !sawApp || app?.lowercased() != self.app?.lowercased() else { return .unchanged }
             (self.app, sawApp) = (nil, false)
-            guard config.profile(for: app)?.translateAlways != true, let session else { return .unchanged }
+            guard !config.translatesAlways(in: app), let session else { return .unchanged }
             leave()
             return .left(session)
         }
