@@ -293,6 +293,9 @@ extension InputSession {
             autocompleteForgetTyped()
             return log.notice("autocomplete \(id): a key only the app saw since the last one typed; not asked")
         }
+        if !readsForAnswer, selection?.isEmpty != false, let line, Autocomplete.isBlankToTheLineEnd(line.after) {
+            currencyRatesWanted(before: line.before, seen: services.currencyRates.current(now: Platform.current.clock.now)?.fetchedAt)
+        }
         if selection?.isEmpty != false, let line, inlineAnswerRead(line) || suggested == nil && promiseRead(line) { return }
         if suggested?.answer == .currency { autocompleteEnded(.unseen) }
         guard !readsForAnswer, autocompleteMayRun(),

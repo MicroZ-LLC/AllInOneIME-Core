@@ -84,6 +84,14 @@ public enum InlineAnswer {
         found(before: before, after: after, in: setting)?.answer
     }
 
+    static func asks(for finder: Finder, before: String, in setting: Setting) -> Bool {
+        let whole = Autocomplete.caretLine(before)
+        guard whole.last?.isWhitespace == false, TextLanguage.hasOwnRules(whole) else { return false }
+        var probe = setting
+        (probe.mail, probe.link) = ("?", "?")
+        return !finder.matches(InlineAnswerLine(whole.suffix(scanned), startsLine: whole.count <= scanned), probe).isEmpty
+    }
+
     static func found(before: String, after: String, in setting: Setting) -> Found? {
         guard Autocomplete.isBlankToTheLineEnd(after) else { return nil }
         let whole = Autocomplete.caretLine(before)

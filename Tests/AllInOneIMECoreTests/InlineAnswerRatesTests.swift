@@ -148,6 +148,17 @@ import AllInOneIMETestSupport
         }
     }
 
+    @Test func anAmountThatWasPartlyThereAlreadyGetsItsRates() async {
+        await withInterfaceLanguage("en") {
+            let r = InlineAnswerSessionTests().rig(
+                wantedOnly: true, services: { $0.currencyRates = CurrencyRatesStore(file: nil) { InlineAnswerMoreKindsTests.rates } })
+            r.start("300 US")
+            r.host.type("D")
+            r.pauseEnds()
+            #expect(r.host.settle(timeout: 10) { r.host.ghost == " (≈ ¥2,100)" }, "\(r.host.ghost ?? "nothing")")
+        }
+    }
+
     @Test(arguments: [true, false]) func ratesThatArriveAfterAClickElsewhereShowNothing(clicks: Bool) async {
         await withInterfaceLanguage("en") {
             let (r, arrive) = Self.waitingForRates(), clickedAt = Locked<TimeInterval?>(initialState: nil), clock = r.clock

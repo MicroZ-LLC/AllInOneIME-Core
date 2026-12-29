@@ -21,11 +21,6 @@ extension InlineAnswer {
         return [Match(length: length) { _ in " " + mail }]
     }
 
-    static func mayTakeMail(_ before: String) -> Bool {
-        var line = InlineAnswerLine(Autocomplete.caretLine(before).suffix(scanned))
-        return line.take(longestOf: mailPhrases + bareMailPhrases + englishMailPhrases) != nil
-    }
-
     private static let bareMailPhrases = ["我的邮箱", "我的郵箱", "我的信箱"]
     private static let mailPhrases = (bareMailPhrases.flatMap { [$0, $0 + "地址"] } + ["我的email", "我的 email", "我的 email "]).flatMap { name in
         ["是", "：", ":"].map { name + $0 }

@@ -63,7 +63,7 @@ import AllInOneIMETestSupport
                         return [ClipboardHistoryItem(text: "https://example.com/a", copiedAt: Platform.current.clock.now)]
                     })
             }
-            for typed in ["他是", "Note:", "我们说：", "3+5=", "https:"] {
+            for typed in ["他是", "Note:", "我们说：", "3+5=", "https:", "blink:", "没有链接：", "问题就出在这里：", "看链接"] {
                 r.start()
                 r.host.type(typed)
             }

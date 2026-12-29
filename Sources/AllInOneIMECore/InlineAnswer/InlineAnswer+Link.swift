@@ -23,14 +23,7 @@ extension InlineAnswer {
 
     private static let recentFor: TimeInterval = 30 * 60
     private static let longestLink = 2000
-    private static let longestPhrase = 10
     private static let mostBytes = 10_000
-
-    static func mayTakeLink(_ before: String) -> Bool {
-        guard let last = before.last, ":：是".contains(last) else { return false }
-        var line = InlineAnswerLine(before.suffix(longestPhrase))
-        return line.take(longestOf: linkPhrases + ["link:"]) != nil
-    }
 
     static func recentLink(in items: [ClipboardHistoryItem], now: Date) -> String? {
         for item in items where item.image == nil && (0...recentFor).contains(now.timeIntervalSince(item.copiedAt)) {

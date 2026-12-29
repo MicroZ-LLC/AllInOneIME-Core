@@ -7,9 +7,13 @@ extension InputSession {
             now: now, timeZone: place.timeZone, region: place.region, interfaceLanguage: UIText.language,
             writesChinese: config.inputLanguages.contains(.chinese))
         setting.rates = services.currencyRates.current(now: now)
-        if InlineAnswer.mayTakeMail(before), autocompleteShowsOn() { setting.mail = services.accountMail() }
+        if InlineAnswer.asks(for: InlineAnswer.mail, before: before, in: setting), autocompleteShowsOn() {
+            setting.mail = services.accountMail()
+        }
         let history = services.clipboardHistory
-        if InlineAnswer.mayTakeLink(before), config.clipboardHistoryOn, history.state() == .recording {
+        if config.clipboardHistoryOn, InlineAnswer.asks(for: InlineAnswer.link, before: before, in: setting),
+            history.state() == .recording
+        {
             setting.link = InlineAnswer.recentLink(in: history.items(), now: history.now())
         }
         return setting
@@ -21,19 +25,24 @@ extension InputSession {
     }
 
     func currencyRatesFollow(_ inserted: String, seen: Date?) {
-        let pause = autocomplete.pause, routeKnown = autocomplete.fastRoute != nil
-        guard inserted.last?.isLetter == true, autocompleteMayShow(),
-            !services.autocomplete.learning.answersStopped(.currency, in: app)
-        else { return }
+        guard inserted.last?.isLetter == true, autocompleteMayShow() else { return }
         let before = autocomplete.told.map { $0.before + inserted } ?? autocomplete.typed.text
-        guard InlineAnswer.wantsRates(before: before, in: inlineAnswerSetting(before: before)) else { return }
-        if !routeKnown, services.loadSettings().cloudAutocompleteAllowed {
-            autocomplete.ratesWaitForRoute = (pause, inserted.count, seen)
+        guard currencyRatesWanted(before: before, seen: seen) else { return }
+        if autocomplete.fastRoute == nil, services.loadSettings().cloudAutocompleteAllowed {
+            autocomplete.ratesWaitForRoute = (autocomplete.pause, inserted.count, seen)
         }
-        let post = tasks.poster()
+    }
+
+    @discardableResult
+    func currencyRatesWanted(before: String, seen: Date?) -> Bool {
+        guard !services.autocomplete.learning.answersStopped(.currency, in: app),
+            InlineAnswer.wantsRates(before: before, in: inlineAnswerSetting(before: before))
+        else { return false }
+        let post = tasks.poster(), pause = autocomplete.pause
         let arrived: @Sendable () -> Void = { post(.suggested(.ratesArrived(pause: pause))) }
-        services.currencyRates.wanted(mayDownload: routeKnown && autocompleteShowsOn(), arrived: arrived)
+        services.currencyRates.wanted(mayDownload: autocompleteShowsOn(), arrived: arrived)
         if services.currencyRates.current(now: Platform.current.clock.now)?.fetchedAt != seen { arrived() }
+        return true
     }
 
     func currencyRatesRouteKnown() {
