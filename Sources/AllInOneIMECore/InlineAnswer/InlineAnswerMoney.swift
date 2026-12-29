@@ -52,7 +52,8 @@ extension InlineAnswerLine {
         } else {
             before = self
         }
-        return !before.isPartOfAWord(number) && !before.follows(Self.minusWords) && !before.endsARange && !isTheLastGroup(number)
+        return !before.isPartOfAWord(number) && !before.follows(Self.minusWords) && !before.endsARange
+            && !isTheLastGroup(number) && !isTheDecimals
     }
 
     var isNegative: Bool {
@@ -79,10 +80,15 @@ extension InlineAnswerLine {
     private func isTheLastGroup(_ number: ArraySlice<Character>) -> Bool {
         guard number.prefix(while: { $0.isASCII && $0.isNumber }).count == 3 else { return false }
         var line = self
-        guard line.skipSpaces(), line.takeDigits(1...3) != nil else { return false }
+        guard line.skipSpaces() || line.take("，") || line.take("’"), line.takeDigits(1...3) != nil else { return false }
         guard let mark = line.last, !mark.isWhitespace, !mark.isWide, !"¥￥$€£".contains(mark) else { return true }
         guard !mark.isLetter, !mark.isNumber, !"#@_".contains(mark), line.take(mark) else { return false }
         return line.last?.isNumber != true
+    }
+
+    private var isTheDecimals: Bool {
+        var line = self
+        return (line.take("．") || line.take("。")) && line.last?.isNumber == true
     }
 
     private var endsARange: Bool {
