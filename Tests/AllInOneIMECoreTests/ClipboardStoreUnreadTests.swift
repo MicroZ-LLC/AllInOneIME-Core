@@ -148,6 +148,23 @@ struct ClipboardStoreUnreadTests {
         #expect(kept.opened().items == store.items, "\(kept.files())")
     }
 
+    @Test func whatIsCopiedBeforeTheFirstReadIsAddedToWhatWasSaved() throws {
+        let (old, store) = (before(), ClipboardStore(url: kept.url))
+        kept.copy("new", 3, to: store)
+        store.waitForWrites()
+        store.load(limit: 20)
+        try expectAll(["new"], then: old, in: store)
+    }
+
+    @Test(arguments: [false, true])
+    func aNumberOfZeroLeavesNothingOnTheDisk(whenOpened: Bool) {
+        _ = before()
+        let store = whenOpened ? ClipboardStore(url: kept.url) : kept.opened()
+        if whenOpened { store.load(limit: 0) } else { store.trim(to: 0) }
+        store.waitForWrites()
+        #expect(store.items.isEmpty && kept.opened().items.isEmpty && kept.imageFiles().isEmpty, "\(kept.files())")
+    }
+
     #if !os(Windows)
     @Test func aLowerNumberThatCouldNotBeSavedIsSavedTheNextTimeItIsSet() throws {
         _ = before()

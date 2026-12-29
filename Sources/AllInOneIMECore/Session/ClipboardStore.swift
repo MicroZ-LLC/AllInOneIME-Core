@@ -233,7 +233,7 @@ public final class ClipboardStore: @unchecked Sendable {
     private func save() {
         guard readWhatWasUnread() else { return }
         let (items, noteShown) = state.withLock { ($0.items, $0.noteShown) }
-        guard !items.isEmpty || noteShown else { return }
+        guard !items.isEmpty || noteShown || FileManager.default.fileExists(atPath: url.path) else { return }
         let file = File(
             items: items.map { item in
                 File.Item(
@@ -258,13 +258,13 @@ public final class ClipboardStore: @unchecked Sendable {
     }
 
     private func readWhatWasUnread() -> Bool {
-        guard state.withLock({ $0.unread }) else { return true }
+        guard state.withLock({ !$0.wasRead }) else { return true }
         read(savesWhatIsLeft: false)
-        return state.withLock { !$0.unread }
+        return state.withLock { $0.wasRead }
     }
 
     private func removeUnusedImages() {
-        writes.async { [self] in if state.withLock({ !$0.unread }) { deleteUnusedImages() } }
+        writes.async { [self] in if state.withLock({ $0.wasRead }) { deleteUnusedImages() } }
     }
 
     private func deleteUnusedImages() {
