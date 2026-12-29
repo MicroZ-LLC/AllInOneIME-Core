@@ -34,6 +34,7 @@ struct AutocompleteField {
     var taken: Taken?
     var told: FieldText?
     var readsForAnswer = false
+    var typedAfterMoney: String?
     var ratesWaitForRoute: (pause: Int, characters: Int, seen: Date?)?
     var typedFromLineStart = false
     var warmed = false
@@ -73,6 +74,7 @@ extension InputSession {
 
     func autocompleteFocused() {
         autocompleteEnded(.unseen)
+        currencyNotTaken()
         let (pause, lookup, settled) = (autocomplete.pause + 1, autocomplete.routeLookup, autocomplete.promise.settled)
         autocomplete = AutocompleteField()
         (autocomplete.pause, autocomplete.routeLookup, autocomplete.promise.settled) = (pause, lookup, settled)
@@ -92,6 +94,7 @@ extension InputSession {
 
     func autocompleteLeft(_ end: SuggestionEnd) {
         autocompleteEnded(end)
+        currencyNotTaken()
         autocomplete.pause += 1
         autocompleteForgetTyped()
         (autocomplete.known, autocomplete.ratesWaitForRoute) = (nil, nil)
@@ -291,6 +294,7 @@ extension InputSession {
             return log.notice("autocomplete \(id): a key only the app saw since the last one typed; not asked")
         }
         if selection?.isEmpty != false, let line, inlineAnswerRead(line) || suggested == nil && promiseRead(line) { return }
+        if suggested?.answer == .currency { autocompleteEnded(.unseen) }
         guard !readsForAnswer, autocompleteMayRun(),
             let request = Autocomplete.context(text, selection: selection, typed: typed)
         else { return }

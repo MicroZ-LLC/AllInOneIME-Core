@@ -59,6 +59,23 @@ extension InputSession {
         return now?.answer.text == suggestion.text
     }
 
+    func currencyGoesOn(with inserted: String, found: InlineAnswer.Found?) {
+        guard let typed = autocomplete.typedAfterMoney else { return }
+        if found?.answer.kind == .currency {
+            autocomplete.typedAfterMoney = nil
+        } else if !inserted.isEmpty, InlineAnswer.mayNameATarget(typed + inserted) {
+            autocomplete.typedAfterMoney = typed + inserted
+        } else {
+            currencyNotTaken()
+        }
+    }
+
+    func currencyNotTaken() {
+        guard autocomplete.typedAfterMoney != nil else { return }
+        autocomplete.typedAfterMoney = nil
+        inlineAnswerEnded(.currency, taken: false)
+    }
+
     func caretMayHaveMovedSinceKey() -> Bool { caretMayHaveMoved(within: services.uptime() - autocomplete.keyAt) }
 
     func ratesMayChange(_ suggestion: AutocompleteField.Suggestion?) -> Bool {

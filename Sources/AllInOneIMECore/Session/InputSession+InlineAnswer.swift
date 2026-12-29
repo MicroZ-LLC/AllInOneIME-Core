@@ -43,6 +43,7 @@ extension InputSession {
         let mayShow = !inserted.isEmpty && autocompleteMayShow()
         let text = mayShow ? inlineAnswerText(after: inserted) : nil
         let found = text.flatMap { inlineAnswerFound(before: $0.before, after: $0.after) }
+        currencyGoesOn(with: inserted, found: found)
         inlineAnswerTakeDown(for: found, inserted: inserted)
         if let text, let found { return inlineAnswerShow(found, in: text) }
         guard mayShow, text == nil, autocomplete.suggestion == nil, inlineAnswerFound(before: autocomplete.typed.text) != nil
@@ -55,7 +56,10 @@ extension InputSession {
 
     private func inlineAnswerTakeDown(for found: InlineAnswer.Found?, inserted: String) {
         guard let suggestion = autocomplete.suggestion else { return }
-        if let kind = suggestion.answer {
+        if suggestion.answer == .currency, found?.answer.kind != .currency, InlineAnswer.mayNameATarget(inserted), !inserted.isEmpty {
+            autocompleteEnded(.unseen)
+            autocomplete.typedAfterMoney = inserted
+        } else if let kind = suggestion.answer {
             let wordGoesOn = suggestion.mayBeUnfinished && inserted.first.map { $0.isASCII && $0.isLetter } == true
             autocompleteEnded(found?.answer.kind == kind || wordGoesOn ? .unseen : .dismissed)
         } else if found != nil {
@@ -129,7 +133,12 @@ extension InputSession {
 
     func autocompleteHeldBack(_ end: SuggestionEnd) {
         guard var suggestion = autocomplete.suggestion, !suggestion.hidden else { return }
-        guard suggestion.isAIs else { return autocompleteEnded(end) }
+        guard suggestion.isAIs else {
+            let mayGoOn = suggestion.answer == .currency && end == .dismissed
+            autocompleteEnded(mayGoOn ? .unseen : end)
+            if mayGoOn { autocomplete.typedAfterMoney = "" }
+            return
+        }
         suggestion.hidden = true
         autocomplete.suggestion = suggestion
         emit(.ghost(nil))

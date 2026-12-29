@@ -153,7 +153,7 @@ import AllInOneIMETestSupport
         }
     }
 
-    @Test func anOldTablesAnswerIsWorkedOutAgainWithTheNewOne() async throws {
+    @Test(arguments: [true, false]) func anOldTablesAnswerIsWorkedOutAgainWithTheNewOne(stillThere: Bool) async throws {
         let file = TestScratch.temporary("rates-\(UUID().uuidString)/rates.json"), now = Platform.current.clock.now
         let old = CurrencyRates(perDollar: ["USD": 1, "CNY": 8], fetchedAt: now.addingTimeInterval(-48 * 3600))
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -163,7 +163,7 @@ import AllInOneIMETestSupport
         let store = CurrencyRatesStore(file: file, now: { time.withLock { $0 } }, download: {
             if fails.withLock({ $0 }) { throw URLError(.timedOut) }
             for await _ in opened { break }
-            return Self.rates
+            return stillThere ? Self.rates : CurrencyRates(perDollar: ["USD": 1, "EUR": 0.9], fetchedAt: now)
         })
         await CurrencyRatesStoreTests.arrives(store)
         fails.withLock { $0 = false }
@@ -174,9 +174,11 @@ import AllInOneIMETestSupport
             r.host.type("300 USD")
             #expect(r.host.ghost == " (≈ ¥2,400)")
             gate.yield()
-            #expect(r.host.settle(timeout: 10) { r.host.ghost == " (≈ ¥2,100)" }, "\(r.host.ghost ?? "nothing")")
-            r.take()
-            #expect(r.host.document == "300 USD (≈ ¥2,100)")
+            let now = stillThere ? " (≈ ¥2,100)" : nil
+            #expect(r.host.settle(timeout: 10) { r.host.ghost == now }, "\(r.host.ghost ?? "nothing")")
+            r.clock.advance(0.2)
+            #expect(r.host.press(InlineAnswerSessionTests.tab) == stillThere)
+            #expect(r.host.document == "300 USD" + (now ?? ""))
         }
         try FileManager.default.removeItem(at: file.deletingLastPathComponent())
     }
@@ -192,6 +194,24 @@ import AllInOneIMETestSupport
             r.host.session.services.currencyRates = store
             r.host.session.currencyRatesFollow("D", seen: nil)
             #expect(r.host.settle(timeout: 10) { r.host.ghost == " (≈ ¥2,100)" })
+        }
+    }
+
+    @Test(arguments: [(" to TWD", 9), (" to nobody", 10), (" ", 10), (" and", 10), (" in ", 10), ("换成台币", 9), ("的", 10)])
+    func namingATargetIsNotTurningTheAnswerDown(_ goesOn: String, notTaken: Int) async throws {
+        let store = CurrencyRatesStore(file: nil) { Self.rates }
+        await CurrencyRatesStoreTests.arrives(store)
+        try await withInterfaceLanguage("en") {
+            let r = Self.rig { $0.currencyRates = store }
+            r.start()
+            let app = try #require(r.host.session.app)
+            r.store.learn { $0.setAnswersNotTaken(9, .currency, in: app) }
+            r.host.type("300 USD")
+            #expect(r.host.ghost == " (≈ ¥2,100)")
+            r.host.type(goesOn)
+            #expect((r.host.ghost != nil) == (notTaken == 9), "\(r.host.ghost ?? "nothing")")
+            if notTaken == 10 { r.start() }
+            #expect(r.store.learning.answersNotTaken(.currency, in: app) == notTaken)
         }
     }
 
