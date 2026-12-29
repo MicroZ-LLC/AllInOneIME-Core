@@ -53,7 +53,7 @@ extension Command {
 
     var runsHere: Bool { isOnThisPlatform && (!needsChildProcess || Platform.current.processes.canLaunch) }
 
-    private var isOnThisPlatform: Bool { self != .lockKeyboard || Platform.current.terms.device == .mac }
+    var isOnThisPlatform: Bool { self != .lockKeyboard || Platform.current.terms.device == .mac }
 }
 
 extension InterfaceWords {

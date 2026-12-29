@@ -103,7 +103,7 @@ public struct Command: Hashable, Sendable {
         scripts: [ScriptCommand] = [], snippets: [BundleSnippet] = [], hidden: [String] = [],
         presets: [String: PresetOverride] = [:], absent: Set<String> = []
     ) -> [Command] {
-        let builtins = withPresets(presets, custom: custom, plugins: plugins.map(\.name), absent: absent)
+        let builtins = withPresets(presets, custom: custom, plugins: plugins.map(\.name), absent: absent).filter(\.isOnThisPlatform)
         let builtinNames = builtinNames.subtracting(absent)
         var taken = builtinNames.union(builtins.map(\.name))
         let fromPlugins = plugins.compactMap { plugin -> Command? in
