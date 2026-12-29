@@ -17,8 +17,17 @@ extension InlineAnswer {
     }
 
     static func mayEndACurrency(_ typed: String) -> Bool {
-        guard !typed.isEmpty else { return false }
-        return worldCurrencies.contains { $0.hasSuffix(typed) } || currencyCodes.keys.contains { $0.hasSuffix(typed) }
+        typed.indices.prefix(longestCurrency).contains { last in
+            let rest = typed[typed.index(after: last)...]
+            let goesOn = rest.first.map { $0.isWhitespace || !$0.isASCII } ?? true
+            return goesOn && mayNameATarget(String(rest)) && isTheEndOfACurrency(String(typed[...last]))
+        }
+    }
+
+    private static let longestCurrency = 24
+
+    private static func isTheEndOfACurrency(_ typed: String) -> Bool {
+        worldCurrencies.contains { $0.hasSuffix(typed) } || currencyCodes.keys.contains { $0.hasSuffix(typed) }
             || englishNames.contains { $0.hasSuffix(typed.lowercased()) }
     }
 

@@ -83,7 +83,9 @@ extension InputSession {
     }
 
     func inlineAnswerRead(_ text: FieldText) -> Bool {
-        guard let found = inlineAnswerFound(before: text.before, after: text.after) else { return false }
+        guard !caretMayHaveMovedSinceKey() || !asksForPersonalAnswer(before: text.before),
+            let found = inlineAnswerFound(before: text.before, after: text.after)
+        else { return false }
         return inlineAnswerShow(found, in: text)
     }
 

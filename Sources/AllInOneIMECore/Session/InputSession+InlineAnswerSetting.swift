@@ -1,12 +1,23 @@
 import Foundation
 
 extension InputSession {
-    func inlineAnswerSetting(before: String) -> InlineAnswer.Setting {
-        let place = services.inlineAnswerPlace(), now = Platform.current.clock.now, config = services.loadSettings()
+    private func impersonalAnswerSetting(_ config: Config) -> InlineAnswer.Setting {
+        let place = services.inlineAnswerPlace(), now = Platform.current.clock.now
         var setting = InlineAnswer.Setting(
             now: now, timeZone: place.timeZone, region: place.region, interfaceLanguage: UIText.language,
             writesChinese: config.inputLanguages.contains(.chinese))
         setting.rates = services.currencyRates.current(now: now)
+        return setting
+    }
+
+    func asksForPersonalAnswer(before: String) -> Bool {
+        let setting = impersonalAnswerSetting(services.loadSettings())
+        return [InlineAnswer.mail, InlineAnswer.link].contains { InlineAnswer.asks(for: $0, before: before, in: setting) }
+    }
+
+    func inlineAnswerSetting(before: String) -> InlineAnswer.Setting {
+        let config = services.loadSettings()
+        var setting = impersonalAnswerSetting(config)
         if InlineAnswer.asks(for: InlineAnswer.mail, before: before, in: setting), personalAnswersMayShow() {
             setting.mail = services.accountMail()
         }

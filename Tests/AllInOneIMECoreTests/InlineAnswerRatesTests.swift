@@ -148,7 +148,7 @@ import AllInOneIMETestSupport
         }
     }
 
-    @Test(arguments: [("300 US", "D"), ("300美", "元"), ("300 E", "uro"), ("300 Eur", "o"), ("300 USD to JP", "Y")], [true, false])
+    @Test(arguments: [("300 US", "D"), ("300美", "元"), ("300 E", "uro"), ("300 Eur", "o"), ("300 USD to JP", "Y"), ("300 US", "D to TWD"), ("300 US", "D  to TWD"), ("300 ", "USD to TWD"), ("300美", "元换成台币"), ("300 y", "en in euros")], [true, false])
     func anAmountThatWasPartlyThereAlreadyGetsItsRates(_ amount: (there: String, typed: String), usedUp: Bool) async {
         await withInterfaceLanguage("en") {
             let r = InlineAnswerSessionTests().rig(
@@ -176,6 +176,11 @@ import AllInOneIMETestSupport
             arrive()
             #expect(r.host.settle(timeout: clicks ? 0.5 : 10) { r.host.ghost != nil } == !clicks, "\(r.host.ghost ?? "nothing")")
         }
+    }
+
+    @Test func onlyWhatMayEndACurrencyIsReadForWithoutTheAI() {
+        for typed in ["D", "D ", "D t", "D to TW", "USD to TWD", "元", "元换", "uro in y"] { #expect(InlineAnswer.mayEndACurrency(typed), "\(typed)") }
+        for typed in ["", " ", "at", "Dt", "Hello", "D and", "s are", "元的", "to TWD"] { #expect(!InlineAnswer.mayEndACurrency(typed), "\(typed)") }
     }
 
     @Test(arguments: [true, false]) func aClickIntoAnAmountDownloadsNothing(clicks: Bool) async {

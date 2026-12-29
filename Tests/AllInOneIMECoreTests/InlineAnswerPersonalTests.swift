@@ -128,6 +128,38 @@ import AllInOneIMETestSupport
         }
     }
 
+    @Test(arguments: ["my email is", "link:"], [true, false]) func aClickAfterWhatAsksForItLooksUpNothing(there: String, clicks: Bool) async {
+        await withInterfaceLanguage("en") {
+            let lookedUp = Locked(initialState: 0), clickedAt = Locked<TimeInterval?>(initialState: nil)
+            let r = InlineAnswerSessionTests().rig(
+                wantedOnly: true,
+                services: {
+                    $0.accountMail = {
+                        lookedUp.withLock { $0 += 1 }
+                        return "li@example.com"
+                    }
+                    $0.clipboardHistory = ClipboardHistoryServices(
+                        state: { .recording },
+                        items: {
+                            lookedUp.withLock { $0 += 1 }
+                            return [ClipboardHistoryItem(text: "https://example.com/a", copiedAt: Platform.current.clock.now)]
+                        })
+                })
+            let clock = r.clock
+            r.host.session.services.buttonUsedWithin = { seconds in clickedAt.withLock { $0 }.map { clock.now - $0 <= seconds } ?? false }
+            r.host.document = there + "\nHello "
+            r.host.caretOffset = r.host.document.utf16.count
+            r.host.focus()
+            r.host.type("there")
+            clock.advance(0.1)
+            if clicks { clickedAt.withLock { $0 = clock.now } }
+            r.host.caretOffset = there.utf16.count
+            r.pauseEnds()
+            r.host.settle(timeout: 0.3) { false }
+            #expect((lookedUp.withLock { $0 } == 0) == clicks && r.host.ghost?.contains("example") != clicks, "\(r.host.ghost ?? "nothing")")
+        }
+    }
+
     @Test func anEmailFoundWhileTheKeyIsHandledComesUpToo() async {
         await withInterfaceLanguage("en") {
             let mail = Locked<String?>(initialState: nil)
