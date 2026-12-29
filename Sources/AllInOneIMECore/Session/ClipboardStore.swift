@@ -76,7 +76,7 @@ public final class ClipboardStore: @unchecked Sendable {
         } catch {
             var folder: ObjCBool = false
             if FileManager.default.fileExists(atPath: url.path, isDirectory: &folder), folder.boolValue { return moveAside() }
-            state.withLock { if $0.generation == generation { $0.unread = true } }
+            state.withLock { if $0.generation == generation, !$0.wasRead { $0.unread = true } }
             return failed("read", error)
         }
         let decoder = JSONDecoder()
@@ -84,7 +84,7 @@ public final class ClipboardStore: @unchecked Sendable {
         guard let file = try? decoder.decode(File.self, from: data) else { return moveAside() }
         let read = file.items.compactMap(item)
         let tooMany = state.withLock { state -> Bool in
-            guard state.generation == generation else { return false }
+            guard state.generation == generation, !state.wasRead else { return false }
             let newer = state.items
             let all = newer + read.filter { old in !newer.contains { Self.same($0, old) } }
             state.items = Array(all.prefix(state.limit))

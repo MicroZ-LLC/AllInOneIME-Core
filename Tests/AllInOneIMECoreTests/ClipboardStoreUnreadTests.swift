@@ -126,7 +126,8 @@ struct ClipboardStoreUnreadTests {
     }
 
     #if !os(Windows)
-    @Test func aLowerNumberSetWhileTheFileIsReadLateHolds() throws {
+    @Test(arguments: [false, true])
+    func aLowerNumberSetWhileTheFileIsReadLateHolds(readAgainMeanwhile: Bool) throws {
         _ = before()
         let (store, saved) = (ClipboardStore(url: kept.url), try Data(contentsOf: kept.url))
         guard try whileUnreadable(.noAccess, { store.load(limit: 20) }) else { return }
@@ -134,7 +135,13 @@ struct ClipboardStoreUnreadTests {
         try #require(mkfifo(kept.url.path, 0o600) == 0)
         kept.copy("new", 3, to: store)
         let beingRead = try FileHandle(forWritingTo: kept.url)
-        store.trim(to: 1)
+        if readAgainMeanwhile {
+            try FileManager.default.removeItem(at: kept.url)
+            try saved.write(to: kept.url)
+            for limit in [1, 20] { store.load(limit: limit) }
+        } else {
+            store.trim(to: 1)
+        }
         try beingRead.write(contentsOf: saved)
         try beingRead.close()
         store.waitForWrites()
