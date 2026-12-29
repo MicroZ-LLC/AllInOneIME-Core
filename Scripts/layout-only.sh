@@ -2,7 +2,7 @@
 # Whether COMMIT only lays its parent's Swift code out anew: its FOLDERs hold what `make format` makes of the parent's with
 # COMMIT's .swift-format, byte for byte, and in its SwiftLint baseline no file has more violations of a rule than in the
 # parent's, but for the two rules on length, whose violations are all ones that SwiftLint finds in COMMIT's code
-# (Scripts/swiftlint.sh). Exits with 0 if so. Run by Scripts/check-ratchet.sh.
+# with its parent's .swiftlint.yml (Scripts/swiftlint.sh). Exits with 0 if so. Run by Scripts/check-ratchet.sh.
 #
 #   Scripts/layout-only.sh COMMIT LINT_BASELINE FOLDER...
 set -eu
@@ -13,8 +13,8 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
 mkdir "$tmp/before" "$tmp/after"
-git archive "$commit^" -- "$lint_baseline" "$@" | tar -x -C "$tmp/before"
-git archive "$commit" -- .swift-format .swiftlint.yml "$lint_baseline" "$@" | tar -x -C "$tmp/after"
+git archive "$commit^" -- .swiftlint.yml "$lint_baseline" "$@" | tar -x -C "$tmp/before"
+git archive "$commit" -- .swift-format "$lint_baseline" "$@" | tar -x -C "$tmp/after"
 python3 - "$tmp/before/$lint_baseline" "$tmp/after/$lint_baseline" <<'EOF'
 import collections, json, sys
 LENGTH = {"function_body_length", "type_body_length"}
@@ -24,6 +24,7 @@ sys.exit(any(rule not in LENGTH for _, rule in found(sys.argv[2]) - found(sys.ar
 EOF
 
 cp "$tmp/after/$lint_baseline" "$tmp/submitted.json"
+cp "$tmp/before/.swiftlint.yml" "$tmp/after/"
 (cd "$tmp/after" && "$scripts/swiftlint.sh" --write-baseline >&2)
 python3 - "$tmp/submitted.json" "$tmp/after/.swiftlint.baseline.json" <<'EOF'
 import collections, json, sys

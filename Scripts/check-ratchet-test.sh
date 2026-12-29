@@ -176,14 +176,16 @@ EOF
 chmod +x "$work/bin/swift"
 PATH="$work/bin:$PATH"
 # The SwiftLint here is a stand-in too, where Scripts/swiftlint.sh keeps the one it downloaded: it finds one function
-# too long, in Sources/Other.swift, once that is laid out anew.
+# too long, in Sources/Other.swift, once that is laid out anew; with "strict" in .swiftlint.yml, one in Small.swift.
 export ALLINONEIME_TOOL_CACHE="$work/tools"
 version=$(sed -n 's/^VERSION=//p' "$(dirname "$script")/swiftlint.sh")
 mkdir -p "$work/tools/swiftlint-$version"
 cat > "$work/tools/swiftlint-$version/swiftlint" <<'EOF'
 #!/bin/sh
 for baseline; do :; done
-if grep -q '^let other1 =$' Sources/Other.swift; then
+if grep -q strict .swiftlint.yml; then
+    printf '[{"text": "let other1 =", "violation": {"ruleIdentifier": "function_body_length", "location": {"file": "Sources/Small.swift", "line": 1}}}]\n'
+elif grep -q '^let other1 =$' Sources/Other.swift; then
     printf '[{"text": "let other1 =", "violation": {"ruleIdentifier": "function_body_length", "location": {"file": "Sources/Other.swift", "line": 1}}}]\n'
 else
     echo '[]'
@@ -241,6 +243,13 @@ lay_out
 violation function_body_length Sources/Small.swift
 commit_layout "Lay out all code anew, with a length nobody finds"
 expect fail "caught: a length in the baseline of the change that lays the code out, but not in its code" "SwiftLint finds none"
+
+start
+lay_out
+echo '# strict' >> .swiftlint.yml
+violation function_body_length Sources/Small.swift
+commit_layout "Lay out all code anew, with a stricter rule on length"
+expect fail "caught: a length found only by the rules of the change that lays the code out" "SwiftLint finds none"
 
 start
 lay_out
