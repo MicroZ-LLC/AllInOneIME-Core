@@ -15,8 +15,14 @@ extension InputSession {
         return setting
     }
 
+    private func autocompleteShowsOn() -> Bool {
+        let signedIn = (autocomplete.fastRoute ?? nil) != nil
+        return Autocomplete.switchState(services.loadSettings(), signedIn: signedIn, cloud: services.autocomplete.cloudState()).on
+    }
+
     func currencyRatesFollow(_ inserted: String) {
-        guard inserted.last?.isLetter == true, autocompleteMayShow(), !services.autocomplete.learning.answersStopped(.currency, in: app)
+        guard inserted.last?.isLetter == true, autocompleteMayShow(), autocompleteShowsOn(),
+            !services.autocomplete.learning.answersStopped(.currency, in: app)
         else { return }
         let before = autocomplete.told.map { $0.before + inserted } ?? autocomplete.typed.text
         guard InlineAnswer.wantsRates(before: before, in: inlineAnswerSetting(before: before)) else { return }

@@ -91,19 +91,61 @@ import AllInOneIMETestSupport
         InlineAnswerSessionTests().rig(services: adjust)
     }
 
-    @Test(arguments: [true, false]) func theAnswerComesUpWhenTheRatesArrive(cloudAgreed: Bool) async {
+    @Test(arguments: [true, false]) func theAnswerComesUpWhenTheRatesArrive(usedUp: Bool) async {
         await withInterfaceLanguage("en") {
-            let r = InlineAnswerSessionTests().rig(change: { if !cloudAgreed { $0.cloudAutocompleteMac = nil } }) {
+            let r = Self.rig {
                 $0.inlineAnswerPlace = { .init(timeZone: .gmt, region: "CN") }
                 $0.currencyRates = CurrencyRatesStore(file: nil) { Self.rates }
             }
             r.start()
+            if usedUp { r.store.cloudFailed(ProviderError.quotaExhausted, uptime: r.clock.now) }
             r.host.type("300 USD")
             #expect(r.host.ghost == nil)
             #expect(r.host.settle(timeout: 10) { r.host.ghost != nil })
             #expect(r.host.ghost == " (≈ ¥2,100)")
             r.take()
             #expect(r.host.document == "300 USD (≈ ¥2,100)")
+        }
+    }
+
+    @Test(arguments: [true, false]) func whatWasTypedDuringTheDownloadIsAnsweredWhenItEnds(usedUp: Bool) async {
+        await withInterfaceLanguage("en") {
+            let (opened, gate) = AsyncStream.makeStream(of: Void.self)
+            let r = Self.rig {
+                $0.currencyRates = CurrencyRatesStore(file: nil) {
+                    for await _ in opened { break }
+                    return Self.rates
+                }
+            }
+            r.start()
+            if usedUp { r.store.cloudFailed(ProviderError.quotaExhausted, uptime: r.clock.now) }
+            r.host.type("300 USD")
+            r.host.type(" to TWD")
+            #expect(r.host.ghost == nil)
+            gate.yield()
+            #expect(r.host.settle(timeout: 10) { r.host.ghost != nil })
+            #expect(r.host.ghost == " (≈ NT$9,600)")
+        }
+    }
+
+    @Test func nothingIsDownloadedWhileTheSwitchShowsOff() async {
+        await withInterfaceLanguage("en") {
+            let asked = Locked(initialState: 0)
+            func store() -> CurrencyRatesStore {
+                CurrencyRatesStore(file: nil) {
+                    asked.withLock { $0 += 1 }
+                    return Self.rates
+                }
+            }
+            let elsewhere = InlineAnswerSessionTests().rig(change: { $0.cloudAutocompleteMac = nil }) { $0.currencyRates = store() }
+            elsewhere.start()
+            elsewhere.host.type("300 USD")
+            #expect(!elsewhere.host.settle(timeout: 0.5) { asked.withLock { $0 } > 0 } && elsewhere.host.ghost == nil)
+            let signedOut = Self.rig { $0.currencyRates = store() }
+            signedOut.start()
+            signedOut.store.cloudFailed(ProviderError.signedOut, uptime: signedOut.clock.now)
+            signedOut.host.type("300 USD")
+            #expect(!signedOut.host.settle(timeout: 0.5) { asked.withLock { $0 } > 0 } && signedOut.host.ghost == nil)
         }
     }
 }

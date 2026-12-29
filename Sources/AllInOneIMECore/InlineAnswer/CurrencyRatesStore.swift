@@ -12,6 +12,7 @@ public final class CurrencyRatesStore: Sendable {
         var rates: CurrencyRates?
         var fileRead = false
         var fetching = false
+        var waiting: [@Sendable () -> Void] = []
         var failedAt: Date?
     }
 
@@ -36,13 +37,19 @@ public final class CurrencyRatesStore: Sendable {
         let starts = state.withLock { state in
             let isFresh = state.rates?.isFresh(at: now) == true
             let failedJustNow = state.failedAt.map { (0..<Self.retryAfter).contains(now.timeIntervalSince($0)) } ?? false
-            guard !state.fetching, !isFresh, !failedJustNow else { return false }
-            state.fetching = true
-            return true
+            guard state.fetching || !isFresh && !failedJustNow else { return false }
+            state.waiting.append(arrived)
+            defer { state.fetching = true }
+            return !state.fetching
         }
         guard starts else { return }
         Task.detached(priority: .utility) { [self] in
-            if await fetch() { arrived() }
+            let arrives = await fetch()
+            let waiting = state.withLock { state in
+                defer { (state.waiting, state.fetching) = ([], false) }
+                return state.waiting
+            }
+            if arrives { waiting.forEach { $0() } }
         }
     }
 
@@ -50,17 +57,17 @@ public final class CurrencyRatesStore: Sendable {
         if !state.withLock({ $0.fileRead }) {
             let kept = file.flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode(CurrencyRates.self, from: $0) }
             let isFresh = kept?.isFresh(at: now()) == true
-            state.withLock { ($0.rates, $0.fileRead, $0.fetching) = (kept, true, !isFresh) }
+            state.withLock { ($0.rates, $0.fileRead) = (kept, true) }
             if isFresh { return true }
         }
         do {
             let rates = try await download()
-            state.withLock { ($0.rates, $0.fetching, $0.failedAt) = (rates, false, nil) }
+            state.withLock { ($0.rates, $0.failedAt) = (rates, nil) }
             keep(rates)
             return true
         } catch {
             let failedAt = now()
-            state.withLock { ($0.fetching, $0.failedAt) = (false, failedAt) }
+            state.withLock { $0.failedAt = failedAt }
             return current(now: failedAt) != nil
         }
     }

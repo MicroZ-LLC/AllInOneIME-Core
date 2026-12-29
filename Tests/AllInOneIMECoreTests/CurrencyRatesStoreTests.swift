@@ -58,6 +58,32 @@ struct CurrencyRatesStoreTests {
         try FileManager.default.removeItem(at: file.deletingLastPathComponent())
     }
 
+    @Test func everyoneWhoWaitsHearsOfOneDownload() async {
+        let (opened, gate) = AsyncStream.makeStream(of: Void.self), downloads = Locked(initialState: 0)
+        let store = CurrencyRatesStore(file: nil, now: { Self.day }, download: {
+            downloads.withLock { $0 += 1 }
+            for await _ in opened { break }
+            return CurrencyRates(perDollar: ["USD": 1], fetchedAt: Self.day)
+        })
+        await confirmation(expectedCount: 3) { heard in
+            await withTaskGroup(of: Void.self) { group in
+                for _ in 1...3 {
+                    await withCheckedContinuation { asked in
+                        group.addTask {
+                            await withCheckedContinuation { done in
+                                store.wanted { done.resume() }
+                                asked.resume()
+                            }
+                            heard()
+                        }
+                    }
+                }
+                gate.yield()
+            }
+        }
+        #expect(downloads.withLock { $0 } == 1)
+    }
+
     @Test func theSourcesAnswerIsRead() throws {
         let url = try #require(Bundle.module.url(forResource: "er-api-USD", withExtension: "json", subdirectory: "Fixtures/xe"))
         let rates = try CurrencyRatesStore.read(Data(contentsOf: url), fetchedAt: Self.day)
