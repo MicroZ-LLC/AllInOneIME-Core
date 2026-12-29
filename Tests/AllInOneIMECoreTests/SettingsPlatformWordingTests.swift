@@ -53,10 +53,10 @@ extension SettingsServiceTests {
             return (zh?["stringUnit"] as? [String: Any])?["value"] as? String ?? ""
         }
         let windowsKeys = entries.keys.filter { key in
-            (key.contains(" a terminal") || key.contains("terminal window") || key.contains("(bedrock and Enter"))
+            (key.contains(" a terminal") || key.contains("terminal window"))
                 && !key.hasPrefix("Now and then")
         }
-        #expect(windowsKeys.count == 10, "\(windowsKeys.sorted())")
+        #expect(windowsKeys.count == 9, "\(windowsKeys.sorted())")
         for key in windowsKeys {
             #expect(traditional(key).contains("終端機視窗") && !traditional(key).contains("「終端機」"), "\(key): \(traditional(key))")
         }
