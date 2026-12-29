@@ -1,7 +1,9 @@
 import Foundation
 
 public enum InlineAnswer {
-    public enum Kind: String, CaseIterable, Sendable { case sum, date, timeZone, unit, timestamp }
+    public enum Kind: String, CaseIterable, Sendable {
+        case sum, date, timeZone, unit, timestamp, currency, mail, link, portion, duration, countdown, capitals
+    }
 
     public struct Place: Sendable {
         public var timeZone: TimeZone
@@ -23,6 +25,9 @@ public enum InlineAnswer {
         var region: String
         var interfaceLanguage: String
         var writesChinese: Bool
+        var rates: CurrencyRates?
+        var mail: String?
+        var link: String?
 
         public init(now: Date, timeZone: TimeZone, region: String, interfaceLanguage: String, writesChinese: Bool) {
             self.now = now
@@ -42,12 +47,20 @@ public enum InlineAnswer {
     public struct Answer: Equatable, Sendable {
         public let kind: Kind
         public let text: String
+        public let alone: String?
+        public let replaces: Bool
+    }
+
+    struct Written {
+        var added: String
+        var alone: String?
     }
 
     struct Match {
         var length: Int
         var mayBeUnfinished = false
-        var text: (Wording) -> String?
+        var replaces = false
+        var written: (Wording) -> Written?
     }
 
     struct Found {
@@ -63,7 +76,11 @@ public enum InlineAnswer {
 
     static let finders = finders(inAnyLanguage: true) + finders(inAnyLanguage: false)
 
-    private static func finders(inAnyLanguage: Bool) -> [Finder] { inAnyLanguage ? [sum, timestamp] : [date, timeZone, unit] }
+    private static func finders(inAnyLanguage: Bool) -> [Finder] {
+        inAnyLanguage
+            ? [sum, timestamp]
+            : [date, timeZone, unit, currency, mail, link, portion, duration, countdown, capitals]
+    }
 
     static func finders(for line: String) -> [Finder] {
         TextLanguage.hasOwnRules(line) ? finders : finders(inAnyLanguage: true)
@@ -84,9 +101,10 @@ public enum InlineAnswer {
         for finder in finders(for: whole) {
             for match in finder.matches(line, setting) where match.length > longest?.length ?? 0 {
                 let wording = Wording(line: whole, answering: match.length, interfaceLanguage: setting.interfaceLanguage)
-                guard let text = match.text(wording) else { continue }
+                guard let written = match.written(wording) else { continue }
                 longest = Found(
-                    answer: Answer(kind: finder.kind, text: text), length: match.length,
+                    answer: Answer(kind: finder.kind, text: written.added, alone: written.alone, replaces: match.replaces),
+                    length: match.length,
                     mayBeUnfinished: match.mayBeUnfinished)
             }
         }

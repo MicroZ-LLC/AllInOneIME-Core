@@ -22,8 +22,10 @@ extension InlineAnswer {
         guard let first = expression.first, startsSum(first, after: before[..<start], startsLine: line.startsLine),
             !hasTwoNumbersInARow(expression), let value = Arithmetic.value(of: String(expression))
         else { return nil }
-        let text = (isSpaced ? " " : "") + Arithmetic.format(value)
-        return Match(length: typed.characters.count - start) { _ in text }
+        let result = Arithmetic.format(value)
+        return Match(length: typed.characters.count - start, replaces: true) { _ in
+            Written(added: (isSpaced ? " " : "") + result, alone: result)
+        }
     }
 
     private static func isLink(_ line: InlineAnswerLine) -> Bool {

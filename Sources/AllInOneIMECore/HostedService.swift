@@ -135,27 +135,38 @@ public struct HostedAccount: Codable, Equatable, Sendable {
         guard let token = object["token"] as? String else { throw ProviderError.invalidResponse(.hosted, "no token") }
         let account = try account(object, token: token)
         try Task.checkCancellation()
-        try tokenLock.withLock { try APIKeys.save(token, for: .hosted) }
+        try tokenLock.withLock {
+            try APIKeys.save(token, for: .hosted)
+            AccountMail.keep(account.email)
+        }
         return account
     }
 
     public static func current(baseURL: String = HostedService.baseURL, session: URLSession = .shared) async throws -> HostedAccount? {
         guard let token = APIKeys.keychainKey(.hosted) else { return nil }
         do {
-            return try account(
+            let account = try account(
                 try await call("/me", method: "GET", body: nil, token: token, baseURL: baseURL, session: session), token: token)
+            tokenLock.withLock { if APIKeys.keychainKey(.hosted) == token { AccountMail.keep(account.email) } }
+            return account
         } catch ProviderError.signedOut {
             let signedInAgain = tokenLock.withLock {
                 let stored = APIKeys.keychainKey(.hosted)
                 guard stored == token else { return stored != nil }
                 try? APIKeys.remove(.hosted)
+                AccountMail.forget()
                 return false
             }
             return signedInAgain ? try await current(baseURL: baseURL, session: session) : nil
         }
     }
 
-    public static func signOut() throws { try tokenLock.withLock { try APIKeys.remove(.hosted) } }
+    public static func signOut() throws {
+        try tokenLock.withLock {
+            try APIKeys.remove(.hosted)
+            AccountMail.forget()
+        }
+    }
 
     private static let tokenLock = NSLock()
 

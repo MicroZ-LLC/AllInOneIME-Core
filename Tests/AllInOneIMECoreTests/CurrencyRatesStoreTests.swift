@@ -1,0 +1,69 @@
+import Foundation
+import Testing
+@testable import AllInOneIMECore
+import AllInOneIMETestSupport
+
+struct CurrencyRatesStoreTests {
+    static let day = Date(timeIntervalSince1970: 1_798_000_000)
+
+    final class Source: Sendable {
+        let state = Locked(initialState: (now: day, downloads: 0, fails: false))
+
+        func store(_ file: URL?) -> CurrencyRatesStore {
+            CurrencyRatesStore(file: file, now: { self.state.withLock { $0.now } }, download: {
+                try self.state.withLock { state in
+                    state.downloads += 1
+                    if state.fails { throw URLError(.timedOut) }
+                    return CurrencyRates(perDollar: ["USD": 1, "CNY": Double(6 + state.downloads)], fetchedAt: state.now)
+                }
+            })
+        }
+
+        func pass(hours: Double) { state.withLock { $0.now += hours * 3600 } }
+        var now: Date { state.withLock { $0.now } }
+        var downloads: Int { state.withLock { $0.downloads } }
+    }
+
+    static func arrives(_ store: CurrencyRatesStore) async { await withCheckedContinuation { done in store.wanted { done.resume() } } }
+
+    @Test func aFreshFileIsReadAndNothingIsDownloaded() async throws {
+        let file = TestScratch.temporary("rates-\(UUID().uuidString)/rates.json"), first = Source()
+        let kept = first.store(file)
+        await Self.arrives(kept)
+        #expect(first.downloads == 1 && kept.current(now: Self.day)?.perDollar["CNY"] == 7)
+        let later = Source()
+        later.pass(hours: 20)
+        let read = later.store(file)
+        #expect(read.current(now: later.now) == nil, "the file isn't read before an amount is typed")
+        await Self.arrives(read)
+        #expect(later.downloads == 0 && read.current(now: later.now)?.perDollar["CNY"] == 7)
+        try FileManager.default.removeItem(at: file.deletingLastPathComponent())
+    }
+
+    @Test func anOldFileStandsInWhenTheDownloadFails() async throws {
+        let file = TestScratch.temporary("rates-\(UUID().uuidString)/rates.json")
+        await Self.arrives(Source().store(file))
+        let later = Source()
+        later.state.withLock { $0.fails = true }
+        later.pass(hours: 72)
+        let store = later.store(file)
+        await Self.arrives(store)
+        #expect(later.downloads == 1 && store.current(now: later.now)?.perDollar["CNY"] == 7)
+        for _ in 1...3 { store.wanted {} }
+        #expect(later.downloads == 1, "not again within the hour")
+        later.state.withLock { $0.fails = false }
+        later.pass(hours: 1.1)
+        await Self.arrives(store)
+        #expect(later.downloads == 2 && store.current(now: later.now)?.perDollar["CNY"] == 8)
+        try FileManager.default.removeItem(at: file.deletingLastPathComponent())
+    }
+
+    @Test func theSourcesAnswerIsRead() throws {
+        let url = try #require(Bundle.module.url(forResource: "er-api-USD", withExtension: "json", subdirectory: "Fixtures/xe"))
+        let rates = try CurrencyRatesStore.read(Data(contentsOf: url), fetchedAt: Self.day)
+        #expect(rates.perDollar.count > 100 && rates.convert(1, from: "USD", to: "CNY") == rates.perDollar["CNY"])
+        #expect(throws: (any Error).self) {
+            try CurrencyRatesStore.read(Data(#"{"result":"error","rates":{}}"#.utf8), fetchedAt: Self.day)
+        }
+    }
+}

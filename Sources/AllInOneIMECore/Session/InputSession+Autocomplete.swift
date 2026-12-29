@@ -8,6 +8,7 @@ struct AutocompleteField {
         var typed = 0
         var kept: Autocomplete.Cache.Entry?
         var answer: InlineAnswer.Kind?
+        var ways: InlineAnswerWays?
         var mayBeUnfinished = false
         var promise: PromiseReminder.Found?
         var isAIs: Bool { answer == nil && promise == nil }
@@ -115,23 +116,14 @@ extension InputSession {
             autocompleteEnded(.ignored)
             return nil
         }
-        if let use = Autocomplete.tab(event, shownFor: now - suggestion.shownAt) {
+        if let use = autocompleteTabUse(event, suggestion) {
             guard use == .accept else {
                 autocompleteEnded(.dismissed)
                 return nil
             }
             emit(.rowByKey)
             if let promise = suggestion.promise { return promiseTaken(promise) }
-            perform([.commit(suggestion.text)])
-            suggestionsGhostTaken(suggestion.text)
-            let answer = inlineAnswerTaken(suggestion)
-            autocompleteEnded(.accepted)
-            log.notice("autocomplete: suggestion taken (\(suggestion.text.count) characters)")
-            autocomplete.typed.add(suggestion.text)
-            autocomplete.typedAt = now
-            autocomplete.taken = .init(at: now, characters: suggestion.typed + suggestion.text.count, answer: answer)
-            autocomplete.keyOpen = false
-            autocompleteSchedulePause()
+            autocompleteTake(suggestion, with: event)
             return true
         }
         if event.key == .escape, event.modifiers.subtracting(.capsLock).subtracting(.sides).isEmpty {
@@ -175,6 +167,7 @@ extension InputSession {
             }
         }
         if composer.isComposing { return autocompleteHeldBack(.dismissed) }
+        defer { currencyRatesFollow(inserted) }
         if inlineAnswerAfterKey(inserted) || promiseAfterKey(inserted) { return }
         if var suggestion = autocomplete.suggestion {
             if !inserted.isEmpty, suggestion.text.hasPrefix(inserted), autocompleteMayRun() {
@@ -281,7 +274,7 @@ extension InputSession {
             autocompleteForgetTyped()
             return log.notice("autocomplete \(id): a key only the app saw since the last one typed; not asked")
         }
-        if selection?.isEmpty != false, let line, inlineAnswerRead(line) || promiseRead(line) { return }
+        if selection?.isEmpty != false, let line, inlineAnswerRead(line, selection) || promiseRead(line) { return }
         guard !readsForAnswer, autocompleteMayRun(),
             let request = Autocomplete.context(text, selection: selection, typed: typed)
         else { return }

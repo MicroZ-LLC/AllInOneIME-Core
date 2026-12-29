@@ -8,7 +8,7 @@ extension InlineAnswer {
                 standsAlone(line)
             else { return nil }
             let moment = Date(timeIntervalSince1970: Double(typed / form.perSecond))
-            return Match(length: form.digits) { $0.added(minute(moment, setting.calendar())) }
+            return Match(length: form.digits) { $0.written(minute(moment, setting.calendar())) }
         }
     }
 

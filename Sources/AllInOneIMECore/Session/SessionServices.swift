@@ -110,6 +110,9 @@ public struct SessionServices {
     public var translateChip: () -> TranslateMode.Chip? = { nil }
     public var autocomplete = AutocompleteStore()
     public var inlineAnswerPlace: () -> InlineAnswer.Place = { .current }
+    public var accountMail: () -> String? = { nil }
+    public var currencyRates = CurrencyRatesStore(file: nil) { throw SessionServicesError.unsupported }
+    var inlineAnswersReplace = true
     public var systemAnswersSums: (_ app: String?) -> Bool = { _ in false }
     public var keptResults = KeptResultStore()
     public var learned: LearnedStore

@@ -7,7 +7,7 @@ extension InlineAnswer {
             return Match(length: typed.length, mayBeUnfinished: typed.mayBeUnfinished) { wording in
                 guard !unit.isMetric || wording == .english && usCustomaryRegions.contains(setting.region.uppercased()) else { return nil }
                 let value = threeDigits(unit.converted(typed.value))
-                return wording.added(value + (unit.isTemperature ? "" : " ") + unit.target[wording])
+                return wording.written(value + (unit.isTemperature ? "" : " ") + unit.target[wording])
             }
         }
     }

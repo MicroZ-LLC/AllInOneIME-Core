@@ -8,7 +8,7 @@ extension InlineAnswer {
             guard let days = phrase.days(&line, today, calendar),
                 let day = calendar.date(byAdding: .day, value: days, to: today)
             else { return nil }
-            return Match(length: line.length) { $0.added(written(day, in: $0, thisYear: today, calendar)) }
+            return Match(length: line.length) { $0.written(written(day, in: $0, thisYear: today, calendar)) }
         }
     }
 

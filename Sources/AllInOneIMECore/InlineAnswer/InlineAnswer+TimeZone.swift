@@ -12,6 +12,9 @@ extension InlineAnswer {
     struct ClockTime {
         var hour: Int
         var minute: Int
+        var typedHour: Int?
+
+        var saysHalfDay: Bool { typedHour != nil }
     }
 
     private struct TypedTime {
@@ -45,7 +48,7 @@ extension InlineAnswer {
         return TypedTime(time: time, zone: zone, length: line.length)
     }
 
-    private static func converted(_ typed: TypedTime, _ setting: Setting, _ wording: Wording) -> String? {
+    private static func converted(_ typed: TypedTime, _ setting: Setting, _ wording: Wording) -> Written? {
         guard let source = typed.zone.zone else { return nil }
         let there = setting.calendar(in: source)
         var parts = there.dateComponents([.year, .month, .day], from: setting.now)
@@ -58,9 +61,9 @@ extension InlineAnswer {
         }
         let place = cityName(target, wording), minutes = (minute < 10 ? "0" : "") + String(minute)
         let other = day == sourceDay ? nil : (day > sourceDay ? nextDay : previousDay)[wording]
-        guard wording == .english else { return wording.added("\(place)\(other ?? "") \(hour):\(minutes)") }
+        guard wording == .english else { return wording.written("\(place)\(other ?? "") \(hour):\(minutes)") }
         let clock = "\((hour + 11) % 12 + 1):\(minutes) \(hour < 12 ? "AM" : "PM")"
-        return wording.added([clock, other, "in \(place)"].compactMap { $0 }.joined(separator: " "))
+        return wording.written([clock, other, "in \(place)"].compactMap { $0 }.joined(separator: " "))
     }
 
     private static let nextDay = Words("next day", "次日")
@@ -107,7 +110,7 @@ extension InlineAnswerLine {
         if let halfDay = take(longestOf: Self.englishHalfDays.keys).flatMap({ Self.englishHalfDays[$0] }) {
             skipSpaces()
             guard let time = takeColonTime(hourAlone: true), (1...12).contains(time.hour), afterZone || startsClock else { return nil }
-            return .init(hour: time.hour % 12 + halfDay, minute: time.minute)
+            return .init(hour: time.hour % 12 + halfDay, minute: time.minute, typedHour: time.hour)
         }
         guard let time = takeChineseHour() ?? takeColonTime(hourAlone: false) else { return nil }
         let clock = self
@@ -116,7 +119,7 @@ extension InlineAnswerLine {
             self = clock
             return afterZone || startsClock ? time : nil
         }
-        return halfDay.hour(time.hour).map { .init(hour: $0, minute: time.minute) }
+        return halfDay.hour(time.hour).map { .init(hour: $0, minute: time.minute, typedHour: time.hour) }
     }
 
     private var startsClock: Bool { startsWord && last != ":" && last != "." && last != "/" && last != "第" }

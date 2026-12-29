@@ -1,0 +1,85 @@
+import Foundation
+
+extension InlineAnswer {
+    static let portion = Finder(kind: .portion) { line, _ in
+        [chineseShare, englishShare, discount, chineseSplit, englishSplit].compactMap { $0(line) }
+    }
+
+    private static let sharedBy = 2...1000
+
+    private static func equal(_ value: Double, _ line: InlineAnswerLine, each: String = "") -> Match? {
+        guard value >= 0.005 else { return nil }
+        let result = twoDecimals(value) + each
+        return Match(length: line.length) { _ in Written(added: " = " + result, alone: result) }
+    }
+
+    @Sendable private static func chineseShare(_ typed: InlineAnswerLine) -> Match? {
+        var line = typed
+        guard let share = line.takePercent() else { return nil }
+        line.skipSpaces()
+        guard line.take("的"), let amount = line.takeAmountMaybeInYuan() else { return nil }
+        return equal(amount * share, line)
+    }
+
+    @Sendable private static func englishShare(_ typed: InlineAnswerLine) -> Match? {
+        var line = typed
+        guard let amount = line.takeNumber(), line.skipSpaces(), let of = line.take(longestOf: ["of", "off"]), line.skipSpaces(),
+            let share = line.takePercent()
+        else { return nil }
+        return equal(amount * (of == "off" ? 1 - share : share), line)
+    }
+
+    @Sendable private static func discount(_ typed: InlineAnswerLine) -> Match? {
+        var line = typed
+        guard line.take("折") else { return nil }
+        line.skipSpaces()
+        guard let paid = line.takeTenths() else { return nil }
+        line.skipSpaces()
+        guard line.take("打"), let amount = line.takeAmountMaybeInYuan() else { return nil }
+        return equal(amount * paid, line)
+    }
+
+    @Sendable private static func chineseSplit(_ typed: InlineAnswerLine) -> Match? {
+        var line = typed
+        let comma = line.take("，") || line.take(",")
+        guard line.take(longestOf: ["分", "平分"]) != nil, line.take(longestOf: ["人", "个人", "個人"]) != nil else { return nil }
+        line.skipSpaces()
+        guard let people = line.takeWhole(sharedBy), let amount = line.takeAmountMaybeInYuan(), amount / Double(people) >= 0.005
+        else { return nil }
+        let each = "每人 " + twoDecimals(amount / Double(people))
+        return Match(length: line.length) { _ in Written(added: (comma ? "" : "，") + each, alone: each) }
+    }
+
+    @Sendable private static func englishSplit(_ typed: InlineAnswerLine) -> Match? {
+        var line = typed
+        guard line.take(longestOf: ["ways"]) != nil, line.skipSpaces(), let people = line.takeWhole(sharedBy), line.skipSpaces(),
+            line.take(longestOf: ["split"]) != nil, line.skipSpaces(), let amount = line.takeNumber()
+        else { return nil }
+        return equal(amount / Double(people), line, each: " each")
+    }
+}
+
+extension InlineAnswerLine {
+    private static let tenths: [Character: Int] = ["一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9]
+
+    fileprivate mutating func takePercent() -> Double? {
+        guard take("%") || take("％"), let value = takeNumber(), value > 0, value < 100 else { return nil }
+        return value / 100
+    }
+
+    fileprivate mutating func takeTenths() -> Double? {
+        if last?.isASCII == true {
+            guard let value = takeNumber(), value > 0, value < 100, value != 10 else { return nil }
+            return value < 10 ? value / 10 : value / 100
+        }
+        var value = 0.0, place = 0.1
+        let written = characters[..<end].reversed().prefix { Self.chineseNumerals.contains($0) }.reversed()
+        guard (1...2).contains(written.count) else { return nil }
+        for character in written {
+            guard let digit = Self.tenths[character], take(characters[end - 1]) else { return nil }
+            value += Double(digit) * place
+            place /= 10
+        }
+        return value
+    }
+}

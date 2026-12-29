@@ -18,7 +18,9 @@ extension InlineAnswer {
 
         var isChinese: Bool { self != .english }
 
-        func added(_ text: String) -> String { isChinese ? "（\(text)）" : " (\(text))" }
+        func written(_ alone: String) -> Written {
+            Written(added: isChinese ? "（\(alone)）" : " (\(alone))", alone: alone)
+        }
     }
 
     struct Words: Sendable {

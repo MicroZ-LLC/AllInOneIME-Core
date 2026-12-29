@@ -59,6 +59,7 @@ public final class AutocompleteLine {
         services.autocomplete = store
         services.appName = appName
         services.inlineAnswerPlace = inlineAnswerPlace
+        services.inlineAnswersReplace = false
         services.parseReminder = { ReminderDraft(title: $0) }
         services.buttonUsedWithin = { [held] _ in held.moved }
         services.secureInputActive = { [held] in held.secure }

@@ -7,6 +7,7 @@ struct InlineAnswerTaken: Equatable {
 
 extension InputSession {
     func inlineAnswerWants(for key: KeyEvent, given context: FieldContext, mayRead: Bool) -> FieldContext.Parts {
+        if inlineAnswerWantsCaret(for: key) { return .selectedRange }
         guard mayRead, autocomplete.active, !composer.isComposing, !(context.field ?? field).textStaysHere,
             key.modifiers.isDisjoint(with: [.command, .control]), let typed = key.printableText,
             typed == "=" || typed == "＝" || promiseMayClose(with: typed)
@@ -44,7 +45,9 @@ extension InputSession {
         let text = mayShow ? inlineAnswerText(after: inserted) : nil
         let found = text.flatMap { inlineAnswerFound(before: $0.before, after: $0.after) }
         inlineAnswerTakeDown(for: found, inserted: inserted)
-        if let text, let found { return inlineAnswerShow(found, in: text) }
+        if let text, let found {
+            return inlineAnswerShow(found, in: text, caret: keyContext?.selectedRange.map { $0.lowerBound + inserted.utf16.count })
+        }
         guard mayShow, text == nil, autocomplete.suggestion == nil, inlineAnswerFound(before: autocomplete.typed.text) != nil
         else { return false }
         autocompleteSchedulePause()
@@ -73,18 +76,13 @@ extension InputSession {
         return known.text
     }
 
-    func inlineAnswerRead(_ text: FieldText) -> Bool {
+    func inlineAnswerRead(_ text: FieldText, _ selection: Range<Int>?) -> Bool {
         guard let found = inlineAnswerFound(before: text.before, after: text.after) else { return false }
-        return inlineAnswerShow(found, in: text)
+        return inlineAnswerShow(found, in: text, caret: selection?.lowerBound)
     }
 
     private func inlineAnswerFound(before: String, after: String = "") -> InlineAnswer.Found? {
-        let place = services.inlineAnswerPlace()
-        let setting = InlineAnswer.Setting(
-            now: Platform.current.clock.now, timeZone: place.timeZone, region: place.region,
-            interfaceLanguage: UIText.language,
-            writesChinese: services.loadSettings().inputLanguages.contains(.chinese))
-        guard let found = InlineAnswer.found(before: before, after: after, in: setting),
+        guard let found = InlineAnswer.found(before: before, after: after, in: inlineAnswerSetting(before: before)),
             !services.autocomplete.learning.answersStopped(found.answer.kind, in: app),
             !services.autocomplete.isRejected(inlineAnswerEntry(found, FieldText(before: before, after: after)))
         else { return nil }
@@ -97,14 +95,15 @@ extension InputSession {
         return Autocomplete.Cache.Entry(found.answer.text, for: context, in: app)
     }
 
-    private func inlineAnswerShow(_ found: InlineAnswer.Found, in text: FieldText) -> Bool {
+    private func inlineAnswerShow(_ found: InlineAnswer.Found, in text: FieldText, caret: Int?) -> Bool {
         let leftToTheSystem = found.answer.kind == .sum && services.systemAnswersSums(app)
         guard !leftToTheSystem else { return true }
+        let ways = InlineAnswerWays(found, typed: Autocomplete.caretLine(text.before), caret: inlineAnswerMayReplace ? caret : nil)
         autocomplete.suggestion = AutocompleteField.Suggestion(
-            text: found.answer.text, shownAt: services.uptime(), kept: inlineAnswerEntry(found, text), answer: found.answer.kind,
+            text: ways.shown, shownAt: services.uptime(), kept: inlineAnswerEntry(found, text), answer: found.answer.kind, ways: ways,
             mayBeUnfinished: found.mayBeUnfinished)
         log.notice("autocomplete: an inline answer up (\(found.answer.kind.rawValue))")
-        emit(.ghost(found.answer.text))
+        emit(.ghost(ways.shown))
         autocompleteWatchKeys()
         return true
     }
