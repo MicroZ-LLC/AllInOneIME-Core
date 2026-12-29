@@ -108,6 +108,26 @@ import AllInOneIMETestSupport
         }
     }
 
+    @Test(arguments: [true, false]) func nothingPersonalIsLookedUpInAnAppWhereItIsOff(isOff: Bool) async {
+        await withInterfaceLanguage("en") {
+            let lookedUp = Locked(initialState: 0)
+            let r = InlineAnswerSessionTests().rig(services: {
+                $0.accountMail = {
+                    lookedUp.withLock { $0 += 1 }
+                    return "li@example.com"
+                }
+                $0.clipboardHistory = ClipboardHistoryServices(state: { .recording }, items: {
+                    lookedUp.withLock { $0 += 1 }
+                    return []
+                })
+            })
+            r.host.app = isOff ? "com.microsoft.VSCode" : "com.tinyspeck.slackmacgap"
+            r.start()
+            for typed in ["my email is", " link:"] { r.host.type(typed) }
+            #expect((lookedUp.withLock { $0 } == 0) == isOff)
+        }
+    }
+
     @Test func anEmailFoundWhileTheKeyIsHandledComesUpToo() async {
         await withInterfaceLanguage("en") {
             let mail = Locked<String?>(initialState: nil)

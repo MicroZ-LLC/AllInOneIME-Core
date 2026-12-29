@@ -24,7 +24,8 @@ extension InlineAnswer {
 
     @Sendable private static func englishShare(_ typed: InlineAnswerLine) -> Match? {
         var line = typed
-        guard let amount = line.takeAmount(), line.skipSpaces(), let of = line.take(longestOf: ["of", "off"]), line.skipSpaces(),
+        guard let amount = line.takeAmount(), !line.isNegative, line.skipSpaces(),
+            let of = line.take(longestOf: ["of", "off"]), line.skipSpaces(),
             let share = line.takePercent()
         else { return nil }
         return equal(exact(amount) * (of == "off" ? 1 - exact(share) : exact(share)), line)

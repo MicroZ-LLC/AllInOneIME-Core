@@ -7,17 +7,19 @@ extension InputSession {
             now: now, timeZone: place.timeZone, region: place.region, interfaceLanguage: UIText.language,
             writesChinese: config.inputLanguages.contains(.chinese))
         setting.rates = services.currencyRates.current(now: now)
-        if InlineAnswer.asks(for: InlineAnswer.mail, before: before, in: setting), autocompleteShowsOn() {
+        if InlineAnswer.asks(for: InlineAnswer.mail, before: before, in: setting), personalAnswersMayShow() {
             setting.mail = services.accountMail()
         }
         let history = services.clipboardHistory
-        if config.clipboardHistoryOn, InlineAnswer.asks(for: InlineAnswer.link, before: before, in: setting), autocompleteShowsOn(),
+        if config.clipboardHistoryOn, InlineAnswer.asks(for: InlineAnswer.link, before: before, in: setting), personalAnswersMayShow(),
             history.state() == .recording
         {
             setting.link = InlineAnswer.recentLink(in: history.items(), now: history.now())
         }
         return setting
     }
+
+    private func personalAnswersMayShow() -> Bool { autocompleteShowsOn() && autocompleteMayShow() }
 
     func autocompleteShowsOn() -> Bool {
         let signedIn = (autocomplete.fastRoute ?? nil) != nil
