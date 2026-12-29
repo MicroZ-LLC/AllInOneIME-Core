@@ -132,6 +132,22 @@ struct ClipboardStoreUnreadTests {
         try expectAll(["newest", "new 5", "new 4", "new 3"], then: Array(old.prefix(1)), in: store)
     }
 
+    @Test(arguments: Hindrance.allCases, [(2, false), (100, false), (1, true)])
+    func whatNoLongerFitStaysAwayAndWhatWasCopiedAgainIsThereOnce(hindrance: Hindrance, copies: (count: Int, again: Bool)) throws {
+        let (old, store) = (before(), ClipboardStore(url: kept.url))
+        guard try whileUnreadable(hindrance, {
+            store.load(limit: 3)
+            for second in 1...copies.count { kept.copy("new \(second)", Double(second + 2), to: store, limit: 3) }
+            if copies.again { for _ in 0..<50 { for text in ["one", "new 1"] { kept.copy(text, 4, to: store, limit: 3) } } }
+            store.waitForWrites()
+        }) else { return }
+        store.trim(to: 20)
+        store.waitForWrites()
+        let texts = copies.again ? ["new 1", "one"] : (max(copies.count - 2, 1)...copies.count).reversed().map { "new \($0)" }
+        #expect(store.items.map(\.text) == texts + old.prefix(3 - texts.count).map(\.text), "\(store.items)")
+        #expect(kept.opened().items == store.items, "\(kept.files())")
+    }
+
     #if !os(Windows)
     @Test func aLowerNumberThatCouldNotBeSavedIsSavedTheNextTimeItIsSet() throws {
         _ = before()
