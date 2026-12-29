@@ -85,8 +85,11 @@ public final class ClipboardStore: @unchecked Sendable {
 
     public func load(limit: Int) {
         state.withLock { $0.keep(limit) }
-        fileInUse.withLock { if state.withLock({ !$0.wasRead }) { read() } }
-        if state.withLock({ $0.wasRead && $0.needsSaving }) { write() }
+        let wasRead = fileInUse.withLock { () -> Bool in
+            defer { _ = readWhatWasUnread() }
+            return state.withLock { $0.wasRead }
+        }
+        if state.withLock({ $0.wasRead && (!wasRead || $0.needsSaving) }) { write() }
     }
 
     private func read() {
@@ -94,8 +97,7 @@ public final class ClipboardStore: @unchecked Sendable {
         guard !emptying else { return }
         let data: Data
         do { data = try Data(contentsOf: url) } catch CocoaError.fileReadNoSuchFile {
-            state.withLock { $0.markRead() }
-            return removeUnusedImages()
+            return state.withLock { $0.markRead() }
         } catch {
             var folder: ObjCBool = false
             if FileManager.default.fileExists(atPath: url.path, isDirectory: &folder), folder.boolValue { return moveAside() }
@@ -113,10 +115,8 @@ public final class ClipboardStore: @unchecked Sendable {
             state.noteShown = state.noteShown || file.noteShown == true
             state.savedImages = Self.images(read)
             state.markRead()
-            let leavesSomeOut = read.contains { old in !items.contains { $0.hasSameContent(as: old) } }
-            if leavesSomeOut || read.count < file.items.count { state.unsaved = true }
+            if items != read || read.count < file.items.count { state.unsaved = true }
         }
-        removeUnusedImages()
     }
 
     @discardableResult

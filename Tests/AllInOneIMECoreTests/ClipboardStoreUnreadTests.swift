@@ -219,6 +219,18 @@ struct ClipboardStoreUnreadTests {
         #expect(kept.opened(limit: 0).items.isEmpty && kept.imageFiles().isEmpty, "\(kept.files())")
     }
 
+    @Test func theSameContentSavedTwiceIsCutToTheNumberOnTheDiskToo() throws {
+        let store = kept.opened()
+        kept.copy("one", 1, to: store)
+        store.waitForWrites()
+        var file = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: kept.url)) as? [String: Any])
+        let item = try #require((file["items"] as? [Any])?.first)
+        file["items"] = [item, item]
+        try JSONSerialization.data(withJSONObject: file).write(to: kept.url)
+        #expect(kept.opened().items.count == 2 && kept.opened(limit: 1).items.count == 1)
+        #expect(kept.opened().items.count == 1, "\(kept.opened().items)")
+    }
+
     @Test func aNumberSetAgainWhileItsSaveIsFailingIsSaved() async {
         _ = before()
         let (store, held) = (kept.opened(), HeldFiles(fails: true))
