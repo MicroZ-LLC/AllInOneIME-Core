@@ -18,7 +18,9 @@ public struct CommandShelf: Equatable, Sendable {
             }
         }
 
-        public static func of(_ command: Command) -> Tile { command.isAddon ? .addon(command.name) : .builtin(command.name) }
+        public static func of(_ command: Command) -> Tile {
+            command.isAddon ? .addon(command.name) : .builtin(command.preset?.defaultName ?? command.name)
+        }
 
         public var tab: Tab {
             switch self {

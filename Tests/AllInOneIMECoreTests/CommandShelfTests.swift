@@ -43,6 +43,13 @@ struct CommandShelfTests {
         #expect(!CommandShelf.Tile.add.canBeRemoved)
     }
 
+    @Test func aRenamedAIPresetKeepsItsTileAndCanBeRemoved() throws {
+        let commands = Command.catalog([], presets: ["translate": PresetOverride(name: "trans")])
+        let renamed = try #require(Command.preset(.translate, in: commands))
+        #expect(renamed.name == "trans")
+        #expect(CommandShelf.Tile.of(renamed) == .builtin("translate") && CommandShelf.Tile.of(renamed).canBeRemoved)
+    }
+
     @Test func aSearchTogetherFindsWhatTheTabsFind() {
         for query in ["NOTE", "brok", "note qwertz"] {
             let tabs = CommandShelf.build(tab: .mine, query: query, plugins: PluginShelf(installed: [], available: [], builtins: []),
