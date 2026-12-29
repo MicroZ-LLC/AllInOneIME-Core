@@ -237,11 +237,11 @@ public final class ClipboardStore: @unchecked Sendable {
 
     private func save() {
         guard readWhatWasUnread() else { return }
-        let (items, noteShown) = state.withLock { state in
-            state.unsaved = false
-            return (state.items, state.noteShown)
+        let (items, noteShown, unsaved) = state.withLock { state in
+            defer { state.unsaved = false }
+            return (state.items, state.noteShown, state.unsaved)
         }
-        guard !items.isEmpty || noteShown || FileManager.default.fileExists(atPath: url.path) else { return }
+        guard unsaved else { return }
         let file = File(
             items: items.map { item in
                 File.Item(

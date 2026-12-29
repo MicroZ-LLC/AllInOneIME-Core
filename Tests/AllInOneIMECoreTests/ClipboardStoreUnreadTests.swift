@@ -166,6 +166,18 @@ struct ClipboardStoreUnreadTests {
     }
 
     #if !os(Windows)
+    @Test func aNumberOfZeroThatCouldNotBeSavedIsSavedTheNextTimeItIsSet() throws {
+        _ = before()
+        let store = kept.opened()
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: kept.folder.path)
+        store.trim(to: 0)
+        store.waitForWrites()
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: kept.folder.path)
+        store.load(limit: 0)
+        store.waitForWrites()
+        #expect(kept.opened().items.isEmpty && kept.imageFiles().isEmpty, "\(kept.files())")
+    }
+
     @Test func aLowerNumberThatCouldNotBeSavedIsSavedTheNextTimeItIsSet() throws {
         _ = before()
         let store = ClipboardStore(url: kept.url)
