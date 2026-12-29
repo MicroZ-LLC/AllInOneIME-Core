@@ -46,8 +46,8 @@ public final class ClipboardStore: @unchecked Sendable {
         var savedImages: Set<String> = []
         var imagesAddedUnread: Set<String> = []
 
-        func limit(_ asked: Int, asOf timesSet: Int?) -> Int {
-            timesSet == nil || timesSet == lastSet.times ? asked : lastSet.limit
+        func limit(_ asked: Int, asOf timesSet: Int) -> Int {
+            timesSet == lastSet.times ? asked : lastSet.limit
         }
 
         mutating func set(_ limit: Int) {
@@ -129,10 +129,11 @@ public final class ClipboardStore: @unchecked Sendable {
 
     @discardableResult
     public func record(_ text: String, at date: Date, limit: Int) -> Bool {
+        let (generation, timesSet) = state.withLock { ($0.generation, $0.lastSet.times) }
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
             ClipboardHistoryItem.keeps(text)
         else { return false }
-        return insert(ClipboardHistoryItem(text: text, copiedAt: date), limit: limit)
+        return insert(ClipboardHistoryItem(text: text, copiedAt: date), limit: limit, generation: generation, timesSet: timesSet)
     }
 
     @discardableResult
@@ -214,9 +215,9 @@ public final class ClipboardStore: @unchecked Sendable {
 
     public func waitForWrites() { writes.sync {} }
 
-    private func insert(_ item: ClipboardHistoryItem, limit: Int, generation: Int? = nil, timesSet: Int? = nil) -> Bool {
+    private func insert(_ item: ClipboardHistoryItem, limit: Int, generation: Int, timesSet: Int) -> Bool {
         let added = state.withLock { state -> Bool in
-            guard generation == nil || generation == state.generation else { return false }
+            guard generation == state.generation else { return false }
             if let first = state.items.first, first.hasSameContent(as: item) { return false }
             let limit = state.limit(limit, asOf: timesSet)
             guard limit > 0 else { return false }
