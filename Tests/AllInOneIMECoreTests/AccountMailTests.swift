@@ -52,14 +52,22 @@ struct AccountMailTests {
         }
     }
 
-    @Test func forgottenWhenASuggestionIsRefusedAsSignedOut() async throws {
+    @Test(arguments: [true, false]) func forgottenWhenASuggestionIsRefusedAsSignedOut(signsInAgain: Bool) async throws {
         try await Self.withDefaults {
-            try await Self.signIn("li@example.com")
-            let host = InlineAnswerSessionTests().rig().host
-            host.session.autocompleteUpdate(.answered(.failure(ProviderError.quotaExhausted), request: 0))
-            #expect(AccountMail.kept == "li@example.com")
-            host.session.autocompleteUpdate(.answered(.failure(ProviderError.signedOut), request: 0))
-            #expect(AccountMail.kept == nil)
+            try APIKeys.save("v1.old.mac", for: .hosted)
+            AccountMail.keep("old@example.com")
+            let r = InlineAnswerSessionTests().rig()
+            r.start("Hello ")
+            r.model.hold = true
+            r.host.type("there")
+            r.clock.advance(1)
+            r.host.fireTimers { if case .autocomplete = $0 { true } else { false } }
+            #expect(r.host.settle(timeout: 10) { r.model.isWaiting() })
+            #expect(AccountMail.kept == "old@example.com")
+            if signsInAgain { try await Self.signIn("li@example.com") }
+            r.model.release(CloudAutocomplete.refuses(401, "signed out"))
+            #expect(r.host.settle(timeout: signsInAgain ? 0.5 : 10) { r.store.cloudState().signedOut } == !signsInAgain)
+            #expect(AccountMail.kept == (signsInAgain ? "li@example.com" : nil))
         }
     }
 

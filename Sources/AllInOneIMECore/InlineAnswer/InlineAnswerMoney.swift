@@ -81,7 +81,7 @@ extension InlineAnswerLine {
         guard number.prefix(while: { $0.isASCII && $0.isNumber }).count == 3 else { return false }
         var line = self
         guard line.skipSpaces() || line.take("，") || line.take("’"), line.takeDigits(1...3) != nil else { return false }
-        guard let mark = line.last, !mark.isWhitespace, !mark.isWide, !"¥￥$€£".contains(mark) else { return true }
+        guard let mark = line.last, !mark.isWhitespace, !mark.isWide, !"¥￥$€£’".contains(mark) else { return true }
         guard !mark.isLetter, !mark.isNumber, !"#@_".contains(mark), line.take(mark) else { return false }
         return line.last?.isNumber != true
     }

@@ -169,6 +169,16 @@ public struct HostedAccount: Codable, Equatable, Sendable {
         }
     }
 
+    static func signedInWith() -> String? { tokenLock.withLock { APIKeys.keychainKey(.hosted) } }
+
+    static func refusedAsSignedOut(signedInWith token: String?) -> Bool {
+        tokenLock.withLock {
+            guard APIKeys.keychainKey(.hosted) == token else { return false }
+            AccountMail.forget()
+            return true
+        }
+    }
+
     static func keepMail(_ mail: String?, signedInWith token: String) {
         tokenLock.withLock { if APIKeys.keychainKey(.hosted) == token { AccountMail.keep(mail) } }
     }

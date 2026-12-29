@@ -70,7 +70,6 @@ extension InputSession {
     }
 
     func inlineAnswerSignedOut() {
-        AccountMail.forget()
         if autocomplete.suggestion?.answer == .mail { autocompleteEnded(.unseen) }
     }
 
