@@ -160,12 +160,21 @@ import AllInOneIMETestSupport
         }
     }
 
-    @Test(arguments: ["my email is", "link:", "300 USD"], ["", "\nnext line", " and more", "."])
-    func whatIsTypedBeforeOtherTextLooksUpNothing(typed: String, after: String) async {
+    struct Following: CustomTestStringConvertible {
+        var text: String, wantedOnly: Bool, usedUp: Bool
+        var testDescription: String { "\(text.debugDescription), wanted only: \(wantedOnly), used up: \(usedUp)" }
+
+        static let all = ["", "\nnext line", " and more", "."].flatMap { text in
+            [(false, false), (true, false), (true, true)].map { Following(text: text, wantedOnly: $0, usedUp: $1) }
+        }
+    }
+
+    @Test(arguments: ["my email is", "link:", "300 USD"], Following.all)
+    func whatIsTypedBeforeOtherTextLooksUpNothing(typed: String, following: Following) async {
         await withInterfaceLanguage("en") {
             let lookedUp = Locked(initialState: 0)
             let looks: @Sendable () -> Void = { lookedUp.withLock { $0 += 1 } }
-            let r = InlineAnswerSessionTests().rig(services: {
+            let r = InlineAnswerSessionTests().rig(wantedOnly: following.wantedOnly, services: {
                 $0.accountMail = {
                     looks()
                     return nil
@@ -179,12 +188,13 @@ import AllInOneIMETestSupport
                     return InlineAnswerMoreKindsTests.rates
                 }
             })
-            r.host.document = after
+            if following.usedUp { r.store.cloudFailed(ProviderError.quotaExhausted, uptime: r.clock.now) }
+            r.host.document = following.text
             r.host.caretOffset = 0
             r.host.focus()
             r.host.type(typed)
             r.pauseEnds()
-            let isLast = after.isEmpty || after.hasPrefix("\n")
+            let isLast = following.text.isEmpty || following.text.hasPrefix("\n")
             #expect(r.host.settle(timeout: isLast ? 10 : 0.3) { lookedUp.withLock { $0 } > 0 } == isLast)
         }
     }
@@ -232,6 +242,26 @@ import AllInOneIMETestSupport
             mail.withLock { $0 = "lice@example.com" }
             r.clock.advance(0.2)
             #expect(!r.host.press(InlineAnswerSessionTests.tab) && r.host.ghost == nil && r.host.document == "my email is")
+        }
+    }
+
+    @Test(arguments: personal + [("300 USD", " (≈ ¥2,100)")], [true, false])
+    func onesTypedWhereTheFieldIsReadOnlyLaterComeUpToo(_ asked: (String, String), routeComesFirst: Bool) async {
+        await withInterfaceLanguage("en") {
+            let r = InlineAnswerSessionTests().rig(wantedOnly: true, services: {
+                $0.accountMail = { "li@example.com" }
+                $0.clipboardHistory = ClipboardHistoryServices(
+                    state: { .recording }, items: { [ClipboardHistoryItem(text: "https://example.com/a", copiedAt: Platform.current.clock.now)] })
+                $0.currencyRates = CurrencyRatesStore(file: nil) { InlineAnswerMoreKindsTests.rates }
+            })
+            r.start()
+            r.host.session.autocomplete.fastRoute = nil
+            r.host.type(asked.0)
+            let known = { InlineAnswerMoreKindsTests.update(.routed(.cloud(.hosted), lookup: r.host.session.autocomplete.routeLookup), to: r.host) }
+            if routeComesFirst { known() }
+            r.pauseEnds()
+            if !routeComesFirst { known() }
+            #expect(r.host.settle(timeout: 10) { r.host.ghost == asked.1 }, "\(r.host.ghost ?? "nothing")")
         }
     }
 

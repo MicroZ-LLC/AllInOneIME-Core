@@ -148,7 +148,7 @@ import AllInOneIMETestSupport
         }
     }
 
-    @Test(arguments: [("300 US", "D"), ("300美", "元"), ("300 E", "uro"), ("300 Eur", "o"), ("300 USD to JP", "Y"), ("300 US", "D to TWD"), ("300 US", "D  to TWD"), ("300 ", "USD to TWD"), ("300美", "元换成台币"), ("300 y", "en in euros")], [true, false])
+    @Test(arguments: [("300 US", "D"), ("300美", "元"), ("300 E", "uro"), ("300 Eur", "o"), ("300 USD to JP", "Y"), ("300 US", "D to TWD"), ("300 US", "D  to TWD"), ("300 ", "USD to TWD"), ("300美", "元换成台币"), ("300 y", "en in euros"), ("3", "00 USD"), ("3", "00美元"), ("3", " 万美元"), ("1.", "5 USD"), ("I owe ", "300 USD")], [true, false])
     func anAmountThatWasPartlyThereAlreadyGetsItsRates(_ amount: (there: String, typed: String), usedUp: Bool) async {
         await withInterfaceLanguage("en") {
             let r = InlineAnswerSessionTests().rig(

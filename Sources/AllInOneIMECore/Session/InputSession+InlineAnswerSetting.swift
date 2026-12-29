@@ -46,10 +46,17 @@ extension InputSession {
     }
 
     func inlineAnswerLooksUp(after inserted: String, seen: Date?) {
-        guard !inserted.isEmpty,
-            Autocomplete.isBlankToTheLineEnd(autocomplete.told?.after ?? inlineAnswerText(after: inserted)?.after ?? "")
-        else { return }
-        inlineAnswerLooksUp(before: autocomplete.told.map { $0.before + inserted } ?? autocomplete.typed.text, seen: seen)
+        guard !inserted.isEmpty, let text = inlineAnswerText(after: inserted), Autocomplete.isBlankToTheLineEnd(text.after) else { return }
+        inlineAnswerLooksUp(before: text.before, seen: seen)
+    }
+
+    func inlineAnswerNeedsTheField() -> Bool {
+        let routeComes = autocomplete.fastRoute == nil && services.loadSettings().cloudAutocompleteAllowed
+        guard !autocompleteMayRun(), routeComes || autocompleteShowsOn() else { return false }
+        let typed = autocomplete.typed.text
+        if personalAnswerAsked(before: typed) != nil { return true }
+        return !services.autocomplete.learning.answersStopped(.currency, in: app)
+            && InlineAnswer.mayNeedRates(typed: typed, in: inlineAnswerSetting(before: typed))
     }
 
     func inlineAnswerLooksUp(before: String, seen: Date?) {

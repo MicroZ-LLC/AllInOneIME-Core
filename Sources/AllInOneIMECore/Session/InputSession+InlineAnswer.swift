@@ -48,12 +48,13 @@ extension InputSession {
         if let text, let found { return inlineAnswerShow(found, in: text) }
         guard mayShow, text == nil, autocomplete.suggestion == nil else { return false }
         guard inlineAnswerMayCome(before: autocomplete.typed.text) else {
-            guard InlineAnswer.mayEndACurrency(autocomplete.typed.text), !autocompleteMayRun(), autocompleteShowsOn() else { return false }
+            guard inlineAnswerNeedsTheField() else { return false }
             autocompleteSchedulePause()
             autocomplete.readsWithoutAI = autocomplete.pause
             return true
         }
         autocompleteSchedulePause()
+        autocomplete.readsWithoutAI = autocomplete.pause
         (autocomplete.reading, autocomplete.readsForAnswer) = (autocomplete.pause, true)
         emit(.readField(id: autocomplete.pause, focus: fieldSession))
         return true

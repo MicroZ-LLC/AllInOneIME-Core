@@ -16,6 +16,13 @@ extension InlineAnswer {
         return typedMoney(line, codes: worldCurrencies.contains).flatMap { target(of: $0, setting) } != nil
     }
 
+    static func mayNeedRates(typed: String, in setting: Setting) -> Bool {
+        let named = typed.drop {
+            $0.isWhitespace || $0.isNumber || ".,，．'’".contains($0) || InlineAnswerLine.chineseNumerals.contains($0)
+        }
+        return wantsRates(before: typed, in: setting) || mayEndACurrency(String(named))
+    }
+
     static func mayEndACurrency(_ typed: String) -> Bool {
         typed.indices.prefix(longestCurrency).contains { last in
             let rest = typed[typed.index(after: last)...]
