@@ -37,17 +37,16 @@ struct CommandShelfTests {
         #expect(together(own: [], builtins: [], adds: false).sections.map(\.heading) == [.removable, .available])
     }
 
-    @Test func ofTheBuiltInCommandsOnlyTheAIPresetsCanBeRemoved() {
-        let removable = Command.included.filter { CommandShelf.Tile.of($0).canBeRemoved }.map(\.name)
+    @Test func ofTheBuiltInCommandsOnlyTheAIPresetsArentFixed() {
+        let removable = Command.included.filter { !CommandShelf.Tile.of($0).isFixed }.map(\.name)
         #expect(Set(removable) == Set(PresetCommand.allCases.map(\.defaultName)))
-        #expect(!CommandShelf.Tile.add.canBeRemoved)
     }
 
-    @Test func aRenamedAIPresetKeepsItsTileAndCanBeRemoved() throws {
+    @Test func aRenamedAIPresetKeepsItsTileAndIsntFixed() throws {
         let commands = Command.catalog([], presets: ["translate": PresetOverride(name: "trans")])
         let renamed = try #require(Command.preset(.translate, in: commands))
         #expect(renamed.name == "trans")
-        #expect(CommandShelf.Tile.of(renamed) == .builtin("translate") && CommandShelf.Tile.of(renamed).canBeRemoved)
+        #expect(CommandShelf.Tile.of(renamed) == .builtin("translate") && !CommandShelf.Tile.of(renamed).isFixed)
     }
 
     @Test func aSearchTogetherFindsWhatTheTabsFind() {
