@@ -82,7 +82,7 @@ extension InputSession {
         return inlineAnswerShow(found, in: text)
     }
 
-    private func inlineAnswerFound(before: String, after: String = "") -> InlineAnswer.Found? {
+    func inlineAnswerFound(before: String, after: String = "") -> InlineAnswer.Found? {
         guard let found = InlineAnswer.found(before: before, after: after, in: inlineAnswerSetting(before: before)),
             !services.autocomplete.learning.answersStopped(found.answer.kind, in: app),
             !services.autocomplete.isRejected(inlineAnswerEntry(found, FieldText(before: before, after: after)))

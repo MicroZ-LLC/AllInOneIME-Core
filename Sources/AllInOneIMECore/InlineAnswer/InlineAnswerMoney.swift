@@ -6,7 +6,7 @@ extension InlineAnswerLine {
     private static let beforeAWeekday = ["周", "週", "礼拜", "禮拜", "星期"]
     private static let beforeOne: Set<Character> = Set("统統唯之单單专專同另某每")
     private static let beforeAnyNumber: Set<Character> = Set("双雙")
-    private static let minusWords: Set<Character> = Set("负負")
+    private static let minusWords: Set<Character> = Set("负負−")
     private static let minusSigns: Set<Character> = Set("-－−–")
     private static let ranges = ["到", "至", "~", "～", "-", "–", "—", "to", "and", "or", "或"]
     private static let conditions = ["满", "滿", "买", "買", "过", "過", "够", "夠", "充", "消费", "消費"]

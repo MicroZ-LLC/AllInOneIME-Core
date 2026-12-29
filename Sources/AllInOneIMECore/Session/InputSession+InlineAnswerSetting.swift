@@ -11,7 +11,7 @@ extension InputSession {
             setting.mail = services.accountMail()
         }
         let history = services.clipboardHistory
-        if config.clipboardHistoryOn, InlineAnswer.asks(for: InlineAnswer.link, before: before, in: setting),
+        if config.clipboardHistoryOn, InlineAnswer.asks(for: InlineAnswer.link, before: before, in: setting), autocompleteShowsOn(),
             history.state() == .recording
         {
             setting.link = InlineAnswer.recentLink(in: history.items(), now: history.now())
@@ -31,8 +31,8 @@ extension InputSession {
 
     func inlineAnswerLooksUp(before: String, seen: Date?) {
         guard autocompleteMayShow() else { return }
-        let (rates, mail) = (currencyRatesWanted(before: before, seen: seen), accountMailWanted(before: before))
-        if rates || mail, autocomplete.fastRoute == nil, services.loadSettings().cloudAutocompleteAllowed {
+        let (rates, personal) = (currencyRatesWanted(before: before, seen: seen), personalAnswerWanted(before: before))
+        if rates || personal, autocomplete.fastRoute == nil, services.loadSettings().cloudAutocompleteAllowed {
             autocomplete.answersWaitForRoute = (autocomplete.pause, before, seen)
         }
     }
@@ -40,9 +40,7 @@ extension InputSession {
     func inlineAnswerRouteKnown() {
         guard let waiting = autocomplete.answersWaitForRoute else { return }
         autocomplete.answersWaitForRoute = nil
-        guard waiting.pause == autocomplete.pause else { return }
-        inlineAnswerLooksUp(before: waiting.before, seen: waiting.seen)
-        if inlineAnswerSetting(before: waiting.before).mail != nil { inlineAnswersArrived(waiting.pause) }
+        if waiting.pause == autocomplete.pause { inlineAnswerLooksUp(before: waiting.before, seen: waiting.seen) }
     }
 
     private func currencyRatesWanted(before: String, seen: Date?) -> Bool {
@@ -56,12 +54,18 @@ extension InputSession {
         return true
     }
 
-    private func accountMailWanted(before: String) -> Bool {
+    private func personalAnswerWanted(before: String) -> Bool {
         let setting = inlineAnswerSetting(before: before)
-        guard setting.mail == nil, InlineAnswer.asks(for: InlineAnswer.mail, before: before, in: setting) else { return false }
+        let asksForMail = InlineAnswer.asks(for: InlineAnswer.mail, before: before, in: setting)
+        guard asksForMail || InlineAnswer.asks(for: InlineAnswer.link, before: before, in: setting) else { return false }
         guard autocompleteShowsOn() else { return true }
         let post = tasks.poster(), pause = autocomplete.pause
-        AccountMail.whenFound { post(.suggested(.answersArrived(pause: pause))) }
+        let arrived: @Sendable () -> Void = { post(.suggested(.answersArrived(pause: pause))) }
+        if let found = inlineAnswerFound(before: before) {
+            if autocomplete.suggestion?.answer != found.answer.kind { arrived() }
+        } else if asksForMail, setting.mail == nil {
+            AccountMail.whenFound(arrived)
+        }
         return true
     }
 

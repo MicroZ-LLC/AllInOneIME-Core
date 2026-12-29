@@ -76,25 +76,48 @@ import AllInOneIMETestSupport
         }
     }
 
-    @Test(arguments: [true, false]) func anEmailAskedForBeforeTheSignInIsKnownComesUp(signedIn: Bool) async {
-        await withInterfaceLanguage("en") {
-            let r = InlineAnswerMoreKindsTests.rig { $0.accountMail = { "li@example.com" } }
-            r.start()
-            r.host.session.autocomplete.fastRoute = nil
-            r.host.type("my email is")
-            #expect(r.host.ghost == nil)
-            InlineAnswerMoreKindsTests.update(.routed(signedIn ? .cloud(.hosted) : nil, lookup: r.host.session.autocomplete.routeLookup), to: r.host)
-            #expect(r.host.settle(timeout: signedIn ? 10 : 0.3) { r.host.ghost == " li@example.com" } == signedIn)
+    static func rigWithBoth(on: Bool = true) -> InlineAnswerSessionTests.Rig {
+        InlineAnswerSessionTests().rig(change: { if !on { $0.cloudAutocompleteMac = nil } }) {
+            $0.accountMail = { "li@example.com" }
+            $0.clipboardHistory = ClipboardHistoryServices(
+                state: { .recording }, items: { [ClipboardHistoryItem(text: "https://example.com/a", copiedAt: Platform.current.clock.now)] })
         }
     }
 
-    @Test func noEmailWithoutASignIn() async {
+    static let personal = [("my email is", " li@example.com"), ("link:", " https://example.com/a")]
+
+    @Test(arguments: personal, [true, false]) func onesAskedForBeforeTheSignInIsKnownComeUp(_ asked: (String, String), signedIn: Bool) async {
         await withInterfaceLanguage("en") {
-            let r = InlineAnswerMoreKindsTests.rig { $0.accountMail = { "li@example.com" } }
+            let r = Self.rigWithBoth()
             r.start()
-            InlineAnswerMoreKindsTests.update(.routed(nil, lookup: r.host.session.autocomplete.routeLookup), to: r.host)
+            r.host.session.autocomplete.fastRoute = nil
+            r.host.type(asked.0)
+            #expect(r.host.ghost == nil)
+            InlineAnswerMoreKindsTests.update(.routed(signedIn ? .cloud(.hosted) : nil, lookup: r.host.session.autocomplete.routeLookup), to: r.host)
+            #expect(r.host.settle(timeout: signedIn ? 10 : 0.3) { r.host.ghost == asked.1 } == signedIn)
+        }
+    }
+
+    @Test(arguments: personal) func noneWithoutASignInOrWhileTheSwitchShowsOff(_ asked: (String, String)) async {
+        await withInterfaceLanguage("en") {
+            let signedOut = Self.rigWithBoth(), elsewhere = Self.rigWithBoth(on: false), signedIn = Self.rigWithBoth()
+            for r in [signedOut, elsewhere, signedIn] { r.start() }
+            InlineAnswerMoreKindsTests.update(.routed(nil, lookup: signedOut.host.session.autocomplete.routeLookup), to: signedOut.host)
+            for r in [signedOut, elsewhere, signedIn] { r.host.type(asked.0) }
+            #expect(signedOut.host.ghost == nil && elsewhere.host.ghost == nil && signedIn.host.ghost == asked.1)
+        }
+    }
+
+    @Test func anEmailFoundWhileTheKeyIsHandledComesUpToo() async {
+        await withInterfaceLanguage("en") {
+            let mail = Locked<String?>(initialState: nil)
+            let r = InlineAnswerMoreKindsTests.rig { $0.accountMail = { mail.withLock { $0 } } }
+            r.start()
             r.host.type("my email is")
             #expect(r.host.ghost == nil)
+            mail.withLock { $0 = "li@example.com" }
+            r.host.session.inlineAnswerLooksUp(after: "s", seen: nil)
+            #expect(r.host.settle(timeout: 10) { r.host.ghost == " li@example.com" })
         }
     }
 
