@@ -35,15 +35,40 @@ public final class ClipboardStore: @unchecked Sendable {
         var items: [ClipboardHistoryItem] = []
         var noteShown = false
         var generation = 0
-        var unreadLimit: Int?
+        var unreadCopies = ClipboardUnreadCopies()
+        var wasRead = false
+        var unsaved = false
+        var writing = false
+        var imagesLeft = false
+        var asideLeft = false
         var emptying = 0
         var savedImages: Set<String> = []
+        var imagesAddedUnread: Set<String> = []
+
+        mutating func keep(_ limit: Int, copied: ClipboardHistoryItem? = nil) {
+            if copied != nil || items.count > limit { unsaved = true }
+            let isNew = copied.map { copied in !items.contains { $0.hasSameContent(as: copied) } } ?? false
+            if let copied { items = [copied] + items.filter { !$0.hasSameContent(as: copied) } }
+            items = Array(items.prefix(limit))
+            if !wasRead { unreadCopies.leave(atMost: limit - items.count, without: isNew ? copied : nil) }
+        }
+
+        func isUnused(image id: String) -> Bool {
+            !savedImages.contains(id) && (wasRead || imagesAddedUnread.contains(id)) && !items.contains { $0.image?.id == id }
+        }
+
+        var needsSaving: Bool { unsaved || writing || imagesLeft || asideLeft }
+
+        mutating func markRead() {
+            (wasRead, imagesLeft, unreadCopies, imagesAddedUnread) = (true, true, ClipboardUnreadCopies(), [])
+        }
     }
 
     public static var defaultURL: URL { CorePaths.dataDir.appendingPathComponent("clipboard-history.json") }
 
     public let url: URL
     private let state = Locked(initialState: State())
+    private let fileInUse = NSLock()
     private let writes = DispatchQueue(label: "com.allinoneime.inputmethod.clipboard-store", qos: .utility)
     private let log = CoreLog(subsystem: "com.allinoneime.inputmethod.AllInOneIME", category: "ime")
 
@@ -61,13 +86,20 @@ public final class ClipboardStore: @unchecked Sendable {
     private var asidePrefix: String { baseName + "-unreadable-" }
 
     public func load(limit: Int) {
+        state.withLock { $0.keep(limit) }
+        _ = fileInUse.withLock { readWhatWasUnread() }
+        if state.withLock({ $0.wasRead && $0.needsSaving }) { write() }
+    }
+
+    private func read() {
         let (generation, emptying) = state.withLock { ($0.generation, $0.emptying > 0) }
         guard !emptying else { return }
         let data: Data
-        do { data = try Data(contentsOf: url) } catch CocoaError.fileReadNoSuchFile { return } catch {
+        do { data = try Data(contentsOf: url) } catch CocoaError.fileReadNoSuchFile {
+            return state.withLock { $0.markRead() }
+        } catch {
             var folder: ObjCBool = false
             if FileManager.default.fileExists(atPath: url.path, isDirectory: &folder), folder.boolValue { return moveAside() }
-            state.withLock { if $0.generation == generation { $0.unreadLimit = limit } }
             return failed("read", error)
         }
         let decoder = JSONDecoder()
@@ -76,12 +108,13 @@ public final class ClipboardStore: @unchecked Sendable {
         let read = file.items.compactMap(item)
         state.withLock { state in
             guard state.generation == generation else { return }
-            let newer = state.items
-            state.items = Array((newer + read.filter { old in !newer.contains { Self.same($0, old) } }).prefix(limit))
+            let items = state.items + state.unreadCopies.left(of: read)
+            state.items = items
             state.noteShown = state.noteShown || file.noteShown == true
             state.savedImages = Self.images(read)
+            state.markRead()
+            if items != read || read.count < file.items.count { state.unsaved = true }
         }
-        removeUnusedImages()
     }
 
     @discardableResult
@@ -97,6 +130,8 @@ public final class ClipboardStore: @unchecked Sendable {
         guard image.png.count <= ClipboardHistoryImage.maxBytes, self.generation == generation else { return false }
         let id = Self.id(image)
         return writes.sync {
+            fileInUse.lock()
+            defer { fileInUse.unlock() }
             guard save(image, id: id) else { return false }
             let kept = ClipboardHistoryImage(
                 id: id, width: image.width, height: image.height, bytes: image.png.count, thumbnail: thumbnail(id))
@@ -111,31 +146,42 @@ public final class ClipboardStore: @unchecked Sendable {
     }
 
     public func trim(to limit: Int) {
-        let changed = state.withLock { state -> Bool in
-            guard state.items.count > limit else { return false }
-            state.items = Array(state.items.prefix(limit))
-            return true
+        let toSave = state.withLock { state -> Bool in
+            state.keep(limit)
+            return !state.wasRead || state.needsSaving
         }
-        if changed { write() }
+        if toSave { write() }
     }
 
     public func clear() {
-        state.withLock { $0 = State(generation: $0.generation + 1, emptying: $0.emptying + 1) }
+        state.withLock { $0 = State(generation: $0.generation + 1, wasRead: true, emptying: $0.emptying + 1) }
         defer { state.withLock { $0.emptying -= 1 } }
         writes.sync {
-            state.withLock { $0.savedImages = [] }
-            let folder = url.deletingLastPathComponent()
-            let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
-            let aside = names.filter { $0.hasPrefix(asidePrefix) }.map { folder.appendingPathComponent($0) }
-            for file in [url, imagesURL] + aside where FileManager.default.fileExists(atPath: file.path) {
-                do { try FileManager.default.removeItem(at: file) } catch { failed("delete", error) }
+            fileInUse.lock()
+            defer { fileInUse.unlock() }
+            let erased = unlessMissing("delete") { try FileManager.default.removeItem(at: url) }
+            let unsaved = state.withLock { state -> Bool in
+                (state.savedImages, state.asideLeft) = ([], true)
+                state.unsaved = !erased || !state.items.isEmpty || state.noteShown
+                return state.unsaved
             }
+            deleteLeftovers()
+            if unsaved { write() }
         }
+    }
+
+    private func unlessMissing(_ what: String, _ body: () throws -> Void) -> Bool {
+        do { try body() } catch CocoaError.fileNoSuchFile { return true } catch CocoaError.fileReadNoSuchFile { return true } catch {
+            failed(what, error)
+            return false
+        }
+        return true
     }
 
     public func firstShowing() -> Bool {
         let first = state.withLock { state -> Bool in
             defer { state.noteShown = true }
+            if !state.noteShown { state.unsaved = true }
             return !state.noteShown
         }
         if first { write() }
@@ -158,9 +204,8 @@ public final class ClipboardStore: @unchecked Sendable {
     private func insert(_ item: ClipboardHistoryItem, limit: Int, generation: Int? = nil) -> Bool {
         let added = state.withLock { state -> Bool in
             guard generation == nil || generation == state.generation else { return false }
-            if let first = state.items.first, Self.same(first, item) { return false }
-            state.items.removeAll { Self.same($0, item) }
-            state.items = Array(([item] + state.items).prefix(max(limit, 1)))
+            if let first = state.items.first, first.hasSameContent(as: item) { return false }
+            state.keep(max(limit, 1), copied: item)
             return true
         }
         if added { write() } else { removeUnusedImages() }
@@ -169,17 +214,22 @@ public final class ClipboardStore: @unchecked Sendable {
 
     private static func images(_ items: [ClipboardHistoryItem]) -> Set<String> { Set(items.compactMap { $0.image?.id }) }
 
-    private static func same(_ a: ClipboardHistoryItem, _ b: ClipboardHistoryItem) -> Bool {
-        a.image?.id == b.image?.id && a.text == b.text
-    }
-
     private func item(_ read: File.Item) -> ClipboardHistoryItem? {
         guard let image = read.image else { return ClipboardHistoryItem(text: read.text, copiedAt: read.copiedAt) }
-        guard Self.isID(image.id), FileManager.default.fileExists(atPath: imageURL(image.id).path) else { return nil }
+        guard Self.isID(image.id) else { return nil }
+        let isThere = try? isThere(imageURL(image.id))
+        if isThere == false { return nil }
         return ClipboardHistoryItem(
             image: ClipboardHistoryImage(
                 id: image.id, width: image.width, height: image.height, bytes: image.bytes,
-                thumbnail: thumbnail(image.id)), copiedAt: read.copiedAt)
+                thumbnail: isThere == nil ? thumbnailURL(image.id).path : thumbnail(image.id)), copiedAt: read.copiedAt)
+    }
+
+    private func isThere(_ file: URL) throws -> Bool {
+        do {
+            _ = try FileManager.default.attributesOfItem(atPath: file.path)
+            return true
+        } catch CocoaError.fileReadNoSuchFile { return false } catch CocoaError.fileNoSuchFile { return false }
     }
 
     private static func isID(_ id: String) -> Bool {
@@ -196,6 +246,7 @@ public final class ClipboardStore: @unchecked Sendable {
 
     private func save(_ image: CopiedImage, id: String) -> Bool {
         do {
+            if try !isThere(imageURL(id)) { state.withLock { if !$0.wasRead { $0.imagesAddedUnread.insert(id) } } }
             try FileManager.default.createDirectory(at: imagesURL, withIntermediateDirectories: true)
             let files = Platform.current.files
             try files.writePrivate(image.png, to: imageURL(id))
@@ -203,60 +254,108 @@ public final class ClipboardStore: @unchecked Sendable {
             return true
         } catch {
             failed("save an image", error)
+            removeUnusedImages()
             return false
         }
     }
 
     private func write() {
+        onDisk { [self] in save() }
+    }
+
+    private func onDisk(_ work: @escaping @Sendable () -> Void) {
+        let platform = Platform.current
         writes.async { [self] in
-            guard readWhatWasUnread() else { return }
-            let (items, noteShown) = state.withLock { ($0.items, $0.noteShown) }
-            guard !items.isEmpty || noteShown else { return }
-            let file = File(
-                items: items.map { item in
-                    File.Item(
-                        text: item.text,
-                        image: item.image.map { File.Image(id: $0.id, width: $0.width, height: $0.height, bytes: $0.bytes) },
-                        copiedAt: item.copiedAt)
-                }, noteShown: noteShown)
-            let encoder = JSONEncoder()
-            encoder.dateEncodingStrategy = .secondsSince1970
-            do {
-                try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try Platform.current.files.writePrivate(try encoder.encode(file), to: url)
-                state.withLock { $0.savedImages = Self.images(items) }
-            } catch { failed("save", error) }
-            deleteUnusedImages()
+            state.withLock { $0.writing = true }
+            defer { state.withLock { $0.writing = false } }
+            fileInUse.withLock { Platform.$override.withValue(platform, operation: work) }
         }
+    }
+
+    private func save() {
+        guard readWhatWasUnread() else { return deleteLeftovers() }
+        let (items, noteShown, unsaved) = state.withLock { state in
+            defer { state.unsaved = false }
+            return (state.items, state.noteShown, state.unsaved)
+        }
+        guard unsaved else { return deleteLeftovers() }
+        let file = File(
+            items: items.map { item in
+                File.Item(
+                    text: item.text,
+                    image: item.image.map { File.Image(id: $0.id, width: $0.width, height: $0.height, bytes: $0.bytes) },
+                    copiedAt: item.copiedAt)
+            }, noteShown: noteShown)
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .secondsSince1970
+        do {
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Platform.current.files.writePrivate(try encoder.encode(file), to: url)
+            state.withLock { $0.savedImages = Self.images(items) }
+        } catch {
+            state.withLock { $0.unsaved = true }
+            failed("save", error)
+        }
+        deleteLeftovers()
     }
 
     private func readWhatWasUnread() -> Bool {
-        let limit = state.withLock { state -> Int? in
-            defer { state.unreadLimit = nil }
-            return state.unreadLimit
-        }
-        guard let limit else { return true }
-        load(limit: limit)
-        return state.withLock { $0.unreadLimit == nil }
+        guard state.withLock({ !$0.wasRead }) else { return true }
+        read()
+        return state.withLock { $0.wasRead }
     }
 
     private func removeUnusedImages() {
-        writes.async { [self] in if state.withLock({ $0.unreadLimit == nil }) { deleteUnusedImages() } }
+        onDisk { [self] in deleteLeftovers() }
     }
 
-    private func deleteUnusedImages() {
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: imagesURL.path)) ?? []
-        let kept = state.withLock { Self.images($0.items).union($0.savedImages) }
-        for name in names where !kept.contains(String(name.prefix(64))) {
-            do { try FileManager.default.removeItem(at: imagesURL.appendingPathComponent(name)) } catch { failed("delete an image", error) }
+    private func deleteLeftovers() {
+        let imagesLeft = !deleteUnusedImages()
+        let asideLeft = state.withLock { $0.asideLeft } && !deleteAside()
+        state.withLock { ($0.imagesLeft, $0.asideLeft) = (imagesLeft, asideLeft) }
+    }
+
+    private func deleteUnusedImages() -> Bool {
+        let state = state.withLock { $0 }
+        if state.wasRead, state.savedImages.isEmpty, Self.images(state.items).isEmpty {
+            return unlessMissing("delete images") { try FileManager.default.removeItem(at: imagesURL) }
+        }
+        let deleted = delete(in: imagesURL) { state.isUnused(image: String($0.prefix(64))) }
+        if deleted { self.state.withLock { $0.imagesAddedUnread.subtract(state.imagesAddedUnread.filter(state.isUnused)) } }
+        return deleted
+    }
+
+    private func deleteAside() -> Bool {
+        delete(in: url.deletingLastPathComponent()) { $0.hasPrefix(asidePrefix) }
+    }
+
+    private func delete(in folder: URL, _ isLeftover: (String) -> Bool) -> Bool {
+        var leftovers: [String] = []
+        let listed = unlessMissing("list") {
+            leftovers = try FileManager.default.contentsOfDirectory(atPath: folder.path).filter(isLeftover)
+        }
+        return leftovers.reduce(listed) { deleted, name in
+            unlessMissing("delete") { try FileManager.default.removeItem(at: folder.appendingPathComponent(name)) } && deleted
         }
     }
 
     private func moveAside() {
-        let name = "\(asidePrefix)\(Int(Date().timeIntervalSince1970 * 1000)).json"
-        do { try FileManager.default.moveItem(at: url, to: url.deletingLastPathComponent().appendingPathComponent(name)) } catch {
-            failed("move an unreadable file aside", error)
+        let aside = url.deletingLastPathComponent().appendingPathComponent("\(asidePrefix)\(Int(Date().timeIntervalSince1970 * 1000))")
+        let newer = state.withLock { $0.imagesAddedUnread.union(Self.images($0.items)) }
+        let folder = URL(fileURLWithPath: aside.path + "-images", isDirectory: true)
+        let movedImages = unlessMissing("move the images of an unreadable file aside") {
+            let names = try FileManager.default.contentsOfDirectory(atPath: imagesURL.path)
+            let images = names.filter { !newer.contains(String($0.prefix(64))) }
+            if !images.isEmpty { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
+            for name in images {
+                try FileManager.default.moveItem(at: imagesURL.appendingPathComponent(name), to: folder.appendingPathComponent(name))
+            }
         }
+        guard movedImages else { return }
+        let moved = unlessMissing("move an unreadable file aside") {
+            try FileManager.default.moveItem(at: url, to: aside.appendingPathExtension("json"))
+        }
+        if moved { state.withLock { $0.markRead() } }
     }
 
     private func failed(_ what: String, _ error: Error) {

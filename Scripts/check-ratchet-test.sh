@@ -215,6 +215,10 @@ list "510 Sources/Dropped.swift" "490 Sources/Other.swift"
 commit_layout "Lay out all code anew, a number above its file's size"
 expect fail "caught: a number above its file's size in the change that lays the code out" "files shrank"
 
+code extra 25 >> Sources/Other.swift
+commit "A file grows up to that number"
+expect fail "caught: a file grown to a number the layout set above its size" "must have the sizes"
+
 start
 lay_out
 violation force_unwrapping
