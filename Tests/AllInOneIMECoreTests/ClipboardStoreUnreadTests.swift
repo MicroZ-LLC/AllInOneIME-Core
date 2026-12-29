@@ -156,6 +156,21 @@ struct ClipboardStoreUnreadTests {
         try expectAll(["new"], then: old, in: store)
     }
 
+    @Test func anImageMissingWhenALowerNumberIsSetDoesNotComeBack() throws {
+        let store = kept.opened()
+        kept.copy(kept.image(1), 1, to: store)
+        kept.copy("one", 2, to: store)
+        store.waitForWrites()
+        let id = try #require(store.items.last?.image?.id)
+        let image = try #require(store.imageFile(id))
+        let away = kept.folder.appendingPathComponent("away.png")
+        try FileManager.default.moveItem(at: image, to: away)
+        #expect(kept.opened(limit: 1).items.map(\.text) == ["one"])
+        try FileManager.default.createDirectory(at: image.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.moveItem(at: away, to: image)
+        #expect(kept.opened().items.map(\.text) == ["one"], "\(kept.files())")
+    }
+
     enum Emptied: CaseIterable { case whenOpened, onceOpened, beforeOpening }
 
     @Test(arguments: Emptied.allCases)

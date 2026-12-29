@@ -106,7 +106,8 @@ public final class ClipboardStore: @unchecked Sendable {
             state.noteShown = state.noteShown || file.noteShown == true
             state.savedImages = Self.images(read)
             state.markRead()
-            if read.contains(where: { old in !items.contains { $0.hasSameContent(as: old) } }) { state.unsaved = true }
+            let leavesSomeOut = read.contains { old in !items.contains { $0.hasSameContent(as: old) } }
+            if leavesSomeOut || read.count < file.items.count { state.unsaved = true }
         }
         removeUnusedImages()
     }
@@ -219,7 +220,7 @@ public final class ClipboardStore: @unchecked Sendable {
         do {
             _ = try FileManager.default.attributesOfItem(atPath: file.path)
             return true
-        } catch CocoaError.fileReadNoPermission { throw CocoaError(.fileReadNoPermission) } catch { return false }
+        } catch CocoaError.fileReadNoSuchFile { return false } catch CocoaError.fileNoSuchFile { return false }
     }
 
     private static func isID(_ id: String) -> Bool {
@@ -315,11 +316,11 @@ public final class ClipboardStore: @unchecked Sendable {
     }
 
     private func moveAside() {
-        state.withLock { $0.markRead() }
         let name = "\(asidePrefix)\(Int(Date().timeIntervalSince1970 * 1000)).json"
-        do { try FileManager.default.moveItem(at: url, to: url.deletingLastPathComponent().appendingPathComponent(name)) } catch {
-            failed("move an unreadable file aside", error)
+        let moved = unlessMissing("move an unreadable file aside") {
+            try FileManager.default.moveItem(at: url, to: url.deletingLastPathComponent().appendingPathComponent(name))
         }
+        if moved { state.withLock { $0.markRead() } }
     }
 
     private func failed(_ what: String, _ error: Error) {
