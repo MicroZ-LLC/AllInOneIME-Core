@@ -115,17 +115,25 @@ struct ClipboardStoreUnreadTests {
         _ = before()
         let store = ClipboardStore(url: kept.url)
         guard try whileUnreadable(hindrance, { store.load(limit: 20) }) else { return }
-        if byTrimming {
-            store.trim(to: 1)
-            kept.copy("one", 3, to: store, limit: 1)
-        } else {
-            store.load(limit: 1)
-        }
+        if byTrimming { store.trim(to: 1) } else { store.load(limit: 1) }
         store.waitForWrites()
         #expect(store.items.count == 1 && kept.opened().items == store.items, "\(store.items)")
     }
 
     #if !os(Windows)
+    @Test func aLowerNumberThatCouldNotBeSavedIsSavedTheNextTimeItIsSet() throws {
+        _ = before()
+        let store = ClipboardStore(url: kept.url)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: kept.folder.path)
+        store.load(limit: 1)
+        store.waitForWrites()
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: kept.folder.path)
+        guard kept.opened().items.count == 2 else { return }
+        store.load(limit: 1)
+        store.waitForWrites()
+        #expect(store.items.count == 1 && kept.opened().items == store.items, "\(store.items)")
+    }
+
     @Test(arguments: [false, true])
     func aLowerNumberSetWhileTheFileIsReadLateHolds(readAgainMeanwhile: Bool) throws {
         _ = before()

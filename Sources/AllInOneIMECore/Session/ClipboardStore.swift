@@ -38,6 +38,7 @@ public final class ClipboardStore: @unchecked Sendable {
         var limit = Int.max
         var unread = false
         var wasRead = false
+        var saveFailed = false
         var emptying = 0
         var savedImages: Set<String> = []
     }
@@ -124,13 +125,13 @@ public final class ClipboardStore: @unchecked Sendable {
     }
 
     public func trim(to limit: Int) {
-        let changed = state.withLock { state -> Bool in
+        let toSave = state.withLock { state -> Bool in
             state.limit = limit
-            guard state.items.count > limit else { return false }
+            guard state.items.count > limit else { return state.unread || state.saveFailed }
             state.items = Array(state.items.prefix(limit))
             return true
         }
-        if changed { write() }
+        if toSave { write() }
     }
 
     public func clear() {
@@ -244,8 +245,11 @@ public final class ClipboardStore: @unchecked Sendable {
         do {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try Platform.current.files.writePrivate(try encoder.encode(file), to: url)
-            state.withLock { $0.savedImages = Self.images(items) }
-        } catch { failed("save", error) }
+            state.withLock { ($0.savedImages, $0.saveFailed) = (Self.images(items), false) }
+        } catch {
+            state.withLock { $0.saveFailed = true }
+            failed("save", error)
+        }
         deleteUnusedImages()
     }
 
