@@ -23,18 +23,16 @@ extension InputSession {
     func currencyRatesFollow(_ inserted: String, seen: Date?) {
         let pause = autocomplete.pause, routeKnown = autocomplete.fastRoute != nil
         guard inserted.last?.isLetter == true, autocompleteMayShow(),
-            routeKnown ? autocompleteShowsOn() : services.loadSettings().cloudAutocompleteAllowed,
             !services.autocomplete.learning.answersStopped(.currency, in: app)
         else { return }
         let before = autocomplete.told.map { $0.before + inserted } ?? autocomplete.typed.text
         guard InlineAnswer.wantsRates(before: before, in: inlineAnswerSetting(before: before)) else { return }
-        guard routeKnown else {
+        if !routeKnown, services.loadSettings().cloudAutocompleteAllowed {
             autocomplete.ratesWaitForRoute = (pause, inserted.count, seen)
-            return
         }
         let post = tasks.poster()
         let arrived: @Sendable () -> Void = { post(.suggested(.ratesArrived(pause: pause))) }
-        services.currencyRates.wanted(arrived: arrived)
+        services.currencyRates.wanted(mayDownload: routeKnown && autocompleteShowsOn(), arrived: arrived)
         if services.currencyRates.current(now: Platform.current.clock.now)?.fetchedAt != seen { arrived() }
     }
 

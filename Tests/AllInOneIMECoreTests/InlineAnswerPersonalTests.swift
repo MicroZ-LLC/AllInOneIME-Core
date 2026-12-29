@@ -1,0 +1,137 @@
+import Foundation
+import Testing
+@testable import AllInOneIMECore
+import AllInOneIMETestSupport
+
+@Suite(.serialized) struct InlineAnswerPersonalTests {
+    @Test func anEmailOrLinkTurnedDownIsNotKept() async {
+        await withInterfaceLanguage("en") {
+            let r = InlineAnswerMoreKindsTests.rig {
+                $0.accountMail = { "li@example.com" }
+                $0.clipboardHistory = ClipboardHistoryServices(
+                    state: { .recording },
+                    items: { [ClipboardHistoryItem(text: "https://example.com/a", copiedAt: Platform.current.clock.now)] })
+            }
+            for typed in ["my email is", "link:"] {
+                r.start()
+                r.host.type(typed)
+                let kept = r.host.session.autocomplete.suggestion?.kept?.text
+                #expect(kept?.contains("example") == false, "\(kept ?? "nothing")")
+                #expect(r.host.press(InlineAnswerSessionTests.escape))
+                r.start()
+                r.host.type(typed)
+                #expect(r.host.ghost == nil, "\(typed): turned down once")
+            }
+        }
+    }
+
+    @Test func anEmailPutInIsNotSentToTheAIByItself() async {
+        await withInterfaceLanguage("en") {
+            let r = InlineAnswerMoreKindsTests.rig {
+                $0.accountMail = { "li@example.com" }
+                $0.clipboardHistory = ClipboardHistoryServices(
+                    state: { .recording },
+                    items: { [ClipboardHistoryItem(text: "https://example.com/a?token=b", copiedAt: Platform.current.clock.now)] })
+            }
+            for typed in ["my email is", "link:"] {
+                r.start()
+                r.host.type(typed)
+                r.take()
+                #expect(r.host.document != typed)
+                r.pauseEnds()
+                #expect(r.model.requests.isEmpty, "\(typed)")
+            }
+            r.start()
+            r.host.type("We ran 5 miles")
+            r.take()
+            r.pauseEnds()
+            #expect(r.model.requests.count == 1, "other answers are gone on from, as before")
+        }
+    }
+
+    @Test func noEmailWithoutASignIn() async {
+        await withInterfaceLanguage("en") {
+            let r = InlineAnswerMoreKindsTests.rig { $0.accountMail = { "li@example.com" } }
+            r.start()
+            InlineAnswerMoreKindsTests.update(.routed(nil, lookup: r.host.session.autocomplete.routeLookup), to: r.host)
+            r.host.type("my email is")
+            #expect(r.host.ghost == nil)
+        }
+    }
+
+    @Test func noEmailOnceTheServiceSaysSignedOut() async {
+        await withInterfaceLanguage("en") {
+            let asked = Locked(initialState: 0)
+            let r = InlineAnswerMoreKindsTests.rig {
+                $0.accountMail = {
+                    asked.withLock { $0 += 1 }
+                    return "li@example.com"
+                }
+            }
+            r.start()
+            r.store.cloudFailed(ProviderError.signedOut, uptime: r.clock.now)
+            r.host.type("my email is")
+            #expect(r.host.ghost == nil && asked.withLock { $0 } == 0)
+            r.store.cloudAccountChanged()
+            r.start()
+            r.host.type("my email is")
+            #expect(r.host.ghost == " li@example.com")
+        }
+    }
+
+    @Test func theLastAccountsEmailIsNotPutInAfterASwitch() async {
+        await withInterfaceLanguage("en") {
+            let mail = Locked(initialState: "alice@example.com")
+            let r = InlineAnswerMoreKindsTests.rig { $0.accountMail = { mail.withLock { $0 } } }
+            r.start()
+            r.host.type("my email is")
+            #expect(r.host.ghost == " alice@example.com")
+            mail.withLock { $0 = "lice@example.com" }
+            r.clock.advance(0.2)
+            #expect(!r.host.press(InlineAnswerSessionTests.tab) && r.host.ghost == nil && r.host.document == "my email is")
+        }
+    }
+
+    enum Gone: CaseIterable { case cleared, stopped, old, fromTheFuture, nothing }
+
+    @Test(arguments: Gone.allCases) func aLinkNoLongerInTheHistoryIsNotPutIn(gone: Gone) async {
+        await withInterfaceLanguage("en") {
+            let (link, copiedAt) = ("https://example.com/a", Platform.current.clock.now)
+            let state = Locked<Gone?>(initialState: nil)
+            let r = InlineAnswerMoreKindsTests.rig {
+                $0.clipboardHistory = ClipboardHistoryServices(
+                    state: { state.withLock { $0 } == .stopped ? .notAllowed : .recording },
+                    items: { state.withLock { $0 } == .cleared ? [] : [ClipboardHistoryItem(text: link, copiedAt: copiedAt)] },
+                    now: { copiedAt.addingTimeInterval(state.withLock { $0 == .old ? 3 * 3600 : $0 == .fromTheFuture ? -3600 : 0 }) })
+            }
+            r.host.document = "\nnext line"
+            r.host.caretOffset = 0
+            r.host.focus()
+            r.host.type("link:")
+            #expect(r.host.ghost == " " + link)
+            state.withLock { $0 = gone }
+            r.clock.advance(0.2)
+            #expect(r.host.press(InlineAnswerSessionTests.tab) == (gone == .nothing))
+            #expect(r.host.ghost == nil && r.host.document == "link:" + (gone == .nothing ? " " + link : "") + "\nnext line")
+        }
+    }
+
+    @Test(arguments: [true, false]) func anEmailAlreadyUpIsNotPutInAfterASignOut(serviceSays: Bool) async {
+        await withInterfaceLanguage("en") {
+            let mail = Locked<String?>(initialState: "li@example.com")
+            let r = InlineAnswerMoreKindsTests.rig { $0.accountMail = { mail.withLock { $0 } } }
+            r.start()
+            r.host.type("my email is")
+            #expect(r.host.ghost == " li@example.com")
+            if serviceSays {
+                InlineAnswerMoreKindsTests.update(.answered(.failure(ProviderError.signedOut), request: 0), to: r.host)
+                #expect(r.host.ghost == nil)
+            } else {
+                mail.withLock { $0 = nil }
+            }
+            r.clock.advance(0.2)
+            #expect(!r.host.press(InlineAnswerSessionTests.tab), "Tab is the app's")
+            #expect(r.host.ghost == nil && r.host.document == "my email is")
+        }
+    }
+}

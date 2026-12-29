@@ -19,11 +19,13 @@ extension InlineAnswer {
     static func mayNameATarget(_ afterMoney: String) -> Bool {
         let typed = afterMoney.drop(while: \.isWhitespace)
         return (intoInChinese + intoInEnglish).contains { into in
-            if into.hasPrefix(typed) { return true }
-            guard typed.hasPrefix(into) else { return false }
+            let started = typed.lowercased()
+            if into.hasPrefix(started) { return true }
+            guard started.hasPrefix(into) else { return false }
             let target = typed.dropFirst(into.count).drop(while: \.isWhitespace)
             let isPartOfACode = target.count <= 3 && target.allSatisfy { $0.isASCII && $0.isUppercase }
             return isPartOfACode || currencyCodes.keys.contains { $0.hasPrefix(target) }
+                || englishNames.contains { $0.hasPrefix(target.lowercased()) }
         }
     }
 
@@ -34,6 +36,7 @@ extension InlineAnswer {
         var length: Int
     }
 
+    fileprivate static let englishNames = ["euro", "euros", "yen"]
     fileprivate static let intoInEnglish = ["to", "in"]
     fileprivate static let intoInChinese = ["换成", "換成", "兑换成", "兌換成", "兑", "兌", "兑换", "兌換"]
 
@@ -67,7 +70,7 @@ extension InlineAnswerLine {
         return code
     }
 
-    private mutating func takeEnglishName() -> String? { take(longestOf: ["euro", "euros", "yen"]) }
+    private mutating func takeEnglishName() -> String? { take(longestOf: InlineAnswer.englishNames) }
 
     fileprivate mutating func takeInto() -> Bool {
         let spaced = skipSpaces()

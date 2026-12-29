@@ -93,7 +93,8 @@ extension InputSession {
     private func inlineAnswerEntry(_ found: InlineAnswer.Found, _ text: FieldText) -> Autocomplete.Cache.Entry {
         let context = Autocomplete.Context(
             before: String(text.before.suffix(Autocomplete.beforeLimit)), after: Autocomplete.following(text.after))
-        return Autocomplete.Cache.Entry(found.answer.text, for: context, in: app)
+        let answer = found.answer, isPersonal = answer.kind == .mail || answer.kind == .link
+        return Autocomplete.Cache.Entry(isPersonal ? "\(answer.kind) \(answer.text.hashValue)" : answer.text, for: context, in: app)
     }
 
     private func inlineAnswerShow(_ found: InlineAnswer.Found, in text: FieldText) -> Bool {

@@ -14,6 +14,12 @@ public final class CurrencyRatesStore: Sendable {
         var fetching = false
         var waiting: [@Sendable () -> Void] = []
         var failedAt: Date?
+        var mayDownload = false
+
+        func needsDownload(at now: Date) -> Bool {
+            let failedJustNow = failedAt.map { (0..<retryAfter).contains(now.timeIntervalSince($0)) } ?? false
+            return rates?.isFresh(at: now) != true && !failedJustNow
+        }
     }
 
     private struct Kept: Codable {
@@ -40,43 +46,51 @@ public final class CurrencyRatesStore: Sendable {
 
     public func current(now: Date) -> CurrencyRates? { state.withLock { $0.rates }.flatMap { $0.isCurrent(at: now) ? $0 : nil } }
 
-    func wanted(arrived: @escaping @Sendable () -> Void) {
+    func wanted(mayDownload: Bool = true, arrived: @escaping @Sendable () -> Void) {
         let now = now()
         let starts = state.withLock { state in
-            let isFresh = state.rates?.isFresh(at: now) == true
-            guard state.fetching || !isFresh && !Self.failedJustNow(state.failedAt, at: now) else { return false }
+            guard state.fetching || !state.fileRead || mayDownload && state.needsDownload(at: now) else { return false }
             state.waiting.append(arrived)
+            state.mayDownload = state.mayDownload || mayDownload
             defer { state.fetching = true }
             return !state.fetching
         }
         guard starts else { return }
         Task.detached(priority: .utility) { [self] in
-            let arrives = await fetch()
-            let waiting = state.withLock { state in
-                defer { (state.waiting, state.fetching) = ([], false) }
-                return state.waiting
+            readFile()
+            while true {
+                guard let waiting = finishOrGoOn() else {
+                    await fetch()
+                    continue
+                }
+                if current(now: self.now()) != nil { waiting.forEach { $0() } }
+                return
             }
-            if arrives { waiting.forEach { $0() } }
         }
     }
 
-    private static func failedJustNow(_ failedAt: Date?, at now: Date) -> Bool {
-        failedAt.map { (0..<retryAfter).contains(now.timeIntervalSince($0)) } ?? false
+    private func finishOrGoOn() -> [@Sendable () -> Void]? {
+        let now = now()
+        return state.withLock { state in
+            let goesOn = state.mayDownload && state.needsDownload(at: now)
+            state.mayDownload = false
+            guard !goesOn else { return nil }
+            defer { (state.waiting, state.fetching) = ([], false) }
+            return state.waiting
+        }
     }
 
-    private func fetch() async -> Bool {
-        if !state.withLock({ $0.fileRead }) {
-            let kept = file.flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode(Kept.self, from: $0) }
-            let (now, rates) = (now(), kept?.rates)
-            state.withLock { ($0.rates, $0.failedAt, $0.fileRead) = (rates, kept?.failedAt, true) }
-            if rates?.isFresh(at: now) == true { return true }
-            if Self.failedJustNow(kept?.failedAt, at: now) { return current(now: now) != nil }
-        }
+    private func readFile() {
+        guard !state.withLock({ $0.fileRead }) else { return }
+        let kept = file.flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode(Kept.self, from: $0) }
+        state.withLock { ($0.rates, $0.failedAt, $0.fileRead) = (kept?.rates, kept?.failedAt, true) }
+    }
+
+    private func fetch() async {
         do {
             let rates = try await download()
             state.withLock { ($0.rates, $0.failedAt) = (rates, nil) }
             keep(Kept(perDollar: rates.perDollar, fetchedAt: rates.fetchedAt))
-            return true
         } catch {
             let failedAt = now()
             let rates = state.withLock { state in
@@ -84,7 +98,6 @@ public final class CurrencyRatesStore: Sendable {
                 return state.rates
             }
             keep(Kept(perDollar: rates?.perDollar ?? [:], fetchedAt: rates?.fetchedAt ?? failedAt, failedAt: failedAt))
-            return current(now: failedAt) != nil
         }
     }
 
