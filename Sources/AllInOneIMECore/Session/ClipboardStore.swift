@@ -42,6 +42,7 @@ public final class ClipboardStore: @unchecked Sendable {
         var asideLeft = false
         var emptying = 0
         var savedImages: Set<String> = []
+        var imagesAddedUnread: Set<String> = []
 
         mutating func keep(_ limit: Int, copied: ClipboardHistoryItem? = nil) {
             if copied != nil || items.count > limit { unsaved = true }
@@ -51,9 +52,13 @@ public final class ClipboardStore: @unchecked Sendable {
             if !wasRead { unreadCopies.leave(atMost: limit - items.count, without: isNew ? copied : nil) }
         }
 
+        func isUnused(image id: String) -> Bool {
+            !savedImages.contains(id) && (wasRead || imagesAddedUnread.contains(id)) && !items.contains { $0.image?.id == id }
+        }
+
         var needsSaving: Bool { unsaved || imagesLeft || asideLeft }
 
-        mutating func markRead() { (wasRead, unreadCopies) = (true, ClipboardUnreadCopies()) }
+        mutating func markRead() { (wasRead, unreadCopies, imagesAddedUnread) = (true, ClipboardUnreadCopies(), []) }
     }
 
     public static var defaultURL: URL { CorePaths.dataDir.appendingPathComponent("clipboard-history.json") }
@@ -237,6 +242,7 @@ public final class ClipboardStore: @unchecked Sendable {
 
     private func save(_ image: CopiedImage, id: String) -> Bool {
         do {
+            if try !isThere(imageURL(id)) { state.withLock { if !$0.wasRead { $0.imagesAddedUnread.insert(id) } } }
             try FileManager.default.createDirectory(at: imagesURL, withIntermediateDirectories: true)
             let files = Platform.current.files
             try files.writePrivate(image.png, to: imageURL(id))
@@ -253,7 +259,7 @@ public final class ClipboardStore: @unchecked Sendable {
     }
 
     private func save() {
-        guard readWhatWasUnread() else { return }
+        guard readWhatWasUnread() else { return deleteLeftovers() }
         let (items, noteShown, unsaved) = state.withLock { state in
             defer { state.unsaved = false }
             return (state.items, state.noteShown, state.unsaved)
@@ -286,7 +292,7 @@ public final class ClipboardStore: @unchecked Sendable {
     }
 
     private func removeUnusedImages() {
-        writes.async { [self] in if state.withLock({ $0.wasRead }) { deleteLeftovers() } }
+        writes.async { [self] in deleteLeftovers() }
     }
 
     private func deleteLeftovers() {
@@ -296,9 +302,11 @@ public final class ClipboardStore: @unchecked Sendable {
     }
 
     private func deleteUnusedImages() -> Bool {
-        let kept = state.withLock { Self.images($0.items).union($0.savedImages) }
-        guard !kept.isEmpty else { return unlessMissing("delete images") { try FileManager.default.removeItem(at: imagesURL) } }
-        return delete(in: imagesURL) { !kept.contains(String($0.prefix(64))) }
+        let state = state.withLock { $0 }
+        if state.wasRead, state.savedImages.isEmpty, Self.images(state.items).isEmpty {
+            return unlessMissing("delete images") { try FileManager.default.removeItem(at: imagesURL) }
+        }
+        return delete(in: imagesURL) { state.isUnused(image: String($0.prefix(64))) }
     }
 
     private func deleteAside() -> Bool {

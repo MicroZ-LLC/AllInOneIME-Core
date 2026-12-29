@@ -171,6 +171,20 @@ struct ClipboardStoreUnreadTests {
         #expect(kept.opened().items.map(\.text) == ["one"], "\(kept.files())")
     }
 
+    @Test(arguments: Hindrance.allCases)
+    func imagesThatNoLongerFitAreDeletedWhileTheFileIsUnreadable(hindrance: Hindrance) throws {
+        let (old, store) = (before(), ClipboardStore(url: kept.url))
+        guard try whileUnreadable(hindrance, {
+            store.load(limit: 3)
+            for byte: UInt8 in [1, 2, 3, 4] { kept.copy(kept.image(byte), Double(byte) + 2, to: store, limit: 1) }
+            store.waitForWrites()
+            #expect(store.items.count == 1 && kept.imageFiles().count == 4, "\(kept.files())")
+        }) else { return }
+        store.load(limit: 3)
+        store.waitForWrites()
+        #expect(kept.opened().items == store.items && kept.imageFiles().count == 2, "\(old) \(kept.files())")
+    }
+
     enum Emptied: CaseIterable { case whenOpened, onceOpened, beforeOpening }
 
     @Test(arguments: Emptied.allCases)
