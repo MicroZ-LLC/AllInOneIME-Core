@@ -12,7 +12,7 @@ public struct CurrencyRates: Codable, Equatable, Sendable {
         self.fetchedAt = fetchedAt
     }
 
-    func isCurrent(at now: Date) -> Bool { now.timeIntervalSince(fetchedAt) <= Self.usedFor }
+    func isCurrent(at now: Date) -> Bool { (0...Self.usedFor).contains(now.timeIntervalSince(fetchedAt)) }
 
     func isFresh(at now: Date) -> Bool { (0..<Self.freshFor).contains(now.timeIntervalSince(fetchedAt)) }
 

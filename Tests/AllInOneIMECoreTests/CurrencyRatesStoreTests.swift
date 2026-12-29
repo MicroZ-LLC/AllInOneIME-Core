@@ -77,6 +77,11 @@ struct CurrencyRatesStoreTests {
         try FileManager.default.removeItem(at: file.deletingLastPathComponent())
     }
 
+    @Test(arguments: [(-1.0, false), (0.0, true), (168.0, true), (169.0, false)]) func ratesAreUsedForAWeek(hours: Double, used: Bool) {
+        let rates = CurrencyRates(perDollar: ["USD": 1], fetchedAt: Self.day)
+        #expect(rates.isCurrent(at: Self.day.addingTimeInterval(hours * 3600)) == used)
+    }
+
     static func heldUntil(_ file: URL) -> Date? {
         let kept = (try? Data(contentsOf: file)).flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
         return (kept?["heldUntil"] as? Double).map(Date.init(timeIntervalSinceReferenceDate:))
