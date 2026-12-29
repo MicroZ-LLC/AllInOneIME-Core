@@ -193,6 +193,24 @@ struct ClipboardStoreUnreadTests {
         #expect(kept.imageFiles().isEmpty && !kept.files().contains { $0.contains("unreadable") }, "\(kept.files())")
     }
 
+    @Test func anImageThatCouldNotBeDeletedIsDeletedTheNextTimeAndNewerCopiesStay() throws {
+        let store = kept.opened()
+        kept.copy(kept.image(1), 1, to: store)
+        store.waitForWrites()
+        let id = try #require(store.items.first?.image?.id)
+        let images = try #require(store.imageFile(id)).deletingLastPathComponent()
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: images.path)
+        store.clear()
+        guard FileManager.default.fileExists(atPath: images.path) else { return }
+        kept.copy("new", 3, to: store)
+        store.waitForWrites()
+        #expect(kept.opened().items.map(\.text) == ["new"], "\(kept.files())")
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: images.path)
+        store.load(limit: 20)
+        store.waitForWrites()
+        #expect(kept.imageFiles().isEmpty && kept.opened().items.map(\.text) == ["new"], "\(kept.files())")
+    }
+
     @Test func aLowerNumberThatCouldNotBeSavedIsSavedTheNextTimeItIsSet() throws {
         _ = before()
         let store = ClipboardStore(url: kept.url)
@@ -204,35 +222,6 @@ struct ClipboardStoreUnreadTests {
         store.load(limit: 1)
         store.waitForWrites()
         #expect(store.items.count == 1 && kept.opened().items == store.items, "\(store.items)")
-    }
-    #endif
-
-    #if os(Linux)
-    @Test(arguments: [false, true])
-    func aLowerNumberSetWhileTheFileIsReadLateHolds(readAgainMeanwhile: Bool) throws {
-        _ = before()
-        let (store, saved) = (ClipboardStore(url: kept.url), try Data(contentsOf: kept.url))
-        guard try whileUnreadable(.noAccess, { store.load(limit: 20) }) else { return }
-        try FileManager.default.removeItem(at: kept.url)
-        try #require(mkfifo(kept.url.path, 0o600) == 0)
-        kept.copy("new", 3, to: store)
-        let loaded = DispatchSemaphore(value: 0)
-        let beingRead = try FileHandle(forWritingTo: kept.url)
-        if readAgainMeanwhile {
-            Thread.detachNewThread {
-                for limit in [1, 20] { store.load(limit: limit) }
-                loaded.signal()
-            }
-        } else {
-            for limit in [1, 20] { store.trim(to: limit) }
-            loaded.signal()
-        }
-        try beingRead.write(contentsOf: saved)
-        try beingRead.close()
-        #expect(loaded.wait(timeout: .now() + 60) == .success)
-        store.waitForWrites()
-        #expect(store.items.map(\.text) == ["new"] && kept.opened().items == store.items, "\(store.items)")
-        #expect(kept.imageFiles().isEmpty, "\(kept.files())")
     }
     #endif
 

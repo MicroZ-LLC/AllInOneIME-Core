@@ -39,7 +39,8 @@ public final class ClipboardStore: @unchecked Sendable {
         var unread = false
         var wasRead = false
         var unsaved = false
-        var eraseFailed = false
+        var imagesLeft = false
+        var asideLeft = false
         var emptying = 0
         var savedImages: Set<String> = []
 
@@ -141,7 +142,7 @@ public final class ClipboardStore: @unchecked Sendable {
     public func trim(to limit: Int) {
         let toSave = state.withLock { state -> Bool in
             state.keep(limit)
-            return state.unread || state.unsaved || state.eraseFailed
+            return state.unread || state.unsaved || state.imagesLeft || state.asideLeft
         }
         if toSave { write() }
     }
@@ -152,25 +153,15 @@ public final class ClipboardStore: @unchecked Sendable {
         writes.sync {
             fileInUse.lock()
             defer { fileInUse.unlock() }
-            erase()
-            if state.withLock({ $0.unsaved }) { write() }
+            let erased = unlessMissing("delete") { try FileManager.default.removeItem(at: url) }
+            let unsaved = state.withLock { state -> Bool in
+                (state.savedImages, state.asideLeft) = ([], true)
+                state.unsaved = !erased || !state.items.isEmpty || state.noteShown
+                return state.unsaved
+            }
+            deleteLeftovers()
+            if unsaved { write() }
         }
-    }
-
-    private func erase() {
-        let keepsImages = state.withLock { state -> Bool in
-            state.savedImages = []
-            return !Self.images(state.items).isEmpty
-        }
-        if keepsImages { deleteUnusedImages() }
-        let folder = url.deletingLastPathComponent()
-        var files = [url] + (keepsImages ? [] : [imagesURL])
-        var erased = unlessMissing("list") {
-            let names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
-            files += names.filter { $0.hasPrefix(asidePrefix) }.map { folder.appendingPathComponent($0) }
-        }
-        for file in files { erased = unlessMissing("delete") { try FileManager.default.removeItem(at: file) } && erased }
-        state.withLock { ($0.eraseFailed, $0.unsaved) = (!erased, !$0.items.isEmpty || $0.noteShown) }
     }
 
     private func unlessMissing(_ what: String, _ body: () throws -> Void) -> Bool {
@@ -257,12 +248,11 @@ public final class ClipboardStore: @unchecked Sendable {
 
     private func save() {
         guard readWhatWasUnread() else { return }
-        if state.withLock({ $0.eraseFailed }) { erase() }
         let (items, noteShown, unsaved) = state.withLock { state in
             defer { state.unsaved = false }
             return (state.items, state.noteShown, state.unsaved)
         }
-        guard unsaved else { return }
+        guard unsaved else { return deleteLeftovers() }
         let file = File(
             items: items.map { item in
                 File.Item(
@@ -280,7 +270,7 @@ public final class ClipboardStore: @unchecked Sendable {
             state.withLock { $0.unsaved = true }
             failed("save", error)
         }
-        deleteUnusedImages()
+        deleteLeftovers()
     }
 
     private func readWhatWasUnread() -> Bool {
@@ -290,14 +280,32 @@ public final class ClipboardStore: @unchecked Sendable {
     }
 
     private func removeUnusedImages() {
-        writes.async { [self] in if state.withLock({ $0.wasRead }) { deleteUnusedImages() } }
+        writes.async { [self] in if state.withLock({ $0.wasRead }) { deleteLeftovers() } }
     }
 
-    private func deleteUnusedImages() {
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: imagesURL.path)) ?? []
+    private func deleteLeftovers() {
+        let imagesLeft = !deleteUnusedImages()
+        let asideLeft = state.withLock { $0.asideLeft } && !deleteAside()
+        state.withLock { ($0.imagesLeft, $0.asideLeft) = (imagesLeft, asideLeft) }
+    }
+
+    private func deleteUnusedImages() -> Bool {
         let kept = state.withLock { Self.images($0.items).union($0.savedImages) }
-        for name in names where !kept.contains(String(name.prefix(64))) {
-            do { try FileManager.default.removeItem(at: imagesURL.appendingPathComponent(name)) } catch { failed("delete an image", error) }
+        guard !kept.isEmpty else { return unlessMissing("delete images") { try FileManager.default.removeItem(at: imagesURL) } }
+        return delete(in: imagesURL) { !kept.contains(String($0.prefix(64))) }
+    }
+
+    private func deleteAside() -> Bool {
+        delete(in: url.deletingLastPathComponent()) { $0.hasPrefix(asidePrefix) }
+    }
+
+    private func delete(in folder: URL, _ isLeftover: (String) -> Bool) -> Bool {
+        var leftovers: [String] = []
+        let listed = unlessMissing("list") {
+            leftovers = try FileManager.default.contentsOfDirectory(atPath: folder.path).filter(isLeftover)
+        }
+        return leftovers.reduce(listed) { deleted, name in
+            unlessMissing("delete") { try FileManager.default.removeItem(at: folder.appendingPathComponent(name)) } && deleted
         }
     }
 
