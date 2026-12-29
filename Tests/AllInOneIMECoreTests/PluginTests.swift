@@ -251,6 +251,19 @@ struct PluginRemovalTests {
         #expect(FileManager.default.fileExists(atPath: trash.appendingPathComponent("stock/install.json").path))
     }
 
+    @Test(OwnTrash()) func aPluginThatDidntLoadGoesToTheTrashAndItsNeighboursStay() throws {
+        let (root, _) = try plugins()
+        defer { try? FileManager.default.removeItem(at: root.deletingLastPathComponent()) }
+        let trash = try #require(OwnTrash.folder), broken = root.appendingPathComponent("broken")
+        try FileManager.default.createDirectory(at: broken, withIntermediateDirectories: true)
+        try Data("{".utf8).write(to: broken.appendingPathComponent("plugin.json"))
+        let skipped = try #require(PluginStore.load(from: root).skipped.first)
+        try PluginStore.uninstall(skipped, from: root)
+        let left = PluginStore.load(from: root)
+        #expect(left.skipped.isEmpty && left.plugins.map(\.name) == ["stock", "tone"])
+        #expect(FileManager.default.contents(atPath: trash.appendingPathComponent("broken/plugin.json").path) == Data("{".utf8))
+    }
+
     @Test func aFolderTheTrashCantTakeStays() throws {
         struct NoTrash: FileOps {
             let system = SystemFileOps()
