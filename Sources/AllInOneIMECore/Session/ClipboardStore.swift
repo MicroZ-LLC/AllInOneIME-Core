@@ -38,11 +38,12 @@ public final class ClipboardStore: @unchecked Sendable {
         var unreadCopies = ClipboardUnreadCopies()
         var unread = false
         var wasRead = false
-        var saveFailed = false
+        var unsaved = false
         var emptying = 0
         var savedImages: Set<String> = []
 
         mutating func keep(_ limit: Int, copied: ClipboardHistoryItem? = nil) {
+            if copied != nil || items.count > limit { unsaved = true }
             let isNew = copied.map { copied in !items.contains { $0.hasSameContent(as: copied) } } ?? false
             if let copied { items = [copied] + items.filter { !$0.hasSameContent(as: copied) } }
             items = Array(items.prefix(limit))
@@ -75,10 +76,14 @@ public final class ClipboardStore: @unchecked Sendable {
 
     public func load(limit: Int) {
         trim(to: limit)
-        fileInUse.withLock { if state.withLock({ !$0.wasRead }) { read(savesWhatIsLeft: true) } }
+        fileInUse.withLock {
+            guard state.withLock({ !$0.wasRead }) else { return }
+            read()
+            if state.withLock({ $0.wasRead && $0.unsaved }) { write() }
+        }
     }
 
-    private func read(savesWhatIsLeft: Bool) {
+    private func read() {
         let (generation, emptying) = state.withLock { ($0.generation, $0.emptying > 0) }
         guard !emptying else { return }
         let data: Data
@@ -94,16 +99,16 @@ public final class ClipboardStore: @unchecked Sendable {
         decoder.dateDecodingStrategy = .secondsSince1970
         guard let file = try? decoder.decode(File.self, from: data) else { return moveAside() }
         let read = file.items.compactMap(item)
-        let leavesSomeOut = state.withLock { state -> Bool in
-            guard state.generation == generation else { return false }
+        state.withLock { state in
+            guard state.generation == generation else { return }
             let items = state.items + state.unreadCopies.left(of: read)
             state.items = items
             state.noteShown = state.noteShown || file.noteShown == true
             state.savedImages = Self.images(read)
             state.markRead()
-            return read.contains { old in !items.contains { $0.hasSameContent(as: old) } }
+            if read.contains(where: { old in !items.contains { $0.hasSameContent(as: old) } }) { state.unsaved = true }
         }
-        if leavesSomeOut, savesWhatIsLeft { write() } else { removeUnusedImages() }
+        removeUnusedImages()
     }
 
     @discardableResult
@@ -134,9 +139,8 @@ public final class ClipboardStore: @unchecked Sendable {
 
     public func trim(to limit: Int) {
         let toSave = state.withLock { state -> Bool in
-            let isLonger = state.items.count > limit
             state.keep(limit)
-            return isLonger || state.unread || state.saveFailed
+            return state.unread || state.unsaved
         }
         if toSave { write() }
     }
@@ -160,6 +164,7 @@ public final class ClipboardStore: @unchecked Sendable {
     public func firstShowing() -> Bool {
         let first = state.withLock { state -> Bool in
             defer { state.noteShown = true }
+            if !state.noteShown { state.unsaved = true }
             return !state.noteShown
         }
         if first { write() }
@@ -232,7 +237,10 @@ public final class ClipboardStore: @unchecked Sendable {
 
     private func save() {
         guard readWhatWasUnread() else { return }
-        let (items, noteShown) = state.withLock { ($0.items, $0.noteShown) }
+        let (items, noteShown) = state.withLock { state in
+            state.unsaved = false
+            return (state.items, state.noteShown)
+        }
         guard !items.isEmpty || noteShown || FileManager.default.fileExists(atPath: url.path) else { return }
         let file = File(
             items: items.map { item in
@@ -246,12 +254,9 @@ public final class ClipboardStore: @unchecked Sendable {
         do {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try Platform.current.files.writePrivate(try encoder.encode(file), to: url)
-            state.withLock {
-                ($0.savedImages, $0.saveFailed) = (Self.images(items), false)
-                $0.markRead()
-            }
+            state.withLock { $0.savedImages = Self.images(items) }
         } catch {
-            state.withLock { $0.saveFailed = true }
+            state.withLock { $0.unsaved = true }
             failed("save", error)
         }
         deleteUnusedImages()
@@ -259,7 +264,7 @@ public final class ClipboardStore: @unchecked Sendable {
 
     private func readWhatWasUnread() -> Bool {
         guard state.withLock({ !$0.wasRead }) else { return true }
-        read(savesWhatIsLeft: false)
+        read()
         return state.withLock { $0.wasRead }
     }
 
