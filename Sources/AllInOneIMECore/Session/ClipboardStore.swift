@@ -133,8 +133,9 @@ public final class ClipboardStore: @unchecked Sendable {
 
     @discardableResult
     public func record(_ image: CopiedImage, at date: Date, limit: Int, generation: Int) -> Bool {
-        guard image.png.count <= ClipboardHistoryImage.maxBytes, self.generation == generation else { return false }
-        let (id, timesSet) = (Self.id(image), state.withLock { $0.lastSet.times })
+        let (current, timesSet) = state.withLock { ($0.generation, $0.lastSet.times) }
+        guard image.png.count <= ClipboardHistoryImage.maxBytes, current == generation else { return false }
+        let id = Self.id(image)
         return writes.sync {
             fileInUse.lock()
             defer { fileInUse.unlock() }
