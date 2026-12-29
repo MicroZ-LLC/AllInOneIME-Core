@@ -117,11 +117,12 @@ struct ClipboardStoreTests {
         #expect(opened().items.map(\.text) == ["text 4", "text 3"])
     }
 
-    @Test func aHigherNumberSetRightAfterALowerOneBringsNothingBack() throws {
+    @Test(arguments: [false, true])
+    func aHigherNumberSetRightAfterALowerOneBringsNothingBack(sameStore: Bool) throws {
         let saved = opened()
         for second in 1...20 { copy("text \(second)", Double(second), to: saved) }
         saved.waitForWrites()
-        let store = ClipboardStore(url: url)
+        let store = sameStore ? saved : ClipboardStore(url: url)
         for limit in [5, 20] { store.load(limit: limit) }
         store.waitForWrites()
         #expect(store.items.count == 5 && opened().items == store.items, "\(store.items)")

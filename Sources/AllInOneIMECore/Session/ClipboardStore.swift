@@ -74,7 +74,7 @@ public final class ClipboardStore: @unchecked Sendable {
         guard !emptying else { return }
         let data: Data
         do { data = try Data(contentsOf: url) } catch CocoaError.fileReadNoSuchFile {
-            return state.withLock { $0.unread = false }
+            return state.withLock { ($0.unread, $0.wasRead) = (false, true) }
         } catch {
             var folder: ObjCBool = false
             if FileManager.default.fileExists(atPath: url.path, isDirectory: &folder), folder.boolValue { return moveAside() }
@@ -135,7 +135,7 @@ public final class ClipboardStore: @unchecked Sendable {
     }
 
     public func clear() {
-        state.withLock { $0 = State(generation: $0.generation + 1, limit: $0.limit, emptying: $0.emptying + 1) }
+        state.withLock { $0 = State(generation: $0.generation + 1, limit: $0.limit, wasRead: true, emptying: $0.emptying + 1) }
         defer { state.withLock { $0.emptying -= 1 } }
         writes.sync {
             fileInUse.lock()
@@ -245,7 +245,7 @@ public final class ClipboardStore: @unchecked Sendable {
         do {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try Platform.current.files.writePrivate(try encoder.encode(file), to: url)
-            state.withLock { ($0.savedImages, $0.saveFailed) = (Self.images(items), false) }
+            state.withLock { ($0.savedImages, $0.saveFailed, $0.wasRead) = (Self.images(items), false, true) }
         } catch {
             state.withLock { $0.saveFailed = true }
             failed("save", error)
@@ -272,7 +272,7 @@ public final class ClipboardStore: @unchecked Sendable {
     }
 
     private func moveAside() {
-        state.withLock { $0.unread = false }
+        state.withLock { ($0.unread, $0.wasRead) = (false, true) }
         let name = "\(asidePrefix)\(Int(Date().timeIntervalSince1970 * 1000)).json"
         do { try FileManager.default.moveItem(at: url, to: url.deletingLastPathComponent().appendingPathComponent(name)) } catch {
             failed("move an unreadable file aside", error)
