@@ -63,22 +63,122 @@ struct InlineAnswer082CurrencyRatesAcceptanceTests {
         }
     }
 
-    @Test func signedOutTheAnswerComesUpByItselfOnceTheRatesHaveArrived() async {
-        await withInterfaceLanguage("en") {
-            let bank = Bank(), store = bank.store(), settings = Session.Settings(), model = CloudModel()
-            let r = Session.rig(settings) {
-                $0.converter = model.converter(signedIn: false) { settings.config }
+    @discardableResult
+    static func pausesUntil(_ r: Session.Rig, within seconds: TimeInterval = 10, _ done: () -> Bool) -> Bool {
+        r.host.settle(timeout: seconds) {
+            r.host.fireTimers { if case .autocomplete = $0 { true } else { false } }
+            return done()
+        }
+    }
+
+    enum Off: String, CaseIterable, Sendable {
+        case signedOut, turnedOnOnAnotherMac, notTurnedOnHere
+
+        var signedIn: Bool { self != .signedOut }
+
+        func rig(_ store: CurrencyRatesStore, _ model: CloudModel) -> Session.Rig {
+            let settings = Session.Settings()
+            switch self {
+            case .signedOut: break
+            case .turnedOnOnAnotherMac: settings.config.cloudAutocompleteMac = CloudAutocomplete.otherMac
+            case .notTurnedOnHere: settings.config.cloudAutocompleteMac = nil
+            }
+            #expect(!Autocomplete.switchState(settings.config, signedIn: signedIn).on, "the premise: the switch shows off")
+            return Session.rig(settings) {
+                $0.converter = model.converter(signedIn: signedIn) { settings.config }
                 $0.currencyRates = store
             }
-            Self.typeAnew(r, "机票 300 USD")
-            r.host.settle(timeout: 10) {
-                r.host.fireTimers { if case .autocomplete = $0 { true } else { false } }
-                return r.host.ghost != nil
+        }
+    }
+
+    @Test(arguments: Off.allCases)
+    func whileTheSwitchShowsOffNothingIsDownloadedAndNothingShows(_ off: Off) async {
+        await withInterfaceLanguage("en") {
+            let bank = Bank(), store = bank.store(), model = CloudModel(), r = off.rig(store, model)
+            for typed in ["机票 300 USD", "300 USD to TWD"] {
+                Self.typeAnew(r, typed)
+                #expect(!Self.pausesUntil(r, within: 0.5) { bank.downloads > 0 || r.host.ghost != nil }, "\(off), \(typed)")
             }
+            #expect(bank.downloads == 0 && store.current(now: bank.now) == nil)
+            #expect(model.requests.isEmpty && r.host.noticeAlone == nil)
+            Session.shows(r, "3+5=", "8")
+        }
+    }
+
+    @Test(arguments: Off.allCases)
+    func whileTheSwitchShowsOffATableStillCurrentIsUsedButNotRenewed(_ off: Off) async {
+        await withInterfaceLanguage("en") {
+            let bank = Bank(), store = bank.store(), model = CloudModel()
+            Self.ratesCome(Self.rig(bank, store), bank, store)
+            bank.advance(hours: 48)
+            let r = off.rig(store, model)
+            Session.shows(r, "机票 300 USD", "（约 2012 元）")
+            #expect(!Self.pausesUntil(r, within: 0.5) { bank.downloads > 1 }, "\(off)")
+            #expect(model.requests.isEmpty)
+        }
+    }
+
+    @Test func withTheDaysQuotaUsedUpTheAnswerStillComesUpByItself() async {
+        await withInterfaceLanguage("en") {
+            let bank = Bank(), store = bank.store(), settings = Session.Settings(), stub = StubHTTP()
+            stub.register(host: CloudAutocomplete.host, CloudAutocompleteLimitsAcceptanceTests.usedUp)
+            let r = Session.rig(settings) {
+                $0.converter = CloudAutocomplete.converter(stub, key: CloudAutocomplete.session, model: ContinuingModel()) { settings.config }
+                $0.currencyRates = store
+            }
+            Self.typeAnew(r, "Hello wor")
+            r.pauseEnds()
+            let state = Autocomplete.switchState(settings.config, signedIn: true, cloud: r.store.cloudState())
+            #expect(state == .init(on: true, available: true, reason: .usedUp) && r.host.ghost == nil, "the premise: used up, still on")
+            Self.typeAnew(r, "机票 300 USD")
+            #expect(Self.pausesUntil(r) { r.host.ghost != nil })
             #expect(r.host.ghost == "（约 2012 元）", "no key since the amount")
-            #expect(bank.downloads == 1 && model.requests.isEmpty && r.host.noticeAlone == nil)
+            #expect(bank.downloads == 1 && stub.allRequests.count == 1 && r.host.noticeAlone == nil)
             r.clock.advance(0.5)
             Session.takes(r, leaving: "机票 300 USD（约 2012 元）")
+        }
+    }
+
+    static func heldRig(_ bank: Bank) -> (rig: Session.Rig, store: CurrencyRatesStore, letGo: () -> Void) {
+        let (held, gate) = AsyncStream<Void>.makeStream(), settings = Session.Settings(), model = CloudModel()
+        let store = CurrencyRatesStore(file: nil, now: { bank.now }, download: {
+            let rates = bank.download()
+            for await _ in held {}
+            return rates
+        })
+        let rig = Session.rig(settings) {
+            $0.converter = model.converter { settings.config }
+            $0.currencyRates = store
+        }
+        return (rig, store, { gate.finish() })
+    }
+
+    @Test func whatIsTypedOnDuringTheDownloadIsAnsweredWhenItArrives() async {
+        await withInterfaceLanguage("en") {
+            let bank = Bank(), (r, _, letGo) = Self.heldRig(bank)
+            Self.typeAnew(r, "300 USD")
+            #expect(r.host.settle(timeout: 10) { bank.downloads == 1 })
+            r.host.type(" to TWD")
+            #expect(r.host.ghost == nil && r.host.document == "300 USD to TWD", "the table isn't there yet")
+            letGo()
+            #expect(Self.pausesUntil(r) { r.host.ghost != nil })
+            #expect(r.host.ghost == " (≈ NT$9,588)", "no key since")
+            #expect(bank.downloads == 1)
+            r.clock.advance(0.5)
+            Session.takes(r, leaving: "300 USD to TWD (≈ NT$9,588)")
+        }
+    }
+
+    @Test func typedOnIntoOtherWordsNothingShowsWhenItArrives() async {
+        await withInterfaceLanguage("en") {
+            let bank = Bank(), (r, store, letGo) = Self.heldRig(bank)
+            Self.typeAnew(r, "300 USD")
+            #expect(r.host.settle(timeout: 10) { bank.downloads == 1 })
+            r.host.type(" for the flight")
+            letGo()
+            #expect(r.host.settle(timeout: 10) { store.current(now: bank.now) != nil })
+            #expect(!Self.pausesUntil(r, within: 0.5) { r.host.ghost != nil }, "\(r.host.ghost ?? "")")
+            #expect(bank.downloads == 1)
         }
     }
 
