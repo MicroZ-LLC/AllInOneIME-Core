@@ -46,6 +46,10 @@ public final class ClipboardStore: @unchecked Sendable {
         var savedImages: Set<String> = []
         var imagesAddedUnread: Set<String> = []
 
+        func limit(_ asked: Int, asOf timesSet: Int?) -> Int {
+            timesSet == nil || timesSet == lastSet.times ? asked : lastSet.limit
+        }
+
         mutating func set(_ limit: Int) {
             lastSet = (limit, lastSet.times + 1)
             keep(limit)
@@ -139,7 +143,7 @@ public final class ClipboardStore: @unchecked Sendable {
         return writes.sync {
             fileInUse.lock()
             defer { fileInUse.unlock() }
-            guard save(image, id: id) else { return false }
+            guard state.withLock({ $0.limit(limit, asOf: timesSet) > 0 }), save(image, id: id) else { return false }
             let kept = ClipboardHistoryImage(
                 id: id, width: image.width, height: image.height, bytes: image.png.count, thumbnail: thumbnail(id))
             return insert(ClipboardHistoryItem(image: kept, copiedAt: date), limit: limit, generation: generation, timesSet: timesSet)
@@ -204,6 +208,7 @@ public final class ClipboardStore: @unchecked Sendable {
         return String(thumbnail.dropLast(smallSuffix.count)) + ".png"
     }
 
+    private static let asideImagesSuffix = "-images"
     private static let smallSuffix = "-small.png"
 
     public func waitForWrites() { writes.sync {} }
@@ -212,7 +217,7 @@ public final class ClipboardStore: @unchecked Sendable {
         let added = state.withLock { state -> Bool in
             guard generation == nil || generation == state.generation else { return false }
             if let first = state.items.first, first.hasSameContent(as: item) { return false }
-            let limit = timesSet == nil || timesSet == state.lastSet.times ? limit : state.lastSet.limit
+            let limit = state.limit(limit, asOf: timesSet)
             guard limit > 0 else { return false }
             state.keep(limit, copied: item)
             return true
@@ -348,16 +353,24 @@ public final class ClipboardStore: @unchecked Sendable {
         }
     }
 
+    private func unfinishedAside() -> String? {
+        let names = Set((try? FileManager.default.contentsOfDirectory(atPath: url.deletingLastPathComponent().path)) ?? [])
+        let folders = names.filter { $0.hasPrefix(asidePrefix) && $0.hasSuffix(Self.asideImagesSuffix) }
+        return folders.map { String($0.dropLast(Self.asideImagesSuffix.count)) }.first { !names.contains($0 + ".json") }
+    }
+
     private func moveAside() {
-        let aside = url.deletingLastPathComponent().appendingPathComponent("\(asidePrefix)\(Int(Date().timeIntervalSince1970 * 1000))")
+        let name = unfinishedAside() ?? "\(asidePrefix)\(Int(Date().timeIntervalSince1970 * 1000))"
+        let aside = url.deletingLastPathComponent().appendingPathComponent(name)
         let (added, shared) = state.withLock { ($0.imagesAddedUnread, Self.images($0.items)) }
-        let folder = URL(fileURLWithPath: aside.path + "-images", isDirectory: true)
+        let folder = URL(fileURLWithPath: aside.path + Self.asideImagesSuffix, isDirectory: true)
         let movedImages = unlessMissing("move the images of an unreadable file aside") {
             let names = try FileManager.default.contentsOfDirectory(atPath: imagesURL.path)
             let images = names.filter { !added.contains(String($0.prefix(64))) }
             if !images.isEmpty { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
             for name in images {
                 let (image, aside) = (imagesURL.appendingPathComponent(name), folder.appendingPathComponent(name))
+                if FileManager.default.fileExists(atPath: aside.path) { try FileManager.default.removeItem(at: aside) }
                 if shared.contains(String(name.prefix(64))) {
                     try FileManager.default.copyItem(at: image, to: aside)
                 } else {

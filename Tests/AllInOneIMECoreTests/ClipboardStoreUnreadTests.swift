@@ -334,9 +334,28 @@ struct ClipboardStoreUnreadTests {
         #expect(kept.imageFiles().count == (limit == 0 ? 0 : 2), "\(kept.files())")
     }
 
+    @Test func puttingADamagedHistoryAsideGoesOnWhereItStopped() throws {
+        let old = before()
+        let base = kept.url.deletingPathExtension().lastPathComponent
+        let folder = kept.folder.appendingPathComponent("\(base)-unreadable-5-images")
+        let id = try #require(old.first?.image?.id)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try FileManager.default.moveItem(
+            at: kept.folder.appendingPathComponent("\(base)-images/\(id).png"), to: folder.appendingPathComponent("\(id).png"))
+        try Data("cut off".utf8).write(to: kept.url)
+        #expect(kept.opened().items.isEmpty)
+        let aside = kept.files().filter { $0.contains("unreadable") }
+        #expect(aside.count == 4 && aside.allSatisfy { $0.hasPrefix("\(base)-unreadable-5") }, "\(kept.files())")
+    }
+
     @Test func nothingIsKeptWithANumberOfZero() {
-        let store = kept.opened(limit: 0)
-        #expect(!kept.copy("one", 1, to: store, limit: 0) && !kept.copy(kept.image(1), 2, to: store, limit: 0))
+        let (store, held) = (kept.opened(limit: 0), HeldFiles())
+        for _ in 0..<4 { held.released.signal() }
+        var platform = Platform.current
+        platform.files = held
+        #expect(!kept.copy("one", 1, to: store, limit: 0))
+        #expect(!Platform.$override.withValue(platform) { kept.copy(kept.image(1), 2, to: store, limit: 0) })
+        #expect(held.started.wait(timeout: .now()) == .timedOut, "no image is written")
         store.waitForWrites()
         #expect(store.items.isEmpty && kept.opened().items.isEmpty && kept.imageFiles().isEmpty, "\(kept.files())")
     }
