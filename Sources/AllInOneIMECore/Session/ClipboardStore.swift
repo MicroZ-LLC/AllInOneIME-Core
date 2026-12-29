@@ -60,7 +60,9 @@ public final class ClipboardStore: @unchecked Sendable {
     private var baseName: String { url.deletingPathExtension().lastPathComponent }
     private var asidePrefix: String { baseName + "-unreadable-" }
 
-    public func load(limit: Int) {
+    public func load(limit: Int) { load(limit: limit, savesWhatIsLeft: true) }
+
+    private func load(limit: Int, savesWhatIsLeft: Bool) {
         let (generation, emptying) = state.withLock { ($0.generation, $0.emptying > 0) }
         guard !emptying else { return }
         let data: Data
@@ -83,7 +85,7 @@ public final class ClipboardStore: @unchecked Sendable {
             state.savedImages = Self.images(read)
             return all.count > limit
         }
-        if tooMany { write() } else { removeUnusedImages() }
+        if tooMany, savesWhatIsLeft { write() } else { removeUnusedImages() }
     }
 
     @discardableResult
@@ -238,7 +240,7 @@ public final class ClipboardStore: @unchecked Sendable {
             return state.unreadLimit
         }
         guard let limit else { return true }
-        load(limit: limit)
+        load(limit: limit, savesWhatIsLeft: false)
         return state.withLock { $0.unreadLimit == nil }
     }
 
