@@ -37,6 +37,7 @@ public final class ClipboardStore: @unchecked Sendable {
         var generation = 0
         var limit = Int.max
         var unread = false
+        var wasRead = false
         var emptying = 0
         var savedImages: Set<String> = []
     }
@@ -62,8 +63,8 @@ public final class ClipboardStore: @unchecked Sendable {
     private var asidePrefix: String { baseName + "-unreadable-" }
 
     public func load(limit: Int) {
-        state.withLock { $0.limit = limit }
-        read(savesWhatIsLeft: true)
+        trim(to: limit)
+        if state.withLock({ !$0.wasRead }) { read(savesWhatIsLeft: true) }
     }
 
     private func read(savesWhatIsLeft: Bool) {
@@ -89,7 +90,7 @@ public final class ClipboardStore: @unchecked Sendable {
             state.items = Array(all.prefix(state.limit))
             state.noteShown = state.noteShown || file.noteShown == true
             state.savedImages = Self.images(read)
-            state.unread = false
+            (state.unread, state.wasRead) = (false, true)
             return all.count > state.limit
         }
         if tooMany, savesWhatIsLeft { write() } else { removeUnusedImages() }
