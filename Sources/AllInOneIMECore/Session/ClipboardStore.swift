@@ -59,7 +59,10 @@ public final class ClipboardStore: @unchecked Sendable {
 
         var needsSaving: Bool { unsaved || writing || imagesLeft || asideLeft }
 
-        mutating func markRead() { (wasRead, unreadCopies, imagesAddedUnread) = (true, ClipboardUnreadCopies(), []) }
+        mutating func markRead(imagesLeft: Bool) {
+            (wasRead, unreadCopies, imagesAddedUnread) = (true, ClipboardUnreadCopies(), [])
+            self.imagesLeft = self.imagesLeft || imagesLeft
+        }
     }
 
     public static var defaultURL: URL { CorePaths.dataDir.appendingPathComponent("clipboard-history.json") }
@@ -85,11 +88,8 @@ public final class ClipboardStore: @unchecked Sendable {
 
     public func load(limit: Int) {
         state.withLock { $0.keep(limit) }
-        let wasRead = fileInUse.withLock { () -> Bool in
-            defer { _ = readWhatWasUnread() }
-            return state.withLock { $0.wasRead }
-        }
-        if state.withLock({ $0.wasRead && (!wasRead || $0.needsSaving) }) { write() }
+        _ = fileInUse.withLock { readWhatWasUnread() }
+        if state.withLock({ $0.wasRead && $0.needsSaving }) { write() }
     }
 
     private func read() {
@@ -97,7 +97,7 @@ public final class ClipboardStore: @unchecked Sendable {
         guard !emptying else { return }
         let data: Data
         do { data = try Data(contentsOf: url) } catch CocoaError.fileReadNoSuchFile {
-            return state.withLock { $0.markRead() }
+            return state.withLock { $0.markRead(imagesLeft: true) }
         } catch {
             var folder: ObjCBool = false
             if FileManager.default.fileExists(atPath: url.path, isDirectory: &folder), folder.boolValue { return moveAside() }
@@ -114,7 +114,7 @@ public final class ClipboardStore: @unchecked Sendable {
             state.items = items
             state.noteShown = state.noteShown || file.noteShown == true
             state.savedImages = Self.images(read)
-            state.markRead()
+            state.markRead(imagesLeft: true)
             if items != read || read.count < file.items.count { state.unsaved = true }
         }
     }
@@ -252,6 +252,7 @@ public final class ClipboardStore: @unchecked Sendable {
             return true
         } catch {
             failed("save an image", error)
+            removeUnusedImages()
             return false
         }
     }
@@ -341,7 +342,7 @@ public final class ClipboardStore: @unchecked Sendable {
         let moved = unlessMissing("move an unreadable file aside") {
             try FileManager.default.moveItem(at: url, to: url.deletingLastPathComponent().appendingPathComponent(name))
         }
-        if moved { state.withLock { $0.markRead() } }
+        if moved { state.withLock { $0.markRead(imagesLeft: false) } }
     }
 
     private func failed(_ what: String, _ error: Error) {

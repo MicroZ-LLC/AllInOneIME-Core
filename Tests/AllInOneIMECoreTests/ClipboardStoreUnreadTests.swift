@@ -10,7 +10,7 @@ struct ClipboardStoreUnreadTests {
     struct HeldFiles: FileOps {
         let started = DispatchSemaphore(value: 0)
         let released = DispatchSemaphore(value: 0)
-        var fails = false
+        var failing = "nothing"
 
         func swap(_ source: URL, into destination: URL, exists: Bool) throws {
             try SystemFileOps().swap(source, into: destination, exists: exists)
@@ -24,7 +24,7 @@ struct ClipboardStoreUnreadTests {
         func writePrivate(_ data: Data, to url: URL, stagingIn staging: URL?) throws {
             started.signal()
             _ = released.wait(timeout: .now() + 60)
-            if fails { throw CocoaError(.fileWriteOutOfSpace) }
+            if url.path.hasSuffix(failing) { throw CocoaError(.fileWriteOutOfSpace) }
             try SystemFileOps().writePrivate(data, to: url, stagingIn: staging)
         }
     }
@@ -219,6 +219,24 @@ struct ClipboardStoreUnreadTests {
         #expect(kept.opened(limit: 0).items.isEmpty && kept.imageFiles().isEmpty, "\(kept.files())")
     }
 
+    @Test func aDamagedHistoryPutAsideKeepsItsImagesWhenOpened() throws {
+        _ = before()
+        try Data("cut off".utf8).write(to: kept.url)
+        #expect(kept.opened().items.isEmpty && kept.imageFiles().count == 2, "\(kept.files())")
+    }
+
+    @Test(arguments: [false, true])
+    func anImageWhoseThumbnailCouldNotBeSavedLeavesNothing(isRead: Bool) {
+        _ = before()
+        let (store, held) = (isRead ? kept.opened() : ClipboardStore(url: kept.url), HeldFiles(failing: "-small.png"))
+        for _ in 0..<2 { held.released.signal() }
+        var platform = Platform.current
+        platform.files = held
+        #expect(!Platform.$override.withValue(platform) { kept.copy(kept.image(2), 3, to: store) })
+        store.waitForWrites()
+        #expect(kept.imageFiles().count == 2 && kept.opened().items.count == 2, "\(kept.files())")
+    }
+
     @Test func theSameContentSavedTwiceIsCutToTheNumberOnTheDiskToo() throws {
         let store = kept.opened()
         kept.copy("one", 1, to: store)
@@ -233,7 +251,7 @@ struct ClipboardStoreUnreadTests {
 
     @Test func aNumberSetAgainWhileItsSaveIsFailingIsSaved() async {
         _ = before()
-        let (store, held) = (kept.opened(), HeldFiles(fails: true))
+        let (store, held) = (kept.opened(), HeldFiles(failing: ".json"))
         var platform = Platform.current
         platform.files = held
         Platform.$override.withValue(platform) { store.trim(to: 0) }
