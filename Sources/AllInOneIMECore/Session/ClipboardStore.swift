@@ -38,6 +38,7 @@ public final class ClipboardStore: @unchecked Sendable {
         var unreadCopies = ClipboardUnreadCopies()
         var wasRead = false
         var unsaved = false
+        var writing = false
         var imagesLeft = false
         var asideLeft = false
         var emptying = 0
@@ -56,7 +57,7 @@ public final class ClipboardStore: @unchecked Sendable {
             !savedImages.contains(id) && (wasRead || imagesAddedUnread.contains(id)) && !items.contains { $0.image?.id == id }
         }
 
-        var needsSaving: Bool { unsaved || imagesLeft || asideLeft }
+        var needsSaving: Bool { unsaved || writing || imagesLeft || asideLeft }
 
         mutating func markRead() { (wasRead, unreadCopies, imagesAddedUnread) = (true, ClipboardUnreadCopies(), []) }
     }
@@ -93,7 +94,8 @@ public final class ClipboardStore: @unchecked Sendable {
         guard !emptying else { return }
         let data: Data
         do { data = try Data(contentsOf: url) } catch CocoaError.fileReadNoSuchFile {
-            return state.withLock { $0.markRead() }
+            state.withLock { $0.markRead() }
+            return removeUnusedImages()
         } catch {
             var folder: ObjCBool = false
             if FileManager.default.fileExists(atPath: url.path, isDirectory: &folder), folder.boolValue { return moveAside() }
@@ -255,7 +257,16 @@ public final class ClipboardStore: @unchecked Sendable {
     }
 
     private func write() {
-        writes.async { [self] in fileInUse.withLock { save() } }
+        onDisk { [self] in fileInUse.withLock { save() } }
+    }
+
+    private func onDisk(_ work: @escaping @Sendable () -> Void) {
+        let platform = Platform.current
+        writes.async { [self] in
+            state.withLock { $0.writing = true }
+            defer { state.withLock { $0.writing = false } }
+            Platform.$override.withValue(platform, operation: work)
+        }
     }
 
     private func save() {
@@ -292,7 +303,7 @@ public final class ClipboardStore: @unchecked Sendable {
     }
 
     private func removeUnusedImages() {
-        writes.async { [self] in deleteLeftovers() }
+        onDisk { [self] in deleteLeftovers() }
     }
 
     private func deleteLeftovers() {

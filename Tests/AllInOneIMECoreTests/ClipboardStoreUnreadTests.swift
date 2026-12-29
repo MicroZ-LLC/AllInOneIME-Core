@@ -10,6 +10,7 @@ struct ClipboardStoreUnreadTests {
     struct HeldFiles: FileOps {
         let started = DispatchSemaphore(value: 0)
         let released = DispatchSemaphore(value: 0)
+        var fails = false
 
         func swap(_ source: URL, into destination: URL, exists: Bool) throws {
             try SystemFileOps().swap(source, into: destination, exists: exists)
@@ -23,6 +24,7 @@ struct ClipboardStoreUnreadTests {
         func writePrivate(_ data: Data, to url: URL, stagingIn staging: URL?) throws {
             started.signal()
             _ = released.wait(timeout: .now() + 60)
+            if fails { throw CocoaError(.fileWriteOutOfSpace) }
             try SystemFileOps().writePrivate(data, to: url, stagingIn: staging)
         }
     }
@@ -208,6 +210,26 @@ struct ClipboardStoreUnreadTests {
         if emptied == .whenOpened { store.load(limit: 0) } else { store.trim(to: 0) }
         store.waitForWrites()
         #expect(store.items.isEmpty && kept.opened().items.isEmpty && kept.imageFiles().isEmpty, "\(kept.files())")
+    }
+
+    @Test func imagesLeftWithoutAHistoryAreDeletedWhenItIsOpened() throws {
+        _ = before()
+        try FileManager.default.removeItem(at: kept.url)
+        #expect(kept.imageFiles().count == 2)
+        #expect(kept.opened(limit: 0).items.isEmpty && kept.imageFiles().isEmpty, "\(kept.files())")
+    }
+
+    @Test func aNumberSetAgainWhileItsSaveIsFailingIsSaved() async {
+        _ = before()
+        let (store, held) = (kept.opened(), HeldFiles(fails: true))
+        var platform = Platform.current
+        platform.files = held
+        Platform.$override.withValue(platform) { store.trim(to: 0) }
+        #expect(await Timing.eventually { held.started.wait(timeout: .now()) == .success }, "the save has begun")
+        store.trim(to: 0)
+        held.released.signal()
+        store.waitForWrites()
+        #expect(kept.opened().items.isEmpty && kept.imageFiles().isEmpty, "\(kept.files())")
     }
 
     #if !os(Windows)
