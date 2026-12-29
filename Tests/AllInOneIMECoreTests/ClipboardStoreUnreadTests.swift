@@ -245,7 +245,10 @@ struct ClipboardStoreUnreadTests {
         store.waitForWrites()
         let id = try #require(store.items.first?.image?.id)
         #expect(try Data(contentsOf: #require(store.imageFile(id))) == kept.image(image).png)
-        #expect(kept.opened().items == store.items && kept.imageFiles().count == 2 * Int(image), "\(kept.files())")
+        #expect(kept.opened().items == store.items && kept.imageFiles().count == 4, "\(kept.files())")
+        kept.copy("newer", 4, to: store, limit: 1)
+        store.waitForWrites()
+        #expect(kept.imageFiles().count == 2 && kept.imageFiles().allSatisfy { $0.contains("unreadable") }, "\(kept.files())")
     }
 
     @Test(arguments: [false, true])
@@ -329,6 +332,13 @@ struct ClipboardStoreUnreadTests {
         store.waitForWrites()
         #expect(store.items.count == limit && kept.opened().items == store.items, "\(store.items)")
         #expect(kept.imageFiles().count == (limit == 0 ? 0 : 2), "\(kept.files())")
+    }
+
+    @Test func nothingIsKeptWithANumberOfZero() {
+        let store = kept.opened(limit: 0)
+        #expect(!kept.copy("one", 1, to: store, limit: 0) && !kept.copy(kept.image(1), 2, to: store, limit: 0))
+        store.waitForWrites()
+        #expect(store.items.isEmpty && kept.opened().items.isEmpty && kept.imageFiles().isEmpty, "\(kept.files())")
     }
 
     @Test func theSameContentSavedTwiceIsCutToTheNumberOnTheDiskToo() throws {

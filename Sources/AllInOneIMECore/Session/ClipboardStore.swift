@@ -212,7 +212,7 @@ public final class ClipboardStore: @unchecked Sendable {
         let added = state.withLock { state -> Bool in
             guard generation == nil || generation == state.generation else { return false }
             if let first = state.items.first, first.hasSameContent(as: item) { return false }
-            let limit = timesSet == nil || timesSet == state.lastSet.times ? max(limit, 1) : state.lastSet.limit
+            let limit = timesSet == nil || timesSet == state.lastSet.times ? limit : state.lastSet.limit
             guard limit > 0 else { return false }
             state.keep(limit, copied: item)
             return true
@@ -350,14 +350,19 @@ public final class ClipboardStore: @unchecked Sendable {
 
     private func moveAside() {
         let aside = url.deletingLastPathComponent().appendingPathComponent("\(asidePrefix)\(Int(Date().timeIntervalSince1970 * 1000))")
-        let newer = state.withLock { $0.imagesAddedUnread.union(Self.images($0.items)) }
+        let (added, shared) = state.withLock { ($0.imagesAddedUnread, Self.images($0.items)) }
         let folder = URL(fileURLWithPath: aside.path + "-images", isDirectory: true)
         let movedImages = unlessMissing("move the images of an unreadable file aside") {
             let names = try FileManager.default.contentsOfDirectory(atPath: imagesURL.path)
-            let images = names.filter { !newer.contains(String($0.prefix(64))) }
+            let images = names.filter { !added.contains(String($0.prefix(64))) }
             if !images.isEmpty { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
             for name in images {
-                try FileManager.default.moveItem(at: imagesURL.appendingPathComponent(name), to: folder.appendingPathComponent(name))
+                let (image, aside) = (imagesURL.appendingPathComponent(name), folder.appendingPathComponent(name))
+                if shared.contains(String(name.prefix(64))) {
+                    try FileManager.default.copyItem(at: image, to: aside)
+                } else {
+                    try FileManager.default.moveItem(at: image, to: aside)
+                }
             }
         }
         guard movedImages else { return }
