@@ -52,6 +52,17 @@ struct AccountMailTests {
         }
     }
 
+    @Test func forgottenWhenASuggestionIsRefusedAsSignedOut() async throws {
+        try await Self.withDefaults {
+            try await Self.signIn("li@example.com")
+            let host = InlineAnswerSessionTests().rig().host
+            host.session.autocompleteUpdate(.answered(.failure(ProviderError.quotaExhausted), request: 0))
+            #expect(AccountMail.kept == "li@example.com")
+            host.session.autocompleteUpdate(.answered(.failure(ProviderError.signedOut), request: 0))
+            #expect(AccountMail.kept == nil)
+        }
+    }
+
     @Test func fetchedForASignInFromBeforeItWasKept() async throws {
         try await Self.withDefaults {
             let (known, failing) = (Self.answering(200, Self.signedIn("li@example.com")), Self.answering(500, "{}"))

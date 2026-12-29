@@ -128,6 +128,83 @@ import AllInOneIMETestSupport
         }
     }
 
+    static func waitingForRates(_ rates: CurrencyRates = rates) -> (rig: InlineAnswerSessionTests.Rig, arrive: () -> Void) {
+        let (opened, gate) = AsyncStream.makeStream(of: Void.self)
+        let r = rig {
+            $0.currencyRates = CurrencyRatesStore(file: nil) {
+                for await _ in opened { break }
+                return rates
+            }
+        }
+        r.start()
+        return (r, { gate.yield() })
+    }
+
+    @Test func theAnswerTakesThePlaceOfWhatTheAISuggestedMeanwhile() async {
+        await withInterfaceLanguage("en") {
+            let (r, arrive) = Self.waitingForRates()
+            r.host.type("300 USD")
+            r.pauseEnds()
+            #expect(r.host.ghost == " and more.")
+            arrive()
+            #expect(r.host.settle(timeout: 10) { r.host.ghost == " (≈ ¥2,100)" }, "\(r.host.ghost ?? "nothing")")
+            r.take()
+            #expect(r.host.document == "300 USD (≈ ¥2,100)" && r.model.requests.count == 1)
+        }
+    }
+
+    @Test func theAnswerStaysWhenTheAIAnswersAfterIt() async {
+        await withInterfaceLanguage("en") {
+            let (r, arrive) = Self.waitingForRates()
+            r.model.hold = true
+            r.host.type("300 USD")
+            r.clock.advance(1)
+            r.host.fireTimers { if case .autocomplete = $0 { true } else { false } }
+            #expect(r.host.settle(timeout: 10) { r.model.isWaiting() })
+            arrive()
+            #expect(r.host.settle(timeout: 10) { r.host.ghost == " (≈ ¥2,100)" })
+            r.model.release(" and more.")
+            #expect(r.host.settle(timeout: 10) { r.host.session.autocomplete.asked == nil })
+            #expect(r.host.ghost == " (≈ ¥2,100)")
+        }
+    }
+
+    @Test(arguments: [true, false]) func ratesWithoutTheCurrencyDoNotAskTheAIAgain(pauseFirst: Bool) async {
+        await withInterfaceLanguage("en") {
+            let (r, arrive) = Self.waitingForRates(CurrencyRates(perDollar: ["USD": 1, "CNY": 7], fetchedAt: Platform.current.clock.now))
+            r.host.type("300 GBP")
+            if pauseFirst { r.pauseEnds() }
+            let reads = r.host.fieldReads
+            arrive()
+            #expect(r.host.settle(timeout: 10) { r.host.fieldReads > reads })
+            if !pauseFirst {
+                #expect(r.model.requests.isEmpty && r.host.ghost == nil)
+                r.pauseEnds()
+            }
+            #expect(r.model.requests.count == 1 && r.host.ghost == " and more.")
+        }
+    }
+
+    @Test func noEmailOnceTheServiceSaysSignedOut() async {
+        await withInterfaceLanguage("en") {
+            let asked = Locked(initialState: 0)
+            let r = Self.rig {
+                $0.accountMail = {
+                    asked.withLock { $0 += 1 }
+                    return "li@example.com"
+                }
+            }
+            r.start()
+            r.store.cloudFailed(ProviderError.signedOut, uptime: r.clock.now)
+            r.host.type("my email is")
+            #expect(r.host.ghost == nil && asked.withLock { $0 } == 0)
+            r.store.cloudAccountChanged()
+            r.start()
+            r.host.type("my email is")
+            #expect(r.host.ghost == " li@example.com")
+        }
+    }
+
     @Test func nothingIsDownloadedWhileTheSwitchShowsOff() async {
         await withInterfaceLanguage("en") {
             let asked = Locked(initialState: 0)
