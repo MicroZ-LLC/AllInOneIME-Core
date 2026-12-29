@@ -71,6 +71,25 @@ struct InlineAnswer082CurrencyRatesAcceptanceTests {
         }
     }
 
+    @Test func signedOutTheAnswerComesUpByItselfOnceTheRatesHaveArrived() async {
+        await withInterfaceLanguage("en") {
+            let bank = Bank(), store = bank.store(), settings = Session.Settings(), model = CloudModel()
+            let r = Session.rig(settings) {
+                $0.converter = model.converter(signedIn: false) { settings.config }
+                $0.currencyRates = store
+            }
+            Self.typeAnew(r, "机票 300 USD")
+            r.host.settle(timeout: 10) {
+                r.host.fireTimers { if case .autocomplete = $0 { true } else { false } }
+                return r.host.ghost != nil
+            }
+            #expect(r.host.ghost == "（约 2012 元）", "no key since the amount")
+            #expect(bank.downloads == 1 && model.requests.isEmpty && r.host.noticeAlone == nil)
+            r.clock.advance(0.5)
+            Session.takes(r, FakeHost.tab, leaving: "机票 300 USD（约 2012 元）")
+        }
+    }
+
     @Test func onceADayAtMost() async {
         await withInterfaceLanguage("en") {
             let bank = Bank(), store = bank.store(), r = Self.rig(bank, store)

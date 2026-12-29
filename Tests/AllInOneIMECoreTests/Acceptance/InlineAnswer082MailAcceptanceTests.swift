@@ -67,6 +67,15 @@ struct InlineAnswer082MailSessionAcceptanceTests {
         }
     }
 
+    @Test(arguments: ["  我的邮箱", "你好\n  我的邮箱"])
+    func spacesBeforeTheBareWordsStay(_ typed: String) async {
+        await withInterfaceLanguage("en") {
+            let r = Session.rig { $0.accountMail = { InlineAnswer082.mail } }
+            Session.shows(r, typed, "→ chen@example.com")
+            Session.takes(r, FakeHost.tab, leaving: typed.replacingOccurrences(of: "我的邮箱", with: InlineAnswer082.mail))
+        }
+    }
+
     @Test func nothingWhenNotSignedIn() async {
         await withInterfaceLanguage("en") {
             let r = Session.rig { $0.accountMail = { nil } }

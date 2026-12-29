@@ -126,6 +126,25 @@ struct InlineAnswer082LinkSessionAcceptanceTests {
         }
     }
 
+    @Test func theHistoryIsReadOnlyAfterOneOfThePhrases() async {
+        await withInterfaceLanguage("en") {
+            let r = Self.rig(), reads = Locked(initialState: 0), kept = r.host.clipboardHistory
+            r.host.session.services.clipboardHistory.items = {
+                reads.withLock { $0 += 1 }
+                return kept
+            }
+            for typed in ["他是", "Note:", "我们说：", "Hello there", "3+5=", "300 USD", "我的邮箱是"] {
+                r.host.document = ""
+                r.host.focus()
+                r.host.type(typed)
+                r.pauseEnds()
+                #expect(reads.withLock { $0 } == 0, "\(typed)")
+            }
+            Session.shows(r, "链接：", InlineAnswer082.link)
+            #expect(reads.withLock { $0 } > 0)
+        }
+    }
+
     @Test func nothingWithNoLinkInTheHistory() async {
         await withInterfaceLanguage("en") {
             let r = Self.rig()

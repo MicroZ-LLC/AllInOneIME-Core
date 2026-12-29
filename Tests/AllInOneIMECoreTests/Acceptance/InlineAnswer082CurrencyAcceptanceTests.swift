@@ -28,6 +28,25 @@ import Testing
         }
     }
 
+    @Test(arguments: [
+        ("1491万美元", "约 9999.91 万元"), ("1500万美元", "约 1.01 亿元"), ("2000万美元", "约 1.34 亿元"), ("1000000000美元", "约 67.07 亿元"),
+        ("100万美元换成日元", "约 1.58 亿日元"), ("300000000日元", "约 1271.14 万元"),
+    ])
+    func from100MillionOnInHundredMillions(_ before: String, _ alone: String) {
+        Answers.expect(before, .currency, "（\(alone)）", alone: alone)
+    }
+
+    @Test func exactly100MillionIsOneYi() {
+        let five = Answers.setting(rates: CurrencyRates(perDollar: ["USD": 1, "CNY": 5], fetchedAt: Answers.tuesday))
+        Answers.expect("1999万美元", .currency, "（约 9995 万元）", alone: "约 9995 万元", five)
+        Answers.expect("2000万美元", .currency, "（约 1 亿元）", alone: "约 1 亿元", five)
+    }
+
+    @Test(arguments: [("3萬美元", "約 95.88 萬新台幣"), ("1000萬美元", "約 3.2 億新台幣")])
+    func largeAmountsInTraditionalCharacters(_ before: String, _ alone: String) {
+        Answers.expect(before, .currency, "（\(alone)）", alone: alone, Answers.knowingAll(region: "TW", ui: "zh-Hant"))
+    }
+
     @Test func anAmountOnItsOwnFollowsTheInterface() {
         Answers.expect("300 USD", .currency, "（约 2012 元）", alone: "约 2012 元", Answers.knowingAll(ui: "zh-Hans"))
         Self.converts("300 USD", to: 2012)
