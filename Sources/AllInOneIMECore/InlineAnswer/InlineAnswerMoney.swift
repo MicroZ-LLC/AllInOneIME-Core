@@ -93,5 +93,9 @@ extension InlineAnswerLine {
 }
 
 extension InlineAnswer {
-    static func twoDecimals(_ value: Double) -> String { Arithmetic.format((value * 100 + 1e-7).rounded() / 100) }
+    static func twoDecimals(_ value: Double) -> String {
+        let rounded = String(format: "%.2f", (value * 100 + 1e-7).rounded() / 100)
+        for zeros in [".00", "0"] where rounded.hasSuffix(zeros) { return String(rounded.dropLast(zeros.count)) }
+        return rounded
+    }
 }
