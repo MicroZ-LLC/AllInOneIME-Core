@@ -98,7 +98,7 @@ public final class ClipboardStore: @unchecked Sendable {
     public func load(limit: Int) {
         state.withLock { $0.set(limit) }
         if state.withLock({ !$0.wasRead }) { _ = fileInUse.withLock { readWhatWasUnread() } }
-        if state.withLock({ $0.wasRead && $0.needsSaving }) { write() }
+        if state.withLock({ $0.needsSaving }) { write() }
     }
 
     private func read() {
@@ -143,7 +143,8 @@ public final class ClipboardStore: @unchecked Sendable {
         return writes.sync {
             fileInUse.lock()
             defer { fileInUse.unlock() }
-            guard state.withLock({ $0.limit(limit, asOf: timesSet) > 0 }), save(image, id: id) else { return false }
+            let isWanted = state.withLock { $0.generation == generation && $0.limit(limit, asOf: timesSet) > 0 }
+            guard isWanted, save(image, id: id) else { return false }
             let kept = ClipboardHistoryImage(
                 id: id, width: image.width, height: image.height, bytes: image.png.count, thumbnail: thumbnail(id))
             return insert(ClipboardHistoryItem(image: kept, copiedAt: date), limit: limit, generation: generation, timesSet: timesSet)

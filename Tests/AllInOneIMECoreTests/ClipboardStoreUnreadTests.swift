@@ -188,6 +188,20 @@ struct ClipboardStoreUnreadTests {
     }
 
     @Test(arguments: Hindrance.allCases)
+    func anImageANumberOfZeroRemovesIsDeletedWhileTheFileStaysUnreadable(hindrance: Hindrance) throws {
+        let (old, store) = (before(), ClipboardStore(url: kept.url))
+        _ = try whileUnreadable(hindrance) {
+            store.load(limit: 3)
+            #expect(kept.copy(kept.image(2), 3, to: store, limit: 3))
+            store.waitForWrites()
+            #expect(kept.imageFiles().count == 4)
+            store.load(limit: 0)
+            store.waitForWrites()
+            #expect(store.items.isEmpty && kept.imageFiles().count == 2, "\(old) \(kept.files())")
+        }
+    }
+
+    @Test(arguments: Hindrance.allCases)
     func imagesReplacedWhileOthersAreBeingDeletedAreDeletedToo(hindrance: Hindrance) throws {
         let (old, store) = (before(), ClipboardStore(url: kept.url))
         _ = try whileUnreadable(hindrance) {
@@ -557,6 +571,30 @@ struct ClipboardStoreUnreadTests {
         await whileEmptying(store, after: { kept.copy("old", 2, to: store) }) { kept.copy("new", 3, to: store) }
         store.waitForWrites()
         #expect(store.items.map(\.text) == ["new"] && kept.opened().items == store.items, "\(store.items) \(kept.files())")
+    }
+
+    @Test func anImageFromBeforeTheHistoryIsEmptiedIsNotWritten() async throws {
+        let (store, held, image) = (kept.opened(), HeldFiles(), kept.image(3))
+        for _ in 0..<4 { held.released.signal() }
+        let copied = DispatchSemaphore(value: 0)
+        var platform = Platform.current
+        platform.files = held
+        let watched = platform
+        await whileEmptying(
+            store,
+            after: {
+                Thread.detachNewThread {
+                    Platform.$override.withValue(watched) {
+                        _ = store.record(image, at: ClipboardStoreTests.start, limit: 20, generation: 0)
+                    }
+                    copied.signal()
+                }
+                Thread.sleep(forTimeInterval: 0.2)
+            }, {})
+        #expect(await Timing.eventually { copied.wait(timeout: .now()) == .success })
+        store.waitForWrites()
+        #expect(held.started.wait(timeout: .now()) == .timedOut, "no image is written")
+        #expect(store.items.isEmpty && kept.files().isEmpty, "\(kept.files())")
     }
 
     @Test func anImageCopiedWhileTheHistoryIsBeingEmptiedIsKept() async throws {
