@@ -43,7 +43,14 @@ extension InlineAnswerLine {
     }
 
     func isWholeAmount(_ number: ArraySlice<Character>) -> Bool {
-        !isPartOfAWord(number) && !endsARange && !isTheLastGroup(number)
+        var before = self
+        before.skipSpaces()
+        if before.take("¥") || before.take("￥") {
+            guard before.last.map(Self.joinsNumber.contains) != true else { return false }
+        } else {
+            before = self
+        }
+        return !before.isPartOfAWord(number) && !before.endsARange && !isTheLastGroup(number)
     }
 
     private func isPartOfAWord(_ number: ArraySlice<Character>) -> Bool {

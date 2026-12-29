@@ -63,6 +63,15 @@ struct AccountMailTests {
         }
     }
 
+    @Test func forgottenOnceTheSignInItselfIsGone() async throws {
+        try await Self.withDefaults {
+            try await Self.signIn("li@example.com")
+            try APIKeys.remove(.hosted)
+            #expect(AccountMail.kept == "li@example.com")
+            #expect(try await HostedAccount.current() == nil && AccountMail.kept == nil)
+        }
+    }
+
     @Test func fetchedForASignInFromBeforeItWasKept() async throws {
         try await Self.withDefaults {
             let (known, failing) = (Self.answering(200, Self.signedIn("li@example.com")), Self.answering(500, "{}"))

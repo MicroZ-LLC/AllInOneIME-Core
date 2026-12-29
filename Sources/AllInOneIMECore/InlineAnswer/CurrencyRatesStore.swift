@@ -16,6 +16,14 @@ public final class CurrencyRatesStore: Sendable {
         var failedAt: Date?
     }
 
+    private struct Kept: Codable {
+        var perDollar: [String: Double]
+        var fetchedAt: Date
+        var failedAt: Date?
+
+        var rates: CurrencyRates? { perDollar.isEmpty ? nil : CurrencyRates(perDollar: perDollar, fetchedAt: fetchedAt) }
+    }
+
     private let state = Locked(initialState: State())
     private let file: URL?
     private let now: @Sendable () -> Date
@@ -36,8 +44,7 @@ public final class CurrencyRatesStore: Sendable {
         let now = now()
         let starts = state.withLock { state in
             let isFresh = state.rates?.isFresh(at: now) == true
-            let failedJustNow = state.failedAt.map { (0..<Self.retryAfter).contains(now.timeIntervalSince($0)) } ?? false
-            guard state.fetching || !isFresh && !failedJustNow else { return false }
+            guard state.fetching || !isFresh && !Self.failedJustNow(state.failedAt, at: now) else { return false }
             state.waiting.append(arrived)
             defer { state.fetching = true }
             return !state.fetching
@@ -53,27 +60,36 @@ public final class CurrencyRatesStore: Sendable {
         }
     }
 
+    private static func failedJustNow(_ failedAt: Date?, at now: Date) -> Bool {
+        failedAt.map { (0..<retryAfter).contains(now.timeIntervalSince($0)) } ?? false
+    }
+
     private func fetch() async -> Bool {
         if !state.withLock({ $0.fileRead }) {
-            let kept = file.flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode(CurrencyRates.self, from: $0) }
-            let isFresh = kept?.isFresh(at: now()) == true
-            state.withLock { ($0.rates, $0.fileRead) = (kept, true) }
-            if isFresh { return true }
+            let kept = file.flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode(Kept.self, from: $0) }
+            let (now, rates) = (now(), kept?.rates)
+            state.withLock { ($0.rates, $0.failedAt, $0.fileRead) = (rates, kept?.failedAt, true) }
+            if rates?.isFresh(at: now) == true { return true }
+            if Self.failedJustNow(kept?.failedAt, at: now) { return current(now: now) != nil }
         }
         do {
             let rates = try await download()
             state.withLock { ($0.rates, $0.failedAt) = (rates, nil) }
-            keep(rates)
+            keep(Kept(perDollar: rates.perDollar, fetchedAt: rates.fetchedAt))
             return true
         } catch {
             let failedAt = now()
-            state.withLock { $0.failedAt = failedAt }
+            let rates = state.withLock { state in
+                state.failedAt = failedAt
+                return state.rates
+            }
+            keep(Kept(perDollar: rates?.perDollar ?? [:], fetchedAt: rates?.fetchedAt ?? failedAt, failedAt: failedAt))
             return current(now: failedAt) != nil
         }
     }
 
-    private func keep(_ rates: CurrencyRates) {
-        guard let file, let data = try? JSONEncoder().encode(rates) else { return }
+    private func keep(_ kept: Kept) {
+        guard let file, let data = try? JSONEncoder().encode(kept) else { return }
         try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? Platform.current.files.writePrivate(data, to: file)
     }

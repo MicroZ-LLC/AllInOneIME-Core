@@ -143,7 +143,7 @@ public struct HostedAccount: Codable, Equatable, Sendable {
     }
 
     public static func current(baseURL: String = HostedService.baseURL, session: URLSession = .shared) async throws -> HostedAccount? {
-        guard let token = APIKeys.keychainKey(.hosted) else { return nil }
+        guard let token = tokenOrForgetMail() else { return nil }
         do {
             let account = try account(
                 try await call("/me", method: "GET", body: nil, token: token, baseURL: baseURL, session: session), token: token)
@@ -158,6 +158,14 @@ public struct HostedAccount: Codable, Equatable, Sendable {
                 return false
             }
             return signedInAgain ? try await current(baseURL: baseURL, session: session) : nil
+        }
+    }
+
+    private static func tokenOrForgetMail() -> String? {
+        tokenLock.withLock {
+            let token = APIKeys.keychainKey(.hosted)
+            if token == nil { AccountMail.forget() }
+            return token
         }
     }
 

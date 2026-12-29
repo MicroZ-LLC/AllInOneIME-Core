@@ -58,6 +58,25 @@ struct CurrencyRatesStoreTests {
         try FileManager.default.removeItem(at: file.deletingLastPathComponent())
     }
 
+    @Test(arguments: [true, false]) func aFailureCountsAfterARestartToo(hasOldRates: Bool) async throws {
+        let file = TestScratch.temporary("rates-\(UUID().uuidString)/rates.json"), source = Source()
+        if hasOldRates { await Self.arrives(source.store(file)) }
+        source.state.withLock { ($0.downloads, $0.fails) = (0, true) }
+        source.pass(hours: 48)
+        let before = try? Data(contentsOf: file), first = source.store(file)
+        first.wanted {}
+        #expect(await Timing.eventually { (try? Data(contentsOf: file)) != before })
+        let restarted = source.store(file)
+        restarted.wanted {}
+        #expect(await !Timing.eventually(within: 0.3) { source.downloads > 1 }, "not again within the hour")
+        #expect((restarted.current(now: source.now) != nil) == hasOldRates)
+        source.state.withLock { $0.fails = false }
+        source.pass(hours: 1.1)
+        await Self.arrives(source.store(file))
+        #expect(source.downloads == 2)
+        try FileManager.default.removeItem(at: file.deletingLastPathComponent())
+    }
+
     @Test func everyoneWhoWaitsHearsOfOneDownload() async {
         let (opened, gate) = AsyncStream.makeStream(of: Void.self), downloads = Locked(initialState: 0)
         let store = CurrencyRatesStore(file: nil, now: { Self.day }, download: {

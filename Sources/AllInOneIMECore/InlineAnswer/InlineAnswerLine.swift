@@ -7,7 +7,7 @@ struct InlineAnswerLine: Sendable {
 
     static let chineseNumerals: Set<Character> = Set("零〇一二两兩三四五六七八九十百千万萬点點")
     private static let ordinals: Set<Character> = Set("第几幾数數")
-    private static let joinsNumber: Set<Character> = Set("+-−–/.'$€£¥￥#_@&=^*×÷%\\")
+    static let joinsNumber: Set<Character> = Set("+-－−–/.'$€£¥￥#_@&=^*×÷%\\")
     static let longestNumber = 12
 
     init(_ line: some StringProtocol, startsLine: Bool = true) {

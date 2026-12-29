@@ -7,7 +7,7 @@ extension InputSession {
             now: now, timeZone: place.timeZone, region: place.region, interfaceLanguage: UIText.language,
             writesChinese: config.inputLanguages.contains(.chinese))
         setting.rates = services.currencyRates.current(now: now)
-        if InlineAnswer.mayTakeMail(before), !services.autocomplete.cloudState().signedOut { setting.mail = services.accountMail() }
+        if InlineAnswer.mayTakeMail(before), autocompleteShowsOn() { setting.mail = services.accountMail() }
         let history = services.clipboardHistory
         if InlineAnswer.mayTakeLink(before), config.clipboardHistoryOn, history.state() == .recording {
             setting.link = InlineAnswer.recentLink(in: history.items(), now: history.now())
