@@ -328,7 +328,7 @@ extension InputSession {
     }
 
     func suggestionsModifiers(_ change: ModifierChange) {
-        if shiftHold.flagsChanged(key: change.key, modifiers: change.modifiers) {
+        if shiftHold.flagsChanged(key: change.key, modifiers: change.modifiers), shiftHoldTranslates {
             suggesting.shift += 1
             emit(.startTimer(.suggestions(.holdHint(suggesting.shift)), after: TranslateMode.ShiftHold.hintAfter))
             emit(.startTimer(.suggestions(.hold(suggesting.shift)), after: TranslateMode.ShiftHold.toggleAfter))
@@ -881,7 +881,7 @@ extension InputSession {
     }
 
     func shiftHoldToggles() {
-        guard !secureInputActive() else { return }
+        guard !secureInputActive(), shiftHoldTranslates else { return }
         let s = services.suggestions
         guard !composer.coding else {
             log.notice("a long press of Shift in Code: Translate as You Type isn't available there")

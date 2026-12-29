@@ -87,7 +87,7 @@ public struct Config: Codable, Equatable, Sendable {
     public var typeOutMistakes: Bool
     public var candidateLayout: CandidateArrangement
     public var keyHints: Bool = true
-    public var textReplacements: Bool = true
+    public var textReplacements = true, translateAsYouType = true
     public var switchKey: SwitchKey
     public var checkForUpdates: Bool
     public var notifiesUpdates: Bool
@@ -225,7 +225,7 @@ public struct Config: Codable, Equatable, Sendable {
         case extensionFolders, findRaycastScripts, hiddenExtensionFolders, disabledExtensions, hiddenFromCommandList, addonCommands,
             extensionPreferences
         case menuBarIcon, typeOut, typeOutRate, typeOutVaries, typeOutMistakes, typeOutSpeed, fuzzyPinyin, chineseCharacters, pinyinScheme,
-            shapeCode, keyboardLayouts, candidateLayout, keyHints, textReplacements
+            shapeCode, keyboardLayouts, candidateLayout, keyHints, textReplacements, translateAsYouType
         case switchKey, magicChord
         case englishWords, addedEnglishWords, learnsEnglishWords, removedCandidates
         case checkForUpdates, notifiesUpdates, installsUpdates, betaUpdates, sendsInstallID, useSelection, appProfiles
@@ -327,7 +327,7 @@ public struct Config: Codable, Equatable, Sendable {
         switchKey = (try? c.decodeIfPresent(SwitchKey.self, forKey: .switchKey)).flatMap { $0 } ?? d.switchKey
         (checkForUpdates, notifiesUpdates, installsUpdates) = try Self.decodeUpdates(c, default: d)
         (betaUpdates, sendsInstallID) = try Self.decodeUpdateRequests(c, default: d)
-        useSelection = try c.decodeIfPresent(Bool.self, forKey: .useSelection) ?? d.useSelection
+        (useSelection, translateAsYouType) = try Self.decodeSelectionAndTranslation(c, default: d)
         appProfiles = AppProfile.decodeAll(c, forKey: .appProfiles)
         redaction = try c.decodeIfPresent(RedactionSettings.self, forKey: .redaction) ?? d.redaction
         (autocomplete, cloudAutocompleteMac) = Self.decodeAutocomplete(c, default: d)
