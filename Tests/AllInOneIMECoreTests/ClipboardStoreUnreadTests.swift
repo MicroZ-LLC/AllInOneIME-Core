@@ -120,6 +120,18 @@ struct ClipboardStoreUnreadTests {
         #expect(store.items.count == 1 && kept.opened().items == store.items, "\(store.items)")
     }
 
+    @Test(arguments: Hindrance.allCases)
+    func whatIsCopiedOnceTheNumberIsHigherAgainIsKept(hindrance: Hindrance) throws {
+        let (old, store) = (before(), ClipboardStore(url: kept.url))
+        guard try whileUnreadable(hindrance, {
+            store.load(limit: 1)
+            for second in 3...5 { kept.copy("new \(second)", Double(second), to: store) }
+            store.waitForWrites()
+        }) else { return }
+        kept.copy("newest", 6, to: store)
+        try expectAll(["newest", "new 5", "new 4", "new 3"], then: Array(old.prefix(1)), in: store)
+    }
+
     #if !os(Windows)
     @Test func aLowerNumberThatCouldNotBeSavedIsSavedTheNextTimeItIsSet() throws {
         _ = before()
