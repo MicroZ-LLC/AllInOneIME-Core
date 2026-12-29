@@ -36,7 +36,6 @@ public final class ClipboardStore: @unchecked Sendable {
         var noteShown = false
         var generation = 0
         var unreadCopies = ClipboardUnreadCopies()
-        var unread = false
         var wasRead = false
         var unsaved = false
         var imagesLeft = false
@@ -52,7 +51,9 @@ public final class ClipboardStore: @unchecked Sendable {
             if !wasRead { unreadCopies.leave(atMost: limit - items.count, without: isNew ? copied : nil) }
         }
 
-        mutating func markRead() { (unread, wasRead, unreadCopies) = (false, true, ClipboardUnreadCopies()) }
+        var needsSaving: Bool { unsaved || imagesLeft || asideLeft }
+
+        mutating func markRead() { (wasRead, unreadCopies) = (true, ClipboardUnreadCopies()) }
     }
 
     public static var defaultURL: URL { CorePaths.dataDir.appendingPathComponent("clipboard-history.json") }
@@ -77,12 +78,9 @@ public final class ClipboardStore: @unchecked Sendable {
     private var asidePrefix: String { baseName + "-unreadable-" }
 
     public func load(limit: Int) {
-        trim(to: limit)
-        fileInUse.withLock {
-            guard state.withLock({ !$0.wasRead }) else { return }
-            read()
-            if state.withLock({ $0.wasRead && $0.unsaved }) { write() }
-        }
+        state.withLock { $0.keep(limit) }
+        fileInUse.withLock { if state.withLock({ !$0.wasRead }) { read() } }
+        if state.withLock({ $0.wasRead && $0.needsSaving }) { write() }
     }
 
     private func read() {
@@ -94,7 +92,6 @@ public final class ClipboardStore: @unchecked Sendable {
         } catch {
             var folder: ObjCBool = false
             if FileManager.default.fileExists(atPath: url.path, isDirectory: &folder), folder.boolValue { return moveAside() }
-            state.withLock { if $0.generation == generation { $0.unread = true } }
             return failed("read", error)
         }
         let decoder = JSONDecoder()
@@ -142,7 +139,7 @@ public final class ClipboardStore: @unchecked Sendable {
     public func trim(to limit: Int) {
         let toSave = state.withLock { state -> Bool in
             state.keep(limit)
-            return state.unread || state.unsaved || state.imagesLeft || state.asideLeft
+            return !state.wasRead || state.needsSaving
         }
         if toSave { write() }
     }

@@ -156,11 +156,13 @@ struct ClipboardStoreUnreadTests {
         try expectAll(["new"], then: old, in: store)
     }
 
-    @Test(arguments: [false, true])
-    func aNumberOfZeroLeavesNothingOnTheDisk(whenOpened: Bool) {
+    enum Emptied: CaseIterable { case whenOpened, onceOpened, beforeOpening }
+
+    @Test(arguments: Emptied.allCases)
+    func aNumberOfZeroLeavesNothingOnTheDisk(emptied: Emptied) {
         _ = before()
-        let store = whenOpened ? ClipboardStore(url: kept.url) : kept.opened()
-        if whenOpened { store.load(limit: 0) } else { store.trim(to: 0) }
+        let store = emptied == .onceOpened ? kept.opened() : ClipboardStore(url: kept.url)
+        if emptied == .whenOpened { store.load(limit: 0) } else { store.trim(to: 0) }
         store.waitForWrites()
         #expect(store.items.isEmpty && kept.opened().items.isEmpty && kept.imageFiles().isEmpty, "\(kept.files())")
     }
