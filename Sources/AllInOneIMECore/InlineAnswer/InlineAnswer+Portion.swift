@@ -73,7 +73,9 @@ extension InlineAnswerLine {
     }
 
     fileprivate mutating func takePercent() -> Double? {
-        guard take("%") || take("％"), let value = takeNumber(), value > 0, value < 100 else { return nil }
+        guard take("%") || take("％") else { return nil }
+        let start = end
+        guard let value = takeNumber(), value > 0, value < 100, isWholeAmount(characters[end..<start]) else { return nil }
         return value / 100
     }
 

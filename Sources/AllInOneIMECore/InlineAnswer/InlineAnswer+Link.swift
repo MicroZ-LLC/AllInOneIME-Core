@@ -33,7 +33,7 @@ extension InlineAnswer {
     }
 
     static func recentLink(in items: [ClipboardHistoryItem], now: Date) -> String? {
-        for item in items where item.image == nil && now.timeIntervalSince(item.copiedAt) <= recentFor {
+        for item in items where item.image == nil && (0...recentFor).contains(now.timeIntervalSince(item.copiedAt)) {
             if let link = onlyLink(item.text) { return link }
         }
         return nil

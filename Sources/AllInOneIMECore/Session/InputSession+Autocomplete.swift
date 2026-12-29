@@ -34,7 +34,7 @@ struct AutocompleteField {
     var taken: Taken?
     var told: FieldText?
     var readsForAnswer = false
-    var ratesWaitForRoute: (pause: Int, characters: Int)?
+    var ratesWaitForRoute: (pause: Int, characters: Int, seen: Date?)?
     var typedFromLineStart = false
     var warmed = false
     var known: (text: FieldText, readAt: TimeInterval, followedAt: TimeInterval)?
@@ -180,7 +180,8 @@ extension InputSession {
             }
         }
         if composer.isComposing { return autocompleteHeldBack(.dismissed) }
-        defer { currencyRatesFollow(inserted) }
+        let seen = services.currencyRates.current(now: Platform.current.clock.now)?.fetchedAt
+        defer { currencyRatesFollow(inserted, seen: seen) }
         if inlineAnswerAfterKey(inserted) || promiseAfterKey(inserted) { return }
         if var suggestion = autocomplete.suggestion {
             if !inserted.isEmpty, suggestion.text.hasPrefix(inserted), autocompleteMayRun() {

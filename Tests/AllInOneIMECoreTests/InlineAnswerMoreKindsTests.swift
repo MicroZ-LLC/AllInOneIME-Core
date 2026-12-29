@@ -27,7 +27,7 @@ import AllInOneIMETestSupport
         "two days until Halloween", "三点一二五元，大写：", "差一点到三点", "问题就出在这里：", "没有链接：", "这不是我的邮箱：", "1 300元，大写：", "12 300元，大写：", "100到200元，大写：",
         "1 300 打八折", "1 300 的 15%", "2 300 split 3 ways", "满 300 打八折", "买 2 打 8 折", "消费300元打八折", "十一打八折", "618打八折", "200 to 300 EUR",
         "between 200 and 300 EUR", "200或300美元", "每一美元", "There aren't many days until Christmas", "3+ days until Christmas",
-        "(3) days until Christmas", "问题在这里：", "Not sure if my email is", "What my email is", "-¥3200元，大写：", "−￥3200，大写：", "－¥3200元，大写：", "－3200元，大写：", "-¥ 3200元，大写：", "- 3200 元，大写：", "- ¥ 3200 元，大写：", "负 3200元，大写：", "负 ¥3200元，大写：", "負 300美元", "负¥3200元，大写：", "¥-3200元，大写：", "100到¥200元，大写：",
+        "(3) days until Christmas", "问题在这里：", "Not sure if my email is", "What my email is", "-¥3200元，大写：", "−￥3200，大写：", "－¥3200元，大写：", "－3200元，大写：", "-¥ 3200元，大写：", "- 3200 元，大写：", "- ¥ 3200 元，大写：", "1 050% of 200", "1 050%的200", "10 - 15% of 200", "10到15%的200", "负 3200元，大写：", "负 ¥3200元，大写：", "負 300美元", "负¥3200元，大写：", "¥-3200元，大写：", "100到¥200元，大写：",
     ])
     func wordsThatOnlyLookLikeIt(_ typed: String) { #expect(Self.text(typed) == nil) }
 
@@ -181,6 +181,20 @@ import AllInOneIMETestSupport
         try FileManager.default.removeItem(at: file.deletingLastPathComponent())
     }
 
+    @Test func aDownloadThatEndsWhileTheKeyIsHandledIsAnsweredToo() async {
+        let store = CurrencyRatesStore(file: nil) { Self.rates }
+        await CurrencyRatesStoreTests.arrives(store)
+        await withInterfaceLanguage("en") {
+            let r = Self.rig { $0.currencyRates = CurrencyRatesStore(file: nil) { throw URLError(.timedOut) } }
+            r.start()
+            r.host.type("300 USD")
+            #expect(r.host.ghost == nil)
+            r.host.session.services.currencyRates = store
+            r.host.session.currencyRatesFollow("D", seen: nil)
+            #expect(r.host.settle(timeout: 10) { r.host.ghost == " (≈ ¥2,100)" })
+        }
+    }
+
     @Test func anEmailPutInIsNotSentToTheAIByItself() async {
         await withInterfaceLanguage("en") {
             let r = Self.rig {
@@ -284,7 +298,7 @@ import AllInOneIMETestSupport
         }
     }
 
-    enum Gone: CaseIterable { case cleared, stopped, old, nothing }
+    enum Gone: CaseIterable { case cleared, stopped, old, fromTheFuture, nothing }
 
     @Test(arguments: Gone.allCases) func aLinkNoLongerInTheHistoryIsNotPutIn(gone: Gone) async {
         await withInterfaceLanguage("en") {
@@ -294,7 +308,7 @@ import AllInOneIMETestSupport
                 $0.clipboardHistory = ClipboardHistoryServices(
                     state: { state.withLock { $0 } == .stopped ? .notAllowed : .recording },
                     items: { state.withLock { $0 } == .cleared ? [] : [ClipboardHistoryItem(text: link, copiedAt: copiedAt)] },
-                    now: { state.withLock { $0 } == .old ? copiedAt.addingTimeInterval(3 * 3600) : copiedAt })
+                    now: { copiedAt.addingTimeInterval(state.withLock { $0 == .old ? 3 * 3600 : $0 == .fromTheFuture ? -3600 : 0 }) })
             }
             r.host.document = "\nnext line"
             r.host.caretOffset = 0
