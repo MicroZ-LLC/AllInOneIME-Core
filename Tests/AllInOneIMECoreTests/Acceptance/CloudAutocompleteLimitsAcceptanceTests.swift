@@ -204,7 +204,7 @@ struct CloudAutocompleteLimitsAcceptanceTests {
                 let rig = CloudAutocompleteRig(answers: [Self.usedUp])
                 rig.write()
                 rig.writeInANewField("3+5=")
-                #expect(rig.host.ghost == "8" && rig.requests.count == 1)
+                #expect(rig.host.ghost == "→ 8" && rig.requests.count == 1)
             }
         }
     }

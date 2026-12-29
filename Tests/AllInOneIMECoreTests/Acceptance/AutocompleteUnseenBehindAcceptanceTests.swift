@@ -95,10 +95,10 @@ struct AutocompleteUnseenBehindAcceptanceTests {
                 let r = InlineAnswer079Session.rig(app: "com.electron.lark")
                 Self.beginBefore(rest, in: r.host)
                 r.host.type("3+5=")
-                #expect(r.host.ghost == shown, "\(Self.named(rest))")
+                #expect(r.host.ghost == shown.map { "→ \($0)" }, "\(Self.named(rest))")
                 r.clock.advance(0.5)
                 #expect(r.host.press(FakeHost.tab) == (shown != nil), "\(Self.named(rest))")
-                #expect(r.host.document == "3+5=" + (shown ?? "") + rest)
+                #expect(r.host.document == (shown ?? "3+5=") + rest)
             }
         }
     }
