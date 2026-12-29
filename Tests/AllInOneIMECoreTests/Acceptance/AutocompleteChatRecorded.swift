@@ -38,7 +38,7 @@ enum AutocompleteChatRecorded {
         agentPageContext yourName cloudAutocompleteMac extensionFolders findRaycastScripts hiddenExtensionFolders disabledExtensions \
         hiddenFromCommandList addonCommands extensionPreferences menuBarIcon typeOut typeOutRate typeOutVaries \
         typeOutMistakes typeOutSpeed fuzzyPinyin chineseCharacters pinyinScheme shapeCode keyboardLayouts \
-        candidateLayout keyHints textReplacements switchKey magicChord englishWords addedEnglishWords \
+        candidateLayout keyHints textReplacements translateAsYouType switchKey magicChord englishWords addedEnglishWords \
         learnsEnglishWords removedCandidates checkForUpdates notifiesUpdates installsUpdates betaUpdates sendsInstallID \
         useSelection appProfiles rememberQuestions questionRounds questionContinueIn questionBackend sessionMCP \
         redaction autocomplete iCloudSync notes suggestions completionSources completionSourcesOff pluginsSeen \
