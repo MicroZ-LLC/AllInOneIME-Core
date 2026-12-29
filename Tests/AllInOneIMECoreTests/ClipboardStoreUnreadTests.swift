@@ -110,6 +110,21 @@ struct ClipboardStoreUnreadTests {
         try expectAll(["newer", "new"], then: old, in: store)
     }
 
+    @Test(arguments: Hindrance.allCases, [false, true])
+    func aLowerNumberSetAfterAFailedReadHolds(hindrance: Hindrance, byTrimming: Bool) throws {
+        _ = before()
+        let store = ClipboardStore(url: kept.url)
+        guard try whileUnreadable(hindrance, { store.load(limit: 20) }) else { return }
+        if byTrimming {
+            store.trim(to: 1)
+            kept.copy("one", 3, to: store, limit: 1)
+        } else {
+            store.load(limit: 1)
+        }
+        store.waitForWrites()
+        #expect(store.items.count == 1 && kept.opened().items == store.items, "\(store.items)")
+    }
+
     #if !os(Windows)
     @Test func aFileReadLateWhoseNextSaveFailsKeepsItsImages() throws {
         let old = kept.opened(limit: 2)

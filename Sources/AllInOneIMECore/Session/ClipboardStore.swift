@@ -83,6 +83,7 @@ public final class ClipboardStore: @unchecked Sendable {
             state.items = Array(all.prefix(limit))
             state.noteShown = state.noteShown || file.noteShown == true
             state.savedImages = Self.images(read)
+            state.unreadLimit = nil
             return all.count > limit
         }
         if tooMany, savesWhatIsLeft { write() } else { removeUnusedImages() }
@@ -116,6 +117,7 @@ public final class ClipboardStore: @unchecked Sendable {
 
     public func trim(to limit: Int) {
         let changed = state.withLock { state -> Bool in
+            state.unreadLimit = state.unreadLimit.map { min($0, limit) }
             guard state.items.count > limit else { return false }
             state.items = Array(state.items.prefix(limit))
             return true
