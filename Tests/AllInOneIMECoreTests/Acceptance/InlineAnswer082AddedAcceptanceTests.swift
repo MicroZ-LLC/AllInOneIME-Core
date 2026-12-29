@@ -23,7 +23,7 @@ struct InlineAnswer082AddedAcceptanceTests {
         let handled = if let field { r.host.press(FakeHost.tab, with: field) } else { r.host.press(FakeHost.tab) }
         r.host.inserted = nil
         #expect(handled, "\(typed)")
-        #expect(put.map(\.text) == [ghost] && put.map(\.replaced) == [""] && put.map(\.dropped) == [false], "\(typed): \(put)")
+        #expect(put == [FakeHost.Insertion(text: ghost, replaced: "", dropped: false)], "\(typed)")
         #expect(Array(r.host.document.utf16) == Array((typed + ghost + rest).utf16), "\(typed) became \(r.host.document)")
         #expect(r.host.ghost == nil, "\(typed)")
     }
