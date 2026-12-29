@@ -35,11 +35,10 @@ extension InlineAnswer {
         var line = typed
         guard let last = line.takeCurrency(codes) else { return nil }
         var named = line
-        if named.takeInto(), let source = named.takeCurrency(codes), let amount = named.takeAmount(), !named.followsANumber {
+        if named.takeInto(), let source = named.takeCurrency(codes), let amount = named.takeAmount() {
             return TypedMoney(amount: amount, source: source, target: last, length: named.length)
         }
-        guard let amount = line.takeAmount(), !line.followsANumber else { return nil }
-        return TypedMoney(amount: amount, source: last, length: line.length)
+        return line.takeAmount().map { TypedMoney(amount: $0, source: last, length: line.length) }
     }
 }
 

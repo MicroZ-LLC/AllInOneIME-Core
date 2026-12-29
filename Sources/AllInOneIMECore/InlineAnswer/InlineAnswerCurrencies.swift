@@ -55,7 +55,7 @@ extension InlineAnswer {
         }
         let unit = currency?.unit[wording] ?? code, about = wording == .traditional ? "約" : "约"
         guard rounded >= 100_000 else { return "\(about) \(Arithmetic.format(rounded)) \(unit)" }
-        let big = rounded >= 1e8 ? (1e8, "亿", "億") : (1e4, "万", "萬")
+        let big = rounded >= 99_999_950 ? (1e8, "亿", "億") : (1e4, "万", "萬")
         return "\(about) \(twoDecimals(value / big.0)) \(wording == .traditional ? big.2 : big.1)\(unit)"
     }
 

@@ -6,7 +6,7 @@ extension InlineAnswer {
         var line = typed
         if line.take(longestOf: mailPhrases) != nil {
             let length = line.length
-            return line.take(longestOf: ["不是"]) == nil ? [Match(length: length) { _ in Written(added: mail) }] : []
+            return line.take(longestOf: ["不是", "不知道", "问", "問"]) == nil ? [Match(length: length) { _ in Written(added: mail) }] : []
         }
         if line.take(longestOf: bareMailPhrases) != nil {
             let length = line.length
@@ -17,7 +17,7 @@ extension InlineAnswer {
         guard line.take(longestOf: englishMailPhrases) != nil, line.startsWord else { return [] }
         let length = line.length
         line.skipSpaces()
-        guard line.take(longestOf: ["what", "what's"]) == nil else { return [] }
+        guard line.take(longestOf: ["what", "what's", "if", "whether"]) == nil else { return [] }
         return [Match(length: length) { _ in Written(added: " " + mail) }]
     }
 

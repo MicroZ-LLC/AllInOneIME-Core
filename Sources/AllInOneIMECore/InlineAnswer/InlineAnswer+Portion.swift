@@ -54,7 +54,7 @@ extension InlineAnswer {
     @Sendable private static func englishSplit(_ typed: InlineAnswerLine) -> Match? {
         var line = typed
         guard line.take(longestOf: ["ways"]) != nil, line.skipSpaces(), let people = line.takeWhole(sharedBy), line.skipSpaces(),
-            line.take(longestOf: ["split"]) != nil, line.skipSpaces(), let amount = line.takeNumber()
+            line.take(longestOf: ["split"]) != nil, line.skipSpaces(), let amount = line.takeAmount()
         else { return nil }
         return equal(amount / Double(people), line, each: " each")
     }

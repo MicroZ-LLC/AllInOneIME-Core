@@ -25,7 +25,10 @@ import AllInOneIMETestSupport
     @Test(arguments: [
         "周三美元", "下周一欧元", "统一日元", "唯一欧元", "上百美元", "200到300美元", "200~300 USD", "1 300 USD", "负300美元", "每周三打八折", "周五打八折", "双十一打八折",
         "双11打八折", "满300打八折", "买2打8折", "唯一的 15%", "其中之一的15%", "周三 三个人分", "480两三个人分", "3 days until Christmas", "A few days until Christmas",
-        "two days until Halloween", "三点一二五元，大写：", "差一点到三点", "问题就出在这里：", "没有链接：", "这不是我的邮箱：", "What my email is",
+        "two days until Halloween", "三点一二五元，大写：", "差一点到三点", "问题就出在这里：", "没有链接：", "这不是我的邮箱：", "1 300元，大写：", "12 300元，大写：", "100到200元，大写：",
+        "1 300 打八折", "1 300 的 15%", "2 300 split 3 ways", "满 300 打八折", "买 2 打 8 折", "消费300元打八折", "十一打八折", "618打八折", "200 to 300 EUR",
+        "between 200 and 300 EUR", "200或300美元", "每一美元", "There aren't many days until Christmas", "3+ days until Christmas",
+        "(3) days until Christmas", "问题在这里：", "Not sure if my email is", "What my email is",
     ])
     func wordsThatOnlyLookLikeIt(_ typed: String) { #expect(Self.text(typed) == nil) }
 
@@ -33,6 +36,9 @@ import AllInOneIMETestSupport
         ("每周300美元", "（约 2100 元）"), ("合同300美元", "（约 2100 元）"), ("涨到300美元", "（约 2100 元）"), ("再加上一百美元", "（约 700 元）"), ("480三个人分", "，每人 160"),
         ("480十二个人分", "，每人 40"), ("480 100个人分", "，每人 4.8"), ("15% of 230.5", " = 34.58"), ("我的 email 是", "li@example.com"),
         ("How many days until Christmas", " = 361"),
+        ("How many more days until Christmas", " = 361"), ("Number of days until Christmas", " = 361"), ("周三 300美元", "（约 2100 元）"),
+        ("12/29 300美元", "（约 2100 元）"), ("12:30 300美元", "（约 2100 元）"), ("PS5 500美元", "（约 3500 元）"), ("加上十美元", "（约 70 元）"),
+        ("每单三美元", "（约 21 元）"), ("同期三美元", "（约 21 元）"), ("输出链接：", "https://example.com/a"), ("学费3000打八折", " = 2400"),
     ])
     func wordsAroundIt(_ typed: String, _ answer: String) { #expect(Self.text(typed) == answer) }
 

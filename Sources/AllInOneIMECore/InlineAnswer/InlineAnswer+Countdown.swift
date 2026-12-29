@@ -34,10 +34,11 @@ extension InlineAnswer {
     private static func countsAlready(_ beforeDays: InlineAnswerLine) -> Bool {
         var line = beforeDays
         line.skipSpaces()
-        guard let last = line.last, last.isLetter || last.isNumber, !last.isWide else { return false }
-        return line.take(longestOf: ["many"]) == nil || !line.startsWord
+        guard let last = line.last, last.isLetter && !last.isWide || last.isNumber || "+)".contains(last) else { return false }
+        return line.take(longestOf: asksForDays) == nil || !line.startsWord
     }
 
+    private static let asksForDays = ["how many", "how many more", "number of", "remaining", "the"]
     private static let yearsAhead = 8
 
     private static func days(until day: NamedDay, from today: Date, _ calendar: Calendar) -> Int? {
