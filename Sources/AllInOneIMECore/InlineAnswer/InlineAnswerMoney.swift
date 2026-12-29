@@ -82,7 +82,9 @@ extension InlineAnswerLine {
         guard number.prefix(while: { $0.isASCII && $0.isNumber }).count == 3 else { return false }
         var line = self
         while let last = line.last, last.isWhitespace || Self.betweenGroups.contains(last) { _ = line.take(last) }
-        guard line.end < end, line.takeDigits(1...3) != nil else { return false }
+        guard line.end < end else { return false }
+        if let last = line.last, last.isNumber, !last.isASCII, !Self.chineseNumerals.contains(last) { return true }
+        guard line.takeDigits(1...3) != nil else { return false }
         guard let mark = line.last, !mark.isWhitespace, !mark.isWide, !"¥￥$€£".contains(mark), !Self.betweenGroups.contains(mark)
         else { return true }
         guard !mark.isLetter, !mark.isNumber, !"#@_".contains(mark), line.take(mark) else { return false }
@@ -91,7 +93,10 @@ extension InlineAnswerLine {
 
     private var isTheDecimals: Bool {
         var line = self
-        return (line.take("．") || line.take("。")) && line.last?.isNumber == true
+        line.skipSpaces()
+        guard let mark = line.last, "．。｡﹒·・٫".contains(mark), line.take(mark) else { return false }
+        line.skipSpaces()
+        return line.last.map { $0.isNumber && !Self.chineseNumerals.contains($0) } ?? false
     }
 
     private var endsARange: Bool {

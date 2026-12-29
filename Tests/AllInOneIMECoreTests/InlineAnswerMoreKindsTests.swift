@@ -87,6 +87,24 @@ import AllInOneIMETestSupport
         #expect(Self.text("离4月31日还有") == nil)
     }
 
+    static let cutNumbers: [String] = {
+        let marks: [(String, String)] = [("，", "200"), (",", "200"), ("’", "200"), (" ", "200"), ("．", "50"), ("。", "5"), ("·", "50")]
+        let spaces: [(String, String)] = [("", ""), (" ", ""), ("", " "), (" ", " "), ("", "\u{3000}"), ("\u{A0}", "\u{A0}")]
+        var numbers: [String] = []
+        for (mark, rest) in marks {
+            for (before, after) in spaces {
+                for first in ["1", "12", "１"] { numbers.append("\(first)\(before)\(mark)\(after)\(rest)") }
+            }
+        }
+        return numbers.filter { $0 != "1,200" && $0 != "12,200" }
+    }()
+
+    @Test(arguments: cutNumbers) func aNumberWrittenInPartsIsNotCut(_ number: String) {
+        for typed in ["\(number)元，大写：", "\(number)美元", "\(number) USD", "\(number)的15%", "\(number)打八折", "\(number)三个人分", "15% of \(number)", "\(number) split 2 ways"] {
+            #expect(Self.text("共 " + typed) == nil && Self.text(typed) == nil, "\(typed)")
+        }
+    }
+
     static func rig(_ adjust: @escaping (inout SessionServices) -> Void) -> InlineAnswerSessionTests.Rig {
         InlineAnswerSessionTests().rig(services: adjust)
     }

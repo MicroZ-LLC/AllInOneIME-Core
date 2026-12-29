@@ -2,6 +2,7 @@ import Foundation
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
+import AllInOneIMETestSupport
 import Testing
 @testable import AllInOneIMECore
 
@@ -22,6 +23,7 @@ struct AccountMailTests {
 
     static func withDefaults(_ body: () async throws -> Void) async throws {
         var platform = Platform.current
+        platform.machineID = TestMac.id
         platform.defaults = MemoryKeyValueStore()
         try await Platform.$override.withValue(platform) { try await body() }
     }
