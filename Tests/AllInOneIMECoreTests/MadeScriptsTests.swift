@@ -67,6 +67,18 @@ import Testing
         #expect(!parts[1].hasPrefix(store.directory.path))
     }
 
+    @Test func aTrialsErrorComesBackUncut() async throws {
+        let folder = TestScratch.temporary("runner-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let program = folder.appendingPathComponent("run")
+        try Data("#!/bin/sh\ncat >&2\nexit 1\n".utf8).write(to: program)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: program.path)
+        let typed = String(repeating: "word ", count: 57) + "sk-ant-api03-EXAMPLEEXAMPLE1234567890abcdefEXAMPLE"
+        await #expect(throws: CommandRunner.RunError.failed(status: 1, message: typed)) {
+            try await ScriptMaker.trial(try draft(), input: typed, executable: program.path)
+        }
+    }
+
     @Test func whatIsHiddenStaysHiddenInEveryMessage() throws {
         var config = Config.default
         config.redaction.enabled = true

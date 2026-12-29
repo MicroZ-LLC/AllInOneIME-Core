@@ -65,11 +65,12 @@ extension ScriptMaker {
         try draft.write(to: folder)
         let plugin = InstalledPlugin(manifest: draft.manifest, directory: folder, isLocal: true)
         let language: Language = UIText.language.hasPrefix("zh") ? .chinese : .english
-        var output = ""
-        for try await update in PluginRunner.run(plugin, input: input, language: language, executable: executable) where update.isFinal {
-            output = update.rawText
-        }
-        try Task.checkCancellation()
-        return output
+        let command = PluginRunner.command(for: plugin, executable: executable, language: language)
+        let typed = draft.manifest.narrowsInput ? CustomCommand.halfWidth(input) : input
+        let values = PluginPreference.values(for: plugin, set: [:])
+        return try await CommandRunner.output(
+            command.arguments(for: typed),
+            stdin: draft.manifest.preferences.isEmpty ? typed : PluginRunner.standardInput(typed, preferences: values),
+            timeout: command.timeout, maxOutput: CommandRunner.maxOutputBytes, failureLimit: PluginManifest.maxScriptBytes)
     }
 }

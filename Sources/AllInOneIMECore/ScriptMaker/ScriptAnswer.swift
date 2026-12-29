@@ -7,7 +7,7 @@ enum ScriptAnswer: Equatable {
 
     struct Problem: Error, Equatable { var reason: String }
 
-    static let longestSource = 4500
+    static let longestSource = 4200
     static let mostHosts = 3
     static let mostTries = 3
     static let icons = [
@@ -27,7 +27,7 @@ enum ScriptAnswer: Equatable {
             return .cannot(String(ScriptIdea.trimmed(reason).prefix(300)))
         }
         if let unknown = fields.keys.sorted().first(where: { !keys.contains($0) }) {
-            throw Problem(reason: "the JSON has a key that doesn't exist: \(unknown)")
+            throw Problem(reason: "the JSON has a key that doesn't exist: \(unknown.prefix(40))")
         }
         guard let source else { throw Problem(reason: "there is no complete ```js block after the JSON") }
         let hosts = try hosts(fields["hosts"])

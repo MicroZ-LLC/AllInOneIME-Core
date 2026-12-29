@@ -156,7 +156,7 @@ struct ScriptMaking {
                 if case CommandRunner.RunError.notFound = error { throw error }
                 return .failure(Refusal(message: UIText.describe(error), isCrash: true))
             }
-            return .failure(Refusal(message: message, isCrash: Self.isCrash(message)))
+            return .failure(Refusal(message: message.isEmpty ? UIText.describe(error) : message, isCrash: Self.isCrash(message)))
         }
     }
 
