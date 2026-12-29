@@ -219,6 +219,22 @@ import AllInOneIMETestSupport
         }
     }
 
+    @Test(arguments: [true, false]) func ratesThatArriveAfterAClickElsewhereShowNothing(clicks: Bool) async {
+        await withInterfaceLanguage("en") {
+            let (r, arrive) = Self.waitingForRates(), clickedAt = Locked<TimeInterval?>(initialState: nil), clock = r.clock
+            r.host.session.services.buttonUsedWithin = { seconds in clickedAt.withLock { $0 }.map { clock.now - $0 <= seconds } ?? false }
+            r.host.document = "500 EUR\n"
+            r.host.caretOffset = 8
+            r.host.type("300 USD")
+            clock.advance(1)
+            if clicks { clickedAt.withLock { $0 = clock.now } }
+            r.host.caretOffset = 7
+            clock.advance(1)
+            arrive()
+            #expect(r.host.settle(timeout: clicks ? 0.5 : 10) { r.host.ghost != nil } == !clicks, "\(r.host.ghost ?? "nothing")")
+        }
+    }
+
     @Test func theAnswerStaysWhenTheAIAnswersAfterIt() async {
         await withInterfaceLanguage("en") {
             let (r, arrive) = Self.waitingForRates()

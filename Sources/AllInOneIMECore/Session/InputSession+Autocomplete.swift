@@ -271,7 +271,8 @@ extension InputSession {
         guard id == autocomplete.reading, id == autocomplete.pause else { return }
         let (readsForAnswer, suggested) = (autocomplete.readsForAnswer, autocomplete.suggestion)
         (autocomplete.reading, autocomplete.readsForAnswer) = (nil, false)
-        guard suggested == nil || readsForAnswer && ratesMayChange(suggested) else { return }
+        guard suggested == nil || readsForAnswer && ratesMayChange(suggested), !readsForAnswer || !caretMayHaveMovedSinceKey()
+        else { return }
         guard context.read.contains(.secure), !context.secure else { return }
         if passwordField == .yes {
             autocompleteForgetTyped()
