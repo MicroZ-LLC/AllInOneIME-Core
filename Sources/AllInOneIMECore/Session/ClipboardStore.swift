@@ -34,6 +34,7 @@ public final class ClipboardStore: @unchecked Sendable {
     struct Moment: Equatable {
         var generation = 0
         var timesSet = 0
+        var timesZero = 0
     }
 
     private struct State {
@@ -53,12 +54,13 @@ public final class ClipboardStore: @unchecked Sendable {
         var imagesAddedUnread: Set<String> = []
 
         func limit(_ asked: Int, asOf copied: Moment) -> Int {
-            if copied.generation != now.generation { return 0 }
+            guard asked > 0, (copied.generation, copied.timesZero) == (now.generation, now.timesZero) else { return 0 }
             return copied.timesSet == now.timesSet ? asked : lastLimit
         }
 
         mutating func set(_ limit: Int) {
             (lastLimit, now.timesSet) = (limit, now.timesSet + 1)
+            if limit <= 0 { now.timesZero += 1 }
             keep(limit)
         }
 
@@ -178,8 +180,8 @@ public final class ClipboardStore: @unchecked Sendable {
 
     public func clear() {
         state.withLock {
-            let now = Moment(generation: $0.now.generation + 1, timesSet: $0.now.timesSet)
-            $0 = State(now: now, lastLimit: $0.lastLimit, wasRead: true, emptying: $0.emptying + 1)
+            $0.now.generation += 1
+            $0 = State(now: $0.now, lastLimit: $0.lastLimit, wasRead: true, emptying: $0.emptying + 1)
         }
         defer { state.withLock { $0.emptying -= 1 } }
         writes.sync {
@@ -382,11 +384,15 @@ public final class ClipboardStore: @unchecked Sendable {
         let aside = url.deletingLastPathComponent().appendingPathComponent(name)
         let (added, shared) = state.withLock { ($0.imagesAddedUnread, Self.images($0.items)) }
         let folder = URL(fileURLWithPath: aside.path + Self.asideImagesSuffix, isDirectory: true)
-        let movedImages = unlessMissing("move the images of an unreadable file aside") {
+        let what = "move the images of an unreadable file aside"
+        var images: [String] = []
+        let listed = unlessMissing(what) {
             let names = try FileManager.default.contentsOfDirectory(atPath: imagesURL.path)
-            let images = names.filter { !added.contains(String($0.prefix(64))) }
+            images = names.filter { !added.contains(String($0.prefix(64))) }
             if !images.isEmpty { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
-            for name in images {
+        }
+        let movedImages = images.reduce(listed) { moved, name in
+            unlessMissing(what) {
                 let (image, aside) = (imagesURL.appendingPathComponent(name), folder.appendingPathComponent(name))
                 if FileManager.default.fileExists(atPath: aside.path) { try FileManager.default.removeItem(at: aside) }
                 if shared.contains(String(name.prefix(64))) {
@@ -394,7 +400,7 @@ public final class ClipboardStore: @unchecked Sendable {
                 } else {
                     try FileManager.default.moveItem(at: image, to: aside)
                 }
-            }
+            } && moved
         }
         guard movedImages else { return }
         let moved = unlessMissing("move an unreadable file aside") {

@@ -348,6 +348,28 @@ struct ClipboardStoreUnreadTests {
         #expect(kept.imageFiles().count == (limit == 0 ? 0 : 2), "\(kept.files())")
     }
 
+    @Test func whatWasCopiedBeforeTheNumberWasZeroStaysAwayOnceItIsHigher() async {
+        let store = kept.opened()
+        let (held, image, saved, copied) = (HeldFiles(), kept.image(1), DispatchSemaphore(value: 0), store.now)
+        var platform = Platform.current
+        platform.files = held
+        let slow = platform
+        Thread.detachNewThread {
+            Platform.$override.withValue(slow) { _ = store.record(image, at: ClipboardStoreTests.start + 3, limit: 20, generation: 0) }
+            saved.signal()
+        }
+        #expect(await Timing.eventually { held.started.wait(timeout: .now()) == .success }, "an image is being written")
+        store.trim(to: 0)
+        let whileZero = store.now
+        store.trim(to: 20)
+        for _ in 0..<4 { held.released.signal() }
+        #expect(await Timing.eventually { saved.wait(timeout: .now()) == .success })
+        #expect(!store.record("one", at: ClipboardStoreTests.start + 4, limit: 20, asOf: copied))
+        #expect(!store.record("two", at: ClipboardStoreTests.start + 5, limit: 0, asOf: whileZero))
+        store.waitForWrites()
+        #expect(store.items.isEmpty && kept.opened().items.isEmpty && kept.imageFiles().isEmpty, "\(kept.files())")
+    }
+
     @Test func puttingADamagedHistoryAsideGoesOnWhereItStopped() throws {
         let old = before()
         let base = kept.url.deletingPathExtension().lastPathComponent
