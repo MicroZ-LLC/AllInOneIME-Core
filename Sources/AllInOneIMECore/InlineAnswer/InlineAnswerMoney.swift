@@ -8,6 +8,7 @@ extension InlineAnswerLine {
     private static let beforeAnyNumber: Set<Character> = Set("双雙")
     private static let minusWords: Set<Character> = Set("负負−")
     private static let minusSigns: Set<Character> = Set("-－−–")
+    private static let betweenGroups: Set<Character> = Set(",，'’‘＇`´٬")
     private static let ranges = ["到", "至", "~", "～", "-", "–", "—", "to", "and", "or", "或"]
     private static let conditions = ["满", "滿", "买", "買", "过", "過", "够", "夠", "充", "消费", "消費"]
     private static let saleDays: Set<String> = ["十一", "618", "6.18", "11.11", "12.12"]
@@ -80,8 +81,10 @@ extension InlineAnswerLine {
     private func isTheLastGroup(_ number: ArraySlice<Character>) -> Bool {
         guard number.prefix(while: { $0.isASCII && $0.isNumber }).count == 3 else { return false }
         var line = self
-        guard line.skipSpaces() || line.take("，") || line.take("’"), line.takeDigits(1...3) != nil else { return false }
-        guard let mark = line.last, !mark.isWhitespace, !mark.isWide, !"¥￥$€£’".contains(mark) else { return true }
+        while let last = line.last, last.isWhitespace || Self.betweenGroups.contains(last) { _ = line.take(last) }
+        guard line.end < end, line.takeDigits(1...3) != nil else { return false }
+        guard let mark = line.last, !mark.isWhitespace, !mark.isWide, !"¥￥$€£".contains(mark), !Self.betweenGroups.contains(mark)
+        else { return true }
         guard !mark.isLetter, !mark.isNumber, !"#@_".contains(mark), line.take(mark) else { return false }
         return line.last?.isNumber != true
     }
