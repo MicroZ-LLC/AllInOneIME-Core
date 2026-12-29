@@ -94,7 +94,7 @@ extension InlineAnswerLine {
     private var isTheDecimals: Bool {
         var line = self
         line.skipSpaces()
-        guard let mark = line.last, "．。｡﹒·・٫".contains(mark), line.take(mark) else { return false }
+        guard let mark = line.last, ".．。｡﹒·・٫".contains(mark), line.take(mark) else { return false }
         line.skipSpaces()
         return line.last.map { $0.isNumber && !Self.chineseNumerals.contains($0) } ?? false
     }

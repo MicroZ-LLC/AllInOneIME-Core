@@ -96,6 +96,16 @@ struct AccountMailTests {
         }
     }
 
+    @Test(arguments: [401, 500, 503]) func onlyARefusedSignInEndsWhenTheEmailIsLookedUp(_ status: Int) async throws {
+        try await Self.withDefaults {
+            try APIKeys.save("v1.old.mac", for: .hosted)
+            let http = Self.answering(status, "{}")
+            #expect(await !AccountMail.fetch(baseURL: "https://hosted.test", session: http.session()))
+            withExtendedLifetime(http) {}
+            #expect(APIKeys.keychainKey(.hosted) == (status == 401 ? nil : "v1.old.mac") && AccountMail.kept == nil)
+        }
+    }
+
     @Test func anAccountWithoutAnEmailGivesNone() async throws {
         try await Self.withDefaults {
             try await Self.signIn(nil)
