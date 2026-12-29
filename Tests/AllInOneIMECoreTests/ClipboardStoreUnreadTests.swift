@@ -260,6 +260,32 @@ struct ClipboardStoreUnreadTests {
         #expect(kept.imageFiles().count == 2 && kept.opened().items.count == 2, "\(kept.files())")
     }
 
+    @Test func aDamagedHistoryIsNotPutAsideWhileAnImageIsBeingSaved() async throws {
+        _ = before()
+        try Data("cut off".utf8).write(to: kept.url)
+        let (store, held, image) = (ClipboardStore(url: kept.url), HeldFiles(), kept.image(1))
+        let done = DispatchSemaphore(value: 0)
+        var platform = Platform.current
+        platform.files = held
+        let slow = platform
+        Thread.detachNewThread {
+            Platform.$override.withValue(slow) { _ = store.record(image, at: ClipboardStoreTests.start, limit: 20, generation: 0) }
+            done.signal()
+        }
+        #expect(await Timing.eventually { held.started.wait(timeout: .now()) == .success }, "an image is being written")
+        held.released.signal()
+        #expect(await Timing.eventually { held.started.wait(timeout: .now()) == .success }, "its thumbnail is being written")
+        Thread.detachNewThread {
+            store.load(limit: 20)
+            done.signal()
+        }
+        try await Task.sleep(for: .milliseconds(100))
+        for _ in 0..<4 { held.released.signal() }
+        for _ in 0..<2 { #expect(await Timing.eventually { done.wait(timeout: .now()) == .success }) }
+        store.waitForWrites()
+        #expect(store.items.count == 1 && kept.opened().items == store.items, "\(store.items) \(kept.files())")
+    }
+
     @Test func theSameContentSavedTwiceIsCutToTheNumberOnTheDiskToo() throws {
         let store = kept.opened()
         kept.copy("one", 1, to: store)
@@ -355,6 +381,17 @@ struct ClipboardStoreUnreadTests {
         #expect(kept.opened().items.isEmpty && kept.imageFiles().isEmpty, "\(kept.files())")
     }
 
+    @Test func aLowerNumberIsSavedWhenAnImageThatStaysCouldNotBeReached() throws {
+        let old = before()
+        let images = kept.folder.appendingPathComponent(kept.url.deletingPathExtension().lastPathComponent + "-images")
+        let store = ClipboardStore(url: kept.url)
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: images.path)
+        store.load(limit: 1)
+        store.waitForWrites()
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: images.path)
+        #expect(kept.opened().items == [old[0]] && store.items == [old[0]] && kept.imageFiles().count == 2, "\(store.items) \(kept.files())")
+    }
+
     @Test func aLowerNumberThatCouldNotBeSavedIsSavedTheNextTimeItIsSet() throws {
         _ = before()
         let store = ClipboardStore(url: kept.url)
@@ -426,7 +463,15 @@ struct ClipboardStoreUnreadTests {
     @Test func aFileReadWhileTheHistoryIsBeingEmptiedDoesNotComeBack() async {
         _ = before()
         let store = ClipboardStore(url: kept.url)
-        await whileEmptying(store) { store.load(limit: 20) }
+        let loaded = DispatchSemaphore(value: 0)
+        await whileEmptying(store) {
+            Thread.detachNewThread {
+                store.load(limit: 20)
+                loaded.signal()
+            }
+        }
+        #expect(await Timing.eventually { loaded.wait(timeout: .now()) == .success })
+        store.waitForWrites()
         #expect(store.items.isEmpty && kept.files().isEmpty, "\(store.items) \(kept.files())")
         kept.copy("after", 3, to: store)
         store.waitForWrites()

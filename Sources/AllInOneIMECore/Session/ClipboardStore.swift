@@ -105,21 +105,16 @@ public final class ClipboardStore: @unchecked Sendable {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .secondsSince1970
         guard let file = try? decoder.decode(File.self, from: data) else { return moveAside() }
-        var unreachable: [String: Error] = [:]
-        let read = file.items.compactMap { item($0, unreachable: &unreachable) }
-        let unread = state.withLock { state -> Error? in
-            guard state.generation == generation else { return nil }
-            let left = state.unreadCopies.left(of: read)
-            if let error = left.lazy.compactMap({ $0.image.flatMap { unreachable[$0.id] } }).first { return error }
-            let items = state.items + left
+        let read = file.items.compactMap(item)
+        state.withLock { state in
+            guard state.generation == generation else { return }
+            let items = state.items + state.unreadCopies.left(of: read)
             state.items = items
             state.noteShown = state.noteShown || file.noteShown == true
             state.savedImages = Self.images(read)
             state.markRead()
             if items != read || read.count < file.items.count { state.unsaved = true }
-            return nil
         }
-        if let unread { failed("read the images of", unread) }
     }
 
     @discardableResult
@@ -135,6 +130,8 @@ public final class ClipboardStore: @unchecked Sendable {
         guard image.png.count <= ClipboardHistoryImage.maxBytes, self.generation == generation else { return false }
         let id = Self.id(image)
         return writes.sync {
+            fileInUse.lock()
+            defer { fileInUse.unlock() }
             guard save(image, id: id) else { return false }
             let kept = ClipboardHistoryImage(
                 id: id, width: image.width, height: image.height, bytes: image.png.count, thumbnail: thumbnail(id))
@@ -217,14 +214,15 @@ public final class ClipboardStore: @unchecked Sendable {
 
     private static func images(_ items: [ClipboardHistoryItem]) -> Set<String> { Set(items.compactMap { $0.image?.id }) }
 
-    private func item(_ read: File.Item, unreachable: inout [String: Error]) -> ClipboardHistoryItem? {
+    private func item(_ read: File.Item) -> ClipboardHistoryItem? {
         guard let image = read.image else { return ClipboardHistoryItem(text: read.text, copiedAt: read.copiedAt) }
         guard Self.isID(image.id) else { return nil }
-        do { guard try isThere(imageURL(image.id)) else { return nil } } catch { unreachable[image.id] = error }
+        let isThere = try? isThere(imageURL(image.id))
+        if isThere == false { return nil }
         return ClipboardHistoryItem(
             image: ClipboardHistoryImage(
                 id: image.id, width: image.width, height: image.height, bytes: image.bytes,
-                thumbnail: thumbnail(image.id)), copiedAt: read.copiedAt)
+                thumbnail: isThere == nil ? thumbnailURL(image.id).path : thumbnail(image.id)), copiedAt: read.copiedAt)
     }
 
     private func isThere(_ file: URL) throws -> Bool {
@@ -262,7 +260,7 @@ public final class ClipboardStore: @unchecked Sendable {
     }
 
     private func write() {
-        onDisk { [self] in fileInUse.withLock { save() } }
+        onDisk { [self] in save() }
     }
 
     private func onDisk(_ work: @escaping @Sendable () -> Void) {
@@ -270,7 +268,7 @@ public final class ClipboardStore: @unchecked Sendable {
         writes.async { [self] in
             state.withLock { $0.writing = true }
             defer { state.withLock { $0.writing = false } }
-            Platform.$override.withValue(platform, operation: work)
+            fileInUse.withLock { Platform.$override.withValue(platform, operation: work) }
         }
     }
 
