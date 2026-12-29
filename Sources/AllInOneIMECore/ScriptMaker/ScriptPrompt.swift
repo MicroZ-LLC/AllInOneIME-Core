@@ -56,14 +56,14 @@ enum ScriptPrompt {
 
     static func fix(_ reason: String) -> String {
         """
-        That didn't work: \(clipped(reason))
+        That didn't work: \(reason)
         Answer again in the same format, with the whole script.
         """
     }
 
     static func mismatch(got: String, idea: ScriptIdea) -> String {
         """
-        For my example the script returned: \(clipped(got))
+        For my example the script returned: \(got)
         I wanted: \(idea.wanted)
         Fix it and answer again in the same format, with the whole script. Only if the script is right and the difference comes \
         from today's date or live data, answer {"keep": true}.
@@ -80,11 +80,23 @@ enum ScriptPrompt {
         return AIConfig.JSONValue.object(fields).json + "\n```js\n" + draft.source + "```"
     }
 
-    static func clippedAnswer(_ text: String) -> String {
-        text.isEmpty ? "…" : String(text.prefix(ScriptAnswer.longestSource))
+    static func again(_ message: String, _ reason: String) -> String {
+        """
+        \(message)
+        Your last answer to this couldn't be used: \(reason). Answer again in the same format, with the whole script.
+        """
     }
 
-    static func clipped(_ text: String) -> String {
-        text.count > longestFeedback ? text.prefix(longestFeedback) + "…" : text
+    static func clipped(_ text: String, to limit: Int = longestFeedback, hiding settings: RedactionSettings) -> String {
+        let whole = text as NSString
+        guard whole.length > limit else { return text }
+        let near = whole.substring(
+            with: whole.rangeOfComposedCharacterSequences(for: NSRange(location: 0, length: min(whole.length, 2 * limit))))
+        var end = limit
+        for found in Redaction.find(near, settings: settings) where found.range.location < end && NSMaxRange(found.range) > end {
+            end = found.range.location
+        }
+        end = min(end, whole.rangeOfComposedCharacterSequence(at: end).location)
+        return whole.substring(to: end) + "…"
     }
 }

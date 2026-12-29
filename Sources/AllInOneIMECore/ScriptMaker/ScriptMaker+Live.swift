@@ -15,15 +15,27 @@ extension ScriptMaker {
                 let (request, redaction) = request(messages, config: config)
                 let stream = client.stream(request, config: config, loadCredentials: loadCredentials, loadKey: loadKey)
                 let answer = try await collect(stream)
-                return redaction?.restore(answer) ?? answer
+                return restored(answer, redaction)
             },
-            run: { try await trial($0, input: $1, executable: executable) })
+            run: { try await trial($0, input: $1, executable: executable) },
+            clip: { ScriptPrompt.clipped($0, to: $1, hiding: hiding(config)) })
+    }
+
+    static func hiding(_ config: Config) -> RedactionSettings {
+        guard config.redaction.enabled else { return AIConfig.keysOnly }
+        var settings = config.redaction
+        settings.keys = true
+        return settings
+    }
+
+    static func restored(_ answer: String, _ redaction: Redaction?) -> String {
+        (redaction?.hidden ?? []).reduce(answer) { $0.replacingOccurrences(of: $1.placeholder, with: $1.value) }
     }
 
     static func request(_ messages: [ConverseRequest.Message], config: Config) -> (ConverseRequest, Redaction?) {
         var system = ScriptPrompt.system
         var messages = messages
-        var redaction = Redaction(config.redaction)
+        var redaction = Redaction(hiding(config))
         let texts = messages.map { PromptText($0.content.map(\.text).joined(separator: "\n")) }
         if let hidden = redaction?.hide(texts) {
             for (index, text) in hidden.enumerated() { messages[index].content = [.init(text)] }

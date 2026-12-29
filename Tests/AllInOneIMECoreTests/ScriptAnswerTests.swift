@@ -24,6 +24,8 @@ import Testing
 
     @Test(arguments: [
         ("Sure!", "JSON object"),
+        (#"{"cannot": " "}"#, "say why"),
+        (MadeScript.answer("return input;").replacingOccurrences(of: "Shout", with: "Sh\u{202E}out"), "title must"),
         (MadeScript.answer("return input;", extra: #", "host": []"#), "host"),
         (MadeScript.answer("return input;", name: "My Tool"), "name must"),
         (MadeScript.answer("return fetch('https://a.example.com').text;"), "hosts is empty"),
@@ -39,7 +41,7 @@ import Testing
         #expect(try #require(problem(long)).contains("longer than"))
     }
 
-    @Test(arguments: ["localhost", "192.168.1.1", "printer.local", "https://a.com", "a.com/x", "a.com:80", "*.a.com", "A.com", "-a.com", ""])
+    @Test(arguments: ["localhost", "192.168.1.1", "printer.local", "https://a.com", "a.com/x", "a.com:80", "*.a.com", "A.com", "-a.com", "127.0.0.0x1", ""])
     func onlyPublicHostNamesAreTaken(_ host: String) { #expect(!ScriptAnswer.isPublicHost(host)) }
 
     @Test func anUnknownIconIsLeftOut() throws {
@@ -58,8 +60,8 @@ import Testing
         manifest.icon = "thermometer"
         let draft = ScriptDraft(manifest: manifest, source: String(repeating: "x", count: ScriptAnswer.longestSource))
         let base = [ScriptPrompt.system, Redaction.note, ScriptPrompt.first(idea), ScriptPrompt.text(of: draft)]
-        let long = String(repeating: "字", count: 4000)
-        for more in [[ScriptPrompt.change(longest)], [ScriptPrompt.mismatch(got: long, idea: idea)], [longest, ScriptPrompt.fix(long)]] {
+        let long = ScriptPrompt.clipped(String(repeating: "👨‍👩‍👧‍👦", count: 4000), hiding: AIConfig.keysOnly)
+        for more in [[ScriptPrompt.again(ScriptPrompt.change(longest), longest)], [ScriptPrompt.mismatch(got: long, idea: idea)], [longest, ScriptPrompt.fix(long)]] {
             #expect((base + more).map(\.utf16.count).reduce(0, +) < 12_000)
         }
     }

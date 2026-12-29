@@ -187,4 +187,31 @@ enum MadeScript {
         }
         #expect(ai.asked.isEmpty)
     }
+
+    @Test func aHashCanBeTheExample() async throws {
+        let hash = "5d41402abc4b2a76b9719d911017c592"
+        let ai = ScriptedAI([MadeScript.answer("return input === 'hello' ? '\(hash)' : '';")])
+        let idea = ScriptIdea(wish: "MD5", typed: "hello", wanted: hash)
+        #expect(try ready(try await MadeScript.maker(ai).make(.init(idea: idea))).matches)
+    }
+
+    @Test func anUnreadableAnswerToAChangeIsRetriedWithTheScript() async throws {
+        guard case let .draft(draft) = try ScriptAnswer.read(MadeScript.answer("return input + 'MARK';"), typesLatin: true) else { return }
+        let ai = ScriptedAI(["Sure!", "Of course!", MadeScript.answer("return input + 'MARK!';")])
+        let work = ScriptMaker.Work(idea: MadeScript.idea, change: "加感叹号", current: draft)
+        _ = try ready(try await MadeScript.maker(ai).make(work))
+        for asked in ai.asked {
+            #expect(asked.map(\.role) == ["user", "assistant", "user"])
+            #expect(asked[1].content[0].text.contains("MARK"))
+            #expect(asked[2].content[0].text.contains("加感叹号"))
+        }
+        #expect(ai.asked[2][2].content[0].text.contains("couldn't be used"))
+    }
+
+    @Test func aScriptThatKeepsStoppingSaysWhy() async throws {
+        let ai = ScriptedAI(Array(repeating: MadeScript.answer("throw new Error('bad date');"), count: 3))
+        await #expect(throws: ScriptMaker.Failure.stops("bad date")) {
+            try await MadeScript.maker(ai).make(.init(idea: MadeScript.idea))
+        }
+    }
 }

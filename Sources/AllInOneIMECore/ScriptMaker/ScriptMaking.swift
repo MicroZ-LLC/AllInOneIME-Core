@@ -2,16 +2,15 @@ import Foundation
 
 struct ScriptMaking {
     let work: ScriptMaker.Work
-    let ask: ScriptMaker.Asker
-    let run: ScriptMaker.Runner
+    let maker: ScriptMaker
     let progress: ScriptMaker.Progress
     private var answers = 0
-    private var lastResult: String?
+    private var lastFailure = ScriptMaker.Failure.unreadable
 
     private enum Finding {
         case ready(ScriptMaker.Ready)
         case wrong(ScriptMaker.Ready)
-        case broken(String)
+        case broken(String, Refusal)
     }
 
     private enum Reply {
@@ -19,13 +18,9 @@ struct ScriptMaking {
         case keep
     }
 
-    init(
-        work: ScriptMaker.Work, ask: @escaping ScriptMaker.Asker, run: @escaping ScriptMaker.Runner,
-        progress: @escaping ScriptMaker.Progress
-    ) {
+    init(work: ScriptMaker.Work, maker: ScriptMaker, progress: @escaping ScriptMaker.Progress) {
         self.work = work
-        self.ask = ask
-        self.run = run
+        self.maker = maker
         self.progress = progress
     }
 
@@ -67,13 +62,15 @@ struct ScriptMaking {
             switch try await examine(draft) {
             case let .ready(ready): return .ready(ready)
             case let .wrong(ready):
-                lastResult = ready.example.result
-                (feedback, kept) = (ScriptPrompt.mismatch(got: ready.example.result, idea: work.idea), ready)
-            case let .broken(reason):
-                lastResult = reason
-                (feedback, kept) = (ScriptPrompt.fix(reason), nil)
+                let result = maker.clip(ready.example.result, ScriptPrompt.longestFeedback)
+                lastFailure = .notRight(result)
+                (feedback, kept) = (ScriptPrompt.mismatch(got: result, idea: work.idea), ready)
+            case let .broken(typed, refusal):
+                let message = maker.clip(refusal.message, ScriptPrompt.longestFeedback)
+                lastFailure = .stops(message)
+                (feedback, kept) = (ScriptPrompt.fix("for \"\(typed)\" it failed with: \(message)"), nil)
             }
-            guard answers < ScriptMaker.mostAnswers else { throw ScriptMaker.Failure.notRight(ScriptPrompt.clipped(lastResult ?? "")) }
+            guard answers < ScriptMaker.mostAnswers else { throw lastFailure }
             await progress(.fixing)
             let messages = reply(to: ScriptPrompt.text(of: draft), feedback)
             switch try await next(messages, canKeep: kept != nil) {
@@ -86,11 +83,11 @@ struct ScriptMaking {
     }
 
     private mutating func next(_ messages: [ConverseRequest.Message], canKeep: Bool) async throws -> Reply {
-        var messages = messages
+        var sent = messages
         while answers < ScriptMaker.mostAnswers {
             try Task.checkCancellation()
             answers += 1
-            let text = try await ask(messages)
+            let text = try await maker.ask(sent)
             do {
                 switch try ScriptAnswer.read(text, typesLatin: work.idea.typesLatin) {
                 case let .draft(draft): return .draft(named(draft))
@@ -99,11 +96,19 @@ struct ScriptMaking {
                 case let .cannot(reason): throw ScriptMaker.Failure.cannot(reason)
                 }
             } catch let problem as ScriptAnswer.Problem {
-                messages = reply(to: ScriptPrompt.clippedAnswer(text), ScriptPrompt.fix(problem.reason))
+                sent = retry(messages, answer: text, problem.reason)
             }
         }
-        if let lastResult { throw ScriptMaker.Failure.notRight(ScriptPrompt.clipped(lastResult)) }
-        throw ScriptMaker.Failure.unreadable
+        throw lastFailure
+    }
+
+    private func retry(_ messages: [ConverseRequest.Message], answer: String, _ reason: String) -> [ConverseRequest.Message] {
+        guard messages.count > 1, let last = messages.last else {
+            let shown = answer.isEmpty ? "…" : maker.clip(answer, ScriptAnswer.longestSource)
+            return messages + [.init(role: "assistant", text: shown), .init(role: "user", text: ScriptPrompt.fix(reason))]
+        }
+        let request = last.content.map(\.text).joined(separator: "\n")
+        return messages.dropLast() + [.init(role: "user", text: ScriptPrompt.again(request, reason))]
     }
 
     private func named(_ draft: ScriptDraft) -> ScriptDraft {
@@ -120,13 +125,13 @@ struct ScriptMaking {
         let example: ScriptMaker.Trial
         switch try await attempt(draft, work.idea.typed) {
         case let .success(trial): example = trial
-        case let .failure(refusal): return .broken("for \"\(work.idea.typed)\" it failed with: \(refusal.message)")
+        case let .failure(refusal): return .broken(work.idea.typed, refusal)
         }
         var others: [ScriptMaker.Trial] = []
         for typed in draft.tries {
             switch try await attempt(draft, typed) {
             case let .success(trial): others.append(trial)
-            case let .failure(refusal) where refusal.isCrash: return .broken("for \"\(typed)\" it failed with: \(refusal.message)")
+            case let .failure(refusal) where refusal.isCrash: return .broken(typed, refusal)
             case .failure: continue
             }
         }
@@ -142,8 +147,8 @@ struct ScriptMaking {
 
     private func attempt(_ draft: ScriptDraft, _ typed: String) async throws -> Result<ScriptMaker.Trial, Refusal> {
         do {
-            let result = ScriptIdea.trimmed(try await run(draft, typed))
-            guard !result.isEmpty else { return .failure(Refusal(message: "it returned nothing", isCrash: true)) }
+            let result = ScriptIdea.trimmed(try await maker.run(draft, typed))
+            guard !result.isEmpty else { return .failure(Refusal(message: tr("没有得到结果", "No result"), isCrash: true)) }
             return .success(ScriptMaker.Trial(typed: typed, result: result))
         } catch {
             try Task.checkCancellation()

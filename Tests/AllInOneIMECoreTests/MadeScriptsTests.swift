@@ -77,6 +77,38 @@ import Testing
         let (request, redaction) = ScriptMaker.request(messages, config: config)
         #expect(!request.messages.contains { $0.content.contains { $0.text.contains("ann@") } })
         #expect(request.system.first?.text.hasSuffix(Redaction.note) == true)
-        #expect(redaction?.restore(request.messages[1].content[0].text) == "const a = 'ann@example.com';")
+        #expect(ScriptMaker.restored(request.messages[1].content[0].text, redaction) == "const a = 'ann@example.com';")
+    }
+
+    @Test func aKeyInTheScriptIsHiddenEvenWithRedactionOff() throws {
+        let key = "sk-ant-api03-EXAMPLEEXAMPLE1234567890abcdefEXAMPLE"
+        var config = Config.default
+        config.redaction.enabled = false
+        let script = "const key = '\(key)'; const mail = 'ann@example.com';"
+        let (request, redaction) = ScriptMaker.request([.init(role: "user", text: script)], config: config)
+        let sent = try #require(request.messages.first?.content.first?.text)
+        #expect(!sent.contains(key))
+        #expect(sent.contains("ann@example.com"))
+        #expect(ScriptMaker.restored(sent, redaction) == script)
+    }
+
+    @Test func onlyExactPlaceholdersAreRestoredInCode() throws {
+        var config = Config.default
+        config.redaction.enabled = true
+        let (_, redaction) = ScriptMaker.request([.init(role: "user", text: "ann@example.com")], config: config)
+        #expect(ScriptMaker.restored("const email_1 = '[EMAIL_1]';", redaction) == "const email_1 = 'ann@example.com';")
+    }
+
+    @Test func clippingNeverCutsAHiddenValueInHalf() {
+        var settings = RedactionSettings(enabled: true)
+        settings.customWords = ["Zorblatt"]
+        let start = String(repeating: "x ", count: 245)
+        for value in ["ann.smith@example.com", "Zorblatt Zorblatt"] {
+            let cut = ScriptPrompt.clipped(start + "abcd " + value + String(repeating: " y", count: 300), hiding: settings)
+            #expect(cut.utf16.count <= ScriptPrompt.longestFeedback + 1)
+            #expect(!cut.contains("ann.") && !cut.hasSuffix("Zorb…") && !cut.hasSuffix("Zorbl…"))
+        }
+        let family = String(repeating: "👨‍👩‍👧‍👦", count: 400)
+        #expect(ScriptPrompt.clipped(family, hiding: settings).utf16.count <= ScriptPrompt.longestFeedback + 1)
     }
 }

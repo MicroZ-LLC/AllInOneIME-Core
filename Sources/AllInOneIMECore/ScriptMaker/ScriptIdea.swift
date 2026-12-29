@@ -34,17 +34,12 @@ public struct ScriptIdea: Codable, Equatable, Sendable {
         return texts.contains(where: Self.isTooLong) ? .tooLong : nil
     }
 
-    var readyToSend: ScriptIdea {
-        ScriptIdea(wish: Self.cleaned(wish), typed: Self.cleaned(typed), wanted: Self.cleaned(wanted))
+    var trimmed: ScriptIdea {
+        ScriptIdea(wish: Self.trimmed(wish), typed: Self.trimmed(typed), wanted: Self.trimmed(wanted))
     }
 
     var typesLatin: Bool { typed.unicodeScalars.allSatisfy(\.isASCII) }
 
     static func trimmed(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
     static func isTooLong(_ text: String) -> Bool { text.utf16.count > longestText }
-
-    static func cleaned(_ text: String) -> String {
-        let answer = AIConfig.droppingKeys(text)
-        return trimmed(answer.dropped ? answer.text : text)
-    }
 }

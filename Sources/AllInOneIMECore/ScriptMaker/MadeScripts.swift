@@ -4,6 +4,11 @@ public struct MadeScripts: Sendable {
     public struct Made: Equatable, Sendable {
         public var draft: ScriptDraft
         public var idea: ScriptIdea
+
+        public init(draft: ScriptDraft, idea: ScriptIdea) {
+            self.draft = draft
+            self.idea = idea
+        }
     }
 
     public enum Failure: Error, Equatable, InterfaceDescribedError {
@@ -62,7 +67,8 @@ public struct MadeScripts: Sendable {
         try? FileManager.default.removeItem(at: temporary)
         do {
             try draft.write(to: temporary)
-            try JSONEncoder().encode(idea).write(to: temporary.appendingPathComponent(Self.ideaFile))
+            let kept = try JSONEncoder().encode(idea)
+            try Platform.current.files.writePrivate(kept, to: temporary.appendingPathComponent(Self.ideaFile))
             try PluginLibrary.moveIntoPlace(temporary, folder(draft.name))
         } catch {
             try? FileManager.default.removeItem(at: temporary)

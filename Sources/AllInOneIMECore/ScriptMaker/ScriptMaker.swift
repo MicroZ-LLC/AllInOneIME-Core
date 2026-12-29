@@ -29,6 +29,7 @@ public struct ScriptMaker: Sendable {
         case cannot(String)
         case unreadable
         case notRight(String)
+        case stops(String)
 
         public var interfaceDescription: String? {
             switch self {
@@ -40,6 +41,8 @@ public struct ScriptMaker: Sendable {
                 return tr("AI 没写成能用的脚本：换个说法再试", "The AI didn't write a script that works: say it another way and try again")
             case let .notRight(result):
                 return tr("AI 改了几次还是不对：\(result)", "Still not right after a few tries: \(result)")
+            case let .stops(message):
+                return tr("AI 改了几次，脚本还是出错：\(message)", "After a few tries the script still stops with an error: \(message)")
             }
         }
     }
@@ -64,6 +67,7 @@ public struct ScriptMaker: Sendable {
 
     public typealias Asker = @Sendable ([ConverseRequest.Message]) async throws -> String
     public typealias Runner = @Sendable (ScriptDraft, String) async throws -> String
+    typealias Clip = @Sendable (String, Int) -> String
     public typealias Progress = @Sendable (Step) async -> Void
 
     static let mostAnswers = 3
@@ -71,33 +75,39 @@ public struct ScriptMaker: Sendable {
     let ask: Asker
     let run: Runner
 
+    let clip: Clip
+
     public init(ask: @escaping Asker, run: @escaping Runner) {
+        self.init(ask: ask, run: run) { ScriptPrompt.clipped($0, to: $1, hiding: AIConfig.keysOnly) }
+    }
+
+    init(ask: @escaping Asker, run: @escaping Runner, clip: @escaping Clip) {
         self.ask = ask
         self.run = run
+        self.clip = clip
     }
 
     public func make(_ work: Work, progress: @escaping Progress = { _ in }) async throws -> Outcome {
         var work = work
-        if let problem = work.idea.problem { throw problem }
-        work.idea = work.idea.readyToSend
+        work.idea = work.idea.trimmed
         if let problem = work.idea.problem { throw problem }
         if let change = work.change {
-            work.change = ScriptIdea.cleaned(change)
+            work.change = ScriptIdea.trimmed(change)
             guard work.change?.isEmpty == false else { throw ScriptIdea.Problem.empty }
             guard !ScriptIdea.isTooLong(work.change ?? "") else { throw ScriptIdea.Problem.tooLong }
         }
         work.allowed.formUnion(work.current?.hosts ?? [])
-        var making = ScriptMaking(work: work, ask: ask, run: run, progress: progress)
+        var making = ScriptMaking(work: work, maker: self, progress: progress)
         return try await making.start()
     }
 
     public func proceed(with draft: ScriptDraft, _ work: Work, progress: @escaping Progress = { _ in }) async throws -> Outcome {
         var work = work
-        work.idea = work.idea.readyToSend
-        work.change = work.change.map(ScriptIdea.cleaned)
+        work.idea = work.idea.trimmed
+        work.change = work.change.map(ScriptIdea.trimmed)
         work.allowed.formUnion(work.current?.hosts ?? [])
         work.allowed.formUnion(draft.hosts)
-        var making = ScriptMaking(work: work, ask: ask, run: run, progress: progress)
+        var making = ScriptMaking(work: work, maker: self, progress: progress)
         return try await making.proceed(with: draft)
     }
 }

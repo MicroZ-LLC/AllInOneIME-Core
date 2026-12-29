@@ -22,7 +22,10 @@ enum ScriptAnswer: Equatable {
         let (head, source) = try parts(of: text)
         let fields = try object(head)
         if fields["keep"] == .bool(true) { return .keep }
-        if case let .string(reason)? = fields["cannot"] { return .cannot(String(reason.prefix(300))) }
+        if case let .string(reason)? = fields["cannot"] {
+            guard !ScriptIdea.trimmed(reason).isEmpty else { throw Problem(reason: "cannot must say why") }
+            return .cannot(String(ScriptIdea.trimmed(reason).prefix(300)))
+        }
         if let unknown = fields.keys.sorted().first(where: { !keys.contains($0) }) {
             throw Problem(reason: "the JSON has a key that doesn't exist: \(unknown)")
         }
@@ -65,9 +68,15 @@ enum ScriptAnswer: Equatable {
     private static func title(_ value: AIConfig.JSONValue?) throws -> LocalizedText {
         guard case let .object(fields)? = value, Set(fields.keys).isSubset(of: ["en", "zh"]),
             case let .string(en)? = fields["en"], case let .string(zh)? = fields["zh"],
-            [en, zh].allSatisfy({ (1...60).contains(ScriptIdea.trimmed($0).count) })
+            [en, zh].allSatisfy(isPlainTitle)
         else { throw Problem(reason: "title must be {\"en\": …, \"zh\": …}, each at most 60 characters") }
         return LocalizedText(en: ScriptIdea.trimmed(en), zh: ScriptIdea.trimmed(zh))
+    }
+
+    private static func isPlainTitle(_ title: String) -> Bool {
+        let title = ScriptIdea.trimmed(title)
+        let odd: Set<Unicode.GeneralCategory> = [.control, .format, .lineSeparator, .paragraphSeparator]
+        return (1...60).contains(title.utf16.count) && !title.unicodeScalars.contains { odd.contains($0.properties.generalCategory) }
     }
 
     private static func hosts(_ value: AIConfig.JSONValue?) throws -> [String] {
@@ -81,7 +90,9 @@ enum ScriptAnswer: Equatable {
     static func isPublicHost(_ host: String) -> Bool {
         let labels = host.split(separator: ".", omittingEmptySubsequences: false)
         let allowed = Set("abcdefghijklmnopqrstuvwxyz0123456789-")
-        guard labels.count >= 2, host.count <= 253, let last = labels.last, last.contains(where: \.isLetter) else { return false }
+        guard labels.count >= 2, host.count <= 253, let last = labels.last, last.allSatisfy(\.isLetter) || last.hasPrefix("xn--") else {
+            return false
+        }
         guard !["local", "localhost", "internal", "lan", "home", "arpa"].contains(String(last)) else { return false }
         return labels.allSatisfy { label in
             !label.isEmpty && label.count <= 63 && !label.hasPrefix("-") && !label.hasSuffix("-") && label.allSatisfy(allowed.contains)

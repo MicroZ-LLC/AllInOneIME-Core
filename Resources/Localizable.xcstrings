@@ -1834,6 +1834,53 @@
         }
       }
     },
+    "After a few tries the script still stops with an error: %@" : {
+      "comment" : "AI 改了几次，脚本还是出错：%@",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auch nach mehreren Versuchen bricht das Skript mit einem Fehler ab: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tras varios intentos, el script sigue dando un error: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Après plusieurs essais, le script s’arrête toujours sur une erreur : %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "何度か直しましたが、スクリプトはまだエラーで止まります：%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "몇 번 고쳤지만 스크립트가 여전히 오류로 멈춥니다: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Depois de algumas tentativas, o script ainda para com um erro: %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 改了幾次，指令碼還是出錯：%@"
+          }
+        }
+      }
+    },
     "Apple Intelligence can't write scripts: pick another AI provider in the settings" : {
       "comment" : "Apple 智能写不了脚本：在设置里换一个 AI 服务",
       "localizations" : {
