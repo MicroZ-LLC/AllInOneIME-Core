@@ -34,7 +34,8 @@ public struct ScriptDraft: Equatable, Sendable {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try encoder.encode(manifest).write(to: folder.appendingPathComponent("plugin.json"))
-        try Data(source.utf8).write(to: folder.appendingPathComponent(Self.scriptFile))
+        let files = Platform.current.files
+        try files.writePrivate(encoder.encode(manifest), to: folder.appendingPathComponent("plugin.json"))
+        try files.writePrivate(Data(source.utf8), to: folder.appendingPathComponent(Self.scriptFile))
     }
 }
