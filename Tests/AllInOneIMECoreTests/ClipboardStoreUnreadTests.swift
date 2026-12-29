@@ -427,6 +427,20 @@ struct ClipboardStoreUnreadTests {
         #expect(kept.imageFiles().isEmpty && !kept.files().contains { $0.contains("unreadable") }, "\(kept.files())")
     }
 
+    #if !os(Windows)
+    @Test func aFolderInPlaceOfTheFileThatCouldNotBeEmptiedMakesWayForNewCopies() throws {
+        let store = kept.opened()
+        let inside = kept.url.appendingPathComponent("inside")
+        try FileManager.default.createDirectory(at: inside, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: kept.folder.path)
+        store.clear()
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: kept.folder.path)
+        kept.copy("after", 3, to: store)
+        store.waitForWrites()
+        #expect(kept.opened().items.map(\.text) == ["after"], "\(kept.files())")
+    }
+    #endif
+
     @Test func anImageThatCouldNotBeDeletedIsDeletedTheNextTimeAndNewerCopiesStay() throws {
         let store = kept.opened()
         kept.copy(kept.image(1), 1, to: store)

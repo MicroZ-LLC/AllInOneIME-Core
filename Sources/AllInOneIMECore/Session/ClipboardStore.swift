@@ -42,6 +42,7 @@ public final class ClipboardStore: @unchecked Sendable {
         var writing = false
         var imagesLeft = false
         var asideLeft = false
+        var fileLeft = false
         var emptying = 0
         var savedImages: Set<String> = []
         var imagesAddedUnread: Set<String> = []
@@ -172,15 +173,19 @@ public final class ClipboardStore: @unchecked Sendable {
         writes.sync {
             fileInUse.lock()
             defer { fileInUse.unlock() }
-            let erased = unlessMissing("delete") { try FileManager.default.removeItem(at: url) }
+            let erased = erase()
             let unsaved = state.withLock { state -> Bool in
-                (state.savedImages, state.asideLeft) = ([], true)
+                (state.savedImages, state.asideLeft, state.fileLeft) = ([], true, !erased)
                 state.unsaved = !erased || !state.items.isEmpty || state.noteShown
                 return state.unsaved
             }
             deleteLeftovers()
             if unsaved { write() }
         }
+    }
+
+    private func erase() -> Bool {
+        unlessMissing("delete") { try FileManager.default.removeItem(at: url) }
     }
 
     private func unlessMissing(_ what: String, _ body: () throws -> Void) -> Bool {
@@ -295,6 +300,7 @@ public final class ClipboardStore: @unchecked Sendable {
             return (state.items, state.noteShown, state.unsaved)
         }
         guard unsaved else { return deleteLeftovers() }
+        if state.withLock({ $0.fileLeft }), erase() { state.withLock { $0.fileLeft = false } }
         let file = File(
             items: items.map { item in
                 File.Item(
