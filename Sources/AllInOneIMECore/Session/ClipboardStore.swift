@@ -298,10 +298,7 @@ public final class ClipboardStore: @unchecked Sendable {
     private func deleteLeftovers() {
         let imagesLeft = !deleteUnusedImages()
         let asideLeft = state.withLock { $0.asideLeft } && !deleteAside()
-        state.withLock { state in
-            (state.imagesLeft, state.asideLeft) = (imagesLeft, asideLeft)
-            if !imagesLeft { state.imagesAddedUnread.formIntersection(Self.images(state.items)) }
-        }
+        state.withLock { ($0.imagesLeft, $0.asideLeft) = (imagesLeft, asideLeft) }
     }
 
     private func deleteUnusedImages() -> Bool {
@@ -309,7 +306,9 @@ public final class ClipboardStore: @unchecked Sendable {
         if state.wasRead, state.savedImages.isEmpty, Self.images(state.items).isEmpty {
             return unlessMissing("delete images") { try FileManager.default.removeItem(at: imagesURL) }
         }
-        return delete(in: imagesURL) { state.isUnused(image: String($0.prefix(64))) }
+        let deleted = delete(in: imagesURL) { state.isUnused(image: String($0.prefix(64))) }
+        if deleted { self.state.withLock { $0.imagesAddedUnread.subtract(state.imagesAddedUnread.filter(state.isUnused)) } }
+        return deleted
     }
 
     private func deleteAside() -> Bool {

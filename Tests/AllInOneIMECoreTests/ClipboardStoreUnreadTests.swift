@@ -185,6 +185,20 @@ struct ClipboardStoreUnreadTests {
         #expect(kept.opened().items == store.items && kept.imageFiles().count == 2, "\(old) \(kept.files())")
     }
 
+    @Test(arguments: Hindrance.allCases)
+    func imagesReplacedWhileOthersAreBeingDeletedAreDeletedToo(hindrance: Hindrance) throws {
+        let (old, store) = (before(), ClipboardStore(url: kept.url))
+        _ = try whileUnreadable(hindrance) {
+            for byte: UInt8 in 2...250 {
+                kept.copy(kept.image(byte), 3, to: store, limit: 1)
+                Thread.sleep(forTimeInterval: Double(byte % 50) * 0.00001)
+                kept.copy("text \(byte)", 4, to: store, limit: 1)
+            }
+            store.waitForWrites()
+            #expect(kept.imageFiles().count == 2, "\(old) \(kept.imageFiles().count)")
+        }
+    }
+
     enum Emptied: CaseIterable { case whenOpened, onceOpened, beforeOpening }
 
     @Test(arguments: Emptied.allCases)
