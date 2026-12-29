@@ -160,6 +160,35 @@ import AllInOneIMETestSupport
         }
     }
 
+    @Test(arguments: ["my email is", "link:", "300 USD"], ["", "\nnext line", " and more", "."])
+    func whatIsTypedBeforeOtherTextLooksUpNothing(typed: String, after: String) async {
+        await withInterfaceLanguage("en") {
+            let lookedUp = Locked(initialState: 0)
+            let looks: @Sendable () -> Void = { lookedUp.withLock { $0 += 1 } }
+            let r = InlineAnswerSessionTests().rig(services: {
+                $0.accountMail = {
+                    looks()
+                    return nil
+                }
+                $0.clipboardHistory = ClipboardHistoryServices(state: { .recording }, items: {
+                    looks()
+                    return []
+                })
+                $0.currencyRates = CurrencyRatesStore(file: nil) {
+                    looks()
+                    return InlineAnswerMoreKindsTests.rates
+                }
+            })
+            r.host.document = after
+            r.host.caretOffset = 0
+            r.host.focus()
+            r.host.type(typed)
+            r.pauseEnds()
+            let isLast = after.isEmpty || after.hasPrefix("\n")
+            #expect(r.host.settle(timeout: isLast ? 10 : 0.3) { lookedUp.withLock { $0 } > 0 } == isLast)
+        }
+    }
+
     @Test func anEmailFoundWhileTheKeyIsHandledComesUpToo() async {
         await withInterfaceLanguage("en") {
             let mail = Locked<String?>(initialState: nil)

@@ -10,21 +10,29 @@ extension InputSession {
         return setting
     }
 
-    func asksForPersonalAnswer(before: String) -> Bool {
-        let setting = impersonalAnswerSetting(services.loadSettings())
-        return [InlineAnswer.mail, InlineAnswer.link].contains { InlineAnswer.asks(for: $0, before: before, in: setting) }
+    func personalAnswerAsked(before: String) -> InlineAnswer.Kind? {
+        let config = services.loadSettings()
+        return personalAnswerAsked(before: before, in: impersonalAnswerSetting(config), config)
+    }
+
+    private func personalAnswerAsked(before: String, in setting: InlineAnswer.Setting, _ config: Config) -> InlineAnswer.Kind? {
+        let finders = config.clipboardHistoryOn ? [InlineAnswer.mail, InlineAnswer.link] : [InlineAnswer.mail]
+        let asked = finders.first { InlineAnswer.asks(for: $0, before: before, in: setting) }?.kind
+        return asked.flatMap { services.autocomplete.learning.answersStopped($0, in: app) ? nil : $0 }
+    }
+
+    func inlineAnswerMayCome(before: String) -> Bool {
+        personalAnswerAsked(before: before) == nil ? inlineAnswerFound(before: before) != nil : personalAnswersMayShow()
     }
 
     func inlineAnswerSetting(before: String) -> InlineAnswer.Setting {
         let config = services.loadSettings()
         var setting = impersonalAnswerSetting(config)
-        if InlineAnswer.asks(for: InlineAnswer.mail, before: before, in: setting), personalAnswersMayShow() {
+        let (asked, history) = (personalAnswerAsked(before: before, in: setting, config), services.clipboardHistory)
+        guard asked != nil, personalAnswersMayShow() else { return setting }
+        if asked == .mail {
             setting.mail = services.accountMail()
-        }
-        let history = services.clipboardHistory
-        if config.clipboardHistoryOn, InlineAnswer.asks(for: InlineAnswer.link, before: before, in: setting), personalAnswersMayShow(),
-            history.state() == .recording
-        {
+        } else if history.state() == .recording {
             setting.link = InlineAnswer.recentLink(in: history.items(), now: history.now())
         }
         return setting
@@ -38,7 +46,9 @@ extension InputSession {
     }
 
     func inlineAnswerLooksUp(after inserted: String, seen: Date?) {
-        guard !inserted.isEmpty else { return }
+        guard !inserted.isEmpty,
+            Autocomplete.isBlankToTheLineEnd(autocomplete.told?.after ?? inlineAnswerText(after: inserted)?.after ?? "")
+        else { return }
         inlineAnswerLooksUp(before: autocomplete.told.map { $0.before + inserted } ?? autocomplete.typed.text, seen: seen)
     }
 

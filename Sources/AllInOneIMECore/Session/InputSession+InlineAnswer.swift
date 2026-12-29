@@ -10,7 +10,7 @@ extension InputSession {
         guard mayRead, autocomplete.active, !composer.isComposing, !(context.field ?? field).textStaysHere,
             key.modifiers.isDisjoint(with: [.command, .control]), let typed = key.printableText,
             typed == "=" || typed == "＝" || promiseMayClose(with: typed)
-                || inlineAnswerFound(before: autocomplete.typed.text + typed) != nil,
+                || inlineAnswerMayCome(before: autocomplete.typed.text + typed),
             autocompleteMayShow()
         else { return [] }
         return [.selectedRange, .text]
@@ -47,7 +47,7 @@ extension InputSession {
         inlineAnswerTakeDown(for: found, inserted: inserted)
         if let text, let found { return inlineAnswerShow(found, in: text) }
         guard mayShow, text == nil, autocomplete.suggestion == nil else { return false }
-        guard inlineAnswerFound(before: autocomplete.typed.text) != nil else {
+        guard inlineAnswerMayCome(before: autocomplete.typed.text) else {
             guard InlineAnswer.mayEndACurrency(autocomplete.typed.text), !autocompleteMayRun(), autocompleteShowsOn() else { return false }
             autocompleteSchedulePause()
             autocomplete.readsWithoutAI = autocomplete.pause
@@ -83,14 +83,15 @@ extension InputSession {
     }
 
     func inlineAnswerRead(_ text: FieldText) -> Bool {
-        guard !caretMayHaveMovedSinceKey() || !asksForPersonalAnswer(before: text.before),
+        guard !caretMayHaveMovedSinceKey() || personalAnswerAsked(before: text.before) == nil,
             let found = inlineAnswerFound(before: text.before, after: text.after)
         else { return false }
         return inlineAnswerShow(found, in: text)
     }
 
     func inlineAnswerFound(before: String, after: String = "") -> InlineAnswer.Found? {
-        guard let found = InlineAnswer.found(before: before, after: after, in: inlineAnswerSetting(before: before)),
+        guard Autocomplete.isBlankToTheLineEnd(after),
+            let found = InlineAnswer.found(before: before, after: after, in: inlineAnswerSetting(before: before)),
             !services.autocomplete.learning.answersStopped(found.answer.kind, in: app),
             !services.autocomplete.isRejected(inlineAnswerEntry(found, FieldText(before: before, after: after)))
         else { return nil }
