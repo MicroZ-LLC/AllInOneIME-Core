@@ -94,7 +94,7 @@ struct PluginTests {
         let custom = [CustomCommand(name: "stock", type: .run, argv: ["x"]), CustomCommand(name: "bc", type: .run, argv: ["bc"])]
         let catalog = Command.catalog(custom, plugins: [stock, tone, open])
         #expect(catalog.map(\.name) == ["improve", "translate", "question", "agent", "open", "reply", "note", "reminder", "js", "tasks",
-                                         "settings", "imessage", "reportissue", "stats", "stock", "tone", "bc"])
+                                         "settings", "imessage", "reportissue", "stats", "lockkeyboard", "stock", "tone", "bc"])
         let stockCommand = try #require(catalog.first { $0.name == "stock" })
         #expect(stockCommand.kind == .run && stockCommand.plugin == stock && stockCommand.custom == nil)
         #expect(stockCommand.typesLatin && stockCommand.program == nil)

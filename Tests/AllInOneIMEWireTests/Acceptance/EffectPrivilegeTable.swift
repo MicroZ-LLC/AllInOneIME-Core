@@ -8,8 +8,8 @@ enum EffectCase: String, CaseIterable, Sendable {
          search, open, openLink, runInTerminal, continueInClaudeCode, continueInAgent, continueInCodex,
          continueClaudeSession, launchInTerminal, startBackgroundAgent, listAgents, openSettings, openSettingsAt, saveNote,
          previewReminder, addReminder, startRun, startScript, startBackgroundScript, detachScript, refreshList, sendMessage,
-         commandUsed, candidateRemoved, rememberQuestion, reask, startPlan, copy, copyWeekStatsImage, readClipboard,
-         recognizeText, readFrontContext, frontPause, cancelConversion, showPanel, hidePanel, notice, report,
+         commandUsed, candidateRemoved, rememberQuestion, reask, startPlan, copy, copyWeekStatsImage, lockKeyboard,
+         readClipboard, recognizeText, readFrontContext, frontPause, cancelConversion, showPanel, hidePanel, notice, report,
          inputLanguageChanged, armVoice, startVoice, stopVoice, cancelVoice, startTranslateMode, moveCaret
 
     init(_ effect: Composer.Effect) {
@@ -51,6 +51,7 @@ enum EffectCase: String, CaseIterable, Sendable {
         case .startPlan: self = .startPlan
         case .copy: self = .copy
         case .copyWeekStatsImage: self = .copyWeekStatsImage
+        case .lockKeyboard: self = .lockKeyboard
         case .readClipboard: self = .readClipboard
         case .recognizeText: self = .recognizeText
         case .readFrontContext: self = .readFrontContext
@@ -198,6 +199,7 @@ enum EffectTable {
         R(.candidateRemoved("Alex"),                                                false, false, .none,     .host,   nil, .never),
         R(.copy("Alex"),                                                            true,  false, .fromAKey, .host,   nil, .noticeOnly),
         R(.copyWeekStatsImage,                                                      true,  false, .fromAKey, .host,   nil, .noticeOnly),
+        R(.lockKeyboard,                                                            true,  false, .fromAKey, .host,   nil, .noticeOnly),
 
         R(.readClipboard(id: 38),                                                   true,  false, .fromAKey, .host,   38,  .pasted(id: 38)),
         R(.recognizeText(image: Data([0x89, 0x50]), id: 39),                        true,  false, .fromAKey, .host,   39,  .recognitionFailed(id: 39)),

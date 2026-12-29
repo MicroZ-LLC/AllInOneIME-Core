@@ -3,7 +3,7 @@ import Foundation
 public struct IconToken: Equatable, Sendable {
     public enum Builtin: String, CaseIterable, Sendable {
         case improve, translate, question, reply, agent, open, note, reminder, javascript, tasks
-        case settings, message, reportIssue, stats, command
+        case settings, message, reportIssue, stats, lockKeyboard, command
         case plugin, link, prompt, run, terminal, snippet
         case scriptInsert, scriptShow, scriptList, scriptSilent, scriptBackground, scriptStatus
         case done, working, needsYou
@@ -26,6 +26,7 @@ public struct IconToken: Equatable, Sendable {
             case .message: return "message.fill"
             case .reportIssue: return "exclamationmark.bubble.fill"
             case .stats: return "chart.bar.fill"
+            case .lockKeyboard: return "keyboard.fill"
             case .command: return "command"
             case .plugin: return "puzzlepiece.extension.fill"
             case .link: return "link"
@@ -119,6 +120,7 @@ extension IconToken {
         case .imessage: return IconToken(.message, color: .green)
         case .reportIssue: return IconToken(.reportIssue, color: .orange)
         case .stats: return IconToken(.stats, color: .orange)
+        case .lockKeyboard: return IconToken(.lockKeyboard, color: .teal)
         default: return IconToken(.command, color: .gray)
         }
     }

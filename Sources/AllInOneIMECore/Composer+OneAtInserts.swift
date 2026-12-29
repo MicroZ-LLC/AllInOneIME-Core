@@ -24,6 +24,7 @@ extension Composer {
     }
 
     func lettersName(_ command: Command, _ letters: String) -> Bool {
+        if command == .lockKeyboard { return KeyboardLockName.isMeant(by: [letters], language: messages.language) }
         let name = command.name.lowercased()
         if name.hasPrefix(letters) || command.script?.searchTerms.contains(where: { $0.hasPrefix(letters) }) == true { return true }
         guard !name.contains(letters) else { return false }
