@@ -286,6 +286,51 @@ struct ClipboardStoreUnreadTests {
         #expect(store.items.count == 1 && kept.opened().items == store.items, "\(store.items) \(kept.files())")
     }
 
+    @Test func aNumberSetAgainDoesNotWaitForAnImageBeingSaved() async {
+        let (store, held, image) = (kept.opened(), HeldFiles(), kept.image(1))
+        let (saved, loaded) = (DispatchSemaphore(value: 0), DispatchSemaphore(value: 0))
+        var platform = Platform.current
+        platform.files = held
+        let slow = platform
+        Thread.detachNewThread {
+            Platform.$override.withValue(slow) { _ = store.record(image, at: ClipboardStoreTests.start, limit: 20, generation: 0) }
+            saved.signal()
+        }
+        #expect(await Timing.eventually { held.started.wait(timeout: .now()) == .success }, "an image is being written")
+        Thread.detachNewThread {
+            store.load(limit: 20)
+            loaded.signal()
+        }
+        #expect(await Timing.eventually { loaded.wait(timeout: .now()) == .success }, "the number is set meanwhile")
+        for _ in 0..<4 { held.released.signal() }
+        #expect(await Timing.eventually { saved.wait(timeout: .now()) == .success })
+        store.waitForWrites()
+        #expect(store.items.count == 1)
+    }
+
+    @Test(arguments: [0, 1, 2])
+    func aNumberSetWhileAnImageIsBeingSavedHoldsForItToo(limit: Int) async {
+        let store = kept.opened()
+        kept.copy("one", 1, to: store)
+        kept.copy("two", 2, to: store)
+        store.waitForWrites()
+        let (held, image, saved) = (HeldFiles(), kept.image(1), DispatchSemaphore(value: 0))
+        var platform = Platform.current
+        platform.files = held
+        let slow = platform
+        Thread.detachNewThread {
+            Platform.$override.withValue(slow) { _ = store.record(image, at: ClipboardStoreTests.start + 3, limit: 20, generation: 0) }
+            saved.signal()
+        }
+        #expect(await Timing.eventually { held.started.wait(timeout: .now()) == .success }, "an image is being written")
+        store.trim(to: limit)
+        for _ in 0..<4 { held.released.signal() }
+        #expect(await Timing.eventually { saved.wait(timeout: .now()) == .success })
+        store.waitForWrites()
+        #expect(store.items.count == limit && kept.opened().items == store.items, "\(store.items)")
+        #expect(kept.imageFiles().count == (limit == 0 ? 0 : 2), "\(kept.files())")
+    }
+
     @Test func theSameContentSavedTwiceIsCutToTheNumberOnTheDiskToo() throws {
         let store = kept.opened()
         kept.copy("one", 1, to: store)

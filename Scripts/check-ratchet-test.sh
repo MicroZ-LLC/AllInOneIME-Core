@@ -41,6 +41,7 @@ start() {
     code small 20 > Sources/Small.swift
     list "500 Sources/Dropped.swift" "450 Sources/Other.swift"
     echo '[]' > .swiftlint.baseline.json
+    echo 'included: [Sources]' > .swiftlint.yml
     commit "The base"
     base=$(git rev-parse HEAD)
 }
@@ -174,6 +175,22 @@ done
 EOF
 chmod +x "$work/bin/swift"
 PATH="$work/bin:$PATH"
+# The SwiftLint here is a stand-in too, where Scripts/swiftlint.sh keeps the one it downloaded: it finds one function
+# too long, in Sources/Other.swift, once that is laid out anew.
+export ALLINONEIME_TOOL_CACHE="$work/tools"
+version=$(sed -n 's/^VERSION=//p' "$(dirname "$script")/swiftlint.sh")
+mkdir -p "$work/tools/swiftlint-$version"
+cat > "$work/tools/swiftlint-$version/swiftlint" <<'EOF'
+#!/bin/sh
+for baseline; do :; done
+if grep -q '^let other1 =$' Sources/Other.swift; then
+    printf '[{"text": "let other1 =", "violation": {"ruleIdentifier": "function_body_length", "location": {"file": "Sources/Other.swift", "line": 1}}}]\n'
+else
+    echo '[]'
+fi > "$baseline"
+EOF
+chmod +x "$work/tools/swiftlint-$version/swiftlint"
+cp "$work/tools/swiftlint-$version/swiftlint" "$work/tools/swiftlint-$version/swiftlint-static"
 # violation RULE [FILE]: a SwiftLint baseline with one violation of RULE, in FILE.
 violation() {
     printf '[{"text": "let other1 =", "violation": {"ruleIdentifier": "%s", "location": {"file": "%s"}}}]\n' \
@@ -218,6 +235,12 @@ expect fail "caught: a number above its file's size in the change that lays the 
 code extra 25 >> Sources/Other.swift
 commit "A file grows up to that number"
 expect fail "caught: a file grown to a number the layout set above its size" "must have the sizes"
+
+start
+lay_out
+violation function_body_length Sources/Small.swift
+commit_layout "Lay out all code anew, with a length nobody finds"
+expect fail "caught: a length in the baseline of the change that lays the code out, but not in its code" "SwiftLint finds none"
 
 start
 lay_out
