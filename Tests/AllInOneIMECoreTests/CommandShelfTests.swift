@@ -27,13 +27,20 @@ struct CommandShelfTests {
                               unloaded: unloaded, builtins: builtins ?? self.builtins, own: own ?? self.own, adds: adds)
     }
 
-    @Test func togetherWhatYouHaveComesFirstAndAddingIsItsLastTile() {
+    @Test func togetherWhatCanBeRemovedIsApartFromWhatCannot() {
         #expect(together().sections == [
-            .init(heading: .yours, tiles: [.builtin("translate"), .builtin("note"), .own("weekly"), .refused(0), .plugin("days"), .unloaded("broken"), .add]),
+            .init(heading: .removable, tiles: [.builtin("translate"), .own("weekly"), .refused(0), .plugin("days"), .unloaded("broken"), .add]),
+            .init(heading: .fixed, tiles: [.builtin("note")]),
             .init(heading: .available, tiles: [.plugin("xe")]),
         ])
         #expect(together(own: []).tiles.contains(.add))
-        #expect(together(own: [], builtins: [], adds: false).sections.first == .init(heading: .yours, tiles: [.plugin("days"), .unloaded("broken")]))
+        #expect(together(own: [], builtins: [], adds: false).sections.map(\.heading) == [.removable, .available])
+    }
+
+    @Test func ofTheBuiltInCommandsOnlyTheAIPresetsCanBeRemoved() {
+        let removable = Command.included.filter { CommandShelf.Tile.of($0).canBeRemoved }.map(\.name)
+        #expect(Set(removable) == Set(PresetCommand.allCases.map(\.defaultName)))
+        #expect(!CommandShelf.Tile.add.canBeRemoved)
     }
 
     @Test func aSearchTogetherFindsWhatTheTabsFind() {

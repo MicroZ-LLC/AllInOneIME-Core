@@ -265,6 +265,10 @@ public enum PluginStore {
         try Platform.current.files.trash(plugin.directory)
     }
 
+    public static func uninstall(_ skipped: Skipped, from directory: URL = directory) throws {
+        try Platform.current.files.trash(directory.appendingPathComponent(skipped.folder, isDirectory: true))
+    }
+
     public static func sha256(of url: URL) -> String? {
         guard let data = try? Data(contentsOf: url) else { return nil }
         return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
