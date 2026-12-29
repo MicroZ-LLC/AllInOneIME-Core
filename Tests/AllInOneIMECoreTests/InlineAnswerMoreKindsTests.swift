@@ -205,6 +205,48 @@ import AllInOneIMETestSupport
         }
     }
 
+    static func update(_ update: AutocompleteUpdate, to host: FakeHost) {
+        host.send(.task(TaskID(slot: nil, serial: 0), .suggested(update)))
+    }
+
+    @Test(arguments: [true, false]) func anEmailAlreadyUpIsNotPutInAfterASignOut(serviceSays: Bool) async {
+        await withInterfaceLanguage("en") {
+            let mail = Locked<String?>(initialState: "li@example.com")
+            let r = Self.rig { $0.accountMail = { mail.withLock { $0 } } }
+            r.start()
+            r.host.type("my email is")
+            #expect(r.host.ghost == " li@example.com")
+            if serviceSays {
+                Self.update(.answered(.failure(ProviderError.signedOut), request: 0), to: r.host)
+                #expect(r.host.ghost == nil)
+            } else {
+                mail.withLock { $0 = nil }
+            }
+            r.clock.advance(0.2)
+            #expect(!r.host.press(InlineAnswerSessionTests.tab), "Tab is the app's")
+            #expect(r.host.ghost == nil && r.host.document == "my email is")
+        }
+    }
+
+    @Test(arguments: [true, false]) func anAmountTypedBeforeTheSignInIsKnownGetsItsRates(signedIn: Bool) async {
+        await withInterfaceLanguage("en") {
+            let asked = Locked(initialState: 0)
+            let r = Self.rig {
+                $0.currencyRates = CurrencyRatesStore(file: nil) {
+                    asked.withLock { $0 += 1 }
+                    return Self.rates
+                }
+            }
+            r.start()
+            r.host.session.autocomplete.fastRoute = nil
+            r.host.type("300 USD")
+            #expect(!r.host.settle(timeout: 0.3) { asked.withLock { $0 } > 0 })
+            Self.update(.routed(signedIn ? .cloud(.hosted) : nil, lookup: r.host.session.autocomplete.routeLookup), to: r.host)
+            let shows = r.host.settle(timeout: signedIn ? 10 : 0.3) { r.host.ghost == " (≈ ¥2,100)" }
+            #expect(shows == signedIn && asked.withLock { $0 } == (signedIn ? 1 : 0))
+        }
+    }
+
     @Test func nothingIsDownloadedWhileTheSwitchShowsOff() async {
         await withInterfaceLanguage("en") {
             let asked = Locked(initialState: 0)

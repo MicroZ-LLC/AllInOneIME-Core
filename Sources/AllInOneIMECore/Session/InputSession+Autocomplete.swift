@@ -34,6 +34,7 @@ struct AutocompleteField {
     var taken: Taken?
     var told: FieldText?
     var readsForAnswer = false
+    var ratesWaitForRoute: (pause: Int, before: String)?
     var typedFromLineStart = false
     var warmed = false
     var known: (text: FieldText, readAt: TimeInterval, followedAt: TimeInterval)?
@@ -116,6 +117,10 @@ extension InputSession {
             return nil
         }
         if let use = Autocomplete.tab(event, shownFor: now - suggestion.shownAt) {
+            guard inlineAnswerStillStands(suggestion) else {
+                autocompleteEnded(.unseen)
+                return nil
+            }
             guard use == .accept else {
                 autocompleteEnded(.dismissed)
                 return nil

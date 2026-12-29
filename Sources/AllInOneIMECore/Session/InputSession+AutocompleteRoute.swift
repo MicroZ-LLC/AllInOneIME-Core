@@ -57,7 +57,7 @@ extension InputSession {
         case let .answered(result, request):
             if case let .failure(error) = result {
                 services.autocomplete.cloudFailed(error, uptime: services.uptime())
-                if case ProviderError.signedOut = error { AccountMail.forget() }
+                if case ProviderError.signedOut = error { inlineAnswerSignedOut() }
             }
             autocompleteAnswered(result, request: request)
         case let .ratesArrived(pause): currencyRatesArrived(pause)
@@ -67,6 +67,7 @@ extension InputSession {
             if route == nil {
                 log.notice("autocomplete: not signed in to AllInOneIME; off")
             }
+            currencyRatesRouteKnown()
         }
     }
 }
