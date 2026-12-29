@@ -209,6 +209,61 @@ import AllInOneIMETestSupport
         host.send(.task(TaskID(slot: nil, serial: 0), .suggested(update)))
     }
 
+    @Test func theLastAccountsEmailIsNotPutInAfterASwitch() async {
+        await withInterfaceLanguage("en") {
+            let mail = Locked(initialState: "alice@example.com")
+            let r = Self.rig { $0.accountMail = { mail.withLock { $0 } } }
+            r.start()
+            r.host.type("my email is")
+            #expect(r.host.ghost == " alice@example.com")
+            mail.withLock { $0 = "lice@example.com" }
+            r.clock.advance(0.2)
+            #expect(!r.host.press(InlineAnswerSessionTests.tab) && r.host.ghost == nil && r.host.document == "my email is")
+        }
+    }
+
+    enum Gone: CaseIterable { case cleared, stopped, old, nothing }
+
+    @Test(arguments: Gone.allCases) func aLinkNoLongerInTheHistoryIsNotPutIn(gone: Gone) async {
+        await withInterfaceLanguage("en") {
+            let (link, copiedAt) = ("https://example.com/a", Platform.current.clock.now)
+            let state = Locked<Gone?>(initialState: nil)
+            let r = Self.rig {
+                $0.clipboardHistory = ClipboardHistoryServices(
+                    state: { state.withLock { $0 } == .stopped ? .notAllowed : .recording },
+                    items: { state.withLock { $0 } == .cleared ? [] : [ClipboardHistoryItem(text: link, copiedAt: copiedAt)] },
+                    now: { state.withLock { $0 } == .old ? copiedAt.addingTimeInterval(3 * 3600) : copiedAt })
+            }
+            r.host.document = "\nnext line"
+            r.host.caretOffset = 0
+            r.host.focus()
+            r.host.type("link:")
+            #expect(r.host.ghost == " " + link)
+            state.withLock { $0 = gone }
+            r.clock.advance(0.2)
+            #expect(r.host.press(InlineAnswerSessionTests.tab) == (gone == .nothing))
+            #expect(r.host.ghost == nil && r.host.document == "link:" + (gone == .nothing ? " " + link : "") + "\nnext line")
+        }
+    }
+
+    @Test func nothingWaitsForASignInThatIsNotLookedUp() async {
+        await withInterfaceLanguage("en") {
+            let r = InlineAnswerSessionTests().rig(change: { $0.cloudAutocompleteMac = nil }) {
+                $0.currencyRates = CurrencyRatesStore(file: nil) { Self.rates }
+            }
+            r.start()
+            r.host.type("300 USD")
+            #expect(r.host.session.autocomplete.ratesWaitForRoute == nil)
+            let pending = Self.rig { $0.currencyRates = CurrencyRatesStore(file: nil) { Self.rates } }
+            pending.start()
+            pending.host.session.autocomplete.fastRoute = nil
+            pending.host.type("300 USD")
+            #expect(pending.host.session.autocomplete.ratesWaitForRoute != nil)
+            pending.host.send(.blur)
+            #expect(pending.host.session.autocomplete.ratesWaitForRoute == nil)
+        }
+    }
+
     @Test(arguments: [true, false]) func anEmailAlreadyUpIsNotPutInAfterASignOut(serviceSays: Bool) async {
         await withInterfaceLanguage("en") {
             let mail = Locked<String?>(initialState: "li@example.com")

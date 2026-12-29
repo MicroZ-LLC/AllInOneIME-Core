@@ -21,28 +21,25 @@ extension InputSession {
     }
 
     func currencyRatesFollow(_ inserted: String) {
-        guard inserted.last?.isLetter == true else { return }
-        currencyRatesWanted(before: autocomplete.told.map { $0.before + inserted } ?? autocomplete.typed.text)
+        let pause = autocomplete.pause, routeKnown = autocomplete.fastRoute != nil
+        guard inserted.last?.isLetter == true, autocompleteMayShow(),
+            routeKnown ? autocompleteShowsOn() : services.loadSettings().cloudAutocompleteAllowed,
+            !services.autocomplete.learning.answersStopped(.currency, in: app)
+        else { return }
+        let before = autocomplete.told.map { $0.before + inserted } ?? autocomplete.typed.text
+        guard InlineAnswer.wantsRates(before: before, in: inlineAnswerSetting(before: before)) else { return }
+        guard routeKnown else {
+            autocomplete.ratesWaitForRoute = (pause, inserted.count)
+            return
+        }
+        let post = tasks.poster()
+        services.currencyRates.wanted { post(.suggested(.ratesArrived(pause: pause))) }
     }
 
     func currencyRatesRouteKnown() {
         guard let waiting = autocomplete.ratesWaitForRoute else { return }
         autocomplete.ratesWaitForRoute = nil
-        if waiting.pause == autocomplete.pause { currencyRatesWanted(before: waiting.before) }
-    }
-
-    private func currencyRatesWanted(before: String) {
-        let pause = autocomplete.pause, routeKnown = autocomplete.fastRoute != nil
-        guard autocompleteMayShow(), !routeKnown || autocompleteShowsOn(),
-            !services.autocomplete.learning.answersStopped(.currency, in: app),
-            InlineAnswer.wantsRates(before: before, in: inlineAnswerSetting(before: before))
-        else { return }
-        guard routeKnown else {
-            autocomplete.ratesWaitForRoute = (pause, before)
-            return
-        }
-        let post = tasks.poster()
-        services.currencyRates.wanted { post(.suggested(.ratesArrived(pause: pause))) }
+        if waiting.pause == autocomplete.pause { currencyRatesFollow(String(autocomplete.typed.text.suffix(waiting.characters))) }
     }
 
     func inlineAnswerSignedOut() {
@@ -51,9 +48,10 @@ extension InputSession {
     }
 
     func inlineAnswerStillStands(_ suggestion: AutocompleteField.Suggestion) -> Bool {
-        guard suggestion.answer == .mail else { return true }
-        guard !services.autocomplete.cloudState().signedOut, let mail = services.accountMail() else { return false }
-        return suggestion.text.hasSuffix(mail)
+        guard suggestion.answer == .mail || suggestion.answer == .link else { return true }
+        guard let shown = suggestion.kept else { return false }
+        let now = InlineAnswer.found(before: shown.before, after: "", in: inlineAnswerSetting(before: shown.before))
+        return now?.answer.text == suggestion.text
     }
 
     func currencyRatesArrived(_ pause: Int) {

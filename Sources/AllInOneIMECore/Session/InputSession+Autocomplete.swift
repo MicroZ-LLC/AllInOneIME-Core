@@ -34,7 +34,7 @@ struct AutocompleteField {
     var taken: Taken?
     var told: FieldText?
     var readsForAnswer = false
-    var ratesWaitForRoute: (pause: Int, before: String)?
+    var ratesWaitForRoute: (pause: Int, characters: Int)?
     var typedFromLineStart = false
     var warmed = false
     var known: (text: FieldText, readAt: TimeInterval, followedAt: TimeInterval)?
@@ -94,7 +94,7 @@ extension InputSession {
         autocompleteEnded(end)
         autocomplete.pause += 1
         autocompleteForgetTyped()
-        autocomplete.known = nil
+        (autocomplete.known, autocomplete.ratesWaitForRoute) = (nil, nil)
         tasks.cancel(.autocomplete)
     }
 
