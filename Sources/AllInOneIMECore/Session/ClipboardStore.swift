@@ -97,7 +97,8 @@ public final class ClipboardStore: @unchecked Sendable {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .secondsSince1970
         guard let file = try? decoder.decode(File.self, from: data) else { return moveAside() }
-        let read = file.items.compactMap(item)
+        let read: [ClipboardHistoryItem]
+        do { read = try file.items.compactMap(item) } catch { return failed("read the images of", error) }
         state.withLock { state in
             guard state.generation == generation else { return }
             let items = state.items + state.unreadCopies.left(of: read)
@@ -205,13 +206,20 @@ public final class ClipboardStore: @unchecked Sendable {
 
     private static func images(_ items: [ClipboardHistoryItem]) -> Set<String> { Set(items.compactMap { $0.image?.id }) }
 
-    private func item(_ read: File.Item) -> ClipboardHistoryItem? {
+    private func item(_ read: File.Item) throws -> ClipboardHistoryItem? {
         guard let image = read.image else { return ClipboardHistoryItem(text: read.text, copiedAt: read.copiedAt) }
-        guard Self.isID(image.id), FileManager.default.fileExists(atPath: imageURL(image.id).path) else { return nil }
+        guard Self.isID(image.id), try isThere(imageURL(image.id)) else { return nil }
         return ClipboardHistoryItem(
             image: ClipboardHistoryImage(
                 id: image.id, width: image.width, height: image.height, bytes: image.bytes,
                 thumbnail: thumbnail(image.id)), copiedAt: read.copiedAt)
+    }
+
+    private func isThere(_ file: URL) throws -> Bool {
+        do {
+            _ = try FileManager.default.attributesOfItem(atPath: file.path)
+            return true
+        } catch CocoaError.fileReadNoPermission { throw CocoaError(.fileReadNoPermission) } catch { return false }
     }
 
     private static func isID(_ id: String) -> Bool {

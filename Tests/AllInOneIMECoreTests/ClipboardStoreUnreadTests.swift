@@ -213,6 +213,19 @@ struct ClipboardStoreUnreadTests {
         #expect(kept.imageFiles().isEmpty && kept.opened().items.map(\.text) == ["new"], "\(kept.files())")
     }
 
+    @Test func imagesThatCouldNotBeReachedAreKept() throws {
+        let old = before()
+        let images = kept.folder.appendingPathComponent(kept.url.deletingPathExtension().lastPathComponent + "-images")
+        let store = ClipboardStore(url: kept.url)
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: images.path)
+        store.load(limit: 20)
+        kept.copy("new", 3, to: store)
+        store.waitForWrites()
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: images.path)
+        store.load(limit: 20)
+        try expectAll(["new"], then: old, in: store)
+    }
+
     @Test func aLowerNumberThatCouldNotBeSavedIsSavedTheNextTimeItIsSet() throws {
         _ = before()
         let store = ClipboardStore(url: kept.url)
