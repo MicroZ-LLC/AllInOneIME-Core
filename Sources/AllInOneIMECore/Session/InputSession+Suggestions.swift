@@ -288,7 +288,7 @@ extension InputSession {
                 holdHintEnds()
                 shiftHoldToggles()
             case .hint?:
-                if !composer.coding, let hint = services.suggestions.holdHint() {
+                if !composer.coding, shiftHoldTranslates, let hint = services.suggestions.holdHint() {
                     suggesting.hint = hint
                     say(hint, lasting: TranslateMode.ShiftHold.toggleAfter - TranslateMode.ShiftHold.hintAfter + 0.3)
                 }
