@@ -7,10 +7,10 @@ extension InlineAnswer {
         if let phrase = line.take(longestOf: linkPhrases) {
             let length = line.length, isAPlace = linkPlaces.contains(String(phrase.dropLast()))
             guard line.take(longestOf: isAPlace ? beforeOtherPlaces : beforeNoLink) == nil else { return [] }
-            return [Match(length: length) { _ in Written(added: link) }]
+            return [Match(length: length) { _ in link }]
         }
         guard line.take(longestOf: ["link:"]) != nil, line.last.map({ $0.isWhitespace || $0.isWide }) ?? line.startsLine else { return [] }
-        return [Match(length: line.length) { _ in Written(added: " " + link) }]
+        return [Match(length: line.length) { _ in " " + link }]
     }
 
     private static let linkNames = ["链接", "鏈接", "連結", "网址", "網址"]

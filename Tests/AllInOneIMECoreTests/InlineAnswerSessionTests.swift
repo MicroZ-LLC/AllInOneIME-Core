@@ -71,7 +71,7 @@ struct InlineAnswerSessionTests {
             other.host.app = "com.tinyspeck.slackmacgap"
             other.start("The bill was ")
             other.host.type("14+5=")
-            #expect(other.host.ghost == "→ 19")
+            #expect(other.host.ghost == "19")
         }
     }
 
@@ -80,11 +80,11 @@ struct InlineAnswerSessionTests {
             let r = rig(wantedOnly: wantedOnly)
             r.start("1")
             r.host.type("2+5=")
-            #expect(r.host.ghost == "→ 17", "the field's own text counts, not only what was typed")
+            #expect(r.host.ghost == "17", "the field's own text counts, not only what was typed")
             r.pauseEnds()
             #expect(r.model.requests.isEmpty && r.host.fieldReads == 0)
             r.take()
-            #expect(r.host.document == "17" && r.host.ghost == nil)
+            #expect(r.host.document == "12+5=17" && r.host.ghost == nil)
             #expect(r.store.metrics == Autocomplete.Metrics())
         }
     }
@@ -130,7 +130,7 @@ struct InlineAnswerSessionTests {
             r.start()
             for count in 1...10 {
                 r.host.type("3+5=")
-                #expect(r.host.ghost == "→ 8", "\(count)")
+                #expect(r.host.ghost == "8", "\(count)")
                 r.host.type("; ")
             }
             r.host.type("3+5=")
@@ -140,7 +140,7 @@ struct InlineAnswerSessionTests {
             r.store.switched(on: false)
             r.store.switched(on: true)
             r.host.type("; 3+5=")
-            #expect(r.host.ghost == "→ 8")
+            #expect(r.host.ghost == "8")
         }
     }
 
@@ -196,9 +196,9 @@ struct InlineAnswerSessionTests {
             r.start()
             #expect(!r.host.session.autocompleteMayRun())
             r.host.type("3+5=")
-            #expect(r.host.ghost == "→ 8")
+            #expect(r.host.ghost == "8")
             r.host.send(.configChanged)
-            #expect(r.host.ghost == "→ 8")
+            #expect(r.host.ghost == "8")
         }
     }
 
@@ -239,7 +239,7 @@ struct InlineAnswerSessionTests {
             #expect(r.host.ghost == nil)
             press(FakeHost.enter)
             for key in ["2", "*", "3", "="] { press(KeyEvent(keyCode: 0, characters: key)) }
-            #expect(r.host.ghost == "→ 6")
+            #expect(r.host.ghost == "6")
         }
     }
 

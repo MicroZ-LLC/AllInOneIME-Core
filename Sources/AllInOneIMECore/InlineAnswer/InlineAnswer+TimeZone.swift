@@ -48,7 +48,7 @@ extension InlineAnswer {
         return TypedTime(time: time, zone: zone, length: line.length)
     }
 
-    private static func converted(_ typed: TypedTime, _ setting: Setting, _ wording: Wording) -> Written? {
+    private static func converted(_ typed: TypedTime, _ setting: Setting, _ wording: Wording) -> String? {
         guard let source = typed.zone.zone else { return nil }
         let there = setting.calendar(in: source)
         var parts = there.dateComponents([.year, .month, .day], from: setting.now)
@@ -61,9 +61,9 @@ extension InlineAnswer {
         }
         let place = cityName(target, wording), minutes = (minute < 10 ? "0" : "") + String(minute)
         let other = day == sourceDay ? nil : (day > sourceDay ? nextDay : previousDay)[wording]
-        guard wording == .english else { return wording.written("\(place)\(other ?? "") \(hour):\(minutes)") }
+        guard wording == .english else { return wording.added("\(place)\(other ?? "") \(hour):\(minutes)") }
         let clock = "\((hour + 11) % 12 + 1):\(minutes) \(hour < 12 ? "AM" : "PM")"
-        return wording.written([clock, other, "in \(place)"].compactMap { $0 }.joined(separator: " "))
+        return wording.added([clock, other, "in \(place)"].compactMap { $0 }.joined(separator: " "))
     }
 
     private static let nextDay = Words("next day", "次日")

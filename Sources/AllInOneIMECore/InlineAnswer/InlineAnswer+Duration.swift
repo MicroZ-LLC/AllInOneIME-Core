@@ -6,7 +6,7 @@ extension InlineAnswer {
         guard let end = line.takeTime(afterZone: true), line.takeUntil(), let start = line.takeTime(), line.last != "差",
             let minutes = minutes(from: start, to: end)
         else { return [] }
-        return [Match(length: line.length) { $0.written(lasting(minutes, in: $0)) }]
+        return [Match(length: line.length) { $0.added(lasting(minutes, in: $0)) }]
     }
 
     private static let hour = Words("h", "小时", "小時")

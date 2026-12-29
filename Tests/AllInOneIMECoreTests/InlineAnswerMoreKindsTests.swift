@@ -3,8 +3,7 @@ import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
 
-@Suite(.serialized) struct InlineAnswerPutInTests {
-    static let shiftTab = KeyEvent(keyCode: VirtualKey.tab, characters: "\u{19}", modifiers: .shift)
+@Suite(.serialized) struct InlineAnswerMoreKindsTests {
     static let rates = CurrencyRates(
         perDollar: ["USD": 1, "EUR": 0.9, "JPY": 150, "CNY": 7, "TWD": 32, "SEK": 9, "KWD": 0.3], fetchedAt: Platform.current.clock.now)
 
@@ -42,14 +41,14 @@ import AllInOneIMETestSupport
     ])
     func wordsAroundIt(_ typed: String, _ answer: String) { #expect(Self.text(typed) == answer) }
 
-    @Test func onlyTheWordsAreReplacedNotTheSpaceBeforeThem() async {
+    @Test func spacesBeforeTheWordsStay() async {
         await withInterfaceLanguage("en") {
             let r = Self.rig { $0.accountMail = { "li@example.com" } }
             r.start("  我的邮")
             r.host.type("箱")
-            #expect(r.host.ghost == "→ li@example.com")
+            #expect(r.host.ghost == "：li@example.com")
             r.take()
-            #expect(r.host.document == "  li@example.com")
+            #expect(r.host.document == "  我的邮箱：li@example.com")
         }
     }
 
@@ -92,20 +91,6 @@ import AllInOneIMETestSupport
         InlineAnswerSessionTests().rig(services: adjust)
     }
 
-    @Test func selectedTextIsNotAnExpressionToReplace() async {
-        await withInterfaceLanguage("en") {
-            let r = Self.rig { _ in }
-            r.start()
-            r.host.type("3+5=")
-            #expect(r.host.ghost == "→ 8")
-            r.clock.advance(0.5)
-            var context = r.host.context
-            context.selectedRange = 0..<2
-            r.host.press(InlineAnswerSessionTests.tab, with: context)
-            #expect(r.host.document == "3+5=8")
-        }
-    }
-
     @Test(arguments: [true, false]) func theAnswerComesUpWhenTheRatesArrive(cloudAgreed: Bool) async {
         await withInterfaceLanguage("en") {
             let r = InlineAnswerSessionTests().rig(change: { if !cloudAgreed { $0.cloudAutocompleteMac = nil } }) {
@@ -117,19 +102,8 @@ import AllInOneIMETestSupport
             #expect(r.host.ghost == nil)
             #expect(r.host.settle(timeout: 10) { r.host.ghost != nil })
             #expect(r.host.ghost == " (≈ ¥2,100)")
-            r.clock.advance(0.5)
-            #expect(r.host.press(Self.shiftTab) && r.host.document == "≈ ¥2,100")
-        }
-    }
-
-    @Test func aShellThatOnlyAddsShowsNoArrow() async {
-        await withInterfaceLanguage("en") {
-            let r = Self.rig { $0.inlineAnswersReplace = false }
-            r.start()
-            r.host.type("3+5=")
-            #expect(r.host.ghost == "8")
             r.take()
-            #expect(r.host.document == "3+5=8")
+            #expect(r.host.document == "300 USD (≈ ¥2,100)")
         }
     }
 }

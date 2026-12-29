@@ -8,7 +8,6 @@ struct AutocompleteField {
         var typed = 0
         var kept: Autocomplete.Cache.Entry?
         var answer: InlineAnswer.Kind?
-        var ways: InlineAnswerWays?
         var mayBeUnfinished = false
         var promise: PromiseReminder.Found?
         var isAIs: Bool { answer == nil && promise == nil }
@@ -117,14 +116,23 @@ extension InputSession {
             autocompleteEnded(.ignored)
             return nil
         }
-        if let use = autocompleteTabUse(event, suggestion) {
+        if let use = Autocomplete.tab(event, shownFor: now - suggestion.shownAt) {
             guard use == .accept else {
                 autocompleteEnded(.dismissed)
                 return nil
             }
             emit(.rowByKey)
             if let promise = suggestion.promise { return promiseTaken(promise) }
-            autocompleteTake(suggestion, with: event)
+            perform([.commit(suggestion.text)])
+            suggestionsGhostTaken(suggestion.text)
+            let answer = inlineAnswerTaken(suggestion)
+            autocompleteEnded(.accepted)
+            log.notice("autocomplete: suggestion taken (\(suggestion.text.count) characters)")
+            autocomplete.typed.add(suggestion.text)
+            autocomplete.typedAt = now
+            autocomplete.taken = .init(at: now, characters: suggestion.typed + suggestion.text.count, answer: answer)
+            autocomplete.keyOpen = false
+            autocompleteSchedulePause()
             return true
         }
         if event.key == .escape, event.modifiers.subtracting(.capsLock).subtracting(.sides).isEmpty {
@@ -276,7 +284,7 @@ extension InputSession {
             autocompleteForgetTyped()
             return log.notice("autocomplete \(id): a key only the app saw since the last one typed; not asked")
         }
-        if selection?.isEmpty != false, let line, inlineAnswerRead(line, selection) || promiseRead(line) { return }
+        if selection?.isEmpty != false, let line, inlineAnswerRead(line) || promiseRead(line) { return }
         guard !readsForAnswer, autocompleteMayRun(),
             let request = Autocomplete.context(text, selection: selection, typed: typed)
         else { return }

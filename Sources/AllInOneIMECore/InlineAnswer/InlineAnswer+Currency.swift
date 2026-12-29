@@ -6,7 +6,7 @@ extension InlineAnswer {
             let typed = typedMoney(line, codes: { rates.perDollar[$0] != nil }),
             let target = target(of: typed, setting), let value = rates.convert(typed.amount, from: typed.source, to: target)
         else { return [] }
-        return [Match(length: typed.length) { wording in about(value, target, wording).map(wording.written) }]
+        return [Match(length: typed.length) { wording in about(value, target, wording).map(wording.added) }]
     }
 
     static func wantsRates(before: String, in setting: Setting) -> Bool {

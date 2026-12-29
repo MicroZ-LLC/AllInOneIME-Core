@@ -7,7 +7,7 @@ extension InlineAnswer {
         while let last = line.last, last.isWhitespace || "，,、（(。；;元整".contains(last) { _ = line.take(last) }
         guard let cents = line.takeCents() else { return [] }
         let text = inCapitals(cents, asked == "大寫" ? .traditional : .simplified)
-        return [Match(length: line.length) { _ in Written(added: text) }]
+        return [Match(length: line.length) { _ in text }]
     }
 
     private static func inCapitals(_ cents: Int, _ wording: Wording) -> String {

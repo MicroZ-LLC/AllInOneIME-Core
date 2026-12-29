@@ -1,0 +1,27 @@
+import Foundation
+
+extension InputSession {
+    func inlineAnswerSetting(before: String) -> InlineAnswer.Setting {
+        let place = services.inlineAnswerPlace(), now = Platform.current.clock.now, config = services.loadSettings()
+        var setting = InlineAnswer.Setting(
+            now: now, timeZone: place.timeZone, region: place.region, interfaceLanguage: UIText.language,
+            writesChinese: config.inputLanguages.contains(.chinese))
+        setting.rates = services.currencyRates.current(now: now)
+        if InlineAnswer.mayTakeMail(before) { setting.mail = services.accountMail() }
+        let history = services.clipboardHistory
+        if InlineAnswer.mayTakeLink(before), config.clipboardHistoryOn, history.state() == .recording {
+            setting.link = InlineAnswer.recentLink(in: history.items(), now: history.now())
+        }
+        return setting
+    }
+
+    func currencyRatesFollow(_ inserted: String) {
+        guard inserted.last?.isLetter == true, autocompleteMayShow(), !services.autocomplete.learning.answersStopped(.currency, in: app)
+        else { return }
+        let before = autocomplete.told.map { $0.before + inserted } ?? autocomplete.typed.text
+        guard InlineAnswer.wantsRates(before: before, in: inlineAnswerSetting(before: before)) else { return }
+        let deliver = tasks.deliver, pause = autocomplete.pause
+        autocomplete.waitsForRates = pause
+        services.currencyRates.wanted { deliver(.timer(.autocomplete(pause))) }
+    }
+}

@@ -4,10 +4,10 @@ extension InlineAnswer {
     static let countdown = Finder(kind: .countdown) { line, setting in
         let calendar = setting.calendar(), today = calendar.startOfDay(for: setting.now)
         if let (day, length) = chineseCountdown(line), let days = days(until: day, from: today, calendar) {
-            return [Match(length: length) { _ in Written(added: " \(days) 天") }]
+            return [Match(length: length) { _ in " \(days) 天" }]
         }
         if let (day, length) = englishCountdown(line), let days = days(until: day, from: today, calendar) {
-            return [Match(length: length) { _ in Written(added: " = \(days)") }]
+            return [Match(length: length) { _ in " = \(days)" }]
         }
         return []
     }

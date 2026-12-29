@@ -47,20 +47,12 @@ public enum InlineAnswer {
     public struct Answer: Equatable, Sendable {
         public let kind: Kind
         public let text: String
-        public let alone: String?
-        public let replaces: Bool
-    }
-
-    struct Written {
-        var added: String
-        var alone: String?
     }
 
     struct Match {
         var length: Int
         var mayBeUnfinished = false
-        var replaces = false
-        var written: (Wording) -> Written?
+        var text: (Wording) -> String?
     }
 
     struct Found {
@@ -101,10 +93,9 @@ public enum InlineAnswer {
         for finder in finders(for: whole) {
             for match in finder.matches(line, setting) where match.length > longest?.length ?? 0 {
                 let wording = Wording(line: whole, answering: match.length, interfaceLanguage: setting.interfaceLanguage)
-                guard let written = match.written(wording) else { continue }
+                guard let text = match.text(wording) else { continue }
                 longest = Found(
-                    answer: Answer(kind: finder.kind, text: written.added, alone: written.alone, replaces: match.replaces),
-                    length: match.length,
+                    answer: Answer(kind: finder.kind, text: text), length: match.length,
                     mayBeUnfinished: match.mayBeUnfinished)
             }
         }

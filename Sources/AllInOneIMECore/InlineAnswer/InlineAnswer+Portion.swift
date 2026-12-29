@@ -10,7 +10,7 @@ extension InlineAnswer {
     private static func equal(_ value: Double, _ line: InlineAnswerLine, each: String = "") -> Match? {
         guard value >= 0.005 else { return nil }
         let result = twoDecimals(value) + each
-        return Match(length: line.length) { _ in Written(added: " = " + result, alone: result) }
+        return Match(length: line.length) { _ in " = " + result }
     }
 
     @Sendable private static func chineseShare(_ typed: InlineAnswerLine) -> Match? {
@@ -48,7 +48,7 @@ extension InlineAnswer {
             amount / Double(people) >= 0.005
         else { return nil }
         let each = "每人 " + twoDecimals(amount / Double(people))
-        return Match(length: line.length) { _ in Written(added: (comma ? "" : "，") + each, alone: each) }
+        return Match(length: line.length) { _ in (comma ? "" : "，") + each }
     }
 
     @Sendable private static func englishSplit(_ typed: InlineAnswerLine) -> Match? {
