@@ -342,14 +342,17 @@ public final class ClipboardStore: @unchecked Sendable {
     private func moveAside() {
         let aside = url.deletingLastPathComponent().appendingPathComponent("\(asidePrefix)\(Int(Date().timeIntervalSince1970 * 1000))")
         let newer = state.withLock { $0.imagesAddedUnread.union(Self.images($0.items)) }
-        let moved = unlessMissing("move the images of an unreadable file aside") {
-            let images = try FileManager.default.contentsOfDirectory(atPath: imagesURL.path).filter { !newer.contains(String($0.prefix(64))) }
-            let folder = URL(fileURLWithPath: aside.path + "-images", isDirectory: true)
+        let folder = URL(fileURLWithPath: aside.path + "-images", isDirectory: true)
+        let movedImages = unlessMissing("move the images of an unreadable file aside") {
+            let names = try FileManager.default.contentsOfDirectory(atPath: imagesURL.path)
+            let images = names.filter { !newer.contains(String($0.prefix(64))) }
             if !images.isEmpty { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
             for name in images {
                 try FileManager.default.moveItem(at: imagesURL.appendingPathComponent(name), to: folder.appendingPathComponent(name))
             }
-        } && unlessMissing("move an unreadable file aside") {
+        }
+        guard movedImages else { return }
+        let moved = unlessMissing("move an unreadable file aside") {
             try FileManager.default.moveItem(at: url, to: aside.appendingPathExtension("json"))
         }
         if moved { state.withLock { $0.markRead() } }
