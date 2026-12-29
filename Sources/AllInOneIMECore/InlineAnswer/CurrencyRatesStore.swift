@@ -87,24 +87,27 @@ public final class CurrencyRatesStore: Sendable {
     }
 
     private func fetch() async {
-        do {
-            let rates = try await download()
-            state.withLock { ($0.rates, $0.failedAt) = (rates, nil) }
-            keep(Kept(perDollar: rates.perDollar, fetchedAt: rates.fetchedAt))
-        } catch {
-            let failedAt = now()
-            let rates = state.withLock { state in
-                state.failedAt = failedAt
-                return state.rates
-            }
-            keep(Kept(perDollar: rates?.perDollar ?? [:], fetchedAt: rates?.fetchedAt ?? failedAt, failedAt: failedAt))
+        let startedAt = now()
+        let old = state.withLock { state in
+            state.failedAt = startedAt
+            return state.rates
         }
+        guard keep(old, failedAt: startedAt), let rates = try? await download() else { return }
+        state.withLock { ($0.rates, $0.failedAt) = (rates, nil) }
+        keep(rates, failedAt: nil)
     }
 
-    private func keep(_ kept: Kept) {
-        guard let file, let data = try? JSONEncoder().encode(kept) else { return }
-        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? Platform.current.files.writePrivate(data, to: file)
+    @discardableResult
+    private func keep(_ rates: CurrencyRates?, failedAt: Date?) -> Bool {
+        guard let file else { return true }
+        let kept = Kept(perDollar: rates?.perDollar ?? [:], fetchedAt: rates?.fetchedAt ?? .distantPast, failedAt: failedAt)
+        do {
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Platform.current.files.writePrivate(JSONEncoder().encode(kept), to: file)
+            return true
+        } catch {
+            return false
+        }
     }
 }
 

@@ -25,30 +25,27 @@ extension InputSession {
     }
 
     func inlineAnswerLooksUp(after inserted: String, seen: Date?) {
-        currencyRatesFollow(inserted, seen: seen)
-        if !inserted.isEmpty { accountMailWanted(before: autocompleteLine(after: inserted)) }
+        guard !inserted.isEmpty else { return }
+        inlineAnswerLooksUp(before: autocomplete.told.map { $0.before + inserted } ?? autocomplete.typed.text, seen: seen)
     }
 
-    func inlineAnswerLooksUp(before: String) {
-        currencyRatesWanted(before: before, seen: services.currencyRates.current(now: Platform.current.clock.now)?.fetchedAt)
-        accountMailWanted(before: before)
-    }
-
-    private func autocompleteLine(after inserted: String) -> String {
-        autocomplete.told.map { $0.before + inserted } ?? autocomplete.typed.text
-    }
-
-    func currencyRatesFollow(_ inserted: String, seen: Date?) {
-        guard inserted.last?.isLetter == true, autocompleteMayShow() else { return }
-        let before = autocompleteLine(after: inserted)
-        guard currencyRatesWanted(before: before, seen: seen) else { return }
-        if autocomplete.fastRoute == nil, services.loadSettings().cloudAutocompleteAllowed {
-            autocomplete.ratesWaitForRoute = (autocomplete.pause, inserted.count, seen)
+    func inlineAnswerLooksUp(before: String, seen: Date?) {
+        guard autocompleteMayShow() else { return }
+        let (rates, mail) = (currencyRatesWanted(before: before, seen: seen), accountMailWanted(before: before))
+        if rates || mail, autocomplete.fastRoute == nil, services.loadSettings().cloudAutocompleteAllowed {
+            autocomplete.answersWaitForRoute = (autocomplete.pause, before, seen)
         }
     }
 
-    @discardableResult
-    func currencyRatesWanted(before: String, seen: Date?) -> Bool {
+    func inlineAnswerRouteKnown() {
+        guard let waiting = autocomplete.answersWaitForRoute else { return }
+        autocomplete.answersWaitForRoute = nil
+        guard waiting.pause == autocomplete.pause else { return }
+        inlineAnswerLooksUp(before: waiting.before, seen: waiting.seen)
+        if inlineAnswerSetting(before: waiting.before).mail != nil { inlineAnswersArrived(waiting.pause) }
+    }
+
+    private func currencyRatesWanted(before: String, seen: Date?) -> Bool {
         guard !services.autocomplete.learning.answersStopped(.currency, in: app),
             InlineAnswer.wantsRates(before: before, in: inlineAnswerSetting(before: before))
         else { return false }
@@ -59,22 +56,13 @@ extension InputSession {
         return true
     }
 
-    func currencyRatesRouteKnown() {
-        guard let waiting = autocomplete.ratesWaitForRoute else { return }
-        autocomplete.ratesWaitForRoute = nil
-        if waiting.pause == autocomplete.pause {
-            let typed = String(autocomplete.typed.text.suffix(waiting.characters))
-            currencyRatesFollow(typed, seen: waiting.seen)
-        }
-    }
-
-    private func accountMailWanted(before: String) {
+    private func accountMailWanted(before: String) -> Bool {
         let setting = inlineAnswerSetting(before: before)
-        guard setting.mail == nil, InlineAnswer.asks(for: InlineAnswer.mail, before: before, in: setting), autocompleteMayShow(),
-            autocompleteShowsOn()
-        else { return }
+        guard setting.mail == nil, InlineAnswer.asks(for: InlineAnswer.mail, before: before, in: setting) else { return false }
+        guard autocompleteShowsOn() else { return true }
         let post = tasks.poster(), pause = autocomplete.pause
         AccountMail.whenFound { post(.suggested(.answersArrived(pause: pause))) }
+        return true
     }
 
     func inlineAnswerSignedOut() {

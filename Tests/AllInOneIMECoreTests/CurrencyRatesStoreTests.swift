@@ -65,7 +65,7 @@ struct CurrencyRatesStoreTests {
         source.pass(hours: 48)
         let before = try? Data(contentsOf: file), first = source.store(file)
         first.wanted {}
-        #expect(await Timing.eventually { (try? Data(contentsOf: file)) != before })
+        #expect(await Timing.eventually { source.downloads == 1 && (try? Data(contentsOf: file)) != before })
         let restarted = source.store(file)
         restarted.wanted {}
         #expect(await !Timing.eventually(within: 0.3) { source.downloads > 1 }, "not again within the hour")
@@ -75,6 +75,14 @@ struct CurrencyRatesStoreTests {
         await Self.arrives(source.store(file))
         #expect(source.downloads == 2)
         try FileManager.default.removeItem(at: file.deletingLastPathComponent())
+    }
+
+    @Test func nothingIsDownloadedWhereItCannotBeKept() async throws {
+        let notAFolder = TestScratch.temporary("rates-\(UUID().uuidString)"), source = Source()
+        try Data().write(to: notAFolder)
+        for _ in 1...2 { source.store(notAFolder.appendingPathComponent("rates.json")).wanted {} }
+        #expect(await !Timing.eventually(within: 0.3) { source.downloads > 0 })
+        try FileManager.default.removeItem(at: notAFolder)
     }
 
     @Test func everyoneWhoWaitsHearsOfOneDownload() async {

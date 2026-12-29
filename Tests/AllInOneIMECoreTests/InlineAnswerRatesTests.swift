@@ -125,7 +125,7 @@ import AllInOneIMETestSupport
             r.host.type("300 USD")
             #expect(r.host.ghost == nil)
             r.host.session.services.currencyRates = store
-            r.host.session.currencyRatesFollow("D", seen: nil)
+            r.host.session.inlineAnswerLooksUp(after: "D", seen: nil)
             #expect(r.host.settle(timeout: 10) { r.host.ghost == " (≈ ¥2,100)" })
         }
     }
@@ -214,14 +214,14 @@ import AllInOneIMETestSupport
             }
             r.start()
             r.host.type("300 USD")
-            #expect(r.host.session.autocomplete.ratesWaitForRoute == nil)
+            #expect(r.host.session.autocomplete.answersWaitForRoute == nil)
             let pending = InlineAnswerMoreKindsTests.rig { $0.currencyRates = CurrencyRatesStore(file: nil) { InlineAnswerMoreKindsTests.rates } }
             pending.start()
             pending.host.session.autocomplete.fastRoute = nil
             pending.host.type("300 USD")
-            #expect(pending.host.session.autocomplete.ratesWaitForRoute != nil)
+            #expect(pending.host.session.autocomplete.answersWaitForRoute != nil)
             pending.host.send(.blur)
-            #expect(pending.host.session.autocomplete.ratesWaitForRoute == nil)
+            #expect(pending.host.session.autocomplete.answersWaitForRoute == nil)
         }
     }
 

@@ -76,6 +76,18 @@ import AllInOneIMETestSupport
         }
     }
 
+    @Test(arguments: [true, false]) func anEmailAskedForBeforeTheSignInIsKnownComesUp(signedIn: Bool) async {
+        await withInterfaceLanguage("en") {
+            let r = InlineAnswerMoreKindsTests.rig { $0.accountMail = { "li@example.com" } }
+            r.start()
+            r.host.session.autocomplete.fastRoute = nil
+            r.host.type("my email is")
+            #expect(r.host.ghost == nil)
+            InlineAnswerMoreKindsTests.update(.routed(signedIn ? .cloud(.hosted) : nil, lookup: r.host.session.autocomplete.routeLookup), to: r.host)
+            #expect(r.host.settle(timeout: signedIn ? 10 : 0.3) { r.host.ghost == " li@example.com" } == signedIn)
+        }
+    }
+
     @Test func noEmailWithoutASignIn() async {
         await withInterfaceLanguage("en") {
             let r = InlineAnswerMoreKindsTests.rig { $0.accountMail = { "li@example.com" } }

@@ -67,7 +67,7 @@ extension InputSession {
             if route == nil {
                 log.notice("autocomplete: not signed in to AllInOneIME; off")
             }
-            currencyRatesRouteKnown()
+            inlineAnswerRouteKnown()
         }
     }
 }
