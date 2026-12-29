@@ -35,7 +35,8 @@ public final class ClipboardStore: @unchecked Sendable {
         var items: [ClipboardHistoryItem] = []
         var noteShown = false
         var generation = 0
-        var unreadLimit: Int?
+        var limit = Int.max
+        var unread = false
         var emptying = 0
         var savedImages: Set<String> = []
     }
@@ -60,16 +61,21 @@ public final class ClipboardStore: @unchecked Sendable {
     private var baseName: String { url.deletingPathExtension().lastPathComponent }
     private var asidePrefix: String { baseName + "-unreadable-" }
 
-    public func load(limit: Int) { load(limit: limit, savesWhatIsLeft: true) }
+    public func load(limit: Int) {
+        state.withLock { $0.limit = limit }
+        read(savesWhatIsLeft: true)
+    }
 
-    private func load(limit: Int, savesWhatIsLeft: Bool) {
+    private func read(savesWhatIsLeft: Bool) {
         let (generation, emptying) = state.withLock { ($0.generation, $0.emptying > 0) }
         guard !emptying else { return }
         let data: Data
-        do { data = try Data(contentsOf: url) } catch CocoaError.fileReadNoSuchFile { return } catch {
+        do { data = try Data(contentsOf: url) } catch CocoaError.fileReadNoSuchFile {
+            return state.withLock { $0.unread = false }
+        } catch {
             var folder: ObjCBool = false
             if FileManager.default.fileExists(atPath: url.path, isDirectory: &folder), folder.boolValue { return moveAside() }
-            state.withLock { if $0.generation == generation { $0.unreadLimit = limit } }
+            state.withLock { if $0.generation == generation { $0.unread = true } }
             return failed("read", error)
         }
         let decoder = JSONDecoder()
@@ -80,11 +86,11 @@ public final class ClipboardStore: @unchecked Sendable {
             guard state.generation == generation else { return false }
             let newer = state.items
             let all = newer + read.filter { old in !newer.contains { Self.same($0, old) } }
-            state.items = Array(all.prefix(limit))
+            state.items = Array(all.prefix(state.limit))
             state.noteShown = state.noteShown || file.noteShown == true
             state.savedImages = Self.images(read)
-            state.unreadLimit = nil
-            return all.count > limit
+            state.unread = false
+            return all.count > state.limit
         }
         if tooMany, savesWhatIsLeft { write() } else { removeUnusedImages() }
     }
@@ -117,7 +123,7 @@ public final class ClipboardStore: @unchecked Sendable {
 
     public func trim(to limit: Int) {
         let changed = state.withLock { state -> Bool in
-            state.unreadLimit = state.unreadLimit.map { min($0, limit) }
+            state.limit = limit
             guard state.items.count > limit else { return false }
             state.items = Array(state.items.prefix(limit))
             return true
@@ -126,7 +132,7 @@ public final class ClipboardStore: @unchecked Sendable {
     }
 
     public func clear() {
-        state.withLock { $0 = State(generation: $0.generation + 1, emptying: $0.emptying + 1) }
+        state.withLock { $0 = State(generation: $0.generation + 1, limit: $0.limit, emptying: $0.emptying + 1) }
         defer { state.withLock { $0.emptying -= 1 } }
         writes.sync {
             state.withLock { $0.savedImages = [] }
@@ -164,9 +170,10 @@ public final class ClipboardStore: @unchecked Sendable {
     private func insert(_ item: ClipboardHistoryItem, limit: Int, generation: Int? = nil) -> Bool {
         let added = state.withLock { state -> Bool in
             guard generation == nil || generation == state.generation else { return false }
+            state.limit = max(limit, 1)
             if let first = state.items.first, Self.same(first, item) { return false }
             state.items.removeAll { Self.same($0, item) }
-            state.items = Array(([item] + state.items).prefix(max(limit, 1)))
+            state.items = Array(([item] + state.items).prefix(state.limit))
             return true
         }
         if added { write() } else { removeUnusedImages() }
@@ -237,17 +244,13 @@ public final class ClipboardStore: @unchecked Sendable {
     }
 
     private func readWhatWasUnread() -> Bool {
-        let limit = state.withLock { state -> Int? in
-            defer { state.unreadLimit = nil }
-            return state.unreadLimit
-        }
-        guard let limit else { return true }
-        load(limit: limit, savesWhatIsLeft: false)
-        return state.withLock { $0.unreadLimit == nil }
+        guard state.withLock({ $0.unread }) else { return true }
+        read(savesWhatIsLeft: false)
+        return state.withLock { !$0.unread }
     }
 
     private func removeUnusedImages() {
-        writes.async { [self] in if state.withLock({ $0.unreadLimit == nil }) { deleteUnusedImages() } }
+        writes.async { [self] in if state.withLock({ !$0.unread }) { deleteUnusedImages() } }
     }
 
     private func deleteUnusedImages() {
@@ -259,6 +262,7 @@ public final class ClipboardStore: @unchecked Sendable {
     }
 
     private func moveAside() {
+        state.withLock { $0.unread = false }
         let name = "\(asidePrefix)\(Int(Date().timeIntervalSince1970 * 1000)).json"
         do { try FileManager.default.moveItem(at: url, to: url.deletingLastPathComponent().appendingPathComponent(name)) } catch {
             failed("move an unreadable file aside", error)
