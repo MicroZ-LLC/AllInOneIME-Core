@@ -149,8 +149,8 @@ public enum TranslateMode {
     }
 
     public struct ShiftHold {
-        public static let hintAfter: TimeInterval = 0.5
-        public static let toggleAfter: TimeInterval = 1.0
+        public static let hintAfter: TimeInterval = 1.0
+        public static let toggleAfter: TimeInterval = 2.0
         public static let pointerSlack: CGFloat = 5
 
         public enum Due: Equatable, Sendable {
