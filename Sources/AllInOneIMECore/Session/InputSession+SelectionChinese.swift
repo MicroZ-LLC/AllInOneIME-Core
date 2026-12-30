@@ -17,6 +17,18 @@ extension InputSession {
             guard let self else { return nil }
             return converter.chinese(typed: typed, config: services.loadSettings())
         }
+        composer.reselection.isOn = { [weak self] in
+            guard let config = self?.services.loadSettings() else { return false }
+            return config.tries(.reselect) && config.inputLanguages.contains(.chinese) && config.typedPinyin == .full
+        }
+        composer.reselection.homophones = { [weak self] word, near in
+            guard let self else { return [] }
+            return converter.homophones(of: word, near: near, config: services.loadSettings())
+        }
+        composer.reselection.learn = { [weak self] picked in
+            guard let self else { return }
+            converter.learn(picked, config: services.loadSettings())
+        }
     }
 
     func instantRecipients(_ query: String) -> (rows: [Recipient], note: String?)? {

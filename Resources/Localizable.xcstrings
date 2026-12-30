@@ -2116,6 +2116,53 @@
         }
       }
     },
+    "Change one character" : {
+      "comment" : "只改其中一个字",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein einzelnes Zeichen ändern"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar un solo carácter"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changer un seul caractère"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1文字だけ変える"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "한 글자만 바꾸기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mudar só um caractere"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只改其中一個字"
+          }
+        }
+      }
+    },
     "Claude didn't finish: " : {
       "comment" : "Claude 没做完：",
       "localizations" : {
@@ -23579,6 +23626,53 @@
         }
       }
     },
+    "Done: %@" : {
+      "comment" : "改好了：%@",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fertig: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listo: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminé : %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完了：%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "완료: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pronto: %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改好了：%@"
+          }
+        }
+      }
+    },
     "Done; waits for you at its message box" : {
       "comment" : "做完了，等你回到原来的输入框",
       "localizations" : {
@@ -32968,6 +33062,53 @@
         }
       }
     },
+    "More words that sound alike" : {
+      "comment" : "更多同音词和近音词",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mehr ähnlich klingende Wörter"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más palabras que suenan parecido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus de mots qui se prononcent de façon proche"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "似た読みの語をもっと見る"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "발음이 비슷한 단어 더 보기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mais palavras com som parecido"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更多同音詞和近音詞"
+          }
+        }
+      }
+    },
     "Most capable, slowest, priciest" : {
       "comment" : "最强，最慢最贵",
       "localizations" : {
@@ -41395,6 +41536,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請先選擇收件人：↑↓ 選擇，%@ / Tab 確認（或輸入電話號碼或電子郵件）"
+          }
+        }
+      }
+    },
+    "Pick a word again" : {
+      "comment" : "重选里面的词",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Wort neu wählen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volver a elegir una palabra"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir à nouveau un mot"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中の語を選び直す"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "안의 단어 다시 고르기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolher uma palavra de novo"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重選裡面的詞"
           }
         }
       }
@@ -70341,7 +70529,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Exemples trop nombreux ou trop longs : %1$@ au plus, %2$@ caractères en tout"
+            "value" : "Exemples trop nombreux ou trop longs : %1$@ au plus, %2$@ caractères en tout"
           }
         },
         "ja" : {
