@@ -58,6 +58,7 @@ import Testing
     static let asked = [
         ("my email is", " li@example.com"), ("my email is ", "li@example.com"), ("hi, my email is ", "li@example.com"), ("link:", " https://example.com/a"),
         ("she said \"my email is ", "li@example.com"), ("so -- my email is ", "li@example.com"), ("link: ", "https://example.com/a"), ("我的邮箱是 ", "li@example.com"), ("we walked 5 miles", " (8 km)"),
+        ("1+1000000=", "1000001"), ("2+1111111=", "1111113"),
     ]
 
     @Test(arguments: asked, App.all) func tabPutsInOneSpaceHoweverLateTheAppTellsItsText(_ asked: (String, String), app: App) async {
@@ -84,6 +85,13 @@ import Testing
             r.host.press(keys[keys.count - 1], with: context)
             if r.host.ghost != " li@example.com" { r.pauseEnds() }
             #expect(r.host.ghost == " li@example.com")
+        }
+    }
+
+    @Test(arguments: App.all) func theMailDoesNotComeOnceTheSentenceGoesOn(app: App) async {
+        await withInterfaceLanguage("en") {
+            let document = Self.typed("my email is a ", in: app).host.document
+            #expect(!document.contains("@"), "\(document)")
         }
     }
 
