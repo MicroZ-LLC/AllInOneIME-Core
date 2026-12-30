@@ -347,7 +347,7 @@ import AllInOneIMETestSupport
         }
     }
 
-    @Test(arguments: [("我的邮箱", true), ("我的邮箱 ", false), ("我的邮箱是 ", true), ("my email is ", true)])
+    @Test(arguments: [("我的邮箱", true), ("我的邮箱 ", false), ("我的邮箱是 ", true), ("my email is ", true), ("my email is\t", false)])
     func wordsAreAskedAboutOnlyWhereAnAnswerCanCome(typed: String, asks: Bool) {
         let setting = InlineAnswer.Setting(
             now: Date(timeIntervalSince1970: 0), timeZone: .gmt, region: "US", interfaceLanguage: "en", writesChinese: true)

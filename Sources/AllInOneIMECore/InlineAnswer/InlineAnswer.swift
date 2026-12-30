@@ -88,7 +88,7 @@ public enum InlineAnswer {
 
     private static func lineToAnswer(_ before: String) -> (line: String, spaced: Bool)? {
         var line = Autocomplete.caretLine(before)
-        let spaced = line.last?.isWhitespace == true
+        let spaced = line.last.map { " \u{A0}\u{3000}".contains($0) } == true
         if spaced { line.removeLast() }
         guard line.last?.isWhitespace == false else { return nil }
         return (line, spaced)
