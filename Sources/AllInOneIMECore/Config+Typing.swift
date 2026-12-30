@@ -27,19 +27,23 @@ public extension Config {
 }
 
 extension Config {
-    static func decodeTyping(_ c: KeyedDecodingContainer<CodingKeys>) -> (String?, String?) {
+    static func decodeTyping(_ c: KeyedDecodingContainer<CodingKeys>, _ decoder: Decoder) -> (String?, String?, Set<Trial>) {
         func string(_ key: CodingKeys) -> String? { (try? c.decodeIfPresent(String.self, forKey: key)).flatMap { $0 } }
-        return (PinyinScheme(setting: string(.pinyinScheme)).setting, ShapeCode(setting: string(.shapeCode))?.rawValue)
+        return (
+            PinyinScheme(setting: string(.pinyinScheme)).setting, ShapeCode(setting: string(.shapeCode))?.rawValue,
+            Trial.read(from: decoder)
+        )
     }
 
-    func encodeTyping(into c: inout KeyedEncodingContainer<CodingKeys>) throws {
+    func encodeTyping(into c: inout KeyedEncodingContainer<CodingKeys>, _ encoder: Encoder) throws {
         try c.encodeIfPresent(typedPinyin.setting, forKey: .pinyinScheme)
         try c.encodeIfPresent(typedShapeCode?.rawValue, forKey: .shapeCode)
+        try Trial.write(trials, to: encoder)
     }
 }
 
 public extension Config {
-    static var allKeys: [String] { CodingKeys.allCases.map(\.rawValue) }
+    static var allKeys: [String] { CodingKeys.allCases.map(\.rawValue) + [Trial.FileKey.trials.rawValue] }
 
     static let retiredKeys = ["voiceInput", "questionRounds"]
 }

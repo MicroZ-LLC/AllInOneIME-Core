@@ -77,6 +77,20 @@ enum AnswerReaders {
         return AnswerReading(rows: [AnswerRow(key: "s", text: suggestion ?? "", finished: true)])
     }
 
+    static func script(_ text: String, final: Bool) -> AnswerReading {
+        guard let answer = try? ScriptAnswer.read(text, typesLatin: true) else { return AnswerReading(rows: []) }
+        switch answer {
+        case .keep: return AnswerReading(rows: [AnswerRow(key: "keep", text: "keep", finished: true)])
+        case let .cannot(reason): return AnswerReading(rows: [AnswerRow(key: "cannot", text: reason, finished: true)])
+        case let .draft(draft):
+            let title = [draft.manifest.summary?.en, draft.manifest.summary?.zh].compactMap { $0 }.joined(separator: " / ")
+            let code = draft.source.hasSuffix("\n") ? String(draft.source.dropLast()) : draft.source
+            let rows = [("name", draft.name), ("title", title), ("icon", draft.manifest.icon ?? ""),
+                        ("hosts", draft.hosts.joined(separator: ", ")), ("tries", draft.tries.joined(separator: " | ")), ("code", code)]
+            return AnswerReading(rows: rows.map { AnswerRow(key: $0.0, text: $0.1, finished: true) })
+        }
+    }
+
     static func plain(_ text: String, final: Bool) -> AnswerReading {
         let result = Converter.commandResult(text, drafts: false, unfenced: false, complete: final, redaction: nil)
         return .numbered(result.versions.map(\.text).filter { !$0.isEmpty }, finished: { _ in final })

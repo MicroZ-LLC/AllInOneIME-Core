@@ -36,6 +36,9 @@ import Testing
         let final = format.read(answer, true), expected = format.expected(found)
         let texts = final.rows.map(\.text)
         guard expected.allows(texts.count) else { return "\(texts.count) choices, not \(expected): \(texts)" }
+        if case .readOrRefused = expected, texts.isEmpty {
+            return streamingProblem(format.read, answer, final) { Int.random(in: 1...12, using: &random) }
+        }
         var shownWhole = false
         if case .whole = expected { shownWhole = true }
         if case let .readOrWhole(count) = expected { shownWhole = texts.count != count }

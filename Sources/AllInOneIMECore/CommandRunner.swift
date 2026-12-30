@@ -133,16 +133,15 @@ public enum CommandRunner {
         var timeout: Double
         var directory: URL? = nil
         var result: @Sendable (String) -> ConversionResult = { $0.isEmpty ? .empty : ConversionResult(versions: [CandidateLine($0)]) }
-        var failureOnStandardOutput = false
-        var streams = false
-        var maxOutput = CommandRunner.maxOutputBytes
+        var failureOnStandardOutput = false, streams = false
+        var maxOutput = CommandRunner.maxOutputBytes, failureLimit = 300
     }
 
     static func output(
         _ argv: [String], stdin: String?, timeout: Double, maxOutput: Int,
-        environment: [String: String]? = nil
+        environment: [String: String]? = nil, failureLimit: Int = 300
     ) async throws -> String {
-        let launch = Launch(argv: argv, stdin: stdin, timeout: timeout, maxOutput: maxOutput)
+        let launch = Launch(argv: argv, stdin: stdin, timeout: timeout, maxOutput: maxOutput, failureLimit: failureLimit)
         for try await update in run(launch, environment: environment) where update.isFinal { return update.rawText }
         try Task.checkCancellation()
         return ""
@@ -413,7 +412,8 @@ public enum CommandRunner {
                         .last { $0.contains { $0.isLetter } }?.trimmingCharacters(in: .whitespaces)
                 }
                 let message = lastLine(errors) ?? (launch.failureOnStandardOutput ? lastLine(output) : nil) ?? ""
-                return continuation.finish(throwing: RunError.failed(status: status, message: String(message.prefix(300))))
+                return continuation.finish(
+                    throwing: RunError.failed(status: status, message: String(message.prefix(launch.failureLimit))))
             }
             let d = ContinuousClock.now - started
             let elapsed = Double(d.components.seconds) + Double(d.components.attoseconds) / 1e18

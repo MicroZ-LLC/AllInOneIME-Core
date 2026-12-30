@@ -116,6 +116,16 @@ public struct BedrockClient: Sendable {
         self.init(sessions: sessions, temperatureSupport: .shared, warmth: ConnectionWarmth(succeeded: .shared), streaming: .shared)
     }
 
+    static func patient(longest: TimeInterval) -> BedrockClient {
+        #if canImport(FoundationNetworking)
+        let sessions = ownPatientSessions
+        #else
+        let sessions = RenewingSession { makeSession(delegate: $0, longest: longest) }
+        #endif
+        return BedrockClient(
+            sessions: sessions, temperatureSupport: .shared, warmth: ConnectionWarmth(succeeded: .shared), streaming: .shared)
+    }
+
     public init(session: URLSession) {
         self.init(session: session, temperatureSupport: TemperatureSupport(file: nil))
     }
@@ -147,9 +157,10 @@ public struct BedrockClient: Sendable {
 
     #if canImport(FoundationNetworking)
     private static let ownSessions = RenewingSession { makeSession(delegate: $0) }
+    private static let ownPatientSessions = RenewingSession { makeSession(delegate: $0, longest: ScriptMaker.longestAnswer) }
     #endif
 
-    public static func makeSession(delegate: URLSessionDelegate? = nil) -> URLSession {
+    public static func makeSession(delegate: URLSessionDelegate? = nil, longest: TimeInterval = 120) -> URLSession {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         configuration.urlCache = nil
@@ -157,7 +168,7 @@ public struct BedrockClient: Sendable {
         #if canImport(Darwin)
         configuration.waitsForConnectivity = false
         #endif
-        configuration.timeoutIntervalForResource = 120
+        configuration.timeoutIntervalForResource = longest
         return URLSession(configuration: configuration, delegate: delegate, delegateQueue: nil)
     }
 

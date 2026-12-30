@@ -2,13 +2,14 @@ import Testing
 @testable import AllInOneIMECore
 
 enum AnswerExpectation: Sendable {
-    case choices(Int), whole, readOrWhole(Int)
+    case choices(Int), whole, readOrWhole(Int), readOrRefused(Int)
 
     func allows(_ count: Int) -> Bool {
         switch self {
         case let .choices(expected): return count == expected
         case .whole: return count == 1
         case let .readOrWhole(expected): return count == expected || count == 1
+        case let .readOrRefused(expected): return count == expected || count == 0
         }
     }
 }
@@ -29,7 +30,7 @@ struct AnswerFormat: Sendable, CustomTestStringConvertible {
     var testDescription: String { name }
 
     static let all: [AnswerFormat] = [replies, aiVersions, questions, tags, translateMode, settings, doctor, issue,
-                                      autocomplete, plain]
+                                      autocomplete, plain, script, scriptRefusal]
 
     private static let replyPieces = [
         AnswerPiece(text: "Sounds great, see you at noon.", second: "\n---\nTalk soon."),
@@ -149,4 +150,65 @@ struct AnswerFormat: Sendable, CustomTestStringConvertible {
         values: ["The report is ready for review."],
         deviations: [.extraBlankLines, .crlf, .fencedAll, .fenceUnclosed, .sentenceBefore, .sentenceAfter, .multiline],
         read: AnswerReaders.plain, expected: { _ in .choices(1) })
+
+    static let scriptPrompts = ["ScriptPrompt.system", "ScriptMaker.request"]
+
+    static let scriptJSON = #"{"name": "rate", "title": {"en": "Exchange rate", "zh": "汇率换算"}, "icon": "dollarsign", "#
+        + #""hosts": ["api.example.com"], "tries": ["100 usd cny", "5 EUR to JPY"]}"#
+
+    private static let scriptPrettyJSON = """
+        {
+          "name": "rate",
+          "title": {
+            "en": "Exchange rate",
+            "zh": "汇率换算"
+          },
+
+          "icon": "dollarsign",
+          "hosts": [
+            "api.example.com"
+          ],
+          "tries": ["100 usd cny", "5 EUR to JPY"]
+        }
+        """
+
+    static let scriptCode = #"""
+        function run(input, context) {
+          const [amount, from, to] = input.replace(/\s+to\s+/i, " ").split(/\s+/);
+
+          const reply = fetch("https://api.example.com/latest?from=" + from.toUpperCase());
+          if (!reply.ok) throw new Error(context.language === "zh" ? "汇率：暂时查不到" : "No rate now: try later");
+          return `${(amount * reply.json().rates[to.toUpperCase()]).toFixed(2)} ${to}`;
+        }
+        """#
+
+    private static let scriptFields = [
+        "name": "rate", "title": "Exchange rate / 汇率换算", "icon": "dollarsign", "hosts": "api.example.com",
+        "tries": "100 usd cny | 5 EUR to JPY", "code": scriptCode,
+    ]
+
+    static let scriptValues = ["name", "title", "icon", "hosts", "tries", "code"].compactMap { scriptFields[$0] }
+
+    static let script = AnswerFormat(
+        name: "script-json-and-code", prompts: scriptPrompts,
+        shape: AnswerShape(pieces: [AnswerPiece(text: scriptJSON, second: scriptPrettyJSON),
+                                    AnswerPiece(text: scriptCode, second: scriptCode)],
+                           otherFences: ["```", "```json", "```markdown"], before: "Here is the command:",
+                           after: "You can use {x} next time.", secondReplaces: true, lastPieceFence: "```js"),
+        values: scriptValues,
+        deviations: [.spacesAround, .extraBlankLines, .crlf, .fencedAll, .fenceMissing, .fenceUnclosed, .sentenceBefore,
+                     .sentenceAfter, .multiline],
+        read: AnswerReaders.script,
+        expected: { found in
+            let codeEndUnknown = found.contains(.fenceMissing) || (found.contains(.fenceUnclosed) && !found.contains(.fencedAll))
+            return codeEndUnknown ? .readOrRefused(6) : .choices(6)
+        },
+        exact: scriptFields, words: scriptValues)
+
+    static let scriptRefusal = AnswerFormat(
+        name: "script-cannot-json", prompts: scriptPrompts,
+        shape: json(#"{"cannot": "A script can't send mail."}"#, pretty: "{\n\n  \"cannot\": \"A script can't send mail.\"\n}"),
+        values: ["A script can't send mail."], deviations: jsonDeviations, read: AnswerReaders.script,
+        expected: { _ in .choices(1) }, exact: ["cannot": "A script can't send mail."],
+        words: ["script", "can't", "send", "mail"], braces: true)
 }
