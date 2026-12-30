@@ -957,7 +957,7 @@ struct OneAtTests {
         switch row {
         case .write, .edit, .askFront: return true
         case let .command(command): return command.usesAI
-        case .value, .open, .reminder, .insert, .lastResult, .chinese: return false
+        case .value, .open, .reminder, .insert, .lastResult, .chinese, .reselect: return false
         }
     }
 

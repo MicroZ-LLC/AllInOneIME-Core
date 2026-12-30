@@ -12,6 +12,7 @@ public enum OneAt {
         case insert(OneAtInsert)
         case lastResult(KeptResult.Summary)
         case chinese(String)
+        case reselect(ReselectRow)
 
         public var id: String {
             switch self {
@@ -25,13 +26,14 @@ public enum OneAt {
             case let .insert(insert): return "insert:" + insert.text
             case .lastResult: return "lastResult"
             case .chinese: return "chinese"
+            case let .reselect(row): return row.id
             }
         }
 
         public var command: Command? {
             switch self {
             case let .command(command), let .write(command): return command
-            case .value, .insert, .lastResult, .chinese: return nil
+            case .value, .insert, .lastResult, .chinese, .reselect: return nil
             case .open: return .open
             case .reminder: return .reminder
             case .edit: return .improve

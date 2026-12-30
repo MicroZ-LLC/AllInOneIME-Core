@@ -391,6 +391,7 @@ public final class Composer {
     public var aiRefusal: () -> String? = { nil }
     public internal(set) var selection: Selection?
     public var selectionChinese = SelectionChinese()
+    public var reselection = Reselection()
     public var readSelection: () -> Selection? = { nil }
     public var characterBeforeCaret: () -> Character? = { nil }
     public var tellsBeforeCaret: () -> Bool = { true }

@@ -167,7 +167,7 @@ extension Composer {
         }
         switch parkedOnRow {
         case .command?, .write?, .edit?, .askFront?, .lastResult?: return true
-        case .chinese?, .value?, .open?, .reminder?, .insert?, nil: return false
+        case .chinese?, .reselect?, .value?, .open?, .reminder?, .insert?, nil: return false
         }
     }
 

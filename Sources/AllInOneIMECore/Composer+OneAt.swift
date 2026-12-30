@@ -58,7 +58,7 @@ extension Composer {
             rows = OneAt.openingSystemSettings(all.map(OneAt.Action.command), language: key.language)
         }
         if let kept, !rows.isEmpty { rows.insert(.lastResult(kept), at: 1) }
-        rows = chineseFirst(rows, text: text, letters: letters)
+        rows = withReselect(chineseFirst(rows, text: text, letters: letters), text: text, letters: letters)
         if !sameText {
             oneAtReset()
         } else if oneAtHighlightMoved, let id = oneAtHighlightedID,
@@ -195,6 +195,7 @@ extension Composer {
         case .pageUp where plain, .pageDown where plain:
             return .consumed(turnOneAtPage(by: event.key == .pageUp ? -1 : 1))
         case .escape:
+            if let back = leaveReselectStep() { return .consumed(back) }
             if selection != nil { return .consumed(finish(committing: "", selection: .kept)) }
             if oneAtStatsHighlighted { return .consumed(finish(committing: "")) }
             guard lone else { return .consumed(finishOneAsTyped()) }
@@ -326,6 +327,8 @@ extension Composer {
             return finish(committing: value)
         case let .chinese(chinese):
             return replaceSelection(with: chinese)
+        case let .reselect(row):
+            return doReselect(row)
         case let .open(result):
             let standsForSettings = action.isSystemSettings && (oneAt?.text.count ?? 3) < 3
             return finish(committing: "") + [opening(result.path), used(standsForSettings ? .settings : .open)]
