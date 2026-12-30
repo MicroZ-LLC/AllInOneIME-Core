@@ -30,8 +30,9 @@ public final class SelectionConverter {
     }
 
     private func isEnglish(_ config: Config) -> (String) -> Bool {
-        let known = Set((config.englishWords + EnglishWords.curated).map(EnglishWords.key)), dictionary = dictionary()
-        return { PinyinSelection.isEnglish($0, dictionary: dictionary, known: known) }
+        lazy var known = Set((config.englishWords + EnglishWords.curated).map(EnglishWords.key))
+        lazy var words = dictionary()
+        return { PinyinSelection.isEnglish($0, dictionary: words, known: known) }
     }
 
     private func readyEngine() -> PinyinEngine? {

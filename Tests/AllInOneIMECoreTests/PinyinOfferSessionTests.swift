@@ -31,7 +31,7 @@ struct PinyinOfferSessionTests {
         var input: Input { host.composer.input }
     }
 
-    func rig(_ document: String = "", app: String = "com.tinyspeck.slackmacgap", terminal: Bool = false, passwordField: Bool = false,
+    func rig(_ document: String = "", app: String = "com.tinyspeck.slackmacgap", terminal: Bool = false, passwordField: Bool = false, on: Bool = true,
              change: (inout Config) -> Void = { _ in }) -> Rig {
         var config = Config.default
         config.provider = .apple
@@ -52,6 +52,7 @@ struct PinyinOfferSessionTests {
         services.autocomplete = AutocompleteStore()
         let host = FakeHost(services: services)
         (host.app, host.terminal, host.passwordField) = (app, terminal, passwordField)
+        host.session.pinyinOffer.isOn = { on }
         host.appTypesKeys = true
         host.readsWhatIsWanted = true
         host.document = document
@@ -210,6 +211,42 @@ struct PinyinOfferSessionTests {
             let r = rig { $0.appProfiles = ["com.tinyspeck.slackmacgap": AppProfile(noAI: true)] }
             r.write(Self.letters)
             #expect(r.host.offer != nil && r.take() && r.host.document == Self.chinese)
+        }
+    }
+
+    @Test(arguments: ["com.tinyspeck.slackmacgap", "com.google.Chrome", "com.apple.TextEdit", "com.tencent.xinWeChat"])
+    func switchedOffNothingOfItHappens(app: String) async {
+        await inEnglish {
+            let r = rig("Sure. ", app: app, on: false)
+            for text in [Self.letters, "wo mingtian dao ", "thanks, womenmingtiandao"] {
+                r.write(text)
+                #expect(r.host.offer == nil && !r.take(), "Tab is the app's")
+                #expect(!r.host.press(Keys.escape), "Esc is the app's")
+                #expect(r.input == .language(.english))
+            }
+            #expect(r.host.document == "Sure. " + Self.letters + "wo mingtian dao thanks, womenmingtiandao")
+            #expect(r.host.session.pinyinOffer.typed == TypedPinyin(), "no letters are kept")
+            #expect(!r.host.outputs.contains(where: Self.isOfThePinyinOffer))
+        }
+    }
+
+    @Test func switchedOffWhileShownItGoesWithTheNextKey() async {
+        await inEnglish {
+            let r = rig()
+            r.write(Self.letters)
+            #expect(r.host.offer != nil)
+            r.host.session.pinyinOffer.isOn = { false }
+            r.clock.advance(0.5)
+            #expect(!r.take() && r.host.offer == nil && r.host.document == Self.letters)
+            #expect(r.input == .language(.english))
+        }
+    }
+
+    static func isOfThePinyinOffer(_ output: SessionOutput) -> Bool {
+        switch output {
+        case .startTimer(.pinyinOffer, _), .offer, .checkNextReplace, .replace: true
+        case let .readField(id, _): id <= PinyinOfferField.firstReading
+        default: false
         }
     }
 }

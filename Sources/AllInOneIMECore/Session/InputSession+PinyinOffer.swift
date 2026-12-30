@@ -14,6 +14,7 @@ struct PinyinOfferField {
     var token = 0
     var reading: Int?
     var declined: Set<String> = []
+    var isOn: () -> Bool = { false }
     var convert: (TypedPinyin) -> (letters: String, chinese: String)? = { _ in nil }
 }
 
@@ -27,6 +28,7 @@ extension InputSession {
         guard let offer = pinyinOffer.offer else { return nil }
         let shownFor = services.uptime() - offer.shownAt
         pinyinOfferEnded()
+        guard pinyinOffer.isOn() else { return nil }
         if caretMayHaveMoved(within: shownFor) {
             pinyinOffer.typed.moved()
             return nil
@@ -41,6 +43,7 @@ extension InputSession {
     }
 
     func pinyinOfferAfterKey(_ key: KeyEvent, handled: Bool, inserted: String) {
+        guard pinyinOffer.isOn() else { return pinyinOfferLeft() }
         let plain = key.modifiers.subtracting(.capsLock).subtracting(.sides).isDisjoint(with: [.command, .control, .option])
         if !inserted.isEmpty {
             pinyinOffer.typed.typed(inserted)
@@ -129,7 +132,7 @@ extension InputSession {
     }
 
     private func pinyinOfferApplies(in current: FieldInfo) -> Bool {
-        guard composer.input == .language(.english), !composer.isComposing, composer.translateMode == nil, engine != nil,
+        guard pinyinOffer.isOn(), composer.input == .language(.english), !composer.isComposing, composer.translateMode == nil, engine != nil,
             !current.textStaysHere, !EnglishWords.isRemote(current.app), !CodeEditors.contains(current.app)
         else { return false }
         let config = services.loadSettings()
