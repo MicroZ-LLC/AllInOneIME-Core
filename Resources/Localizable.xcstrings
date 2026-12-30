@@ -2040,7 +2040,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "De retour dans « %@ »"
+            "value" : "De retour dans « %@ »"
           }
         },
         "ja" : {
@@ -47010,7 +47010,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lancé sans entrée, il affiche tous les éléments : un par ligne, « correspondance⇥titre⇥url » (titre et url facultatifs), ou le JSON des plug-ins."
+            "value" : "Lancé sans entrée, il affiche tous les éléments : un par ligne, « correspondance⇥titre⇥url » (titre et url facultatifs), ou le JSON des plug-ins."
           }
         },
         "ja" : {
@@ -50206,7 +50206,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Définissez d’abord « %@ » dans les réglages"
+            "value" : "Définissez d’abord « %@ » dans les réglages"
           }
         },
         "ja" : {
@@ -55236,7 +55236,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Indiquez à l’IA quoi faire du texte qui suit la commande, p. ex. « Rédige une réponse courte et polie au message de l’utilisateur. » La réponse apparaît dans les candidats ; Enter l’insère."
+            "value" : "Indiquez à l’IA quoi faire du texte qui suit la commande, p. ex. « Rédige une réponse courte et polie au message de l’utilisateur. » La réponse apparaît dans les candidats ; Enter l’insère."
           }
         },
         "ja" : {
