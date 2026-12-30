@@ -70511,96 +70511,96 @@
         }
       }
     },
-    "Translate as You Type (hold Shift 1 second)" : {
-      "comment" : "边打边译（长按 Shift 1 秒）",
+    "Translate as You Type (hold Shift 2 seconds)" : {
+      "comment" : "边打边译（长按 Shift 2 秒）",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Übersetzen beim Tippen (Umschalttaste 1 Sekunde halten)"
+            "value" : "Übersetzen beim Tippen (Umschalttaste 2 Sekunden halten)"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Traducir al escribir (mantén Mayúsculas 1 segundo)"
+            "value" : "Traducir al escribir (mantén Mayúsculas 2 segundos)"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Traduire en tapant (maintenir Maj 1 seconde)"
+            "value" : "Traduire en tapant (maintenir Maj 2 secondes)"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "入力しながら翻訳（Shiftを1秒長押し）"
+            "value" : "入力しながら翻訳（Shiftを2秒長押し）"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "입력하며 번역(Shift 1초 길게 누르기)"
+            "value" : "입력하며 번역(Shift 2초 길게 누르기)"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Traduzir ao Digitar (segure Shift por 1 segundo)"
+            "value" : "Traduzir ao Digitar (segure Shift por 2 segundos)"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "邊打邊譯（長按 Shift 1 秒）"
+            "value" : "邊打邊譯（長按 Shift 2 秒）"
           }
         }
       }
     },
-    "Hold Shift on its own for 1 second to start, and again to stop. %@ puts in what you typed, translated; %@ puts it in as typed. Pick the languages in AI commands → Translate to. When this is off, holding Shift does nothing." : {
-      "comment" : "单独按住 Shift 1 秒开始，再按住 1 秒停止。打的字按 %@ 就译好上屏，按 %@ 上屏原文。翻译成哪些语言，在「AI 命令」的「翻译成」里选。关掉后，按住 Shift 什么都不做。",
+    "Hold Shift on its own for 2 seconds to start, and again to stop. %@ puts in what you typed, translated; %@ puts it in as typed. Pick the languages in AI commands → Translate to. When this is off, holding Shift does nothing." : {
+      "comment" : "单独按住 Shift 2 秒开始，再按住 2 秒停止。打的字按 %@ 就译好上屏，按 %@ 上屏原文。翻译成哪些语言，在「AI 命令」的「翻译成」里选。关掉后，按住 Shift 什么都不做。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Halte nur die Umschalttaste 1 Sekunde, um zu starten, und noch einmal, um aufzuhören. %1$@ fügt das Getippte übersetzt ein, %2$@ wie getippt. Die Sprachen wählst du unter KI-Befehle → Übersetzen in. Ist das aus, bewirkt Halten der Umschalttaste nichts."
+            "value" : "Halte nur die Umschalttaste 2 Sekunden, um zu starten, und noch einmal, um aufzuhören. %1$@ fügt das Getippte übersetzt ein, %2$@ wie getippt. Die Sprachen wählst du unter KI-Befehle → Übersetzen in. Ist das aus, bewirkt Halten der Umschalttaste nichts."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mantén pulsada solo la tecla Mayúsculas 1 segundo para empezar y otra vez para parar. %1$@ inserta traducido lo que escribiste; %2$@ lo inserta tal cual. Elige los idiomas en Comandos de IA → Traducir a. Si está desactivado, mantener Mayúsculas no hace nada."
+            "value" : "Mantén pulsada solo la tecla Mayúsculas 2 segundos para empezar y otra vez para parar. %1$@ inserta traducido lo que escribiste; %2$@ lo inserta tal cual. Elige los idiomas en Comandos de IA → Traducir a. Si está desactivado, mantener Mayúsculas no hace nada."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Maintenez Maj seule 1 seconde pour commencer, et de nouveau pour arrêter. %1$@ insère votre texte traduit ; %2$@ l’insère tel quel. Choisissez les langues dans Commandes IA → Traduire en. Si c’est désactivé, maintenir Maj ne fait rien."
+            "value" : "Maintenez Maj seule 2 secondes pour commencer, et de nouveau pour arrêter. %1$@ insère votre texte traduit ; %2$@ l’insère tel quel. Choisissez les langues dans Commandes IA → Traduire en. Si c’est désactivé, maintenir Maj ne fait rien."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Shiftだけを1秒長押しすると始まり、もう一度長押しすると終わります。%1$@で入力した文を翻訳して挿入、%2$@で入力どおりに挿入します。言語は「AI コマンド」の「翻訳先」で選びます。オフにすると、Shiftを長押ししても何も起きません。"
+            "value" : "Shiftだけを2秒長押しすると始まり、もう一度長押しすると終わります。%1$@で入力した文を翻訳して挿入、%2$@で入力どおりに挿入します。言語は「AI コマンド」の「翻訳先」で選びます。オフにすると、Shiftを長押ししても何も起きません。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Shift만 1초 길게 누르면 시작하고, 다시 길게 누르면 끝납니다. %1$@는 입력한 글을 번역해 넣고, %2$@는 입력한 그대로 넣습니다. 언어는 AI 명령 → 번역 언어에서 고릅니다. 끄면 Shift를 길게 눌러도 아무 일도 없습니다."
+            "value" : "Shift만 2초 길게 누르면 시작하고, 다시 길게 누르면 끝납니다. %1$@는 입력한 글을 번역해 넣고, %2$@는 입력한 그대로 넣습니다. 언어는 AI 명령 → 번역 언어에서 고릅니다. 끄면 Shift를 길게 눌러도 아무 일도 없습니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Segure só a tecla Shift por 1 segundo para começar e de novo para parar. %1$@ insere traduzido o que você digitou; %2$@ insere como digitado. Escolha os idiomas em Comandos de IA → Traduzir para. Com isto desativado, segurar Shift não faz nada."
+            "value" : "Segure só a tecla Shift por 2 segundos para começar e de novo para parar. %1$@ insere traduzido o que você digitou; %2$@ insere como digitado. Escolha os idiomas em Comandos de IA → Traduzir para. Com isto desativado, segurar Shift não faz nada."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "單獨按住 Shift 1 秒開始，再按住 1 秒停止。打的字按 %1$@ 就譯好輸入，按 %2$@ 輸入原文。翻譯成哪些語言，在「AI 指令」的「翻譯成」裡選。關掉後，按住 Shift 什麼都不做。"
+            "value" : "單獨按住 Shift 2 秒開始，再按住 2 秒停止。打的字按 %1$@ 就譯好輸入，按 %2$@ 輸入原文。翻譯成哪些語言，在「AI 指令」的「翻譯成」裡選。關掉後，按住 Shift 什麼都不做。"
           }
         }
       }
