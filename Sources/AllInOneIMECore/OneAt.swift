@@ -7,12 +7,10 @@ public enum OneAt {
         case open(SearchResult)
         case reminder(ReminderDraft)
         case write(Command)
-        case edit
-        case askFront
+        case edit, askFront
         case insert(OneAtInsert)
         case lastResult(KeptResult.Summary)
-        case chinese(String)
-        case reselect(ReselectRow)
+        case chinese(String), reselect(ReselectRow)
 
         public var id: String {
             switch self {
