@@ -10,6 +10,16 @@ public struct ScriptMaker: Sendable {
     public struct Trial: Equatable, Sendable {
         public var typed: String
         public var result: String
+
+        public init(typed: String, result: String) {
+            self.typed = typed
+            self.result = result
+        }
+    }
+
+    public struct Miss: Equatable, Sendable {
+        public var check: ScriptCheck
+        public var got: String
     }
 
     public struct Ready: Equatable, Sendable {
@@ -17,6 +27,15 @@ public struct ScriptMaker: Sendable {
         public var example: Trial
         public var matches: Bool
         public var others: [Trial]
+        public var failing: [Miss]
+
+        public init(draft: ScriptDraft, example: Trial, matches: Bool, others: [Trial] = [], failing: [Miss] = []) {
+            self.draft = draft
+            self.example = example
+            self.matches = matches
+            self.others = others
+            self.failing = failing
+        }
     }
 
     public enum Outcome: Equatable, Sendable {
@@ -51,15 +70,18 @@ public struct ScriptMaker: Sendable {
         public var idea: ScriptIdea
         public var change: String?
         public var current: ScriptDraft?
+        public var checks: [ScriptCheck]
         public var taken: Set<String>
         public var allowed: Set<String>
 
         public init(
-            idea: ScriptIdea, change: String? = nil, current: ScriptDraft? = nil, taken: Set<String> = [], allowed: Set<String> = []
+            idea: ScriptIdea, change: String? = nil, current: ScriptDraft? = nil, checks: [ScriptCheck] = [],
+            taken: Set<String> = [], allowed: Set<String> = []
         ) {
             self.idea = idea
             self.change = change
             self.current = current
+            self.checks = checks
             self.taken = taken
             self.allowed = allowed
         }
@@ -87,10 +109,16 @@ public struct ScriptMaker: Sendable {
         self.clip = clip
     }
 
+    public func trial(_ draft: ScriptDraft, _ typed: String) async throws -> Trial {
+        let typed = ScriptIdea.trimmed(typed)
+        return Trial(typed: typed, result: ScriptIdea.trimmed(try await run(draft, typed)))
+    }
+
     public func make(_ work: Work, progress: @escaping Progress = { _ in }) async throws -> Outcome {
         var work = work
         work.idea = work.idea.trimmed
-        if let problem = work.idea.problem { throw problem }
+        work.checks = work.checks.map(\.trimmed)
+        if let problem = work.idea.problem ?? ScriptCheck.problem(work.checks) { throw problem }
         if let change = work.change {
             work.change = ScriptIdea.trimmed(change)
             guard work.change?.isEmpty == false else { throw ScriptIdea.Problem.empty }
@@ -104,6 +132,7 @@ public struct ScriptMaker: Sendable {
     public func proceed(with draft: ScriptDraft, _ work: Work, progress: @escaping Progress = { _ in }) async throws -> Outcome {
         var work = work
         work.idea = work.idea.trimmed
+        work.checks = work.checks.map(\.trimmed)
         work.change = work.change.map(ScriptIdea.trimmed)
         work.allowed.formUnion(work.current?.hosts ?? [])
         work.allowed.formUnion(draft.hosts)

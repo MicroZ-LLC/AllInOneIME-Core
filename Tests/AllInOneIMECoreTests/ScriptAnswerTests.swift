@@ -61,7 +61,15 @@ import Testing
         let draft = ScriptDraft(manifest: manifest, source: String(repeating: "x", count: ScriptAnswer.longestSource))
         let base = [ScriptPrompt.system, Redaction.note, ScriptPrompt.first(idea), ScriptPrompt.text(of: draft)]
         let long = ScriptPrompt.clipped(String(repeating: "👨‍👩‍👧‍👦", count: 4000), hiding: AIConfig.keysOnly)
-        for more in [[ScriptPrompt.again(ScriptPrompt.change(longest), longest)], [ScriptPrompt.mismatch(got: long, idea: idea)], [longest, ScriptPrompt.fix(long)]] {
+        let half = String(repeating: "字", count: ScriptCheck.longestTogether / 24)
+        let checks = Array(repeating: ScriptCheck(typed: half, wanted: half), count: ScriptCheck.most)
+        #expect(ScriptCheck.problem(checks) == nil)
+        let quarter = ScriptPrompt.clipped(String(repeating: "字", count: 4000), to: ScriptPrompt.longestFeedback / 4, hiding: AIConfig.keysOnly)
+        let misses = checks.prefix(ScriptPrompt.mostMisses).map { ScriptMaker.Miss(check: $0, got: quarter) }
+        let rest = ScriptPrompt.held(Array(checks.dropFirst(misses.count)))
+        let asked = ScriptPrompt.again(ScriptPrompt.change(longest, checks: checks), longest)
+        let one = ScriptPrompt.mismatch([.init(check: .init(typed: longest, wanted: longest), got: long)])
+        for more in [[asked], [one], [longest, rest, ScriptPrompt.mismatch(misses)], [longest, ScriptPrompt.held(checks), ScriptPrompt.fix(long)]] {
             #expect((base + more).map(\.utf16.count).reduce(0, +) < 12_000)
         }
     }

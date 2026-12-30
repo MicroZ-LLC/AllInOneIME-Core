@@ -37,6 +37,14 @@ import Testing
         #expect(try FileManager.default.contentsOfDirectory(atPath: store.directory.path) == ["shout"])
     }
 
+    @Test func theExamplesMarkedInTheEditorAreKeptWithTheScript() throws {
+        let plugin = try store.install(try draft(), idea: MadeScript.idea)
+        var idea = MadeScript.idea
+        idea.checks = [ScriptCheck(typed: "a", wanted: "A")]
+        try store.replace(try #require(store.made(plugin)), with: try draft("return input;"), idea: idea)
+        #expect(store.made(try #require(loaded.first))?.idea.checks == idea.checks)
+    }
+
     @Test func aScriptChangedMeanwhileIsLeftAlone() throws {
         let plugin = try store.install(try draft(), idea: MadeScript.idea)
         let made = try #require(store.made(plugin))

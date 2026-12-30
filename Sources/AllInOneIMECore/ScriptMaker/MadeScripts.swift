@@ -51,12 +51,12 @@ public struct MadeScripts: Sendable {
     }
 
     @discardableResult
-    public func replace(_ old: Made, with draft: ScriptDraft) throws -> InstalledPlugin {
+    public func replace(_ old: Made, with draft: ScriptDraft, idea: ScriptIdea? = nil) throws -> InstalledPlugin {
         let current = PluginStore.load(from: directory, appVersion: appVersion).plugins.first { $0.name == old.draft.name }
         guard draft.name == old.draft.name, let current, made(current) == old else { throw Failure.changed(old.draft.name) }
         var draft = draft
         draft.manifest.version = Self.next(old.draft.manifest.version)
-        return try place(draft, idea: old.idea)
+        return try place(draft, idea: idea ?? old.idea)
     }
 
     private func folder(_ name: String) -> URL { directory.appendingPathComponent(name, isDirectory: true) }

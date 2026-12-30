@@ -70323,6 +70323,53 @@
         }
       }
     },
+    "Too many or too long examples: at most %@, %@ characters in all" : {
+      "comment" : "定下的例子太多或太长：最多 %@ 个，一共 %@ 个字",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zu viele oder zu lange Beispiele: höchstens %1$@, zusammen %2$@ Zeichen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demasiados ejemplos o demasiado largos: como máximo %1$@, %2$@ caracteres en total"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exemples trop nombreux ou trop longs : %1$@ au plus, %2$@ caractères en tout"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "例が多すぎるか長すぎます。最大 %1$@ 個、合計 %2$@ 文字です"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "예가 너무 많거나 깁니다. 최대 %1$@개, 모두 %2$@자까지입니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exemplos demais ou longos demais: no máximo %1$@, %2$@ caracteres no total"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "定下的例子太多或太長：最多 %1$@ 個，一共 %2$@ 個字"
+          }
+        }
+      }
+    },
     "needs a GitHub account" : {
       "comment" : "要有 GitHub 账号",
       "localizations" : {

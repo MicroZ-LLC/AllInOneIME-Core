@@ -36,21 +36,26 @@ struct ScriptMaking {
     }
 
     private var opening: [ConverseRequest.Message] {
+        guard let current = work.current, let request else { return [.init(role: "user", text: goal())] }
         let first = ConverseRequest.Message(role: "user", text: ScriptPrompt.first(work.idea))
-        guard let current = work.current, let change = work.change else { return [first] }
         return [
             first, .init(role: "assistant", text: ScriptPrompt.text(of: current)),
-            .init(role: "user", text: ScriptPrompt.change(change)),
+            .init(role: "user", text: request),
         ]
     }
 
-    private var goal: String {
-        let first = ScriptPrompt.first(work.idea)
+    private var request: String? {
+        guard work.change != nil || !work.checks.isEmpty else { return nil }
+        return ScriptPrompt.change(work.change, checks: work.checks)
+    }
+
+    private func goal(without shown: [ScriptCheck] = []) -> String {
+        let first = ScriptPrompt.first(work.idea) + ScriptPrompt.held(work.checks.filter { !shown.contains($0) })
         return work.change.map { first + "\nThen I asked for this change: " + $0 } ?? first
     }
 
-    private func reply(to answer: String, _ feedback: String) -> [ConverseRequest.Message] {
-        [.init(role: "user", text: goal), .init(role: "assistant", text: answer), .init(role: "user", text: feedback)]
+    private func reply(to answer: String, _ feedback: String, showing shown: [ScriptCheck]) -> [ConverseRequest.Message] {
+        [.init(role: "user", text: goal(without: shown)), .init(role: "assistant", text: answer), .init(role: "user", text: feedback)]
     }
 
     private mutating func settle(_ first: ScriptDraft) async throws -> ScriptMaker.Outcome {
@@ -59,12 +64,15 @@ struct ScriptMaking {
             guard Set(draft.hosts).isSubset(of: work.allowed) else { return .needsNetwork(draft) }
             await progress(.trying)
             let feedback: String, kept: ScriptMaker.Ready?
+            var shown: [ScriptCheck] = []
             switch try await examine(draft) {
             case let .ready(ready): return .ready(ready)
             case let .wrong(ready):
-                let result = maker.clip(ready.example.result, ScriptPrompt.longestFeedback)
-                lastFailure = .notRight(result)
-                (feedback, kept) = (ScriptPrompt.mismatch(got: result, idea: work.idea), ready)
+                let sent = ready.failing.prefix(ScriptPrompt.mostMisses), room = ScriptPrompt.longestFeedback / max(1, sent.count)
+                let misses = sent.map { ScriptMaker.Miss(check: $0.check, got: maker.clip($0.got, room)) }
+                lastFailure = .notRight(misses.first?.got ?? "")
+                shown = misses.map(\.check)
+                (feedback, kept) = (ScriptPrompt.mismatch(misses), ready)
             case let .broken(typed, refusal):
                 let message = maker.clip(refusal.message, ScriptPrompt.longestFeedback)
                 lastFailure = .stops(message)
@@ -72,7 +80,7 @@ struct ScriptMaking {
             }
             guard answers < ScriptMaker.mostAnswers else { throw lastFailure }
             await progress(.fixing)
-            let messages = reply(to: ScriptPrompt.text(of: draft), feedback)
+            let messages = reply(to: ScriptPrompt.text(of: draft), feedback, showing: shown)
             switch try await next(messages, canKeep: kept != nil) {
             case let .draft(fixed): draft = fixed
             case .keep:
@@ -135,9 +143,22 @@ struct ScriptMaking {
             case .failure: continue
             }
         }
-        let matches = work.change != nil || Self.same(example.result, work.idea.wanted)
-        let ready = ScriptMaker.Ready(draft: draft, example: example, matches: matches, others: others)
-        return matches ? .ready(ready) : .wrong(ready)
+        let failing = try await misses(draft, example)
+        let ready = ScriptMaker.Ready(draft: draft, example: example, matches: failing.isEmpty, others: others, failing: failing)
+        return failing.isEmpty ? .ready(ready) : .wrong(ready)
+    }
+
+    private func misses(_ draft: ScriptDraft, _ example: ScriptMaker.Trial) async throws -> [ScriptMaker.Miss] {
+        var misses: [ScriptMaker.Miss] = []
+        let first = ScriptCheck(typed: work.idea.typed, wanted: work.idea.wanted)
+        if work.current == nil, !first.holds(example.result) { misses.append(.init(check: first, got: example.result)) }
+        for check in work.checks where check != first || work.current != nil {
+            switch try await attempt(draft, check.typed) {
+            case let .success(trial): if !check.holds(trial.result) { misses.append(.init(check: check, got: trial.result)) }
+            case let .failure(refusal): misses.append(.init(check: check, got: refusal.message))
+            }
+        }
+        return misses
     }
 
     private struct Refusal: Error {

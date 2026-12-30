@@ -2,6 +2,7 @@ import Foundation
 
 enum ScriptPrompt {
     static let longestFeedback = 500
+    static let mostMisses = 4
 
     static let system = """
         You write one small JavaScript for an input method's command. The user types "@name something"; your function gets \
@@ -34,11 +35,12 @@ enum ScriptPrompt {
         - Tell the parts of input apart by their units and words (元, 人, 点, $), not by their order. \
         Numbers may be Chinese (三点半, 两个人, 1.2万).
         - Match longer words before shorter ones inside them (大后天 before 后天). Use every part: an end time given is the end.
-        - A space between two digits separates two numbers: never join them. A comma before exactly three digits is part of its number.
+        - Between two amounts a space separates: never join them. Dates (2027-1-8 14:30) keep theirs. A comma before exactly three \
+        digits is part of its number, also when you split a list.
         - Dates may be said with weekdays (周五, 下周三: weeks start on Monday) or 今天, 明天.
         - A date without a year is the next one to come, unless the user asks about the past.
-        - Never guess: when a number, date or unit is left over, or could mean two things, throw as below. Skip filler \
-        words (一共, 大概, 分, 请). A wrong result is worse than none.
+        - Never guess: take out what you read, then punctuation and filler words (一共, 大概, 分, 请, 个). When anything is left \
+        (another 下 in 下下周三, 不要, a $ where yuan is meant), or it could mean two things, throw as below. A wrong result is worse than none.
         - When input can't be read, throw new Error("…") with one short line, in the user's language, that shows a right input.
         - Don't make the example's answer a special case: the same code must work it out.
         - No comments. Short: about 1500 characters when that does it, never over 4000.
@@ -56,9 +58,14 @@ enum ScriptPrompt {
         """
     }
 
-    static func change(_ request: String) -> String {
+    static func held(_ checks: [ScriptCheck]) -> String {
+        guard !checks.isEmpty else { return "" }
+        return "\nThese must hold too, exactly:\n" + checks.map { "I type: \($0.typed)\nI get: \($0.wanted)" }.joined(separator: "\n")
+    }
+
+    static func change(_ request: String?, checks: [ScriptCheck] = []) -> String {
         """
-        Change the script: \(request)
+        Change the script: \(request ?? "make every example below come out right, by a rule that fits others like them")\(held(checks))
         Keep its name and everything I didn't mention. Answer in the same format, with the whole script.
         """
     }
@@ -70,10 +77,9 @@ enum ScriptPrompt {
         """
     }
 
-    static func mismatch(got: String, idea: ScriptIdea) -> String {
+    static func mismatch(_ misses: [ScriptMaker.Miss]) -> String {
         """
-        For my example the script returned: \(got)
-        I wanted: \(idea.wanted)
+        \(misses.map { "For \"\($0.check.typed)\" the script returned: \($0.got)\nI wanted: \($0.check.wanted)" }.joined(separator: "\n"))
         Fix it and answer again in the same format, with the whole script. Only if the script is right and the difference comes \
         from today's date or live data, answer {"keep": true}.
         """

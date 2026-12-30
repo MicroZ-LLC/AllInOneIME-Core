@@ -6,16 +6,19 @@ public struct ScriptIdea: Codable, Equatable, Sendable {
     public var wish: String
     public var typed: String
     public var wanted: String
+    public var checks: [ScriptCheck]?
 
-    public init(wish: String, typed: String, wanted: String) {
+    public init(wish: String, typed: String, wanted: String, checks: [ScriptCheck]? = nil) {
         self.wish = wish
         self.typed = typed
         self.wanted = wanted
+        self.checks = checks
     }
 
     public enum Problem: Error, Equatable, InterfaceDescribedError {
         case empty
         case tooLong
+        case tooManyChecks
 
         public var interfaceDescription: String? {
             switch self {
@@ -24,6 +27,10 @@ public struct ScriptIdea: Codable, Equatable, Sendable {
             case .tooLong:
                 return tr(
                     "每一格最多 \(ScriptIdea.longestText) 个字", "At most \(ScriptIdea.longestText) characters in each box")
+            case .tooManyChecks:
+                return tr(
+                    "定下的例子太多或太长：最多 \(ScriptCheck.most) 个，一共 \(ScriptCheck.longestTogether) 个字",
+                    "Too many or too long examples: at most \(ScriptCheck.most), \(ScriptCheck.longestTogether) characters in all")
             }
         }
     }
@@ -35,7 +42,7 @@ public struct ScriptIdea: Codable, Equatable, Sendable {
     }
 
     var trimmed: ScriptIdea {
-        ScriptIdea(wish: Self.trimmed(wish), typed: Self.trimmed(typed), wanted: Self.trimmed(wanted))
+        ScriptIdea(wish: Self.trimmed(wish), typed: Self.trimmed(typed), wanted: Self.trimmed(wanted), checks: checks)
     }
 
     var typesLatin: Bool { typed.unicodeScalars.allSatisfy(\.isASCII) }

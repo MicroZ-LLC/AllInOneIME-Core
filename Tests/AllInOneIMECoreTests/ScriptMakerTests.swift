@@ -176,6 +176,58 @@ enum MadeScript {
         #expect(ai.asked.first?.last?.content[0].text.contains("后面加感叹号") == true)
     }
 
+    @Test func everyHeldExampleComesOutRightBeforeTheScriptIsShown() async throws {
+        let ai = ScriptedAI([
+            MadeScript.answer("return input.toUpperCase();"),
+            MadeScript.answer("return input === 'x' ? 'ten' : input.toUpperCase();"),
+        ])
+        let checks = [ScriptCheck(typed: " x ", wanted: "ten"), ScriptCheck(typed: "b", wanted: "B")]
+        let made = try ready(try await MadeScript.maker(ai).make(.init(idea: MadeScript.idea, checks: checks)))
+        #expect(made.matches && made.failing.isEmpty)
+        #expect(ai.asked.count == 2)
+        #expect(try #require(ai.asked.first?.first?.content[0].text).contains("I type: x\nI get: ten"))
+        let feedback = try #require(ai.asked.last?.last?.content[0].text)
+        #expect(feedback.contains("For \"x\" the script returned: X\nI wanted: ten"))
+        #expect(!feedback.contains("For \"b\""))
+    }
+
+    @Test func markedExamplesAloneAreEnoughToAskForAFix() async throws {
+        let first = try ready(try await MadeScript.maker(ScriptedAI([MadeScript.answer("return input.toUpperCase();")])).make(.init(idea: MadeScript.idea)))
+        let ai = ScriptedAI([MadeScript.answer("return input === 'x' ? 'ten' : input.toUpperCase();", name: "other")])
+        let work = ScriptMaker.Work(idea: MadeScript.idea, current: first.draft, checks: [.init(typed: "x", wanted: "ten")])
+        let fixed = try ready(try await MadeScript.maker(ai).make(work))
+        #expect(fixed.draft.name == "shout" && fixed.matches)
+        #expect(ai.asked.first?.count == 3)
+        #expect(try #require(ai.asked.first?.last?.content[0].text).contains("I get: ten"))
+    }
+
+    @Test func aHeldExampleTheScriptRefusesIsSentBack() async throws {
+        let ai = ScriptedAI([
+            MadeScript.answer("if (input === '1') throw new Error('Type a word'); return input.toUpperCase();"),
+            MadeScript.answer("return input.toUpperCase();"),
+        ])
+        let made = try ready(try await MadeScript.maker(ai).make(.init(idea: MadeScript.idea, checks: [.init(typed: "1", wanted: "1")])))
+        #expect(made.matches)
+        #expect(try #require(ai.asked.last?.last?.content[0].text).contains("Type a word"))
+    }
+
+    @Test func aTrialOfOneInputAsksNoAI() async throws {
+        let first = try ready(try await MadeScript.maker(ScriptedAI([MadeScript.answer("return input.toUpperCase();")])).make(.init(idea: MadeScript.idea)))
+        let ai = ScriptedAI([])
+        #expect(try await MadeScript.maker(ai).trial(first.draft, " abc ") == .init(typed: "abc", result: "ABC"))
+        #expect(ai.asked.isEmpty)
+    }
+
+    @Test func tooManyOrHalfFilledExamplesAreNotSent() async throws {
+        let ai = ScriptedAI([]), maker = MadeScript.maker(ai)
+        let many = Array(repeating: ScriptCheck(typed: "a", wanted: "A"), count: ScriptCheck.most + 1)
+        await #expect(throws: ScriptIdea.Problem.tooManyChecks) { try await maker.make(.init(idea: MadeScript.idea, checks: many)) }
+        await #expect(throws: ScriptIdea.Problem.empty) {
+            try await maker.make(.init(idea: MadeScript.idea, checks: [.init(typed: "a", wanted: " ")]))
+        }
+        #expect(ai.asked.isEmpty)
+    }
+
     @Test func emptyAndLongIdeasAreNotSent() async throws {
         let ai = ScriptedAI([])
         let maker = MadeScript.maker(ai)
