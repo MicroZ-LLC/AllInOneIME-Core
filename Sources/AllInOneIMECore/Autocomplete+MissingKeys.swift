@@ -13,7 +13,9 @@ extension Autocomplete.Typed {
 
     func addedWhereMissing(to told: String) -> String? {
         let typed = Self.plain(text.suffix(Self.looked)), end = Self.plain(told.suffix(Self.looked))
-        let fits = (0...Self.mostMissing).filter { typed.count >= 2 * $0 }.map { missing in
+        let fits = (0...Self.mostMissing).filter {
+            typed.count >= 2 * $0 || typed.count > $0 && typed.count - $0 == told.count
+        }.map { missing in
             (missing: missing, left: typed.count - missing, same: typed.dropLast(missing).commonSuffix(with: end))
         }.filter { $0.same >= min(Self.compared, $0.left) }
         let best = fits.max { ($0.same, $0.same - $0.left, -$0.missing) < ($1.same, $1.same - $1.left, -$1.missing) }

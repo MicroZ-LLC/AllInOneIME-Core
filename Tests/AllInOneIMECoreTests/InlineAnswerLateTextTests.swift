@@ -58,7 +58,7 @@ import Testing
     static let asked = [
         ("my email is", " li@example.com"), ("my email is ", "li@example.com"), ("hi, my email is ", "li@example.com"), ("link:", " https://example.com/a"),
         ("she said \"my email is ", "li@example.com"), ("so -- my email is ", "li@example.com"), ("link: ", "https://example.com/a"), ("我的邮箱是 ", "li@example.com"), ("we walked 5 miles", " (8 km)"),
-        ("1+1000000=", "1000001"), ("2+1111111=", "1111113"),
+        ("1+1000000=", "1000001"), ("1+2=", "3"), ("2+1111111=", "1111113"),
     ]
 
     @Test(arguments: asked, App.all) func tabPutsInOneSpaceHoweverLateTheAppTellsItsText(_ asked: (String, String), app: App) async {
