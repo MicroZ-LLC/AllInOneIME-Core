@@ -66,23 +66,34 @@ struct TranslateAsYouTypeSwitchHoldAcceptanceTests {
         field.fireTimers()
     }
 
-    @Test func onAHoldHintsAtHalfASecondAndTogglesAtOne() async {
+    @Test func onAHoldHintsAtOneSecondAndTogglesAtTwo() async {
         await withInterfaceLanguage("en") {
             let world = Self.world(on: true), field = world.field { $0.suggestions.holdHint = { Self.hint } }
             for turnsOn in [true, false] {
                 let before = field.host.outputs.count
                 Self.shift(field, down: true)
-                Self.wait(0.45, field)
-                #expect(said(field, since: before).isEmpty, "no hint before 0.5 s: \(said(field, since: before))")
+                Self.wait(0.95, field)
+                #expect(said(field, since: before).isEmpty, "no hint before 1 s: \(said(field, since: before))")
                 Self.wait(0.1, field)
                 #expect(said(field, since: before).contains(Self.hint) && world.translateAsYouType != turnsOn, "the hint, nothing toggled yet")
-                Self.wait(0.4, field)
-                #expect(world.translateAsYouType != turnsOn, "not before 1 s")
+                Self.wait(0.9, field)
+                #expect(world.translateAsYouType != turnsOn, "not before 2 s")
                 Self.wait(0.1, field)
-                #expect(world.translateAsYouType == turnsOn, "toggled at 1 s")
+                #expect(world.translateAsYouType == turnsOn, "toggled at 2 s")
                 Self.shift(field, down: false)
                 #expect(world.translateAsYouType == turnsOn && field.host.composer.input == .language(.chinese))
             }
+        }
+    }
+
+    @Test func aHoldOfTheOldLengthHintsButTogglesNothing() async {
+        await withInterfaceLanguage("en") {
+            let world = Self.world(on: true), field = world.field { $0.suggestions.holdHint = { Self.hint } }
+            let before = field.host.outputs.count
+            field.holdShift(for: 1.2)
+            Self.wait(2.5, field)
+            #expect(said(field, since: before) == [Self.hint], "\(said(field, since: before))")
+            #expect(!world.translateAsYouType && field.host.composer.input == .language(.chinese))
         }
     }
 
@@ -96,7 +107,7 @@ struct TranslateAsYouTypeSwitchHoldAcceptanceTests {
                 #expect(!world.translateAsYouType && said(field, since: before).isEmpty, "\(said(field, since: before))")
             }
             Self.shift(field, down: false)
-            Self.wait(1.5, field)
+            Self.wait(2.5, field)
             #expect(!world.translateAsYouType && said(field, since: before).isEmpty, "\(said(field, since: before))")
             #expect(field.host.panel == nil && field.document.isEmpty)
             #expect(field.host.composer.input == .language(.chinese), "a hold is no tap: the input as it was")
@@ -114,7 +125,7 @@ struct TranslateAsYouTypeSwitchHoldAcceptanceTests {
             try #require(field.host.composer.coding)
             let before = field.host.outputs.count
             Self.shift(field, down: true)
-            for _ in 0..<3 { Self.wait(0.6, field) }
+            for _ in 0..<3 { Self.wait(1.2, field) }
             Self.shift(field, down: false)
             let told = said(field, since: before)
             #expect(told == (on ? ["Translate as You Type isn't available in Code"] : []), "\(told)")
@@ -291,7 +302,7 @@ struct TranslateAsYouTypeSwitchSettingsAcceptanceTests {
     @Test func onTheMacItIsAToggleAmongTheInputSettings() async throws {
         let folder = Self.temporary()
         defer { try? FileManager.default.removeItem(at: folder) }
-        for (language, label) in [("en", "Translate as You Type (hold Shift 1 second)"), ("zh-Hans", "边打边译（长按 Shift 1 秒）")] {
+        for (language, label) in [("en", "Translate as You Type (hold Shift 2 seconds)"), ("zh-Hans", "边打边译（长按 Shift 2 秒）")] {
             let service = try Self.service(.mac, folder, language: language).service
             let document = await withInterfaceLanguage(language) { service.document() }
             let input = try #require(document.sections.first { $0.id == "input" })
