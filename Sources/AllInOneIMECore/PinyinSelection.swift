@@ -57,6 +57,12 @@ public struct PinyinSelection: Equatable, Sendable {
         return before + chinese + String(after)
     }
 
+    static func syllables(in word: String) -> ClosedRange<Int>? {
+        let pieces = word.split(separator: "'", omittingEmptySubsequences: false).map { syllableCount(String($0)) }
+        guard pieces.allSatisfy({ $0 != nil }) else { return nil }
+        return pieces.compactMap { $0 }.reduce(0...0) { ($0.lowerBound + $1.lowerBound)...($0.upperBound + $1.upperBound) }
+    }
+
     private static let longestSyllable = 6
 
     private static func syllableCount(_ piece: String) -> ClosedRange<Int>? {

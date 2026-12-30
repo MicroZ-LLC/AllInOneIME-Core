@@ -73,6 +73,7 @@ extension InputSession {
     }
 
     func autocompleteFocused() {
+        pinyinOfferLeft()
         autocompleteEnded(.unseen)
         currencyNotTaken()
         let (pause, lookup, settled) = (autocomplete.pause + 1, autocomplete.routeLookup, autocomplete.promise.settled)
@@ -92,7 +93,8 @@ extension InputSession {
         autocompleteLookUpRoute(config)
     }
 
-    func autocompleteLeft(_ end: SuggestionEnd) {
+    func autocompleteLeft(_ end: SuggestionEnd, keepingPinyin: Bool = false) {
+        if !keepingPinyin { pinyinOfferLeft() }
         autocompleteEnded(end)
         currencyNotTaken()
         autocomplete.pause += 1

@@ -1,0 +1,144 @@
+import Foundation
+
+struct PinyinOfferField {
+    struct Offer: Equatable {
+        var letters: String
+        var chinese: String
+        var shownAt: TimeInterval
+    }
+
+    static let pause: TimeInterval = 0.25
+    static let firstReading = -(1 << 40)
+    var typed = TypedPinyin()
+    var offer: Offer?
+    var token = 0
+    var reading: Int?
+    var declined: Set<String> = []
+    var convert: (TypedPinyin) -> (letters: String, chinese: String)? = { _ in nil }
+}
+
+extension InputSession {
+    func pinyinOfferWants(for key: KeyEvent) -> FieldContext.Parts {
+        pinyinOffer.offer != nil && key.key == .tab ? .selectedRange : []
+    }
+
+    func pinyinOfferBeforeKey(_ event: KeyEvent, _ context: FieldContext) -> Bool? {
+        (pinyinOffer.token, pinyinOffer.reading) = (pinyinOffer.token + 1, nil)
+        guard let offer = pinyinOffer.offer else { return nil }
+        let shownFor = services.uptime() - offer.shownAt
+        pinyinOfferEnded()
+        if caretMayHaveMoved(within: shownFor) {
+            pinyinOffer.typed.moved()
+            return nil
+        }
+        if Autocomplete.tab(event, shownFor: shownFor) == .accept { return pinyinOfferTaken(offer, context) }
+        if event.key == .escape, event.modifiers.subtracting(.capsLock).subtracting(.sides).isEmpty {
+            emit(.rowsTookKey)
+            pinyinOffer.declined.insert(Self.declinedKey(offer.letters))
+            return true
+        }
+        return nil
+    }
+
+    func pinyinOfferAfterKey(_ key: KeyEvent, handled: Bool, inserted: String) {
+        let plain = key.modifiers.subtracting(.capsLock).subtracting(.sides).isDisjoint(with: [.command, .control, .option])
+        if !inserted.isEmpty {
+            pinyinOffer.typed.typed(inserted)
+        } else if key.key == .backspace, plain, !handled {
+            pinyinOffer.typed.backspace()
+        } else if key.key.modifierKind == nil {
+            pinyinOffer.typed.moved()
+        }
+        guard pinyinOffer.typed.letters.count > TypedPinyin.fewestSyllables, pinyinOfferApplies(in: currentField) else { return }
+        emit(.startTimer(.pinyinOffer(pinyinOffer.token), after: PinyinOfferField.pause))
+    }
+
+    func pinyinOfferDue(_ token: Int) {
+        guard token == pinyinOffer.token, pinyinOffer.offer == nil, pinyinOfferMayShow(), pinyinOfferFound(pinyinOffer.typed) != nil else {
+            return
+        }
+        let id = PinyinOfferField.firstReading - token
+        pinyinOffer.reading = id
+        emit(.readField(id: id, focus: fieldSession))
+    }
+
+    func pinyinOfferRead(_ context: FieldContext) {
+        pinyinOffer.reading = nil
+        guard context.read.contains(.secure), !context.secure, !fieldMayNotBeRead(), pinyinOfferMayShow(),
+            context.selectedRange?.isEmpty == true, let text = context.text, text.after.first.map({ $0.isLetter || $0.isNumber }) != true,
+            let found = pinyinOffer.typed.standing(in: text.before).flatMap(pinyinOfferFound)
+        else { return }
+        autocompleteLeft(.unseen, keepingPinyin: true)
+        pinyinOffer.offer = .init(
+            letters: String(text.before.suffix(found.letters.count)), chinese: found.chinese, shownAt: services.uptime())
+        log.notice("typed pinyin: Chinese offered (\(found.letters.count) letters)")
+        emit(.offer(SessionOffer(kind: .chinese, text: Self.pinyinOfferText(found.chinese))))
+    }
+
+    private func pinyinOfferFound(_ typed: TypedPinyin) -> (letters: String, chinese: String)? {
+        pinyinOffer.convert(typed).flatMap { pinyinOffer.declined.contains(Self.declinedKey($0.letters)) ? nil : $0 }
+    }
+
+    func pinyinOfferNotShown(_ text: String) {
+        guard let offer = pinyinOffer.offer, Self.pinyinOfferText(offer.chinese) == text else { return }
+        log.notice("typed pinyin: no room to show the offer")
+        pinyinOfferEnded()
+    }
+
+    func pinyinOfferLeft() {
+        pinyinOfferEnded()
+        (pinyinOffer.token, pinyinOffer.reading) = (pinyinOffer.token + 1, nil)
+        pinyinOffer.typed.moved()
+    }
+
+    private func pinyinOfferEnded() {
+        guard pinyinOffer.offer != nil else { return }
+        pinyinOffer.offer = nil
+        emit(.offer(nil))
+    }
+
+    private func pinyinOfferTaken(_ offer: PinyinOfferField.Offer, _ context: FieldContext) -> Bool {
+        emit(.rowByKey)
+        pinyinOffer.typed.moved()
+        guard let caret = context.selectedRange, caret.isEmpty, caret.lowerBound >= offer.letters.utf16.count else {
+            log.notice("typed pinyin: the field told no caret; nothing replaced")
+            return true
+        }
+        emit(.checkNextReplace(ReplacementCheck(expected: offer.letters, otherwise: "")))
+        emit(.replace(offer.chinese, range: caret.lowerBound - offer.letters.utf16.count..<caret.lowerBound))
+        lastTyped.forget()
+        followEnglishInserted(offer.chinese)
+        suggestionsBoundary()
+        autocompleteForgetTyped()
+        log.notice("typed pinyin: \(offer.letters.count) letters turned into Chinese")
+        pinyinOfferSwitches()
+        return true
+    }
+
+    private func pinyinOfferSwitches() {
+        let before = composer.input
+        composer.setInput(.language(.chinese))
+        guard composer.input != before else { return }
+        perform([.inputLanguageChanged(.chinese), .notice(composer.messages.mode(.chinese))])
+        learningSwitched(from: before)
+    }
+
+    private func pinyinOfferMayShow() -> Bool {
+        pinyinOfferApplies(in: currentField) && !nothingLeavesDevice() && !suggestionsHoldTheCaret && !clipboard.shown
+            && !composer.wantsPanel && composer.voice == .off
+    }
+
+    private func pinyinOfferApplies(in current: FieldInfo) -> Bool {
+        guard composer.input == .language(.english), !composer.isComposing, composer.translateMode == nil, engine != nil,
+            !current.textStaysHere, !EnglishWords.isRemote(current.app), !CodeEditors.contains(current.app)
+        else { return false }
+        let config = services.loadSettings()
+        return config.inputLanguages.contains(.chinese) && config.typedPinyin == .full
+    }
+
+    private static func pinyinOfferText(_ chinese: String) -> String {
+        InterfaceWords(language: UIText.language).tr("转成中文：\(chinese)", "Turn into Chinese: \(chinese)")
+    }
+
+    private static func declinedKey(_ letters: String) -> String { TypedPinyin.plain(letters).filter { $0 != " " } }
+}

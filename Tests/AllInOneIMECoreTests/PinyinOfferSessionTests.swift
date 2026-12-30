@@ -1,0 +1,215 @@
+import Foundation
+import Testing
+@testable import AllInOneIMECore
+import AllInOneIMETestSupport
+
+@Suite(.serialized)
+struct PinyinOfferSessionTests {
+    typealias Keys = InlineAnswerSessionTests
+    static let letters = "womingtiandao", chinese = "我明天到"
+
+    struct Rig {
+        var host: FakeHost
+        var clock: Uptime
+        var model: CloudModel
+
+        func pauseEnds() {
+            clock.advance(0.3)
+            host.fireTimers { if case .pinyinOffer = $0 { true } else { false } }
+        }
+
+        func write(_ text: String) {
+            host.type(text)
+            pauseEnds()
+        }
+
+        func take() -> Bool {
+            clock.advance(0.5)
+            return host.press(Keys.tab)
+        }
+
+        var input: Input { host.composer.input }
+    }
+
+    func rig(_ document: String = "", app: String = "com.tinyspeck.slackmacgap", terminal: Bool = false, passwordField: Bool = false,
+             change: (inout Config) -> Void = { _ in }) -> Rig {
+        var config = Config.default
+        config.provider = .apple
+        config.uiLanguage = "en"
+        config.setOrder([Language.chinese, .english])
+        config.pinyinScheme = nil
+        change(&config)
+        let fixed = config, clock = Uptime(), model = CloudModel { _ in " and more." }
+        var services = SessionServices(converter: model.converter { fixed }, loadSettings: { fixed })
+        services.levelOne = {
+            let engine = FakeEngine()
+            engine.dictionary.merge([Self.letters: [Self.chinese], "womenmingtiandao": ["我们明天到"]]) { $1 }
+            return .engine(engine)
+        }
+        services.uptime = { clock.now }
+        services.buttonUsedWithin = { _ in false }
+        services.pointerUsedWithin = { _ in false }
+        services.autocomplete = AutocompleteStore()
+        let host = FakeHost(services: services)
+        (host.app, host.terminal, host.passwordField) = (app, terminal, passwordField)
+        host.appTypesKeys = true
+        host.readsWhatIsWanted = true
+        host.document = document
+        host.focus()
+        host.composer.setInputMode(.english)
+        return Rig(host: host, clock: clock, model: model)
+    }
+
+    func inEnglish(_ body: () throws -> Void) async rethrows { try await withInterfaceLanguage("en") { try body() } }
+
+    @Test func tabTurnsTheLettersIntoChineseAndSwitches() async {
+        await inEnglish {
+            let r = rig("Sure. ")
+            r.host.type(Self.letters)
+            #expect(r.host.offer == nil, "only once the typing pauses")
+            r.pauseEnds()
+            #expect(r.host.offer == SessionOffer(kind: .chinese, text: "Turn into Chinese: \(Self.chinese)"))
+            #expect(r.host.document == "Sure. " + Self.letters, "nothing changes by itself")
+            #expect(r.take())
+            #expect(r.host.document == "Sure. " + Self.chinese && r.host.offer == nil)
+            #expect(r.input == .language(.chinese) && r.host.replacementsChecked == 1)
+            #expect(r.model.requests.isEmpty, "no AI is asked")
+        }
+    }
+
+    @Test(arguments: [("wo mingtian dao ", "我明天到"), ("women mingtian dao", "我们明天到"), ("womingtiandao ", "我明天到")])
+    func wordsApartAndABlankAfter(typed: String, chinese: String) async {
+        await inEnglish {
+            let r = rig()
+            r.write(typed)
+            #expect(r.host.offer != nil && r.take())
+            #expect(r.host.document == chinese)
+        }
+    }
+
+    @Test func ignoredItLeavesEveryKeyToTheApp() async {
+        await inEnglish {
+            let r = rig()
+            r.write(Self.letters)
+            r.clock.advance(0.5)
+            #expect(!r.host.press(FakeHost.space) && r.host.offer == nil)
+            r.pauseEnds()
+            #expect(r.host.offer != nil)
+            let enter = KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r")
+            #expect(!r.host.press(enter) && r.host.offer == nil && r.input == .language(.english))
+            #expect(r.host.document.hasPrefix(Self.letters))
+        }
+    }
+
+    @Test func escapeDeclinesTheseLettersOnly() async {
+        await inEnglish {
+            let r = rig()
+            r.write(Self.letters)
+            r.clock.advance(0.5)
+            #expect(r.host.press(Keys.escape) && r.host.offer == nil)
+            r.write(" ")
+            #expect(r.host.offer == nil)
+            r.host.document = ""
+            r.host.focus()
+            r.host.composer.setInputMode(.english)
+            r.write(Self.letters)
+            #expect(r.host.offer == nil)
+            r.write(" ")
+            r.host.document = ""
+            r.host.focus()
+            r.host.composer.setInputMode(.english)
+            r.write("women mingtian dao")
+            #expect(r.host.offer != nil)
+        }
+    }
+
+    @Test func tabIsTheAppsWithoutAnOffer() async {
+        await inEnglish {
+            let r = rig()
+            r.write("thanks for the language release")
+            #expect(r.host.offer == nil && !r.take())
+            r.host.type(Self.letters)
+            #expect(!r.host.press(Keys.tab), "before the pause ends")
+            #expect(r.input == .language(.english))
+        }
+    }
+
+    @Test func otherTextInItsPlaceIsLeftAlone() async {
+        await inEnglish {
+            let r = rig()
+            r.write(Self.letters)
+            r.host.document = "something else entirely"
+            #expect(r.take())
+            #expect(r.host.document == "something else entirely")
+        }
+    }
+
+    @Test(arguments: ["terminal", "code editor", "password manager", "password field", "no Chinese", "shuangpin"])
+    func notOfferedThere(place: String) async {
+        await inEnglish {
+            let r = switch place {
+            case "terminal": rig(app: "com.apple.Terminal", terminal: true)
+            case "code editor": rig(app: "com.microsoft.VSCode")
+            case "password manager": rig(app: "com.1password.1password")
+            case "password field": rig(passwordField: true)
+            case "no Chinese": rig { $0.setOrder([Language.english]) }
+            default: rig { $0.pinyinScheme = PinyinScheme.xiaohe.rawValue }
+            }
+            r.write(Self.letters)
+            #expect(r.host.offer == nil && !r.take() && r.host.document == Self.letters)
+        }
+    }
+
+    @Test func onlyWhereTheFieldTellsItsText() async {
+        await inEnglish {
+            let silent = rig(app: "com.tencent.xinWeChat")
+            silent.host.tellsNoText = true
+            silent.write(Self.letters)
+            #expect(silent.host.offer == nil && !silent.take())
+            let r = rig(app: "com.tencent.xinWeChat")
+            r.host.cannotTellPasswordField = true
+            r.write(Self.letters)
+            #expect(r.host.offer != nil && r.take() && r.host.document == Self.chinese)
+        }
+    }
+
+    @Test func notInTheMiddleOfAWord() async {
+        await inEnglish {
+            let r = rig("Sure")
+            r.write(Self.letters)
+            #expect(r.host.offer == nil)
+        }
+    }
+
+    @Test func noKeyWaitsForTheField() async {
+        await inEnglish {
+            let r = rig("Sure. ")
+            r.host.type("thanks womingtiandao")
+            #expect(r.host.fieldReads == 0)
+            r.pauseEnds()
+            #expect(r.host.fieldReads == 1 && r.host.offer != nil)
+        }
+    }
+
+    @Test func aClickOrLeavingTakesItDown() async {
+        await inEnglish {
+            let r = rig()
+            r.write(Self.letters)
+            r.host.send(.pointerDown)
+            #expect(r.host.offer == nil)
+            r.host.document = ""
+            r.write(Self.letters)
+            #expect(r.host.offer != nil)
+            r.host.send(.blur)
+            #expect(r.host.offer == nil)
+        }
+    }
+
+    @Test func itWorksWithNoAIInTheApp() async {
+        await inEnglish {
+            let r = rig { $0.appProfiles = ["com.tinyspeck.slackmacgap": AppProfile(noAI: true)] }
+            r.write(Self.letters)
+            #expect(r.host.offer != nil && r.take() && r.host.document == Self.chinese)
+        }
+    }
+}

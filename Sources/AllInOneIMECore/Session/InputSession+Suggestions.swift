@@ -203,7 +203,7 @@ extension InputSession {
     }
 
     var suggestionsHoldTheCaret: Bool {
-        suggesting.shown || composer.coding || agentResult != nil
+        suggesting.shown || composer.coding || agentResult != nil || pinyinOffer.offer != nil
     }
 
     func suggestionsFocused() {

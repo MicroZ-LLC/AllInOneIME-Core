@@ -49,6 +49,7 @@ public final class InputSession {
     var suggesting = SuggestionsField()
     var clipboard = ClipboardHistoryField()
     var agentResult: AgentResult?
+    var pinyinOffer = PinyinOfferField()
     var weekStatsRuns = WeekStatsRuns()
     public var clipboardPanelAllowed = true
     var passwordField: PasswordField?
@@ -195,6 +196,7 @@ public final class InputSession {
                 settingsChanged()
             case let .ghostNotShown(text):
                 autocompleteNotShown(text)
+                pinyinOfferNotShown(text)
             case .close:
                 closedKeptDraftAndAutocomplete()
                 caretPanelsHide()
@@ -581,6 +583,7 @@ public final class InputSession {
         wants.formUnion(
             caretTextWants(for: key, given: context, mayRead: mayRead).union(inlineAnswerWants(for: key, given: context, mayRead: mayRead)))
         if !composesBesidesCodeWord { wants.formUnion(suggestionsFieldWants(for: key)) }
+        wants.formUnion(pinyinOfferWants(for: key))
         return wants
     }
 
@@ -619,6 +622,7 @@ public final class InputSession {
         if learningAsksPasswordField(for: event, in: context.field ?? field) { askPasswordField() }
         performBeforeKey(selectionReadEnds(before: event, context) + composer.voiceEnded(before: event))
         if let taken = autocompleteBeforeKey(event) { return taken }
+        if let taken = pinyinOfferBeforeKey(event, context) { return taken }
         if let taken = clipboardTakesKey(event, context) { return taken }
         if let taken = suggestionsBeforeKey(event, context) { return taken }
         ensureLevelOne()
@@ -913,6 +917,7 @@ public final class InputSession {
         case let .suggestions(timer): suggestionsTimer(timer)
         case let .autoLanguage(token): autoLanguageTimer(token)
         case let .switchHint(token): switchHintDue(token)
+        case let .pinyinOffer(token): pinyinOfferDue(token)
         case let .reportDraft(id): reportDraftTimedOut(id)
         }
     }

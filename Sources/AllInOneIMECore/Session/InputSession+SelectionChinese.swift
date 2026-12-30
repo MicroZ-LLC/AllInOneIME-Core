@@ -13,6 +13,10 @@ extension InputSession {
             guard let self else { return nil }
             return converter.chinese(for: selected, config: services.loadSettings())
         }
+        pinyinOffer.convert = { [weak self] typed in
+            guard let self else { return nil }
+            return converter.chinese(typed: typed, config: services.loadSettings())
+        }
     }
 
     func instantRecipients(_ query: String) -> (rows: [Recipient], note: String?)? {

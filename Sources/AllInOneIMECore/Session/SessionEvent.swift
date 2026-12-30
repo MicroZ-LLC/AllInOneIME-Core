@@ -73,7 +73,7 @@ public enum SessionOutput: Equatable, Sendable {
 }
 
 public struct SessionOffer: Equatable, Sendable {
-    public enum Kind: Equatable, Sendable { case reminder }
+    public enum Kind: Equatable, Sendable { case reminder, chinese }
 
     public var kind: Kind
     public var text: String
@@ -142,6 +142,7 @@ public enum TimerID: Hashable, Sendable {
     case reportDraft(Int)
     case switchHint(Int)
     case oneAtPause(Int)
+    case pinyinOffer(Int)
 }
 
 public enum SuggestionsTimer: Hashable, Sendable {

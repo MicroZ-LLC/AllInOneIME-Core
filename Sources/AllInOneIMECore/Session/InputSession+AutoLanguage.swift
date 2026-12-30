@@ -200,6 +200,7 @@ extension InputSession {
         suggestionsAfterKey(key, handled: handled, inserted: inserted, held: (held, composer.codeWord ?? ""), context: context)
         autocompleteAfterKey(key, handled: handled, inserted: inserted)
         autoLanguageAfterKey(key, handled: handled, inserted: inserted)
+        pinyinOfferAfterKey(key, handled: handled, inserted: inserted)
     }
 
     func forgetKnownText() {

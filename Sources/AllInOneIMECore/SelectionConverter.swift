@@ -16,11 +16,22 @@ public final class SelectionConverter {
     }
 
     public func chinese(for selected: String, config: Config) -> String? {
-        guard config.inputLanguages.contains(.chinese), config.typedPinyin == .full else { return nil }
-        let known = { Set((config.englishWords + EnglishWords.curated).map(EnglishWords.key)) }
-        let isEnglish = { PinyinSelection.isEnglish($0, dictionary: self.dictionary(), known: known()) }
-        guard let selection = PinyinSelection(selected, isEnglish: isEnglish), let engine = readyEngine() else { return nil }
+        guard config.inputLanguages.contains(.chinese), config.typedPinyin == .full,
+            let selection = PinyinSelection(selected, isEnglish: isEnglish(config)), let engine = readyEngine()
+        else { return nil }
         return Self.convert(selection, with: engine, removed: config.removedCandidates)
+    }
+
+    public func chinese(typed: TypedPinyin, config: Config) -> (letters: String, chinese: String)? {
+        guard let letters = typed.pinyin(isEnglish: isEnglish(config)), let chinese = chinese(for: letters, config: config) else {
+            return nil
+        }
+        return (letters, chinese)
+    }
+
+    private func isEnglish(_ config: Config) -> (String) -> Bool {
+        let known = Set((config.englishWords + EnglishWords.curated).map(EnglishWords.key)), dictionary = dictionary()
+        return { PinyinSelection.isEnglish($0, dictionary: dictionary, known: known) }
     }
 
     private func readyEngine() -> PinyinEngine? {

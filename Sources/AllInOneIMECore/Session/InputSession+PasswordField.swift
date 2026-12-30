@@ -43,6 +43,7 @@ extension InputSession {
     func fieldRead(_ context: FieldContext, id: Int, focus: Int?) {
         guard focus == nil || focus == fieldSession else { return }
         takePasswordField(context)
+        if id == pinyinOffer.reading { return pinyinOfferRead(context) }
         if id < 0 { suggestionsFieldRead(context, pause: Int(clamping: id.magnitude)) } else { autocompleteRead(context, id: id) }
     }
 
