@@ -50,8 +50,7 @@ extension LanguagePackLibrary {
     ) throws -> PreparedLanguagePack {
         let manifest = LanguagePackManifest(id: pack.id, version: version, upstream: file.url)
         try JSONEncoder().encode(manifest).write(to: folder.appendingPathComponent("pack.json"))
-        try SentenceModel.attribution.write(
-            to: folder.appendingPathComponent(SentenceModel.attributionFileName), atomically: true, encoding: .utf8)
+        try Data(SentenceModel.attribution.utf8).write(to: folder.appendingPathComponent(SentenceModel.attributionFileName))
         try LanguagePackStore.validate(folder, pack: pack)
         let size = LanguagePackStore.sizeOfFolder(folder)
         let entry = LanguagePackIndex.Entry(id: pack.id, version: version, url: file.url, sha256: sha256, size: size)

@@ -303,6 +303,8 @@ struct Quality079PrivateWritersAcceptanceTests {
         .init(path: "AllInOneIMECore/LanguagePack.swift", fragment: "encode(record).write(to: temporary", why: "a language pack installed"),
         .init(path: "AllInOneIMECore/LanguagePackLibrary.swift", fragment: "createFile(atPath: destination.path", why: "a pack's download"),
         .init(path: "AllInOneIMECore/LanguagePackLibrary.swift", fragment: "FileHandle(forWritingTo: destination)", why: "a pack's download"),
+        .init(path: "AllInOneIMECore/LanguagePackLibrary+AuthorFile.swift", fragment: "encode(manifest).write(to: folder.appendingPathComponent(\"pack.json\"))", why: "a downloaded model: its id, day and public address"),
+        .init(path: "AllInOneIMECore/LanguagePackLibrary+AuthorFile.swift", fragment: "Data(SentenceModel.attribution.utf8).write(to:", why: "a fixed text: the model's author and license"),
         .init(path: "AllInOneIMECore/PluginLibrary.swift", fragment: "data.write(to: temporary.appendingPathComponent(file))", why: "a plugin installed"),
         .init(path: "AllInOneIMECore/PluginLibrary.swift", fragment: "encode(record).write(to: temporary", why: "a plugin installed"),
         .init(path: "AllInOneIMECore/MarkdownNotes.swift", fragment: "data.write(to: file, options: .withoutOverwriting)", why: "a note saved into the user's folder (a vault)"),
