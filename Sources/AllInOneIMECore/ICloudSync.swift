@@ -19,7 +19,7 @@ public enum ICloudSync {
         "typeOut", "typeOutRate", "typeOutVaries", "typeOutMistakes", "fuzzyPinyin", "chineseCharacters", "pinyinScheme", "shapeCode",
         "keyboardLayouts", "candidateLayout", "keyHints",
         "switchKey", "checkForUpdates", "notifiesUpdates", "installsUpdates", "useSelection", "redaction", "learnsEnglishWords",
-        "textReplacements", "suggestionsInsert",
+        "textReplacements", "translateAsYouType", "suggestionsInsert",
     ]
     public static let appPrefix = "appProfiles."
     public static let commandsKey = "customCommands"
@@ -37,7 +37,7 @@ public enum ICloudSync {
         "autocomplete", "cloudAutocompleteMac",
         "suggestions", "completionSources", "completionSourcesOff", "pluginsSeen", "pluginPreferences", "unconfirmedCommands",
         "clipboardHistory", "clipboardHistoryLimit", "sendsInstallID", "questionBackend", "sessionMCP", "questionRounds", "rewriteStyles",
-        "magicChord", "betaUpdates",
+        "magicChord", "betaUpdates", "trials",
     ]
 
     public static func category(of key: String) -> Category? {
@@ -232,7 +232,7 @@ public enum ICloudSync {
         var out: [String: AIConfig.JSONValue] = [:]
         if categories.contains(.settings) {
             for key in settingsKeys { out[key] = encoded[key] }
-            out["learnsEnglishWords"] = .bool(config.learnsEnglishWords)
+            (out["learnsEnglishWords"], out["translateAsYouType"]) = (.bool(config.learnsEnglishWords), .bool(config.translateAsYouType))
             out["switchKey"] = .string(config.switchKey.rawValue)
             (out["notifiesUpdates"], out["installsUpdates"]) = (.bool(config.notifiesUpdates), .bool(config.installsUpdates))
             out["commandTrigger"] = .string(config.commandTrigger)
@@ -459,7 +459,7 @@ public enum ICloudSync {
         switch key {
         case "improveTranslates", "voiceInputOn", "claudeInBackground", "rememberQuestions", "menuBarIcon", "typeOut",
             "typeOutVaries", "typeOutMistakes", "checkForUpdates", "notifiesUpdates", "installsUpdates", "useSelection",
-            "learnsEnglishWords", "keyHints", "textReplacements":
+            "learnsEnglishWords", "keyHints", "textReplacements", "translateAsYouType":
             if case .bool = value { return nil }
             return .wrongType
         case "provider":

@@ -1,0 +1,143 @@
+import Foundation
+
+extension InputSession {
+    private func impersonalAnswerSetting(_ config: Config) -> InlineAnswer.Setting {
+        let place = services.inlineAnswerPlace(), now = Platform.current.clock.now
+        var setting = InlineAnswer.Setting(
+            now: now, timeZone: place.timeZone, region: place.region, interfaceLanguage: UIText.language,
+            writesChinese: config.inputLanguages.contains(.chinese))
+        setting.rates = services.currencyRates.current(now: now)
+        return setting
+    }
+
+    func personalAnswerAsked(before: String) -> InlineAnswer.Kind? {
+        let config = services.loadSettings()
+        return personalAnswerAsked(before: before, in: impersonalAnswerSetting(config), config)
+    }
+
+    private func personalAnswerAsked(before: String, in setting: InlineAnswer.Setting, _ config: Config) -> InlineAnswer.Kind? {
+        let finders = config.clipboardHistoryOn ? [InlineAnswer.mail, InlineAnswer.link] : [InlineAnswer.mail]
+        let asked = finders.first { InlineAnswer.asks(for: $0, before: before, in: setting) }?.kind
+        return asked.flatMap { services.autocomplete.learning.answersStopped($0, in: app) ? nil : $0 }
+    }
+
+    func inlineAnswerMayCome(before: String) -> Bool {
+        personalAnswerAsked(before: before) == nil ? inlineAnswerFound(before: before) != nil : personalAnswersMayShow()
+    }
+
+    func inlineAnswerSetting(before: String) -> InlineAnswer.Setting {
+        let config = services.loadSettings()
+        var setting = impersonalAnswerSetting(config)
+        let (asked, history) = (personalAnswerAsked(before: before, in: setting, config), services.clipboardHistory)
+        guard asked != nil, personalAnswersMayShow() else { return setting }
+        if asked == .mail {
+            setting.mail = services.accountMail()
+        } else if history.state() == .recording {
+            setting.link = InlineAnswer.recentLink(in: history.items(), now: history.now())
+        }
+        return setting
+    }
+
+    private func personalAnswersMayShow() -> Bool { autocompleteShowsOn() && autocompleteMayShow() }
+
+    func autocompleteShowsOn() -> Bool {
+        let signedIn = (autocomplete.fastRoute ?? nil) != nil
+        return Autocomplete.switchState(services.loadSettings(), signedIn: signedIn, cloud: services.autocomplete.cloudState()).on
+    }
+
+    func inlineAnswerLooksUp(after inserted: String, seen: Date?) {
+        guard !inserted.isEmpty, let text = inlineAnswerText(after: inserted), Autocomplete.isBlankToTheLineEnd(text.after) else { return }
+        inlineAnswerLooksUp(before: text.before, seen: seen)
+    }
+
+    func inlineAnswerNeedsTheField() -> Bool {
+        let routeComes = autocomplete.fastRoute == nil && services.loadSettings().cloudAutocompleteAllowed
+        guard !autocompleteMayRun(), routeComes || autocompleteShowsOn() else { return false }
+        let typed = autocomplete.typed.text
+        if personalAnswerAsked(before: typed) != nil { return true }
+        return !services.autocomplete.learning.answersStopped(.currency, in: app)
+            && InlineAnswer.mayNeedRates(typed: typed, in: inlineAnswerSetting(before: typed))
+    }
+
+    func inlineAnswerLooksUp(before: String, seen: Date?) {
+        guard autocompleteMayShow() else { return }
+        let (rates, personal) = (currencyRatesWanted(before: before, seen: seen), personalAnswerWanted(before: before))
+        if rates || personal, autocomplete.fastRoute == nil, services.loadSettings().cloudAutocompleteAllowed {
+            autocomplete.answersWaitForRoute = (autocomplete.pause, before, seen)
+        }
+    }
+
+    func inlineAnswerRouteKnown() {
+        guard let waiting = autocomplete.answersWaitForRoute else { return }
+        autocomplete.answersWaitForRoute = nil
+        if waiting.pause == autocomplete.pause { inlineAnswerLooksUp(before: waiting.before, seen: waiting.seen) }
+    }
+
+    private func currencyRatesWanted(before: String, seen: Date?) -> Bool {
+        guard !services.autocomplete.learning.answersStopped(.currency, in: app),
+            InlineAnswer.wantsRates(before: before, in: inlineAnswerSetting(before: before))
+        else { return false }
+        let post = tasks.poster(), pause = autocomplete.pause
+        let arrived: @Sendable () -> Void = { post(.suggested(.answersArrived(pause: pause))) }
+        services.currencyRates.wanted(mayDownload: autocompleteShowsOn(), arrived: arrived)
+        if services.currencyRates.current(now: Platform.current.clock.now)?.fetchedAt != seen { arrived() }
+        return true
+    }
+
+    private func personalAnswerWanted(before: String) -> Bool {
+        let setting = inlineAnswerSetting(before: before)
+        let asksForMail = InlineAnswer.asks(for: InlineAnswer.mail, before: before, in: setting)
+        guard asksForMail || InlineAnswer.asks(for: InlineAnswer.link, before: before, in: setting) else { return false }
+        guard autocompleteShowsOn() else { return true }
+        let post = tasks.poster(), pause = autocomplete.pause
+        let arrived: @Sendable () -> Void = { post(.suggested(.answersArrived(pause: pause))) }
+        if let found = inlineAnswerFound(before: before) {
+            if autocomplete.suggestion?.answer != found.answer.kind { arrived() }
+        } else if asksForMail, setting.mail == nil {
+            AccountMail.whenFound(arrived)
+        }
+        return true
+    }
+
+    func inlineAnswerSignedOut() {
+        if autocomplete.suggestion?.answer == .mail { autocompleteEnded(.unseen) }
+    }
+
+    func inlineAnswerStillStands(_ suggestion: AutocompleteField.Suggestion) -> Bool {
+        guard suggestion.answer == .mail || suggestion.answer == .link else { return true }
+        guard let shown = suggestion.kept else { return false }
+        let now = InlineAnswer.found(before: shown.before, after: "", in: inlineAnswerSetting(before: shown.before))
+        return now?.answer.text == suggestion.text
+    }
+
+    func currencyGoesOn(with inserted: String, found: InlineAnswer.Found?) {
+        guard let typed = autocomplete.typedAfterMoney else { return }
+        if found?.answer.kind == .currency {
+            autocomplete.typedAfterMoney = nil
+        } else if !inserted.isEmpty, InlineAnswer.mayNameATarget(typed + inserted) {
+            autocomplete.typedAfterMoney = typed + inserted
+        } else {
+            currencyNotTaken()
+        }
+    }
+
+    func currencyNotTaken() {
+        guard autocomplete.typedAfterMoney != nil else { return }
+        autocomplete.typedAfterMoney = nil
+        inlineAnswerEnded(.currency, taken: false)
+    }
+
+    func caretMayHaveMovedSinceKey() -> Bool { caretMayHaveMoved(within: services.uptime() - autocomplete.keyAt) }
+
+    func ratesMayChange(_ suggestion: AutocompleteField.Suggestion?) -> Bool {
+        suggestion.map { $0.isAIs || $0.answer == .currency } ?? true
+    }
+
+    func inlineAnswersArrived(_ pause: Int) {
+        guard pause == autocomplete.pause, autocomplete.reading == nil, ratesMayChange(autocomplete.suggestion), autocompleteMayShow(),
+            !caretMayHaveMovedSinceKey()
+        else { return }
+        (autocomplete.reading, autocomplete.readsForAnswer) = (pause, true)
+        emit(.readField(id: pause, focus: fieldSession))
+    }
+}

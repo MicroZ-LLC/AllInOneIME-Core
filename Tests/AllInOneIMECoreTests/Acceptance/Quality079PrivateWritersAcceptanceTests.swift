@@ -11,7 +11,7 @@ struct Quality079PrivateWritersAcceptanceTests {
     enum Writer: String, CaseIterable, Sendable, CustomTestStringConvertible {
         case config, configPatch, syncState, jargon, providerSettings, claudeMCP, kiroMCP
         case learned, questions, codingPack, suggestions, warmOrigins, statuses
-        case clipboard, clipboardImage, clipboardThumbnail
+        case clipboard, clipboardImage, clipboardThumbnail, currencyRates
         case draftManifest, draftScript, madeManifest, madeScript, madeIdea
         var testDescription: String { rawValue }
 
@@ -32,6 +32,7 @@ struct Quality079PrivateWritersAcceptanceTests {
             case .clipboard, .clipboardImage, .clipboardThumbnail: "AllInOneIMECore/Session/ClipboardStore.swift"
             case .draftManifest, .draftScript: "AllInOneIMECore/ScriptMaker/ScriptDraft.swift"
             case .madeManifest, .madeScript, .madeIdea: "AllInOneIMECore/ScriptMaker/MadeScripts.swift"
+            case .currencyRates: "AllInOneIMECore/InlineAnswer/CurrencyRatesStore.swift"
             }
         }
 
@@ -61,6 +62,7 @@ struct Quality079PrivateWritersAcceptanceTests {
             case .madeManifest: folder.appendingPathComponent("shout/plugin.json")
             case .madeScript: folder.appendingPathComponent("shout/main.js")
             case .madeIdea: folder.appendingPathComponent("shout/idea.json")
+            case .currencyRates: folder.appendingPathComponent("currency-rates.json")
             }
         }
 
@@ -81,6 +83,7 @@ struct Quality079PrivateWritersAcceptanceTests {
             case .draftManifest, .madeManifest: Quality079MadeScript.earlierManifest
             case .draftScript, .madeScript: Quality079MadeScript.earlierScript
             case .madeIdea: Quality079MadeScript.earlierIdea
+            case .currencyRates: Data(#"{"perDollar":{"USD":1},"fetchedAt":0}"#.utf8)
             }
         }
 
@@ -144,7 +147,18 @@ struct Quality079PrivateWritersAcceptanceTests {
             case .madeManifest, .madeScript, .madeIdea:
                 try Quality079MadeScript.completeEarlier(in: folder)
                 try Quality079MadeScript.change(in: folder)
+            case .currencyRates:
+                try Writer.downloadRates(to: url)
             }
+        }
+
+        static func downloadRates(to url: URL) throws {
+            let now = Date(timeIntervalSince1970: 1_800_000_000), arrived = DispatchSemaphore(value: 0)
+            let store = CurrencyRatesStore(file: url, now: { now }, download: {
+                CurrencyRates(perDollar: ["USD": 1, "CNY": 6.7], fetchedAt: now)
+            })
+            store.wanted { arrived.signal() }
+            guard arrived.wait(timeout: .now() + 30) == .success else { throw CocoaError(.fileWriteUnknown) }
         }
     }
 

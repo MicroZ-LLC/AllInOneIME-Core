@@ -133,7 +133,7 @@ extension ModifierEchoesTests {
         f.shiftDown(at: pressed)
         f.wait(0.003)
         f.shiftUp(at: released)
-        f.wait(1.2)
+        f.wait(2.4)
         #expect(f.switches == 1 && f.composer.inputLanguage == .english)
         #expect(f.hold.poll() == nil && f.hold.hold.held == nil)
     }
@@ -164,9 +164,9 @@ extension ModifierEchoesTests {
         f.wait(0.05)
         f.shiftDown(at: tapped)
         f.shiftUp(at: released)
-        f.wait(0.45)
+        f.wait(0.95)
         #expect(f.hold.poll() == .hint)
-        f.wait(0.5)
+        f.wait(1)
         #expect(f.hold.poll() == .toggle)
         #expect(f.switches == 1)
     }
@@ -204,7 +204,7 @@ extension ModifierEchoesTests {
             #expect(f.change(VirtualKey.leftShift, [.shift, .leftShift], at: pressed) == nil)
             #expect(f.change(VirtualKey.leftShift, [], at: released) == nil)
         }
-        f.wait(1.2)
+        f.wait(2.4)
         #expect(f.switches == 0 && f.composer.inputLanguage == .chinese)
         #expect(f.hold.poll() == nil && f.hold.hold.held == nil)
     }

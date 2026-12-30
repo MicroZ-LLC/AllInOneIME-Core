@@ -87,7 +87,7 @@ public struct Config: Codable, Equatable, Sendable {
     public var typeOutMistakes: Bool
     public var candidateLayout: CandidateArrangement
     public var keyHints: Bool = true
-    public var textReplacements: Bool = true
+    public var textReplacements = true, translateAsYouType = true
     public var switchKey: SwitchKey
     public var checkForUpdates: Bool
     public var notifiesUpdates: Bool
@@ -106,7 +106,7 @@ public struct Config: Codable, Equatable, Sendable {
     public var pluginPreferences: [String: [String: String]] = [:]
     public var suggestionsInsert: SuggestionsInsert?
     public var clipboardHistory: Bool?
-    public var clipboardHistoryLimit: Int?
+    public var clipboardHistoryLimit: Int?, trials: Set<Trial> = []
 
     public func settings(for provider: Provider) -> ProviderSettings {
         switch provider {
@@ -225,7 +225,7 @@ public struct Config: Codable, Equatable, Sendable {
         case extensionFolders, findRaycastScripts, hiddenExtensionFolders, disabledExtensions, hiddenFromCommandList, addonCommands,
             extensionPreferences
         case menuBarIcon, typeOut, typeOutRate, typeOutVaries, typeOutMistakes, typeOutSpeed, fuzzyPinyin, chineseCharacters, pinyinScheme,
-            shapeCode, keyboardLayouts, candidateLayout, keyHints, textReplacements
+            shapeCode, keyboardLayouts, candidateLayout, keyHints, textReplacements, translateAsYouType
         case switchKey, magicChord
         case englishWords, addedEnglishWords, learnsEnglishWords, removedCandidates
         case checkForUpdates, notifiesUpdates, installsUpdates, betaUpdates, sendsInstallID, useSelection, appProfiles
@@ -309,7 +309,7 @@ public struct Config: Codable, Equatable, Sendable {
         fuzzyPinyin = FuzzyPinyin.known(try c.decodeIfPresent([String].self, forKey: .fuzzyPinyin) ?? [])
         chineseCharacters = (try? c.decodeIfPresent(String.self, forKey: .chineseCharacters)).flatMap { $0 }
             .flatMap(ChineseCharacters.init(rawValue:))
-        (pinyinScheme, shapeCode) = Self.decodeTyping(c)
+        (pinyinScheme, shapeCode, trials) = Self.decodeTyping(c, decoder)
         englishWords = (try? c.decodeIfPresent([String].self, forKey: .englishWords)).flatMap { $0 } ?? d.englishWords
         addedEnglishWords = (try? c.decodeIfPresent([String].self, forKey: .addedEnglishWords)).flatMap { $0 } ?? d.addedEnglishWords
         learnsEnglishWords = try c.decodeIfPresent(Bool.self, forKey: .learnsEnglishWords) ?? d.learnsEnglishWords
@@ -327,7 +327,7 @@ public struct Config: Codable, Equatable, Sendable {
         switchKey = (try? c.decodeIfPresent(SwitchKey.self, forKey: .switchKey)).flatMap { $0 } ?? d.switchKey
         (checkForUpdates, notifiesUpdates, installsUpdates) = try Self.decodeUpdates(c, default: d)
         (betaUpdates, sendsInstallID) = try Self.decodeUpdateRequests(c, default: d)
-        useSelection = try c.decodeIfPresent(Bool.self, forKey: .useSelection) ?? d.useSelection
+        (useSelection, translateAsYouType) = try Self.decodeSelectionAndTranslation(c, default: d)
         appProfiles = AppProfile.decodeAll(c, forKey: .appProfiles)
         redaction = try c.decodeIfPresent(RedactionSettings.self, forKey: .redaction) ?? d.redaction
         (autocomplete, cloudAutocompleteMac) = Self.decodeAutocomplete(c, default: d)
@@ -426,7 +426,7 @@ public struct Config: Codable, Equatable, Sendable {
         try c.encode(menuBarIcon, forKey: .menuBarIcon)
         try c.encode(fuzzyPinyin, forKey: .fuzzyPinyin)
         try c.encodeIfPresent(chineseCharacters, forKey: .chineseCharacters)
-        try encodeTyping(into: &c)
+        try encodeTyping(into: &c, encoder)
         if !englishWords.isEmpty { try c.encode(englishWords, forKey: .englishWords) }
         if !addedEnglishWords.isEmpty { try c.encode(addedEnglishWords, forKey: .addedEnglishWords) }
         if !learnsEnglishWords { try c.encode(learnsEnglishWords, forKey: .learnsEnglishWords) }

@@ -188,6 +188,15 @@ extension UIText {
         )
     }
 
+    public static var translateAsYouTypeLabel: String { tr("边打边译（长按 Shift 2 秒）", "Translate as You Type (hold Shift 2 seconds)") }
+
+    public static func translateAsYouTypeHelp(terms: PlatformTerms = Platform.current.terms) -> String {
+        tr(
+            "单独按住 Shift 2 秒开始，再按住 2 秒停止。打的字按 \(terms.enter) 就译好上屏，按 \(terms.shiftEnter) 上屏原文。翻译成哪些语言，在「AI 命令」的「翻译成」里选。关掉后，按住 Shift 什么都不做。",
+            "Hold Shift on its own for 2 seconds to start, and again to stop. \(terms.enter) puts in what you typed, translated; \(terms.shiftEnter) puts it in as typed. Pick the languages in AI commands → Translate to. When this is off, holding Shift does nothing."
+        )
+    }
+
     public static var voiceInputLabel: String { tr("按住 fn 说话，松开结束", "Hold fn to talk, release to stop") }
     public static var voiceInputHelp: String {
         [

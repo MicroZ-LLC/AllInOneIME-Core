@@ -108,7 +108,7 @@ private final class SwitchRig {
         modifier(.shift, down: false)
     }
 
-    func holdShift(for seconds: TimeInterval = 1.2) {
+    func holdShift(for seconds: TimeInterval = 2.2) {
         modifier(.shift, down: true)
         advance(seconds)
         host.fireTimers { if case .suggestions = $0 { true } else { false } }
