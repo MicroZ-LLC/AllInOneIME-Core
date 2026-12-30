@@ -43,8 +43,8 @@ extension InputSession {
         let mayShow = !inserted.isEmpty && autocompleteMayShow()
         let text = mayShow ? inlineAnswerText(after: inserted) : nil
         let found = text.flatMap { inlineAnswerFound(before: $0.before, after: $0.after) }
-        let mayCome = found != nil || mayShow && text == nil && inlineAnswerMayCome(before: autocomplete.typed.text)
         let waitsForRates = mayShow && text == nil && autocomplete.suggestion?.isAIs == true && currencyWaitsForRates()
+        let mayCome = found != nil || mayShow && text == nil && inlineAnswerMayCome(before: autocomplete.typed.text)
         currencyGoesOn(with: inserted, found: found)
         inlineAnswerTakeDown(for: found, mayCome: mayCome || waitsForRates, inserted: inserted)
         if let text, let found { return inlineAnswerShow(found, in: text) }

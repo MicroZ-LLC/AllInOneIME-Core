@@ -237,6 +237,35 @@ import AllInOneIMETestSupport
         }
     }
 
+    @Test func ratesThatArriveWhileTheyAreAskedAboutStillTakeItsPlace() async throws {
+        let (opened, gate) = AsyncStream.makeStream(of: Void.self)
+        let (arriving, made) = (Locked(initialState: false), Locked<CurrencyRatesStore?>(initialState: nil))
+        let store = CurrencyRatesStore(file: nil) {
+            let now = Platform.current.clock.now
+            guard arriving.withLock({ defer { $0 = false }; return $0 }), let store = made.withLock({ $0 }) else { return now }
+            gate.finish()
+            for _ in 0..<1000 where store.current(now: now) == nil { Thread.sleep(forTimeInterval: 0.01) }
+            return now
+        } download: {
+            for await _ in opened {}
+            return InlineAnswerMoreKindsTests.rates
+        }
+        made.withLock { $0 = store }
+        store.wanted {}
+        await withInterfaceLanguage("en") {
+            let r = InlineAnswerSessionTests().rig(wantedOnly: true, suggests: " TWD exchange rate", services: { $0.currencyRates = store })
+            r.start()
+            r.host.type("300 USD to")
+            r.pauseEnds()
+            r.clock.advance(4)
+            arriving.withLock { $0 = true }
+            r.host.type(" TWD")
+            if r.host.ghost != " (≈ NT$9,600)" { r.pauseEnds() }
+            #expect(r.host.ghost == " (≈ NT$9,600)" && !arriving.withLock { $0 })
+        }
+        made.withLock { $0 = nil }
+    }
+
     @Test func aSuggestionTypedThroughStaysWhenNoRatesCanCome() async {
         struct Offline: Error {}
         let store = CurrencyRatesStore(file: nil) { throw Offline() }

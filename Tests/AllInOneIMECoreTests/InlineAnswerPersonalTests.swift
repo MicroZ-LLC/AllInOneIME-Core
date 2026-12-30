@@ -299,6 +299,36 @@ import AllInOneIMETestSupport
         }
     }
 
+    @Test(arguments: [("my emai", "l is"), ("lin", "k:"), ("my email i", "s ")])
+    func typedThroughASuggestionTheyLookUpNothingBeforeTheFieldIsRead(_ typed: (first: String, rest: String)) async {
+        await withInterfaceLanguage("en") {
+            let lookedUp = Locked(initialState: 0)
+            let looks: @Sendable () -> Void = { lookedUp.withLock { $0 += 1 } }
+            let r = InlineAnswerSessionTests().rig(wantedOnly: true, suggests: typed.rest + " here", services: {
+                $0.accountMail = {
+                    looks()
+                    return nil
+                }
+                $0.clipboardHistory = ClipboardHistoryServices(state: { .recording }, items: {
+                    looks()
+                    return []
+                })
+            })
+            r.start()
+            r.host.type(typed.first)
+            r.pauseEnds()
+            #expect(r.host.ghost == typed.rest + " here")
+            r.clock.advance(4)
+            for character in typed.rest {
+                let key = character == " " ? FakeHost.space : KeyEvent(keyCode: 0, characters: String(character))
+                var context = r.host.context(wantedFor: key)
+                context.text = nil
+                r.host.press(key, with: context)
+            }
+            #expect(r.host.document == typed.first + typed.rest && lookedUp.withLock { $0 } == 0)
+        }
+    }
+
     @Test(arguments: [("我的邮箱", true), ("我的邮箱 ", false), ("我的邮箱是 ", true), ("my email is ", true)])
     func wordsAreAskedAboutOnlyWhereAnAnswerCanCome(typed: String, asks: Bool) {
         let setting = InlineAnswer.Setting(
