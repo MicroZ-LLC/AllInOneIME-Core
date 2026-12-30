@@ -84,24 +84,41 @@ public enum InlineAnswer {
         found(before: before, after: after, in: setting)?.answer
     }
 
+    private static let filledIn: Set<Kind> = [.mail, .link]
+
+    private static func lineToAnswer(_ before: String) -> (line: String, spaced: Bool)? {
+        var line = Autocomplete.caretLine(before)
+        let spaced = line.last.map { " \u{A0}\u{3000}".contains($0) } == true
+        if spaced { line.removeLast() }
+        guard line.last?.isWhitespace == false else { return nil }
+        return (line, spaced)
+    }
+
+    private static func text(of match: Match, in whole: String, spaced: Bool, _ setting: Setting) -> String? {
+        let wording = Wording(line: whole, answering: match.length, interfaceLanguage: setting.interfaceLanguage)
+        guard let text = match.text(wording) else { return nil }
+        guard spaced else { return text }
+        return text.hasPrefix("：") ? nil : String(text.drop(while: \.isWhitespace))
+    }
+
     static func asks(for finder: Finder, before: String, in setting: Setting) -> Bool {
-        let whole = Autocomplete.caretLine(before)
-        guard whole.last?.isWhitespace == false, TextLanguage.hasOwnRules(whole) else { return false }
+        guard let (whole, spaced) = lineToAnswer(before), TextLanguage.hasOwnRules(whole), !spaced || filledIn.contains(finder.kind) else {
+            return false
+        }
         var probe = setting
         (probe.mail, probe.link) = ("?", "?")
-        return !finder.matches(InlineAnswerLine(whole.suffix(scanned), startsLine: whole.count <= scanned), probe).isEmpty
+        return finder.matches(InlineAnswerLine(whole.suffix(scanned), startsLine: whole.count <= scanned), probe)
+            .contains { text(of: $0, in: whole, spaced: spaced, probe) != nil }
     }
 
     static func found(before: String, after: String, in setting: Setting) -> Found? {
         guard Autocomplete.isBlankToTheLineEnd(after) else { return nil }
-        let whole = Autocomplete.caretLine(before)
-        guard let last = whole.last, !last.isWhitespace else { return nil }
+        guard let (whole, spaced) = lineToAnswer(before) else { return nil }
         let line = InlineAnswerLine(whole.suffix(scanned), startsLine: whole.count <= scanned)
         var longest: Found?
-        for finder in finders(for: whole) {
+        for finder in finders(for: whole) where !spaced || filledIn.contains(finder.kind) {
             for match in finder.matches(line, setting) where match.length > longest?.length ?? 0 {
-                let wording = Wording(line: whole, answering: match.length, interfaceLanguage: setting.interfaceLanguage)
-                guard let text = match.text(wording) else { continue }
+                guard let text = text(of: match, in: whole, spaced: spaced, setting) else { continue }
                 longest = Found(
                     answer: Answer(kind: finder.kind, text: text), length: match.length,
                     mayBeUnfinished: match.mayBeUnfinished)

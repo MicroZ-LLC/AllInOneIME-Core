@@ -21,8 +21,11 @@ extension InputSession {
         return asked.flatMap { services.autocomplete.learning.answersStopped($0, in: app) ? nil : $0 }
     }
 
-    func inlineAnswerMayCome(before: String) -> Bool {
-        personalAnswerAsked(before: before) == nil ? inlineAnswerFound(before: before) != nil : personalAnswersMayShow()
+    func inlineAnswerMayCome(before: String) -> Bool { inlineAnswerToCome(before: before) != nil }
+
+    func inlineAnswerToCome(before: String) -> InlineAnswer.Kind? {
+        guard let asked = personalAnswerAsked(before: before) else { return inlineAnswerFound(before: before)?.answer.kind }
+        return personalAnswersMayShow() ? asked : nil
     }
 
     func inlineAnswerSetting(before: String) -> InlineAnswer.Setting {
@@ -57,6 +60,12 @@ extension InputSession {
         if personalAnswerAsked(before: typed) != nil { return true }
         return !services.autocomplete.learning.answersStopped(.currency, in: app)
             && InlineAnswer.mayNeedRates(typed: typed, in: inlineAnswerSetting(before: typed))
+    }
+
+    func currencyWaitsForRates() -> Bool {
+        let typed = autocomplete.typed.text
+        return !services.autocomplete.learning.answersStopped(.currency, in: app)
+            && InlineAnswer.wantsRates(before: typed, in: impersonalAnswerSetting(services.loadSettings()))
     }
 
     func inlineAnswerLooksUp(before: String, seen: Date?) {
@@ -107,7 +116,7 @@ extension InputSession {
         guard suggestion.answer == .mail || suggestion.answer == .link else { return true }
         guard let shown = suggestion.kept else { return false }
         let now = InlineAnswer.found(before: shown.before, after: "", in: inlineAnswerSetting(before: shown.before))
-        return now?.answer.text == suggestion.text
+        return now?.answer.text.trimmingCharacters(in: .whitespaces) == suggestion.text.trimmingCharacters(in: .whitespaces)
     }
 
     func currencyGoesOn(with inserted: String, found: InlineAnswer.Found?) {
@@ -125,6 +134,16 @@ extension InputSession {
         guard autocomplete.typedAfterMoney != nil else { return }
         autocomplete.typedAfterMoney = nil
         inlineAnswerEnded(.currency, taken: false)
+    }
+
+    func autocompleteReadCounts(_ id: Int, forAnswer: Bool, beside suggested: AutocompleteField.Suggestion?) -> Bool {
+        if forAnswer { return ratesMayChange(suggested) && !caretMayHaveMovedSinceKey() }
+        return id == autocomplete.readsBesideSuggestion ? ratesMayChange(suggested) : suggested == nil
+    }
+
+    func withKeysItLacks(_ told: FieldText) -> FieldText {
+        guard !caretMayHaveMoved(within: services.uptime() - autocomplete.typedAt) else { return told }
+        return FieldText(before: autocomplete.typed.addedWhereMissing(to: told.before) ?? told.before, after: told.after)
     }
 
     func caretMayHaveMovedSinceKey() -> Bool { caretMayHaveMoved(within: services.uptime() - autocomplete.keyAt) }

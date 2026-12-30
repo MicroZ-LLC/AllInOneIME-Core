@@ -32,7 +32,7 @@ struct InlineAnswerSessionTests {
         }
     }
 
-    func rig(wantedOnly: Bool = false, pinyin: [String: [String]] = [:], change: (inout Config) -> Void = { _ in },
+    func rig(wantedOnly: Bool = false, suggests: String = " and more.", pinyin: [String: [String]] = [:], change: (inout Config) -> Void = { _ in },
              services adjust: (inout SessionServices) -> Void = { _ in }) -> Rig {
         var config = Config.default
         config.provider = .apple
@@ -40,7 +40,7 @@ struct InlineAnswerSessionTests {
         config.setOrder([Language.english])
         config.autocompleteOnHere()
         change(&config)
-        let fixed = config, model = CloudModel { _ in " and more." }, clock = Uptime(), store = AutocompleteStore()
+        let fixed = config, model = CloudModel { _ in suggests }, clock = Uptime(), store = AutocompleteStore()
         var services = SessionServices(converter: model.converter { fixed }, loadSettings: { fixed })
         let engine = FakeEngine()
         engine.dictionary.merge(pinyin) { $1 }
