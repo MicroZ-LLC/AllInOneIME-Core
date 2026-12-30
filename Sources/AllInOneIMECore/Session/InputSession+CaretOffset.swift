@@ -70,6 +70,15 @@ extension InputSession {
         lastTyped.pointed(staleHost: services.staleAfterBackspace(field.app))
         askCaretOffset(click: true)
     }
+
+    func pointerUsedSince(now: TimeInterval) -> (TimeInterval) -> Bool {
+        { self.caretMayHaveMoved(within: now - $0) }
+    }
+
+    func caretMayHaveMoved(within seconds: TimeInterval) -> Bool {
+        services.buttonUsedWithin?(seconds) == true
+            || services.pointerUsedWithin(panelWheelAt.map { min(seconds, services.uptime() - $0) } ?? seconds)
+    }
 }
 
 extension Composer.Effect {

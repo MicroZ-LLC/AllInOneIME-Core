@@ -84,15 +84,6 @@ extension InputSession {
         autocompleteTakeSettings(config)
     }
 
-    func autocompleteTakeSettings(_ config: Config) {
-        let info = FieldInfo(app: app, terminal: terminal, secure: field.secure)
-        autocomplete.active =
-            Autocomplete.isOn(in: app, config: config, stopped: false)
-            && Autocomplete.blocker(in: info, secureInput: false, config: config, composing: false, translating: false) == nil
-        if !autocomplete.active { autocomplete.known = nil }
-        autocompleteLookUpRoute(config)
-    }
-
     func autocompleteLeft(_ end: SuggestionEnd, keepingPinyin: Bool = false) {
         if !keepingPinyin { pinyinOfferLeft() }
         autocompleteEnded(end)

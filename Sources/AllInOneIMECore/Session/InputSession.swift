@@ -377,15 +377,6 @@ public final class InputSession {
         learnTypedInEnglish(englishModeWords.inputMethodTook(inserting: text, at: now, pointerUsedSince: pointerUsedSince(now: now)))
     }
 
-    private func pointerUsedSince(now: TimeInterval) -> (TimeInterval) -> Bool {
-        { self.caretMayHaveMoved(within: now - $0) }
-    }
-
-    func caretMayHaveMoved(within seconds: TimeInterval) -> Bool {
-        services.buttonUsedWithin?(seconds) == true
-            || services.pointerUsedWithin(panelWheelAt.map { min(seconds, services.uptime() - $0) } ?? seconds)
-    }
-
     public func applySettings(app: String? = nil) -> [SessionOutput] { collect { settings(app: app) } }
 
     func settings(app: String?) {

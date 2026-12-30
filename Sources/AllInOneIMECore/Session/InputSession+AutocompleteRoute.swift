@@ -70,4 +70,13 @@ extension InputSession {
             inlineAnswerRouteKnown()
         }
     }
+
+    func autocompleteTakeSettings(_ config: Config) {
+        let info = FieldInfo(app: app, terminal: terminal, secure: field.secure)
+        autocomplete.active =
+            Autocomplete.isOn(in: app, config: config, stopped: false)
+            && Autocomplete.blocker(in: info, secureInput: false, config: config, composing: false, translating: false) == nil
+        if !autocomplete.active { autocomplete.known = nil }
+        autocompleteLookUpRoute(config)
+    }
 }
