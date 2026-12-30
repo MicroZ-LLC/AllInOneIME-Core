@@ -2,6 +2,7 @@ import Foundation
 
 extension ScriptMaker {
     static let maxTokens = 2000
+    static let shortestTimeout: Double = 180
 
     public static func live(
         config: Config, client: ChatClient = ChatClient(),
@@ -9,7 +10,8 @@ extension ScriptMaker {
         loadKey: @escaping ChatClient.KeyLoader = { try APIKeys.load($0, for: $1) },
         executable: String = Bundle.main.executablePath ?? CommandLine.arguments[0]
     ) -> ScriptMaker {
-        ScriptMaker(
+        let config = patient(config)
+        return ScriptMaker(
             ask: { messages in
                 guard config.provider != .apple else { throw Failure.onDeviceOnly }
                 let (request, redaction) = request(messages, config: config)
@@ -19,6 +21,12 @@ extension ScriptMaker {
             },
             run: { try await trial($0, input: $1, executable: executable) },
             clip: { ScriptPrompt.clipped($0, to: $1, hiding: hiding(config)) })
+    }
+
+    static func patient(_ config: Config) -> Config {
+        var config = config
+        config.timeoutSeconds = max(config.timeoutSeconds, shortestTimeout)
+        return config
     }
 
     static func hiding(_ config: Config) -> RedactionSettings {

@@ -37,6 +37,13 @@ import Testing
         #expect(try FileManager.default.contentsOfDirectory(atPath: store.directory.path) == ["shout"])
     }
 
+    @Test func aScriptMayTakeLongerToWriteThanATranslation() {
+        var config = Config.default
+        #expect(ScriptMaker.patient(config).timeoutSeconds == ScriptMaker.shortestTimeout)
+        config.timeoutSeconds = 300
+        #expect(ScriptMaker.patient(config).timeoutSeconds == 300)
+    }
+
     @Test func theExamplesMarkedInTheEditorAreKeptWithTheScript() throws {
         let plugin = try store.install(try draft(), idea: MadeScript.idea)
         var idea = MadeScript.idea
