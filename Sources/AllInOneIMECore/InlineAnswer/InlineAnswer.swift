@@ -94,8 +94,11 @@ public enum InlineAnswer {
         return (line, spaced)
     }
 
-    private static func afterASpace(_ answer: String) -> String? {
-        answer.hasPrefix("：") ? nil : String(answer.drop(while: \.isWhitespace))
+    private static func text(of match: Match, in whole: String, spaced: Bool, _ setting: Setting) -> String? {
+        let wording = Wording(line: whole, answering: match.length, interfaceLanguage: setting.interfaceLanguage)
+        guard let text = match.text(wording) else { return nil }
+        guard spaced else { return text }
+        return text.hasPrefix("：") ? nil : String(text.drop(while: \.isWhitespace))
     }
 
     static func asks(for finder: Finder, before: String, in setting: Setting) -> Bool {
@@ -104,7 +107,8 @@ public enum InlineAnswer {
         }
         var probe = setting
         (probe.mail, probe.link) = ("?", "?")
-        return !finder.matches(InlineAnswerLine(whole.suffix(scanned), startsLine: whole.count <= scanned), probe).isEmpty
+        return finder.matches(InlineAnswerLine(whole.suffix(scanned), startsLine: whole.count <= scanned), probe)
+            .contains { text(of: $0, in: whole, spaced: spaced, probe) != nil }
     }
 
     static func found(before: String, after: String, in setting: Setting) -> Found? {
@@ -114,8 +118,7 @@ public enum InlineAnswer {
         var longest: Found?
         for finder in finders(for: whole) where !spaced || filledIn.contains(finder.kind) {
             for match in finder.matches(line, setting) where match.length > longest?.length ?? 0 {
-                let wording = Wording(line: whole, answering: match.length, interfaceLanguage: setting.interfaceLanguage)
-                guard let text = match.text(wording).flatMap({ spaced ? afterASpace($0) : $0 }) else { continue }
+                guard let text = text(of: match, in: whole, spaced: spaced, setting) else { continue }
                 longest = Found(
                     answer: Answer(kind: finder.kind, text: text), length: match.length,
                     mayBeUnfinished: match.mayBeUnfinished)

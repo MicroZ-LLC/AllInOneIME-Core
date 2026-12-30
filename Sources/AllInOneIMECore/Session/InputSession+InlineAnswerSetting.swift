@@ -59,6 +59,12 @@ extension InputSession {
             && InlineAnswer.mayNeedRates(typed: typed, in: inlineAnswerSetting(before: typed))
     }
 
+    func currencyWaitsForRates() -> Bool {
+        let typed = autocomplete.typed.text
+        return !services.autocomplete.learning.answersStopped(.currency, in: app)
+            && InlineAnswer.wantsRates(before: typed, in: inlineAnswerSetting(before: typed)) && services.currencyRates.mayArrive()
+    }
+
     func inlineAnswerLooksUp(before: String, seen: Date?) {
         guard autocompleteMayShow() else { return }
         let (rates, personal) = (currencyRatesWanted(before: before, seen: seen), personalAnswerWanted(before: before))

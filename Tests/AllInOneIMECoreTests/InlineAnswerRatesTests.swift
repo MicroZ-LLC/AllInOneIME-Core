@@ -205,24 +205,51 @@ import AllInOneIMETestSupport
         }
     }
 
-    @Test(arguments: [true, false], [true, false])
-    func theAnswerTakesThePlaceOfASuggestionThatIsTypedThrough(ratesAreThere: Bool, toldLate: Bool) async throws {
-        let store = CurrencyRatesStore(file: nil) { InlineAnswerMoreKindsTests.rates }
-        if ratesAreThere { await CurrencyRatesStoreTests.arrives(store) }
+    enum Rates: CaseIterable { case there, onTheWay, slow }
+
+    @Test(arguments: Rates.allCases, [(false, false), (false, true), (true, false), (true, true)])
+    func theAnswerTakesThePlaceOfASuggestionThatIsTypedThrough(rates: Rates, told: (afterAWhile: Bool, late: Bool)) async throws {
+        let (opened, gate) = AsyncStream.makeStream(of: Void.self)
+        let store = CurrencyRatesStore(file: nil) {
+            for await _ in opened where rates == .slow { break }
+            return InlineAnswerMoreKindsTests.rates
+        }
+        if rates != .slow { gate.finish() }
+        if rates == .there { await CurrencyRatesStoreTests.arrives(store) }
         await withInterfaceLanguage("en") {
             let r = InlineAnswerSessionTests().rig(wantedOnly: true, suggests: " TWD exchange rate", services: { $0.currencyRates = store })
             r.start()
             r.host.type("300 USD to")
             r.pauseEnds()
             #expect(r.host.ghost == " TWD exchange rate")
+            if told.afterAWhile { r.clock.advance(4) }
             for character in " TWD" {
                 let key = character == " " ? FakeHost.space : KeyEvent(keyCode: 0, characters: String(character))
-                var told = r.host.context(wantedFor: key)
-                if toldLate, let text = told.text { told.text = FieldText(before: String(text.before.dropLast()), after: text.after) }
-                r.host.press(key, with: told)
+                var context = r.host.context(wantedFor: key)
+                if told.late, let text = context.text {
+                    context.text = FieldText(before: String(text.before.dropLast()), after: text.after)
+                }
+                r.host.press(key, with: context)
             }
             if r.host.ghost != " (≈ NT$9,600)" { r.pauseEnds() }
+            gate.yield()
             #expect(r.host.settle(timeout: 10) { r.host.ghost == " (≈ NT$9,600)" }, "\(r.host.ghost ?? "nothing")")
+        }
+    }
+
+    @Test func aSuggestionTypedThroughStaysWhenNoRatesCanCome() async {
+        struct Offline: Error {}
+        let store = CurrencyRatesStore(file: nil) { throw Offline() }
+        await withInterfaceLanguage("en") {
+            let r = InlineAnswerSessionTests().rig(wantedOnly: true, suggests: " TWD exchange rate", services: { $0.currencyRates = store })
+            store.wanted {}
+            #expect(r.host.settle(timeout: 10) { !store.mayArrive() })
+            r.start()
+            r.host.type("300 USD to")
+            r.pauseEnds()
+            r.clock.advance(4)
+            r.host.type(" TWD")
+            #expect(r.host.ghost == " exchange rate")
         }
     }
 

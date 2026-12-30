@@ -299,6 +299,13 @@ import AllInOneIMETestSupport
         }
     }
 
+    @Test(arguments: [("我的邮箱", true), ("我的邮箱 ", false), ("我的邮箱是 ", true), ("my email is ", true)])
+    func wordsAreAskedAboutOnlyWhereAnAnswerCanCome(typed: String, asks: Bool) {
+        let setting = InlineAnswer.Setting(
+            now: Date(timeIntervalSince1970: 0), timeZone: .gmt, region: "US", interfaceLanguage: "en", writesChinese: true)
+        #expect(InlineAnswer.asks(for: InlineAnswer.mail, before: typed, in: setting) == asks)
+    }
+
     enum Gone: CaseIterable { case cleared, stopped, old, fromTheFuture, nothing }
 
     @Test(arguments: Gone.allCases) func aLinkNoLongerInTheHistoryIsNotPutIn(gone: Gone) async {
