@@ -11,9 +11,17 @@ import Testing
     }
 
     @Test(arguments: ["womingtiandao", "womingtiandao ", "wo mingtian dao", "women mingtian dao", "women mingtian dao ", "xi'an hen hao",
-                      "zhangwei mingtian qu", "wo men qu chi fan", "he ta shuo yixia", "kankan zhege", "wo de erzi", "wodeerzi"])
+                      "zhangwei mingtian qu", "wo men qu chi fan", "he ta shuo yixia", "kankan zhege", "wo de erzi", "wodeerzi", "woesile"])
     func pinyinFromTheStart(text: String) {
         #expect(found(text) == text)
+    }
+
+    @Test(arguments: [("duibuqi wo wangle", true), ("wangle", false), ("mingtian wangle database", false)])
+    func anEnglishWordAmongPinyin(text: String, whole: Bool) {
+        var typed = TypedPinyin()
+        typed.typed(text)
+        let read = typed.standing(in: text)?.pinyin { $0 == "wangle" || PinyinSelection.isEnglish($0, dictionary: nil) }
+        #expect((read == text) == whole)
     }
 
     @Test(arguments: [
@@ -25,9 +33,10 @@ import Testing
     }
 
     @Test(arguments: ["", "nihao", "haode", "women", "language", "database release", "he can name", "you can change the name",
-                      "Womingtiandao", "Wang Lei", "WOMINGTIANDAO", "womingtiand", "womingtiandao1", "womingtiandao.", "foo.womingtiandao", "@womingtiandao",
-                      "wo_mingtiandao", "womingtiandao  ", "xiaoming can you", "make a change", "ask xiaomi",
-                      "hahaha", "ha ha ha", "hehehehe", "la la la", "hee hee", "wooo", "he can use wo"])
+                      "Womingtiandao", "Wang Lei", "WOMINGTIANDAO", "womingtiand", "womingtiandao1", "womingtiandao.",
+                      "foo.womingtiandao", "@womingtiandao", "wo_mingtiandao", "womingtiandao  ", "xiaoming can you",
+                      "make a change", "ask xiaomi", "hahaha", "ha ha ha", "hehehehe", "la la la", "hee hee", "wooo", "he can use wo", "liquorice", "realone",
+                      "xiaomi database release"])
     func notOffered(text: String) {
         #expect(found(text) == nil, "\(text)")
     }

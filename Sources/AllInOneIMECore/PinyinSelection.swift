@@ -58,26 +58,34 @@ public struct PinyinSelection: Equatable, Sendable {
     }
 
     static func syllables(in word: String) -> ClosedRange<Int>? {
-        let pieces = word.split(separator: "'", omittingEmptySubsequences: false).map { syllableCount(String($0)) }
+        let pieces = word.split(separator: "'", omittingEmptySubsequences: false).map { syllableCount(String($0), loneVowels: false) }
         guard pieces.allSatisfy({ $0 != nil }) else { return nil }
         return pieces.compactMap { $0 }.reduce(0...0) { ($0.lowerBound + $1.lowerBound)...($0.upperBound + $1.upperBound) }
     }
 
     private static let longestSyllable = 6
 
-    private static func syllableCount(_ piece: String) -> ClosedRange<Int>? {
+    private static func syllableCount(_ piece: String, loneVowels: Bool = true) -> ClosedRange<Int>? {
         let letters = Array(piece)
         guard !letters.isEmpty, letters.allSatisfy({ ("a"..."z").contains($0) }) else { return nil }
         var counts: [ClosedRange<Int>?] = [0...0]
         for end in 1...letters.count {
             var found: ClosedRange<Int>?
             for start in max(0, end - longestSyllable)..<end {
-                guard let before = counts[start], Pinyin.syllables.contains(String(letters[start..<end])) else { continue }
+                guard let before = counts[start], Pinyin.syllables.contains(String(letters[start..<end])),
+                    loneVowels || !isLoneVowel(letters, start..<end)
+                else { continue }
                 let lower = before.lowerBound + 1, upper = before.upperBound + 1
                 found = found.map { min($0.lowerBound, lower)...max($0.upperBound, upper) } ?? lower...upper
             }
             counts.append(found)
         }
         return counts[letters.count]
+    }
+
+    private static func isLoneVowel(_ letters: [Character], _ syllable: Range<Int>) -> Bool {
+        guard syllable.count == 1, letters.count > 1 else { return false }
+        return letters[syllable.lowerBound] == "o"
+            || letters[syllable.lowerBound] == "a" && syllable.lowerBound > 0 && syllable.upperBound < letters.count
     }
 }

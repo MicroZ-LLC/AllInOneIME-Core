@@ -49,11 +49,14 @@ public struct TypedPinyin: Equatable, Sendable {
     }
 
     private static func isOneSentence(_ words: [String], _ isEnglish: (String) -> Bool) -> Bool {
-        words.filter { Autocomplete.everydayWords.contains($0) }.count * 2 <= words.count
-            && words.allSatisfy { word in
-                guard let syllables = PinyinSelection.syllables(in: word) else { return false }
-                return syllables.lowerBound == 1 || everydayPinyin.contains(word) || !isEnglish(word)
-            }
+        let everyday = words.filter { Autocomplete.everydayWords.contains($0) }
+        var pinyin = 0, doubtful = 0
+        for word in words {
+            guard let syllables = PinyinSelection.syllables(in: word) else { return false }
+            guard syllables.lowerBound > 1, !everydayPinyin.contains(word) else { continue }
+            if isEnglish(word) { doubtful += syllables.lowerBound } else { pinyin += syllables.lowerBound }
+        }
+        return everyday.count * 2 <= words.count && (doubtful == 0 || doubtful < pinyin)
     }
 
     private static func isPinyinAlone(_ word: String, _ isEnglish: (String) -> Bool) -> Bool {
