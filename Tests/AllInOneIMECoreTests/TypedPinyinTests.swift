@@ -35,8 +35,8 @@ import Testing
     @Test(arguments: ["", "nihao", "haode", "women", "language", "database release", "he can name", "you can change the name",
                       "Womingtiandao", "Wang Lei", "WOMINGTIANDAO", "womingtiand", "womingtiandao1", "womingtiandao.",
                       "foo.womingtiandao", "@womingtiandao", "wo_mingtiandao", "womingtiandao  ", "xiaoming can you",
-                      "make a change", "ask xiaomi", "hahaha", "ha ha ha", "hehehehe", "la la la", "hee hee", "wooo", "he can use wo", "liquorice", "realone",
-                      "xiaomi database release"])
+                      "make a change", "ask xiaomi", "hahaha", "ha ha ha", "hehehehe", "la la la", "hee hee", "wooo", "he can use wo",
+                      "liquorice", "realone", "xiaomi database release"])
     func notOffered(text: String) {
         #expect(found(text) == nil, "\(text)")
     }
