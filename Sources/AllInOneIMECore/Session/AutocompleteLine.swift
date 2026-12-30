@@ -53,6 +53,7 @@ public final class AutocompleteLine {
         store: AutocompleteStore, converter: Converter, loadSettings: @escaping () -> Config,
         appName: @escaping (String) -> String? = { _ in nil }, uptime: (() -> TimeInterval)? = nil,
         inlineAnswerPlace: @escaping () -> InlineAnswer.Place = { .current },
+        adjust: (inout SessionServices) -> Void = { _ in },
         deliver: @escaping @Sendable (SessionEvent) -> Void
     ) {
         var services = SessionServices(converter: converter, loadSettings: loadSettings)
@@ -63,6 +64,7 @@ public final class AutocompleteLine {
         services.buttonUsedWithin = { [held] _ in held.moved }
         services.secureInputActive = { [held] in held.secure }
         if let uptime { services.uptime = uptime }
+        adjust(&services)
         session = InputSession(services: services, deliver: deliver)
     }
 

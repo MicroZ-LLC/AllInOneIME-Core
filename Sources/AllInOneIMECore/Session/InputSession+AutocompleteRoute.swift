@@ -3,6 +3,7 @@ import Foundation
 public enum AutocompleteUpdate: Sendable {
     case answered(Result<Autocomplete.Answer, any Error>, request: Int)
     case routed(Autocomplete.Route?, lookup: Int)
+    case answersArrived(pause: Int)
 }
 
 extension InputSession {
@@ -56,14 +57,17 @@ extension InputSession {
         case let .answered(result, request):
             if case let .failure(error) = result {
                 services.autocomplete.cloudFailed(error, uptime: services.uptime())
+                if case ProviderError.signedOut = error { inlineAnswerSignedOut() }
             }
             autocompleteAnswered(result, request: request)
+        case let .answersArrived(pause): inlineAnswersArrived(pause)
         case let .routed(route, lookup):
             guard lookup == autocomplete.routeLookup else { return }
             autocomplete.fastRoute = .some(route)
             if route == nil {
                 log.notice("autocomplete: not signed in to AllInOneIME; off")
             }
+            inlineAnswerRouteKnown()
         }
     }
 }
