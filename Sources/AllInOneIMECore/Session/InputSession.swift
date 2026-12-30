@@ -55,7 +55,7 @@ public final class InputSession {
     var passwordField: PasswordField?
     var passwordFieldAsked = -1, frontAwaitsField: (id: Int, focus: Int, composerWaits: Bool)?
     var keyField: FieldInfo?
-    private var panelWheelAt: TimeInterval?
+    var panelWheelAt: TimeInterval?
     lazy var shiftHold = TranslateMode.ShiftHold(
         now: { [weak self] in self?.services.uptime() ?? 0 },
         pointer: { [weak self] in self?.services.suggestions.pointer() ?? .zero },
