@@ -106,7 +106,7 @@ public struct Config: Codable, Equatable, Sendable {
     public var pluginPreferences: [String: [String: String]] = [:]
     public var suggestionsInsert: SuggestionsInsert?
     public var clipboardHistory: Bool?
-    public var clipboardHistoryLimit: Int?
+    public var clipboardHistoryLimit: Int?, trials: Set<Trial> = []
 
     public func settings(for provider: Provider) -> ProviderSettings {
         switch provider {
@@ -309,7 +309,7 @@ public struct Config: Codable, Equatable, Sendable {
         fuzzyPinyin = FuzzyPinyin.known(try c.decodeIfPresent([String].self, forKey: .fuzzyPinyin) ?? [])
         chineseCharacters = (try? c.decodeIfPresent(String.self, forKey: .chineseCharacters)).flatMap { $0 }
             .flatMap(ChineseCharacters.init(rawValue:))
-        (pinyinScheme, shapeCode) = Self.decodeTyping(c)
+        (pinyinScheme, shapeCode, trials) = Self.decodeTyping(c, decoder)
         englishWords = (try? c.decodeIfPresent([String].self, forKey: .englishWords)).flatMap { $0 } ?? d.englishWords
         addedEnglishWords = (try? c.decodeIfPresent([String].self, forKey: .addedEnglishWords)).flatMap { $0 } ?? d.addedEnglishWords
         learnsEnglishWords = try c.decodeIfPresent(Bool.self, forKey: .learnsEnglishWords) ?? d.learnsEnglishWords
@@ -426,7 +426,7 @@ public struct Config: Codable, Equatable, Sendable {
         try c.encode(menuBarIcon, forKey: .menuBarIcon)
         try c.encode(fuzzyPinyin, forKey: .fuzzyPinyin)
         try c.encodeIfPresent(chineseCharacters, forKey: .chineseCharacters)
-        try encodeTyping(into: &c)
+        try encodeTyping(into: &c, encoder)
         if !englishWords.isEmpty { try c.encode(englishWords, forKey: .englishWords) }
         if !addedEnglishWords.isEmpty { try c.encode(addedEnglishWords, forKey: .addedEnglishWords) }
         if !learnsEnglishWords { try c.encode(learnsEnglishWords, forKey: .learnsEnglishWords) }

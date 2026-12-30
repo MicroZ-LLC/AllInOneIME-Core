@@ -12,6 +12,7 @@ struct Quality079PrivateWritersAcceptanceTests {
         case config, configPatch, syncState, jargon, providerSettings, claudeMCP, kiroMCP
         case learned, questions, codingPack, suggestions, warmOrigins, statuses
         case clipboard, clipboardImage, clipboardThumbnail, currencyRates
+        case draftManifest, draftScript, madeManifest, madeScript, madeIdea
         var testDescription: String { rawValue }
 
         var source: String {
@@ -29,6 +30,8 @@ struct Quality079PrivateWritersAcceptanceTests {
             case .warmOrigins: "AllInOneIMECore/ConnectionWarmth.swift"
             case .statuses: "AllInOneIMECore/ScriptScheduling.swift"
             case .clipboard, .clipboardImage, .clipboardThumbnail: "AllInOneIMECore/Session/ClipboardStore.swift"
+            case .draftManifest, .draftScript: "AllInOneIMECore/ScriptMaker/ScriptDraft.swift"
+            case .madeManifest, .madeScript, .madeIdea: "AllInOneIMECore/ScriptMaker/MadeScripts.swift"
             case .currencyRates: "AllInOneIMECore/InlineAnswer/CurrencyRatesStore.swift"
             }
         }
@@ -54,6 +57,11 @@ struct Quality079PrivateWritersAcceptanceTests {
             case .clipboard: folder.appendingPathComponent("clipboard-history.json")
             case .clipboardImage: folder.appendingPathComponent("clipboard-history-images/\(Writer.copiedImageID).png")
             case .clipboardThumbnail: folder.appendingPathComponent("clipboard-history-images/\(Writer.copiedImageID)-small.png")
+            case .draftManifest: folder.appendingPathComponent("plugin.json")
+            case .draftScript: folder.appendingPathComponent("main.js")
+            case .madeManifest: folder.appendingPathComponent("shout/plugin.json")
+            case .madeScript: folder.appendingPathComponent("shout/main.js")
+            case .madeIdea: folder.appendingPathComponent("shout/idea.json")
             case .currencyRates: folder.appendingPathComponent("currency-rates.json")
             }
         }
@@ -72,6 +80,9 @@ struct Quality079PrivateWritersAcceptanceTests {
             case .statuses: Data("{}".utf8)
             case .clipboard: Data(#"{"items":[{"text":"q079 earlier","copiedAt":0}]}"#.utf8)
             case .clipboardImage, .clipboardThumbnail: Data("an earlier image".utf8)
+            case .draftManifest, .madeManifest: Quality079MadeScript.earlierManifest
+            case .draftScript, .madeScript: Quality079MadeScript.earlierScript
+            case .madeIdea: Quality079MadeScript.earlierIdea
             case .currencyRates: Data(#"{"perDollar":{"USD":1},"fetchedAt":0}"#.utf8)
             }
         }
@@ -131,6 +142,11 @@ struct Quality079PrivateWritersAcceptanceTests {
                 StatusFile(url: url).write(["mail": StatusSchedule.Kept(text: "3 unread", at: Date(timeIntervalSince1970: 1_800_000_000))])
             case .clipboard, .clipboardImage, .clipboardThumbnail:
                 try copy(into: ClipboardStore(url: Writer.clipboard.url(in: folder)))
+            case .draftManifest, .draftScript:
+                try Quality079MadeScript.draft().write(to: folder)
+            case .madeManifest, .madeScript, .madeIdea:
+                try Quality079MadeScript.completeEarlier(in: folder)
+                try Quality079MadeScript.change(in: folder)
             case .currencyRates:
                 try Writer.downloadRates(to: url)
             }
@@ -273,6 +289,8 @@ struct Quality079PrivateWritersAcceptanceTests {
         .init(path: "AllInOneIMECore/ICloudSyncEngine.swift", fragment: "state.write(to: stateURL)", why: "ICloudSync.State.write: private"),
         .init(path: "AllInOneIMECore/ICloudSyncEngine+Lists.swift", fragment: "state.write(to: stateURL)", why: "ICloudSync.State.write: private"),
         .init(path: "AllInOneIMECore/ICloudSyncEngine.swift", fragment: "ICloudSync.State().write(to: stateURL)", why: "ICloudSync.State.write: private"),
+        .init(path: "AllInOneIMECore/ScriptMaker/MadeScripts.swift", fragment: "draft.write(to: temporary)", why: "ScriptDraft.write: private"),
+        .init(path: "AllInOneIMECore/ScriptMaker/ScriptMaker+Live.swift", fragment: "draft.write(to: folder)", why: "ScriptDraft.write: private"),
         .init(path: "AllInOneIMECore/ICloudSyncEngine+Questions.swift", fragment: "write(to: mark, options: .atomic)", why: "a date: when the questions were forgotten"),
         .init(path: "AllInOneIMECore/QuestionHistory.swift", fragment: "write(to: setAsideMark(of: url)", why: "a date: a questions file set aside"),
         .init(path: "AllInOneIMECore/LanguagePackAutoUpdate.swift", fragment: "encode(record).write(to: file", why: "the packs' update record: versions, dates"),

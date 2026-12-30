@@ -1787,6 +1787,194 @@
         }
       }
     },
+    "@%@ was just changed or removed, so it was left alone" : {
+      "comment" : "@%@ 刚被改过或移除了，没有动它",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@%@ wurde gerade geändert oder entfernt und bleibt deshalb unverändert"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@%@ se acaba de cambiar o quitar, así que no se ha tocado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@%@ vient d’être modifié ou retiré : rien n’a été changé"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@%@ は変更または削除されたばかりなので、そのままにしました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@%@이(가) 방금 변경되었거나 제거되어 그대로 두었습니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@%@ acabou de ser alterado ou removido, então não foi mexido"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@%@ 剛被改過或移除了，沒有動它"
+          }
+        }
+      }
+    },
+    "After a few tries the script still stops with an error: %@" : {
+      "comment" : "AI 改了几次，脚本还是出错：%@",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auch nach mehreren Versuchen bricht das Skript mit einem Fehler ab: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tras varios intentos, el script sigue dando un error: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Après plusieurs essais, le script s’arrête toujours sur une erreur : %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "何度か直しましたが、スクリプトはまだエラーで止まります：%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "몇 번 고쳤지만 스크립트가 여전히 오류로 멈춥니다: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Depois de algumas tentativas, o script ainda para com um erro: %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 改了幾次，指令碼還是出錯：%@"
+          }
+        }
+      }
+    },
+    "Apple Intelligence can't write scripts: pick another AI provider in the settings" : {
+      "comment" : "Apple 智能写不了脚本：在设置里换一个 AI 服务",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Intelligence kann keine Skripte schreiben: Wähle in den Einstellungen einen anderen KI-Anbieter"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Intelligence no puede escribir scripts: elige otro proveedor de IA en los ajustes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Intelligence ne peut pas écrire de scripts : choisissez un autre fournisseur d’IA dans les réglages"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Intelligence ではスクリプトを書けません。設定で別の AI プロバイダを選んでください"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Intelligence는 스크립트를 쓸 수 없습니다. 설정에서 다른 AI 제공업체를 고르세요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A Apple Intelligence não escreve scripts: escolha outro provedor de IA nos ajustes"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple 智慧寫不了指令碼：在設定裡換一個 AI 服務"
+          }
+        }
+      }
+    },
+    "At most %@ characters in each box" : {
+      "comment" : "每一格最多 %@ 个字",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Höchstens %@ Zeichen pro Feld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Como máximo %@ caracteres en cada campo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ caractères au plus par champ"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "各欄は最大 %@ 文字です"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "각 칸에 최대 %@자까지 쓸 수 있습니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No máximo %@ caracteres em cada campo"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每一格最多 %@ 個字"
+          }
+        }
+      }
+    },
     "Back in its message box" : {
       "comment" : "已放回原来的输入框",
       "localizations" : {
@@ -47932,6 +48120,53 @@
         }
       }
     },
+    "Say what you want, then give one example" : {
+      "comment" : "先写想要什么，再给一个例子",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sag, was du möchtest, und gib dann ein Beispiel"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Di qué quieres y luego da un ejemplo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dites ce que vous voulez, puis donnez un exemple"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "してほしいことを書いてから、例を 1 つ入れてください"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "원하는 것을 쓴 다음 예를 하나 드세요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diga o que você quer e dê um exemplo"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先寫想要什麼，再給一個例子"
+          }
+        }
+      }
+    },
     "Screenshot · %@ lines · its image and text go to the AI" : {
       "comment" : "截图 · %@ 行 · 图片和认出的文字一起发给 AI",
       "localizations" : {
@@ -53202,6 +53437,53 @@
         }
       }
     },
+    "Still not right after a few tries: %@" : {
+      "comment" : "AI 改了几次还是不对：%@",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach mehreren Versuchen immer noch nicht richtig: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sigue sin estar bien tras varios intentos: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toujours pas correct après plusieurs essais : %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "何度か直しましたが、まだ正しくありません：%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "몇 번 고쳤지만 아직 맞지 않습니다: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ainda não está certo depois de algumas tentativas: %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 改了幾次還是不對：%@"
+          }
+        }
+      }
+    },
     "Stop after (seconds)" : {
       "comment" : "最多运行（秒）",
       "localizations" : {
@@ -56060,6 +56342,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "AI 拒絕了這個要求"
+          }
+        }
+      }
+    },
+    "The AI didn't write a script that works: say it another way and try again" : {
+      "comment" : "AI 没写成能用的脚本：换个说法再试",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die KI hat kein funktionierendes Skript geschrieben: Formuliere es anders und versuch es noch einmal"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La IA no escribió un script que funcione: dilo de otra forma e inténtalo de nuevo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’IA n’a pas écrit de script qui fonctionne : reformulez et réessayez"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI は使えるスクリプトを書けませんでした。言い方を変えてもう一度お試しください"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI가 작동하는 스크립트를 쓰지 못했습니다. 다르게 표현해 다시 시도하세요"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A IA não escreveu um script que funcione: diga de outro jeito e tente de novo"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 沒寫成能用的指令碼：換個說法再試"
           }
         }
       }
@@ -59636,6 +59965,53 @@
         }
       }
     },
+    "There is already an @%@" : {
+      "comment" : "已经有 @%@ 了",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@%@ gibt es schon"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya existe @%@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@%@ existe déjà"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@%@ はすでにあります"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@%@이(가) 이미 있습니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Já existe um @%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已經有 @%@ 了"
+          }
+        }
+      }
+    },
     "There's no such setting here" : {
       "comment" : "这里没有这个设置",
       "localizations" : {
@@ -59914,6 +60290,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "不支援這個帶引號的欄位。"
+          }
+        }
+      }
+    },
+    "This script can't be installed: %@" : {
+      "comment" : "这个脚本装不上：%@",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Skript lässt sich nicht installieren: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este script no se puede instalar: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’installer ce script : %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このスクリプトはインストールできません：%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 스크립트는 설치할 수 없습니다: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não é possível instalar este script: %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個指令碼裝不上：%@"
           }
         }
       }
@@ -69900,6 +70323,53 @@
         }
       }
     },
+    "Too many or too long examples: at most %@, %@ characters in all" : {
+      "comment" : "定下的例子太多或太长：最多 %@ 个，一共 %@ 个字",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zu viele oder zu lange Beispiele: höchstens %1$@, zusammen %2$@ Zeichen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demasiados ejemplos o demasiado largos: como máximo %1$@, %2$@ caracteres en total"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exemples trop nombreux ou trop longs : %1$@ au plus, %2$@ caractères en tout"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "例が多すぎるか長すぎます。最大 %1$@ 個、合計 %2$@ 文字です"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "예가 너무 많거나 깁니다. 최대 %1$@개, 모두 %2$@자까지입니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exemplos demais ou longos demais: no máximo %1$@, %2$@ caracteres no total"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "定下的例子太多或太長：最多 %1$@ 個，一共 %2$@ 個字"
+          }
+        }
+      }
+    },
     "needs a GitHub account" : {
       "comment" : "要有 GitHub 账号",
       "localizations" : {
@@ -70511,96 +70981,96 @@
         }
       }
     },
-    "Translate as You Type (hold Shift 1 second)" : {
-      "comment" : "边打边译（长按 Shift 1 秒）",
+    "Translate as You Type (hold Shift 2 seconds)" : {
+      "comment" : "边打边译（长按 Shift 2 秒）",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Übersetzen beim Tippen (Umschalttaste 1 Sekunde halten)"
+            "value" : "Übersetzen beim Tippen (Umschalttaste 2 Sekunden halten)"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Traducir al escribir (mantén Mayúsculas 1 segundo)"
+            "value" : "Traducir al escribir (mantén Mayúsculas 2 segundos)"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Traduire en tapant (maintenir Maj 1 seconde)"
+            "value" : "Traduire en tapant (maintenir Maj 2 secondes)"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "入力しながら翻訳（Shiftを1秒長押し）"
+            "value" : "入力しながら翻訳（Shiftを2秒長押し）"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "입력하며 번역(Shift 1초 길게 누르기)"
+            "value" : "입력하며 번역(Shift 2초 길게 누르기)"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Traduzir ao Digitar (segure Shift por 1 segundo)"
+            "value" : "Traduzir ao Digitar (segure Shift por 2 segundos)"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "邊打邊譯（長按 Shift 1 秒）"
+            "value" : "邊打邊譯（長按 Shift 2 秒）"
           }
         }
       }
     },
-    "Hold Shift on its own for 1 second to start, and again to stop. %@ puts in what you typed, translated; %@ puts it in as typed. Pick the languages in AI commands → Translate to. When this is off, holding Shift does nothing." : {
-      "comment" : "单独按住 Shift 1 秒开始，再按住 1 秒停止。打的字按 %@ 就译好上屏，按 %@ 上屏原文。翻译成哪些语言，在「AI 命令」的「翻译成」里选。关掉后，按住 Shift 什么都不做。",
+    "Hold Shift on its own for 2 seconds to start, and again to stop. %@ puts in what you typed, translated; %@ puts it in as typed. Pick the languages in AI commands → Translate to. When this is off, holding Shift does nothing." : {
+      "comment" : "单独按住 Shift 2 秒开始，再按住 2 秒停止。打的字按 %@ 就译好上屏，按 %@ 上屏原文。翻译成哪些语言，在「AI 命令」的「翻译成」里选。关掉后，按住 Shift 什么都不做。",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Halte nur die Umschalttaste 1 Sekunde, um zu starten, und noch einmal, um aufzuhören. %1$@ fügt das Getippte übersetzt ein, %2$@ wie getippt. Die Sprachen wählst du unter KI-Befehle → Übersetzen in. Ist das aus, bewirkt Halten der Umschalttaste nichts."
+            "value" : "Halte nur die Umschalttaste 2 Sekunden, um zu starten, und noch einmal, um aufzuhören. %1$@ fügt das Getippte übersetzt ein, %2$@ wie getippt. Die Sprachen wählst du unter KI-Befehle → Übersetzen in. Ist das aus, bewirkt Halten der Umschalttaste nichts."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mantén pulsada solo la tecla Mayúsculas 1 segundo para empezar y otra vez para parar. %1$@ inserta traducido lo que escribiste; %2$@ lo inserta tal cual. Elige los idiomas en Comandos de IA → Traducir a. Si está desactivado, mantener Mayúsculas no hace nada."
+            "value" : "Mantén pulsada solo la tecla Mayúsculas 2 segundos para empezar y otra vez para parar. %1$@ inserta traducido lo que escribiste; %2$@ lo inserta tal cual. Elige los idiomas en Comandos de IA → Traducir a. Si está desactivado, mantener Mayúsculas no hace nada."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Maintenez Maj seule 1 seconde pour commencer, et de nouveau pour arrêter. %1$@ insère votre texte traduit ; %2$@ l’insère tel quel. Choisissez les langues dans Commandes IA → Traduire en. Si c’est désactivé, maintenir Maj ne fait rien."
+            "value" : "Maintenez Maj seule 2 secondes pour commencer, et de nouveau pour arrêter. %1$@ insère votre texte traduit ; %2$@ l’insère tel quel. Choisissez les langues dans Commandes IA → Traduire en. Si c’est désactivé, maintenir Maj ne fait rien."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Shiftだけを1秒長押しすると始まり、もう一度長押しすると終わります。%1$@で入力した文を翻訳して挿入、%2$@で入力どおりに挿入します。言語は「AI コマンド」の「翻訳先」で選びます。オフにすると、Shiftを長押ししても何も起きません。"
+            "value" : "Shiftだけを2秒長押しすると始まり、もう一度長押しすると終わります。%1$@で入力した文を翻訳して挿入、%2$@で入力どおりに挿入します。言語は「AI コマンド」の「翻訳先」で選びます。オフにすると、Shiftを長押ししても何も起きません。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Shift만 1초 길게 누르면 시작하고, 다시 길게 누르면 끝납니다. %1$@는 입력한 글을 번역해 넣고, %2$@는 입력한 그대로 넣습니다. 언어는 AI 명령 → 번역 언어에서 고릅니다. 끄면 Shift를 길게 눌러도 아무 일도 없습니다."
+            "value" : "Shift만 2초 길게 누르면 시작하고, 다시 길게 누르면 끝납니다. %1$@는 입력한 글을 번역해 넣고, %2$@는 입력한 그대로 넣습니다. 언어는 AI 명령 → 번역 언어에서 고릅니다. 끄면 Shift를 길게 눌러도 아무 일도 없습니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Segure só a tecla Shift por 1 segundo para começar e de novo para parar. %1$@ insere traduzido o que você digitou; %2$@ insere como digitado. Escolha os idiomas em Comandos de IA → Traduzir para. Com isto desativado, segurar Shift não faz nada."
+            "value" : "Segure só a tecla Shift por 2 segundos para começar e de novo para parar. %1$@ insere traduzido o que você digitou; %2$@ insere como digitado. Escolha os idiomas em Comandos de IA → Traduzir para. Com isto desativado, segurar Shift não faz nada."
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "單獨按住 Shift 1 秒開始，再按住 1 秒停止。打的字按 %1$@ 就譯好輸入，按 %2$@ 輸入原文。翻譯成哪些語言，在「AI 指令」的「翻譯成」裡選。關掉後，按住 Shift 什麼都不做。"
+            "value" : "單獨按住 Shift 2 秒開始，再按住 2 秒停止。打的字按 %1$@ 就譯好輸入，按 %2$@ 輸入原文。翻譯成哪些語言，在「AI 指令」的「翻譯成」裡選。關掉後，按住 Shift 什麼都不做。"
           }
         }
       }
