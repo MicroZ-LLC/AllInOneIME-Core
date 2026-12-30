@@ -18,27 +18,29 @@ enum ScriptPrompt {
         - name: the command, 1 to 24 lowercase letters and digits, a letter first. Short and easy to type.
         - title: what it does, a few words, in English and Chinese.
         - icon: one of \(ScriptAnswer.icons.joined(separator: ", ")).
-        - hosts: the host names the script fetches from; [] when it needs no network. Prefer no network: use it only when the \
+        - hosts: the host names the script fetches from; [] when it needs no network. Use it only when the \
         answer can't be worked out on the computer (live prices, weather). Only public hosts that need no key and no account.
         - tries: 3 other inputs the user is likely to type, each in another form than the example: the parts in another order, \
         a part left out, everyday words or units added.
 
         The script:
-        - run(input, context) is synchronous and returns a non-empty string, what the user asked for and nothing around it. \
+        - run(input, context) is synchronous and returns a non-empty string, only what the user asked for. \
         input is trimmed.
         - The result is written exactly as the user's example is: its language, wording, punctuation and spaces. \
         context.language ("zh" or "en", the interface's, when known) is for error messages only.
         - It is plain ES2020 in one file: no import, require, async, Promise, timers, DOM, Node or Intl. Nothing is kept between runs.
         - Date is the computer's, in its time zone. Work "today" and "tomorrow" out from it; never write a fixed date in.
         - fetch(url, {headers}) is synchronous, GET over https only, at most 8 a run. It returns {ok, status, text, json()}.
-        - Read input loosely: upper or lower case, extra spaces, full-width or half-width, Chinese or English forms.
+        - Read input loosely: any case, extra spaces, full-width or half-width, Chinese or English.
         - Tell the parts of input apart by their units and words (元, 人, 点, $), not by their order. \
         Numbers may be Chinese (三点半, 两个人, 1.2万).
-        - Match longer words before shorter ones inside them (大后天 before 后天). Use every part: an end time given is the end.
+        - Match longer words before shorter ones inside them (大后天 before 后天). Use every part.
         - Between two amounts a space separates: never join them. Dates (2027-1-8 14:30) keep theirs. A comma before exactly three \
-        digits is part of its number, also when you split a list.
-        - Dates may be said with weekdays (周五, 下周三: weeks start on Monday) or 今天, 明天.
-        - A date without a year is the next one to come, unless the user asks about the past.
+        digits is part of its number, also when you split a list. A list with \
+        no separator you know: throw.
+        - Dates may be said with weekdays (周五, 下周三: weeks start on Monday) or 今天, 明天. An end time takes the start's 上午 or 下午; \
+        an hour from 1 to 11 with neither is unclear: throw.
+        - A date without a year is the next to come, unless the past is asked for.
         - Never guess: take out what you read, then punctuation and filler words (一共, 大概, 分, 请, 个). When anything is left \
         (another 下 in 下下周三, 不要, a $ where yuan is meant), or it could mean two things, throw as below. A wrong result is worse than none.
         - When input can't be read, throw new Error("…") with one short line, in the user's language, that shows a right input.
@@ -60,8 +62,10 @@ enum ScriptPrompt {
 
     static func held(_ checks: [ScriptCheck]) -> String {
         guard !checks.isEmpty else { return "" }
-        return "\nThese must hold too, exactly:\n" + checks.map { "I type: \($0.typed)\nI get: \($0.wanted)" }.joined(separator: "\n")
+        return "\nThese must hold too, exactly:\n" + checks.map { "I type: \($0.typed)\nI get: \(wanted($0))" }.joined(separator: "\n")
     }
+
+    private static func wanted(_ check: ScriptCheck) -> String { check.isRefusal ? "an error that says what to type" : check.wanted }
 
     static func change(_ request: String?, checks: [ScriptCheck] = []) -> String {
         """
@@ -79,7 +83,7 @@ enum ScriptPrompt {
 
     static func mismatch(_ misses: [ScriptMaker.Miss]) -> String {
         """
-        \(misses.map { "For \"\($0.check.typed)\" the script returned: \($0.got)\nI wanted: \($0.check.wanted)" }.joined(separator: "\n"))
+        \(misses.map { "For \"\($0.check.typed)\" the script returned: \($0.got)\nI wanted: \(wanted($0.check))" }.joined(separator: "\n"))
         Fix it and answer again in the same format, with the whole script. Only if the script is right and the difference comes \
         from today's date or live data, answer {"keep": true}.
         """

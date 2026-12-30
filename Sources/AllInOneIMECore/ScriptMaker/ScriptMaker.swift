@@ -28,13 +28,18 @@ public struct ScriptMaker: Sendable {
         public var matches: Bool
         public var others: [Trial]
         public var failing: [Miss]
+        public var refused: [Trial]
 
-        public init(draft: ScriptDraft, example: Trial, matches: Bool, others: [Trial] = [], failing: [Miss] = []) {
+        public init(
+            draft: ScriptDraft, example: Trial, matches: Bool, others: [Trial] = [], failing: [Miss] = [],
+            refused: [Trial] = []
+        ) {
             self.draft = draft
             self.example = example
             self.matches = matches
             self.others = others
             self.failing = failing
+            self.refused = refused
         }
     }
 

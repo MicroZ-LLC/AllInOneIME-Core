@@ -93,6 +93,7 @@ enum MadeScript {
         ])
         let made = try ready(try await MadeScript.maker(ai).make(.init(idea: MadeScript.idea)))
         #expect(made.others.isEmpty)
+        #expect(made.refused == [.init(typed: "1", result: "Type a word")])
         #expect(ai.asked.count == 1)
     }
 
@@ -209,6 +210,16 @@ enum MadeScript {
         let made = try ready(try await MadeScript.maker(ai).make(.init(idea: MadeScript.idea, checks: [.init(typed: "1", wanted: "1")])))
         #expect(made.matches)
         #expect(try #require(ai.asked.last?.last?.content[0].text).contains("Type a word"))
+    }
+
+    @Test func anInputMarkedToBeRefusedIsHeldToo() async throws {
+        let ai = ScriptedAI([
+            MadeScript.answer("return input.toUpperCase();"),
+            MadeScript.answer("if (input === '1') throw new Error('Type a word'); return input.toUpperCase();"),
+        ])
+        let made = try ready(try await MadeScript.maker(ai).make(.init(idea: MadeScript.idea, checks: [.refusal(of: "1")])))
+        #expect(made.matches && ai.asked.count == 2)
+        #expect(try #require(ai.asked.last?.last?.content[0].text).contains("I wanted: an error"))
     }
 
     @Test func aTrialOfOneInputAsksNoAI() async throws {

@@ -136,15 +136,17 @@ struct ScriptMaking {
         case let .failure(refusal): return .broken(work.idea.typed, refusal)
         }
         var others: [ScriptMaker.Trial] = []
+        var refused: [ScriptMaker.Trial] = []
         for typed in draft.tries {
             switch try await attempt(draft, typed) {
             case let .success(trial): others.append(trial)
             case let .failure(refusal) where refusal.isCrash: return .broken(typed, refusal)
-            case .failure: continue
+            case let .failure(refusal): refused.append(.init(typed: typed, result: refusal.message))
             }
         }
         let failing = try await misses(draft, example)
-        let ready = ScriptMaker.Ready(draft: draft, example: example, matches: failing.isEmpty, others: others, failing: failing)
+        let ready = ScriptMaker.Ready(
+            draft: draft, example: example, matches: failing.isEmpty, others: others, failing: failing, refused: refused)
         return failing.isEmpty ? .ready(ready) : .wrong(ready)
     }
 
@@ -155,6 +157,7 @@ struct ScriptMaking {
         for check in work.checks where check != first || work.current != nil {
             switch try await attempt(draft, check.typed) {
             case let .success(trial): if !check.holds(trial.result) { misses.append(.init(check: check, got: trial.result)) }
+            case let .failure(refusal) where check.isRefusal && !refusal.isCrash: continue
             case let .failure(refusal): misses.append(.init(check: check, got: refusal.message))
             }
         }
