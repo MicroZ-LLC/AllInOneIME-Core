@@ -22,8 +22,8 @@ import Testing
         }
     }
 
-    static func rig() -> InlineAnswerSessionTests.Rig {
-        InlineAnswerSessionTests().rig(wantedOnly: true, services: {
+    static func rig(suggests: String = " and more.") -> InlineAnswerSessionTests.Rig {
+        InlineAnswerSessionTests().rig(wantedOnly: true, suggests: suggests, services: {
             $0.accountMail = { "li@example.com" }
             $0.clipboardHistory = ClipboardHistoryServices(
                 state: { .recording }, items: { [ClipboardHistoryItem(text: "https://example.com/a", copiedAt: Platform.current.clock.now)] })
@@ -62,6 +62,29 @@ import Testing
 
     @Test(arguments: asked, App.all) func tabPutsInOneSpaceHoweverLateTheAppTellsItsText(_ asked: (String, String), app: App) async {
         await withInterfaceLanguage("en") { #expect(Self.typed(asked.0, in: app).host.document == asked.0 + asked.1) }
+    }
+
+    @Test(arguments: [0, 1, 2], [false, true]) func aPauseWhoseTextWasLateDoesNotKeepTheAnswerAway(late: Int, corrects: Bool) async {
+        await withInterfaceLanguage("en") {
+            let r = Self.rig(suggests: "s here"), app = App(toldLate: 0, readLate: late, corrects: corrects), typed = Locked(initialState: [""])
+            r.start()
+            r.host.reading = FakeHost.FieldReads(
+                context: { [host = r.host] in
+                    var context = host.context
+                    context.text = app.shown(typed.withLock { $0 }, late: app.readLate)
+                    return context
+                }, text: { _ in nil })
+            let keys = "my email is".map { $0 == " " ? FakeHost.space : KeyEvent(keyCode: 0, characters: String($0)) }
+            Self.press(keys.dropLast(), r, app, typed)
+            r.pauseEnds()
+            #expect(r.host.ghost == "s here")
+            var context = r.host.context(wantedFor: keys[keys.count - 1])
+            context.text = nil
+            typed.withLock { $0.append("my email is") }
+            r.host.press(keys[keys.count - 1], with: context)
+            if r.host.ghost != " li@example.com" { r.pauseEnds() }
+            #expect(r.host.ghost == " li@example.com")
+        }
     }
 
     @Test(arguments: App.all) func anAnswerThatEndsBeforeTheSpaceDoesNotComeBackAfterIt(app: App) async {
