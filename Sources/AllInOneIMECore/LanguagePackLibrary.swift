@@ -254,6 +254,13 @@ enum DownloadSize: Sendable, Equatable {
         case let .exactly(bytes), let .upTo(bytes): return bytes
         }
     }
+
+    var mismatch: LanguagePackError {
+        switch self {
+        case .exactly: return .hashMismatch
+        case .upTo: return .invalidContent("the download was cut short")
+        }
+    }
 }
 
 final class Download: NSObject, URLSessionDataDelegate, @unchecked Sendable {
@@ -349,7 +356,7 @@ final class Download: NSObject, URLSessionDataDelegate, @unchecked Sendable {
             self.continuation = nil
             if let failure { return (pending, .failure(failure)) }
             if let error { return (pending, .failure(error)) }
-            if received != expectedSize { return (pending, .failure(LanguagePackError.hashMismatch)) }
+            if received != expectedSize { return (pending, .failure(size.mismatch)) }
             return (pending, .success(hasher.finalize().map { String(format: "%02x", $0) }.joined()))
         }
         continuation?.resume(with: result)
@@ -376,7 +383,7 @@ final class Download: NSObject, URLSessionDataDelegate, @unchecked Sendable {
         guard status == 200 else { return .http(status: status, file: file) }
         guard case let .upTo(limit) = size else { return nil }
         let announced = response.expectedContentLength
-        guard announced > 0, announced <= limit else { return .tooLarge(file) }
+        guard announced > 0, announced <= limit else { return .invalidContent("\(file) has an unexpected size") }
         lock.withLock { expectedSize = announced }
         return nil
     }

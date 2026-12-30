@@ -1,3 +1,4 @@
+import AllInOneIMETestSupport
 import CryptoKit
 import Foundation
 import Testing
@@ -43,6 +44,28 @@ struct TestGrammar {
         #expect(throws: LanguagePackError.self) { try check(grammar(1 << 9 | 2 << 10, at: 3)) }
         #expect(throws: LanguagePackError.self) { try check(grammar(1 << 31 | 512 << 10, at: 0)) }
         #expect(throws: LanguagePackError.self) { try check(grammar(0x1F_FFFF << 10, at: 511)) }
+    }
+
+    private func path(values: Int) -> Data {
+        var grammar = TestGrammar(units: [UInt32](repeating: 0, count: 256 * 16))
+        grammar.units[0] = 256 << 10
+        for step in 1..<15 {
+            let (position, next) = (step * 256 + 1, (step + 1) * 256)
+            grammar.units[position] = UInt32(position ^ next) << 10 | (step <= values ? 1 << 8 : 0) | 1
+        }
+        return grammar.data
+    }
+
+    @Test func noMoreMatchesThanALookupHasRoomFor() throws {
+        try check(path(values: 8))
+        #expect(throws: LanguagePackError.self) { try check(path(values: 9)) }
+    }
+
+    @Test func aCancelledCheckStops() throws {
+        let file = TestScratch.temporary("grammar-\(UUID().uuidString)")
+        try TestGrammar().data.write(to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        #expect(throws: LanguagePackError.cancelled) { try GrammarFile.checkNow(file) { true } }
     }
 
     @Test func anythingElseIsRefused() {
