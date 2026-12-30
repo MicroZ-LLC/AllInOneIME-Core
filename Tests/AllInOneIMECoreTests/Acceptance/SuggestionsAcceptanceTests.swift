@@ -556,7 +556,7 @@ struct SuggestionsField {
         fireTimers()
     }
 
-    func holdShift(for seconds: TimeInterval = 1.2) {
+    func holdShift(for seconds: TimeInterval = 2.2) {
         host.modifiers(ModifierChange(key: .modifier(.shift, .left), modifiers: [.shift, .leftShift], timestamp: world.clock.timestamp))
         noteTimers()
         world.clock.advance(seconds)
