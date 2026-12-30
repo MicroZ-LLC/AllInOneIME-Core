@@ -2,10 +2,11 @@ import Foundation
 
 extension ScriptMaker {
     static let maxTokens = 2000
-    static let shortestTimeout: Double = 180
+    static let shortestTimeout: TimeInterval = 180
+    static let longestAnswer: TimeInterval = 300
 
     public static func live(
-        config: Config, client: ChatClient = ChatClient(),
+        config: Config, client: ChatClient = patientClient(),
         loadCredentials: @escaping ChatClient.CredentialLoader = { try await AWSCredentialResolver.shared.resolve(profile: $0) },
         loadKey: @escaping ChatClient.KeyLoader = { try APIKeys.load($0, for: $1) },
         executable: String = Bundle.main.executablePath ?? CommandLine.arguments[0]
@@ -22,6 +23,8 @@ extension ScriptMaker {
             run: { try await trial($0, input: $1, executable: executable) },
             clip: { ScriptPrompt.clipped($0, to: $1, hiding: hiding(config)) })
     }
+
+    public static func patientClient() -> ChatClient { ChatClient(bedrock: .patient(longest: longestAnswer)) }
 
     static func patient(_ config: Config) -> Config {
         var config = config

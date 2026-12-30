@@ -42,6 +42,8 @@ import Testing
         #expect(ScriptMaker.patient(config).timeoutSeconds == ScriptMaker.shortestTimeout)
         config.timeoutSeconds = 300
         #expect(ScriptMaker.patient(config).timeoutSeconds == 300)
+        #expect(ScriptMaker.patientClient().session.configuration.timeoutIntervalForResource == ScriptMaker.longestAnswer)
+        #expect(ChatClient().session.configuration.timeoutIntervalForResource == 120)
     }
 
     @Test func theExamplesMarkedInTheEditorAreKeptWithTheScript() throws {
