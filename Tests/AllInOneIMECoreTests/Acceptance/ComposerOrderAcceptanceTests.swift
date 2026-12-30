@@ -103,6 +103,10 @@ struct ComposerOrderCaretAcceptanceTests {
         static let puttingLettersIn: [Ending] = [.escape, .shiftReturn, .gear, .secureInput]
         static let leaving: [Ending] = [.click, .inputSource, .focusLost]
 
+        func putsIn(_ way: Way) -> String {
+            self == .escape && way == .zhuyin ? way.word : way.letters
+        }
+
         func end(_ host: FakeHost) {
             switch self {
             case .escape: host.press(FakeHost.escape)
@@ -139,7 +143,7 @@ struct ComposerOrderCaretAcceptanceTests {
     func theLettersGoInAtTheCaret(_ ending: Ending, _ way: Way) async throws {
         try await withInterfaceLanguage("en") {
             try expectPutIn(ending, line: "ask me later", caretBefore: "later", letters: way.letters,
-                            "@ask me \(way.letters)later", way.host())
+                            "@ask me \(ending.putsIn(way))later", way.host())
         }
     }
 
@@ -177,7 +181,7 @@ struct ComposerOrderCaretAcceptanceTests {
             #expect(host.composer.textAsTyped == "@ask me \(way.letters)later", "\(host.composer.textAsTyped)")
             host.focus()
             host.press(FakeHost.escape)
-            expectEnded(host, "@ask me \(way.letters)later", "back in the field")
+            expectEnded(host, "@ask me \(Ending.escape.putsIn(way))later", "back in the field")
         }
     }
 
@@ -185,7 +189,7 @@ struct ComposerOrderCaretAcceptanceTests {
     func withTheCaretAtTheEndTheLettersFollowTheLine(_ ending: Ending, _ way: Way) async throws {
         try await withInterfaceLanguage("en") {
             try expectPutIn(ending, line: "ask me later", caretBefore: "", letters: way.letters,
-                            "@ask me later\(way.letters)", way.host())
+                            "@ask me later\(ending.putsIn(way))", way.host())
         }
     }
 

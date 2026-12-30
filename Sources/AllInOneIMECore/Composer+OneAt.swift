@@ -197,7 +197,7 @@ extension Composer {
         case .escape:
             if selection != nil { return .consumed(finish(committing: "", selection: .kept)) }
             if oneAtStatsHighlighted { return .consumed(finish(committing: "")) }
-            guard lone else { return .consumed(finishOneAsTyped()) }
+            guard lone else { return .consumed(finishOneAsTyped(zhuyinConverted: true)) }
             draft = ""
             setLevelOnePhase()
             return .consumed([.updateMarkedText, .hidePanel])
@@ -374,9 +374,11 @@ extension Composer {
         return effects + (isLevelTwo || phase == .idle ? started : [.updateMarkedText, .showPanel] + started)
     }
 
-    func finishOneAsTyped() -> [Effect] {
+    func finishOneAsTyped(zhuyinConverted: Bool = false) -> [Effect] {
         _ = finishHangul()
-        if let engine, engine.snapshot().isComposing { insertIntoDraft(engine.apart(engine.rawInput)) }
+        if let engine, engine.snapshot().isComposing {
+            insertIntoDraft(engine.apart(zhuyinConverted && typesZhuyin ? engine.commitComposition() ?? "" : engine.rawInput))
+        }
         let text = typedByUser(draft)
         return finish(committing: text, selection: .kept, typed: text)
     }

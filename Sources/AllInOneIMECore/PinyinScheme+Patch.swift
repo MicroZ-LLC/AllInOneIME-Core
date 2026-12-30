@@ -4,7 +4,9 @@ extension PinyinScheme {
     func ownPatch(characters: ChineseCharacters, schemaText: String) -> String? {
         guard !isPinyin, !schemaText.isEmpty else { return nil }
         let head = FuzzyPinyin.marker + "\npatch:\n"
-        if self == .zhuyin { return head + Self.zhuyinTranslators + Self.shiftCommitsText + (characters.patch(schema: schemaText) ?? "") }
+        if self == .zhuyin {
+            return head + Self.zhuyinTranslators + Self.zhuyinMarks + Self.shiftCommitsText + (characters.patch(schema: schemaText) ?? "")
+        }
         if self == .quick { return head + Self.quickAsWubi + Self.shiftCommitsText + (characters.patch(schema: schemaText) ?? "") }
         return head + Self.wubiFromRimeIce + Self.shiftCommitsText + (characters.addedSwitchPatch ?? "")
     }
@@ -12,6 +14,24 @@ extension PinyinScheme {
     private static let zhuyinTranslators =
         "  # Without rime-ice's custom phrases (custom_phrase.txt: pinyin letters, which would be Zhuyin keys here).\n"
         + "  engine/translators: [ punct_translator, reverse_lookup_translator, script_translator ]\n"
+
+    private static let zhuyinMarks = """
+          # ⇧1, ⇧6 to ⇧0 type their marks (！……＆＊（）) after a word too; ⇧2 to ⇧5 pick (rime-bopomofo's: ten picks).
+          menu/alternative_select_labels: [ "", "⇧2", "⇧3", "⇧4", "⇧5", "", "", "", "", "" ]
+          key_binder/bindings:
+            - { when: has_menu, accept: comma, send: comma }
+            - { when: has_menu, accept: period, send: period }
+            - { when: has_menu, accept: minus, send: minus }
+            - { when: paging, accept: minus, send: Page_Up }
+            - { when: has_menu, accept: equal, send: Page_Down }
+            - { when: has_menu, accept: Shift+at, send: KP_2 }
+            - { when: has_menu, accept: Shift+numbersign, send: KP_3 }
+            - { when: has_menu, accept: Shift+dollar, send: KP_4 }
+            - { when: has_menu, accept: Shift+percent, send: KP_5 }
+            - { when: always, accept: Control+Shift+4, toggle: zh_hans }
+            - { when: always, accept: Control+Shift+dollar, toggle: zh_hans }
+
+        """
 
     private static let shiftCommitsText =
         "  # A tap of Shift commits what is composed, converted (rime-ice's: the keys typed).\n"

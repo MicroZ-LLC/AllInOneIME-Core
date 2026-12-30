@@ -92,6 +92,17 @@ struct PinyinSchemeTests {
 
         """
 
+    @Test func inZhuyinOnlyTheKeysWithoutAMarkOfTheirOwnPick() throws {
+        let patch = try #require(PinyinScheme.zhuyin.ownPatch(characters: .taiwan, schemaText: Self.bopomofo))
+        for (key, pick) in [("at", 2), ("numbersign", 3), ("dollar", 4), ("percent", 5)] {
+            #expect(patch.contains("accept: Shift+\(key), send: KP_\(pick) }"), "\(key)")
+        }
+        for key in ["exclam", "asciicircum", "ampersand", "asterisk", "parenleft", "parenright"] {
+            #expect(!patch.contains("Shift+\(key),"), "\(key)")
+        }
+        #expect(patch.contains(#"menu/alternative_select_labels: [ "", "⇧2", "⇧3", "⇧4", "⇧5", "", "", "", "", "" ]"#))
+    }
+
     @Test func zhuyinsCharactersAreAnOptionOfItsSwitch() {
         #expect(ChineseCharacters.optionSwitch(with: "zh_hant_tw", inSchema: Self.bopomofo)?.index == 2)
         #expect(ChineseCharacters.optionSwitch(with: "zh_hans", inSchema: Self.bopomofo)?.options == ["zh_hant", "zh_hans", "zh_hant_hk", "zh_hant_tw"])

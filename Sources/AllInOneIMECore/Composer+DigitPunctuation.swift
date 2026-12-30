@@ -2,6 +2,7 @@ import Foundation
 
 extension Composer {
     func handleDigitPunctuation(_ event: KeyEvent, composing: Bool) -> Response? {
+        if let response = handleKeypadInZhuyin(event, composing: composing) { return response }
         guard !composing, !isLevelTwo, voice == .off, let mark = markAfterADigit(event) else { return nil }
         guard let before = draft.isEmpty ? characterBeforeCaret() : beforeCursor.last, before >= "0", before <= "9" else {
             if tellsBeforeCaret() { engine?.forgetTypedDigit() }

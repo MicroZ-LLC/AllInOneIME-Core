@@ -220,7 +220,7 @@ public final class TextReplacementsEngine: PinyinEngine {
 enum PickKeys: Equatable {
     case digits, shiftedDigits, own
 
-    private static let shifted = Array("!@#$%^&*()")
+    private static let shifted = Array("@#$%")
 
     init(_ rows: [EngineCandidate], zhuyin: Bool) {
         let keys: PickKeys = zhuyin ? .shiftedDigits : .digits
@@ -229,10 +229,10 @@ enum PickKeys: Equatable {
     }
 
     func label(_ place: Int) -> String {
-        let digit = String((place + 1) % 10)
+        let digit = String((place + 1) % 10), picks = (1...Self.shifted.count).contains(place)
         switch self {
         case .digits: return digit
-        case .shiftedDigits: return "⇧" + digit
+        case .shiftedDigits: return picks ? "⇧" + digit : ""
         case .own: return ""
         }
     }
@@ -244,7 +244,7 @@ enum PickKeys: Equatable {
             return keycode == 0x30 ? 9 : Int(keycode - 0x31)
         case .shiftedDigits:
             guard mask == RimeKey.shiftMask, let scalar = Unicode.Scalar(UInt32(keycode)) else { return nil }
-            return Self.shifted.firstIndex(of: Character(scalar))
+            return Self.shifted.firstIndex(of: Character(scalar)).map { $0 + 1 }
         case .own:
             return nil
         }
@@ -254,7 +254,9 @@ enum PickKeys: Equatable {
         guard (0..<10).contains(place) else { return nil }
         switch self {
         case .digits: return place == 9 ? 0x30 : 0x31 + Int32(place)
-        case .shiftedDigits: return Self.shifted[place].unicodeScalars.first.map { Int32($0.value) }
+        case .shiftedDigits:
+            guard (1...Self.shifted.count).contains(place) else { return nil }
+            return Self.shifted[place - 1].unicodeScalars.first.map { Int32($0.value) }
         case .own: return nil
         }
     }

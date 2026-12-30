@@ -59,6 +59,7 @@ extension Composer {
 
     func typeIntoRefine(_ event: KeyEvent) -> [Effect] {
         if isQuestionChat { highlightOverride = nil }
+        if let effects = refineWithKeypadInZhuyin(event) { return effects }
         var event = event
         if let engine, engineState.isComposing, !engineState.candidates.isEmpty, event.modifiers.subtracting(.capsLock).isEmpty,
             case let .send(key)? = candidateKey(event.key, engine, inARow: true)

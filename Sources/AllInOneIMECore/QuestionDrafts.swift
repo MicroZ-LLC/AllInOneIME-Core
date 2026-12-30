@@ -52,7 +52,8 @@ extension QuestionChat {
         }
 
         static func lines(_ text: String) -> [String] {
-            text.split(omittingEmptySubsequences: false) { $0 == "\n" || $0 == "\r\n" || $0 == "\r" }.map(String.init)
+            let lines = text.split(omittingEmptySubsequences: false) { $0 == "\n" || $0 == "\r\n" || $0 == "\r" }
+            return withFencesOnTheirOwnLines(lines.map(String.init))
         }
 
         static func trimmed(_ lines: ArraySlice<String>) -> String {

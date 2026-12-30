@@ -183,7 +183,7 @@ struct TextReplacementsTests {
         func takeCommit() -> String? { base.takeCommit() }
         func snapshot() -> EngineSnapshot {
             var snap = base.snapshot()
-            snap.candidates = snap.candidates.map { EngineCandidate(label: "⇧" + $0.label, text: $0.text) }
+            snap.candidates = snap.candidates.map { EngineCandidate(label: $0.label == "1" ? "" : "⇧" + $0.label, text: $0.text) }
             return snap
         }
 
@@ -209,7 +209,7 @@ struct TextReplacementsTests {
         Self.type("wo", into: engine)
         let snap = engine.snapshot()
         #expect(snap.candidates.map(\.text) == ["我", "Example phrase", "窝"])
-        #expect(snap.candidates.map(\.label) == ["⇧1", "⇧2", "⇧3"])
+        #expect(snap.candidates.map(\.label) == ["", "⇧2", "⇧3"])
         _ = engine.processKey(0x32, mask: 0)
         #expect(engine.takeCommit() == nil)
         _ = engine.processKey(RimeKey.backSpace, mask: 0)
@@ -225,7 +225,7 @@ struct TextReplacementsTests {
         let level = EnglishWordsEngine(base: ZhuyinEngine(), dictionary: EnglishDictionary([]))
         let engine = TextReplacementsEngine(base: level) { ["wo": "Example phrase"] }
         Self.type("wo", into: engine)
-        #expect(engine.snapshot().candidates.map(\.label) == ["⇧1", "", "⇧2"])
+        #expect(engine.snapshot().candidates.map(\.label) == ["", "", "⇧2"])
         _ = engine.processKey(Int32(UInt8(ascii: "@")), mask: RimeKey.shiftMask)
         #expect(engine.takeCommit() == "窝")
     }
