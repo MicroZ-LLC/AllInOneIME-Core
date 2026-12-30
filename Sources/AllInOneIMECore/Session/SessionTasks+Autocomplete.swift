@@ -6,6 +6,7 @@ extension SessionTasks {
         messages: Autocomplete.MessagesReader? = nil
     ) {
         start(.autocomplete) { post in
+            let account = HostedAccount.signedInWith()
             do {
                 var context = context, asked: Config?
                 if let messages {
@@ -15,6 +16,10 @@ extension SessionTasks {
                 let answer = try await converter.autocomplete(context, app: app, asked: asked)
                 post(.suggested(.answered(.success(answer), request: id)))
             } catch {
+                var error = error
+                if case ProviderError.signedOut = error, !HostedAccount.refusedAsSignedOut(signedInWith: account) {
+                    error = CancellationError()
+                }
                 guard !Task.isCancelled, !(error is CancellationError) else { return }
                 post(.suggested(.answered(.failure(error), request: id)))
             }

@@ -33,7 +33,9 @@ struct AutocompleteField {
     var keyWatch = 0
     var taken: Taken?
     var told: FieldText?
-    var readsForAnswer = false
+    var readsForAnswer = false, readsWithoutAI: Int?
+    var typedAfterMoney: String?
+    var answersWaitForRoute: (pause: Int, before: String, seen: Date?)?
     var typedFromLineStart = false
     var warmed = false
     var known: (text: FieldText, readAt: TimeInterval, followedAt: TimeInterval)?
@@ -72,6 +74,7 @@ extension InputSession {
 
     func autocompleteFocused() {
         autocompleteEnded(.unseen)
+        currencyNotTaken()
         let (pause, lookup, settled) = (autocomplete.pause + 1, autocomplete.routeLookup, autocomplete.promise.settled)
         autocomplete = AutocompleteField()
         (autocomplete.pause, autocomplete.routeLookup, autocomplete.promise.settled) = (pause, lookup, settled)
@@ -91,9 +94,10 @@ extension InputSession {
 
     func autocompleteLeft(_ end: SuggestionEnd) {
         autocompleteEnded(end)
+        currencyNotTaken()
         autocomplete.pause += 1
         autocompleteForgetTyped()
-        autocomplete.known = nil
+        (autocomplete.known, autocomplete.answersWaitForRoute) = (nil, nil)
         tasks.cancel(.autocomplete)
     }
 
@@ -116,6 +120,10 @@ extension InputSession {
             return nil
         }
         if let use = Autocomplete.tab(event, shownFor: now - suggestion.shownAt) {
+            guard inlineAnswerStillStands(suggestion) else {
+                autocompleteEnded(.unseen)
+                return nil
+            }
             guard use == .accept else {
                 autocompleteEnded(.dismissed)
                 return nil
@@ -131,7 +139,7 @@ extension InputSession {
             autocomplete.typedAt = now
             autocomplete.taken = .init(at: now, characters: suggestion.typed + suggestion.text.count, answer: answer)
             autocomplete.keyOpen = false
-            autocompleteSchedulePause()
+            if suggestion.answer != .mail, suggestion.answer != .link { autocompleteSchedulePause() }
             return true
         }
         if event.key == .escape, event.modifiers.subtracting(.capsLock).subtracting(.sides).isEmpty {
@@ -175,6 +183,8 @@ extension InputSession {
             }
         }
         if composer.isComposing { return autocompleteHeldBack(.dismissed) }
+        let seen = services.currencyRates.current(now: Platform.current.clock.now)?.fetchedAt
+        defer { inlineAnswerLooksUp(after: inserted, seen: seen) }
         if inlineAnswerAfterKey(inserted) || promiseAfterKey(inserted) { return }
         if var suggestion = autocomplete.suggestion {
             if !inserted.isEmpty, suggestion.text.hasPrefix(inserted), autocompleteMayRun() {
@@ -255,15 +265,17 @@ extension InputSession {
     func autocompletePaused(_ token: Int) {
         guard token == autocomplete.pause, autocomplete.suggestion == nil else { return }
         if autocomplete.promise.waited, autocompleteMayShow() { return promiseReadField() }
-        guard autocompleteMayRun() else { return }
+        guard autocompleteMayRun() || autocomplete.readsWithoutAI == token && autocompleteMayShow() else { return }
         (autocomplete.reading, autocomplete.readsForAnswer) = (token, false)
         emit(.readField(id: token, focus: fieldSession))
     }
 
     func autocompleteRead(_ context: FieldContext, id: Int) {
-        guard id == autocomplete.reading, id == autocomplete.pause, autocomplete.suggestion == nil else { return }
-        let readsForAnswer = autocomplete.readsForAnswer
+        guard id == autocomplete.reading, id == autocomplete.pause else { return }
+        let (readsForAnswer, suggested) = (autocomplete.readsForAnswer, autocomplete.suggestion)
         (autocomplete.reading, autocomplete.readsForAnswer) = (nil, false)
+        guard suggested == nil || readsForAnswer && ratesMayChange(suggested), !readsForAnswer || !caretMayHaveMovedSinceKey()
+        else { return }
         guard context.read.contains(.secure), !context.secure else { return }
         if passwordField == .yes {
             autocompleteForgetTyped()
@@ -281,7 +293,13 @@ extension InputSession {
             autocompleteForgetTyped()
             return log.notice("autocomplete \(id): a key only the app saw since the last one typed; not asked")
         }
-        if selection?.isEmpty != false, let line, inlineAnswerRead(line) || promiseRead(line) { return }
+        if !readsForAnswer, !caretMayHaveMovedSinceKey(), selection?.isEmpty != false, let line,
+            Autocomplete.isBlankToTheLineEnd(line.after)
+        {
+            inlineAnswerLooksUp(before: line.before, seen: services.currencyRates.current(now: Platform.current.clock.now)?.fetchedAt)
+        }
+        if selection?.isEmpty != false, let line, inlineAnswerRead(line) || suggested == nil && promiseRead(line) { return }
+        if suggested?.answer == .currency { autocompleteEnded(.unseen) }
         guard !readsForAnswer, autocompleteMayRun(),
             let request = Autocomplete.context(text, selection: selection, typed: typed)
         else { return }
