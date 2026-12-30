@@ -289,6 +289,22 @@ import AllInOneIMETestSupport
         }
     }
 
+    @Test(arguments: spaced, [true, false]) func aSpaceTypedWhileTheAnswerIsUpIsNotANo(_ asked: (String, String), toldLate: Bool) async throws {
+        try await withInterfaceLanguage("en") {
+            let r = Self.rigWithBoth()
+            r.start()
+            r.host.type(asked.0)
+            let kind = try #require(r.host.session.autocomplete.suggestion?.answer)
+            r.clock.advance(1)
+            var context = r.host.context(wantedFor: FakeHost.space)
+            if toldLate { context.text = context.text.map { FieldText(before: String($0.before.dropLast()), after: $0.after) } }
+            r.host.press(FakeHost.space, with: context)
+            #expect(r.store.learning.answersNotTaken(kind, in: "com.example.editor") == 0)
+            if r.host.ghost == nil { r.pauseEnds() }
+            #expect(r.host.ghost == asked.1)
+        }
+    }
+
     @Test(arguments: ["my email is  ", "我的邮箱 ", "what my email is ", "my email is a", "没有链接： ", "link:\n"])
     func nothingElseAfterTheWordsGetsIt(typed: String) async {
         await withInterfaceLanguage("en") {

@@ -21,8 +21,11 @@ extension InputSession {
         return asked.flatMap { services.autocomplete.learning.answersStopped($0, in: app) ? nil : $0 }
     }
 
-    func inlineAnswerMayCome(before: String) -> Bool {
-        personalAnswerAsked(before: before) == nil ? inlineAnswerFound(before: before) != nil : personalAnswersMayShow()
+    func inlineAnswerMayCome(before: String) -> Bool { inlineAnswerToCome(before: before) != nil }
+
+    func inlineAnswerToCome(before: String) -> InlineAnswer.Kind? {
+        guard let asked = personalAnswerAsked(before: before) else { return inlineAnswerFound(before: before)?.answer.kind }
+        return personalAnswersMayShow() ? asked : nil
     }
 
     func inlineAnswerSetting(before: String) -> InlineAnswer.Setting {
@@ -132,6 +135,12 @@ extension InputSession {
         guard autocomplete.typedAfterMoney != nil else { return }
         autocomplete.typedAfterMoney = nil
         inlineAnswerEnded(.currency, taken: false)
+    }
+
+    func lastKeyIsMissing(in context: FieldContext) -> Bool {
+        let typed = autocomplete.typed.text
+        guard typed.count > 1, context.read.contains(.text), let before = context.text?.before else { return false }
+        return !before.hasSuffix(typed) && before.hasSuffix(typed.dropLast())
     }
 
     func caretMayHaveMovedSinceKey() -> Bool { caretMayHaveMoved(within: services.uptime() - autocomplete.keyAt) }

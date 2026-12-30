@@ -44,12 +44,12 @@ extension InputSession {
         let text = mayShow ? inlineAnswerText(after: inserted) : nil
         let found = text.flatMap { inlineAnswerFound(before: $0.before, after: $0.after) }
         let waitsForRates = mayShow && text == nil && autocomplete.suggestion?.isAIs == true && currencyWaitsForRates()
-        let mayCome = found != nil || mayShow && text == nil && inlineAnswerMayCome(before: autocomplete.typed.text)
+        let coming = found?.answer.kind ?? (mayShow && text == nil ? inlineAnswerToCome(before: autocomplete.typed.text) : nil)
         currencyGoesOn(with: inserted, found: found)
-        inlineAnswerTakeDown(for: found, mayCome: mayCome || waitsForRates, inserted: inserted)
+        inlineAnswerTakeDown(for: coming ?? (waitsForRates ? .currency : nil), found: found, inserted: inserted)
         if let text, let found { return inlineAnswerShow(found, in: text) }
         guard mayShow, text == nil, autocomplete.suggestion == nil else { return false }
-        guard mayCome else {
+        guard coming != nil else {
             guard waitsForRates || inlineAnswerNeedsTheField() else { return false }
             autocompleteSchedulePause()
             autocomplete.readsWithoutAI = autocomplete.pause
@@ -62,15 +62,15 @@ extension InputSession {
         return true
     }
 
-    private func inlineAnswerTakeDown(for found: InlineAnswer.Found?, mayCome: Bool, inserted: String) {
+    private func inlineAnswerTakeDown(for coming: InlineAnswer.Kind?, found: InlineAnswer.Found?, inserted: String) {
         guard let suggestion = autocomplete.suggestion else { return }
         if suggestion.answer == .currency, found?.answer.kind != .currency, InlineAnswer.mayNameATarget(inserted), !inserted.isEmpty {
             autocompleteEnded(.unseen)
             autocomplete.typedAfterMoney = inserted
         } else if let kind = suggestion.answer {
             let wordGoesOn = suggestion.mayBeUnfinished && inserted.first.map { $0.isASCII && $0.isLetter } == true
-            autocompleteEnded(found?.answer.kind == kind || wordGoesOn ? .unseen : .dismissed)
-        } else if mayCome {
+            autocompleteEnded(coming == kind || wordGoesOn ? .unseen : .dismissed)
+        } else if coming != nil {
             autocompleteEnded(suggestion.text == inserted ? .typedThrough : suggestion.text.hasPrefix(inserted) ? .unseen : .dismissed)
         }
     }

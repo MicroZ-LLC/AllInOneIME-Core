@@ -282,7 +282,7 @@ extension InputSession {
             log.notice("autocomplete: a password field; off in it")
             return
         }
-        guard autocompleteMayShow() else { return }
+        guard autocompleteMayShow(), !readsForAnswer || !lastKeyIsMissing(in: context) else { return }
         let text = context.read.contains(.text) ? context.text : nil
         let selection = context.read.contains(.selectedRange) ? context.selectedRange : nil
         let now = services.uptime()
