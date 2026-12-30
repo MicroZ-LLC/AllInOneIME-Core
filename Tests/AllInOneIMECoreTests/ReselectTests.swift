@@ -13,8 +13,9 @@ private final class Field {
     let host: FakeHost
     var engines: [FakeEngine] = []
 
-    init(_ selected: String, in document: String? = nil, scheme: String? = nil) {
+    init(_ selected: String, in document: String? = nil, scheme: String? = nil, on: Bool = true) {
         var config = Config.default
+        config.setTrial(.reselect, on: on)
         config.setOrder([Language.chinese, .english])
         config.pinyinScheme = scheme
         config.uiLanguage = "zh-Hans"
@@ -141,6 +142,18 @@ private final class Field {
     func otherTextGetsNoReselect(text: String) async {
         await withInterfaceLanguage("zh-Hans") {
             #expect(!Field(text).host.composer.oneAtRows.contains { if case .reselect = $0 { true } else { false } })
+        }
+    }
+
+    @Test(arguments: ["一经", "的", "林晓", "我一经看过了，方按明天发你。"])
+    func offIsTheDefaultAndNothingIsListedOrLookedUp(text: String) async {
+        #expect(!Config.default.tries(.reselect))
+        await withInterfaceLanguage("zh-Hans") {
+            let field = Field(text, on: false)
+            #expect(!field.host.composer.oneAtRows.contains { if case .reselect = $0 { true } else { false } }, "\(field.texts)")
+            #expect(field.engines.count <= 1 && field.engines.allSatisfy(\.keys.isEmpty), "no second engine, no letter")
+            field.host.press(FakeHost.escape)
+            #expect(field.host.document == text && field.host.panel == nil, "Esc closes the list at once")
         }
     }
 

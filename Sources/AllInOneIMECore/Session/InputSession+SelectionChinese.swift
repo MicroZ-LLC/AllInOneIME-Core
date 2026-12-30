@@ -15,7 +15,7 @@ extension InputSession {
         }
         composer.reselection.isOn = { [weak self] in
             guard let config = self?.services.loadSettings() else { return false }
-            return config.inputLanguages.contains(.chinese) && config.typedPinyin == .full
+            return config.tries(.reselect) && config.inputLanguages.contains(.chinese) && config.typedPinyin == .full
         }
         composer.reselection.homophones = { [weak self] word, near in
             guard let self else { return [] }
