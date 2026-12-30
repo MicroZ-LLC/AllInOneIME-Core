@@ -31,8 +31,8 @@ public enum SentenceModel {
         return (patch ?? FuzzyPinyin.marker + "\npatch:\n") + patchLines
     }
 
-    public static func showsRow(typing scheme: PinyinScheme, installed: Bool) -> Bool {
-        installed || Features.sentenceModel && scheme.isPinyin
+    public static func showsRow(typing scheme: PinyinScheme, installed: Bool, offered: Bool = false) -> Bool {
+        installed || (Features.sentenceModel || offered) && scheme.isPinyin
     }
 
     public static func heldBackFile(userDirectory: URL, scheme: PinyinScheme) -> String? {

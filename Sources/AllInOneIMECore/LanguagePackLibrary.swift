@@ -8,6 +8,7 @@ public struct LanguagePackIndex: Decodable, Equatable, Sendable {
     public var schema: Int
     public var generated: String?
     public var packs: [Entry]
+    public var authorFiles: [AuthorFile]
 
     public struct Entry: Decodable, Equatable, Sendable {
         public var id: String
@@ -24,14 +25,15 @@ public struct LanguagePackIndex: Decodable, Equatable, Sendable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         schema = try c.decode(Int.self, forKey: .schema)
         generated = try c.decodeIfPresent(String.self, forKey: .generated)
-        packs = try c.decode([Lenient].self, forKey: .packs).compactMap(\.entry)
+        packs = try c.decode([Lenient<Entry>].self, forKey: .packs).compactMap(\.entry)
+        authorFiles = (try? c.decodeIfPresent([Lenient<AuthorFile>].self, forKey: .authorFiles))?.compactMap(\.entry) ?? []
     }
 
-    private enum CodingKeys: String, CodingKey { case schema, generated, packs }
+    private enum CodingKeys: String, CodingKey { case schema, generated, packs, authorFiles }
 
-    private struct Lenient: Decodable {
-        var entry: Entry?
-        init(from decoder: Decoder) throws { entry = try? Entry(from: decoder) }
+    private struct Lenient<Listed: Decodable>: Decodable {
+        var entry: Listed?
+        init(from decoder: Decoder) throws { entry = try? Listed(from: decoder) }
     }
 }
 
@@ -170,7 +172,7 @@ public struct LanguagePackLibrary: Sendable {
         return PreparedLanguagePack(entry: entry, work: work, folder: unpacked, record: record, unpackedSize: size)
     }
 
-    private static func stopIfCancelled() throws {
+    static func stopIfCancelled() throws {
         if Task.isCancelled { throw LanguagePackError.cancelled }
     }
 
@@ -243,10 +245,22 @@ extension LanguagePackStore {
     }
 }
 
+enum DownloadSize: Sendable, Equatable {
+    case exactly(Int64)
+    case upTo(Int64)
+
+    var limit: Int64 {
+        switch self {
+        case let .exactly(bytes), let .upTo(bytes): return bytes
+        }
+    }
+}
+
 final class Download: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     private let lock = NSLock()
     private let file: FileHandle
-    private let expectedSize: Int64
+    private let size: DownloadSize
+    private var expectedSize: Int64
     private let allowsLocalHTTP: Bool
     private let allowsRedirect: (@Sendable (URL) -> Bool)?
     private let progress: @Sendable (Double) -> Void
@@ -258,18 +272,19 @@ final class Download: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     private var lastReported = -1.0
 
     private init(
-        file: FileHandle, expectedSize: Int64, allowsLocalHTTP: Bool, allowsRedirect: (@Sendable (URL) -> Bool)?,
+        file: FileHandle, size: DownloadSize, allowsLocalHTTP: Bool, allowsRedirect: (@Sendable (URL) -> Bool)?,
         progress: @escaping @Sendable (Double) -> Void
     ) {
         self.file = file
-        self.expectedSize = expectedSize
+        self.size = size
+        self.expectedSize = size.limit
         self.allowsLocalHTTP = allowsLocalHTTP
         self.allowsRedirect = allowsRedirect
         self.progress = progress
     }
 
     static func run(
-        _ url: URL, to destination: URL, expectedSize: Int64, configuration: URLSessionConfiguration,
+        _ url: URL, to destination: URL, size: DownloadSize, configuration: URLSessionConfiguration,
         allowsLocalHTTP: Bool, allowsRedirect: (@Sendable (URL) -> Bool)? = nil, pace: DownloadPace? = nil,
         progress: @escaping @Sendable (Double) -> Void
     ) async throws -> String {
@@ -278,7 +293,7 @@ final class Download: NSObject, URLSessionDataDelegate, @unchecked Sendable {
         else { throw LanguagePackError.unpack("can't write the download") }
         defer { try? file.close() }
         let download = Download(
-            file: file, expectedSize: expectedSize, allowsLocalHTTP: allowsLocalHTTP,
+            file: file, size: size, allowsLocalHTTP: allowsLocalHTTP,
             allowsRedirect: allowsRedirect, progress: progress)
         let session = URLSession(configuration: configuration, delegate: download, delegateQueue: nil)
         #if canImport(Darwin)
@@ -344,19 +359,26 @@ final class Download: NSObject, URLSessionDataDelegate, @unchecked Sendable {
         _ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
         completionHandler: @escaping (URLSession.ResponseDisposition) -> Void
     ) {
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard status == 200 else {
-            let file = dataTask.originalRequest?.url?.lastPathComponent ?? ""
-            lock.withLock { if failure == nil { failure = LanguagePackError.http(status: status, file: file) } }
-            #if canImport(Darwin)
-            completionHandler(.cancel)
-            #else
-            stop(dataTask, of: session)
-            completionHandler(.allow)
-            #endif
-            return
+        guard let refusal = refusal(of: response, file: dataTask.originalRequest?.url?.lastPathComponent ?? "") else {
+            return completionHandler(.allow)
         }
+        lock.withLock { if failure == nil { failure = refusal } }
+        #if canImport(Darwin)
+        completionHandler(.cancel)
+        #else
+        stop(dataTask, of: session)
         completionHandler(.allow)
+        #endif
+    }
+
+    private func refusal(of response: URLResponse, file: String) -> LanguagePackError? {
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard status == 200 else { return .http(status: status, file: file) }
+        guard case let .upTo(limit) = size else { return nil }
+        let announced = response.expectedContentLength
+        guard announced > 0, announced <= limit else { return .tooLarge(file) }
+        lock.withLock { expectedSize = announced }
+        return nil
     }
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {

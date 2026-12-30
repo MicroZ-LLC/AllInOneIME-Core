@@ -274,7 +274,7 @@ struct URLSessionRaceTests {
         await run(2000) { index in
             let file = folder.appendingPathComponent("\(index)")
             let downloading = Task {
-                try await Download.run(RaceStub.request(index).url!, to: file, expectedSize: Int64(RaceStub.body.utf8.count),
+                try await Download.run(RaceStub.request(index).url!, to: file, size: .exactly(Int64(RaceStub.body.utf8.count)),
                                        configuration: RaceStub.configuration(), allowsLocalHTTP: false, progress: { _ in })
             }
             await pause(index)
