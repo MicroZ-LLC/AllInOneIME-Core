@@ -192,8 +192,7 @@ extension Composer {
         let picks = chatPicks
         guard let index, picks.indices.contains(index), Self.picks(picks[index]) else { return [] }
         if picks[index].kind == .original, selection != nil, !showsReopenedResult { return finish(committing: "", selection: .kept) }
-        if typesResults { return finish(committing: "", selection: .replaced) + [.typeOut(picks[index].text)] }
-        return finish(committing: picks[index].text)
+        return putIn(picks[index].text, isResult: picks[index].kind != .original)
     }
 
     func answerIn() -> [Effect] {
