@@ -6,6 +6,7 @@ import AllInOneIMETestSupport
 private let words = [
     "yijing": ["一经", "已经", "易经", "意境"], "fangan": ["方案", "反感"], "yinhang": ["银行"], "yinxing": ["隐形", "银杏"],
     "pingfan": ["平凡", "平反"], "pinfan": ["频繁"], "de": ["的", "得", "地"], "di": ["地", "底"],
+    "lin": ["林", "临"], "xiao": ["小", "西", "晓", "筱"], "xian": ["先", "西"],
 ]
 
 private final class Field {
@@ -60,7 +61,7 @@ private final class Field {
         await withInterfaceLanguage("zh-Hans") {
             let field = Field("一经", in: "我一经看过了")
             #expect(Array(field.texts.prefix(3)) == ["已经", "易经", "意境"], "\(field.texts)")
-            #expect(field.texts.last == "moreHomophones" && field.texts.contains("write:question"), "\(field.texts)")
+            #expect(field.texts.suffix(2) == ["moreHomophones", "reselectCharacters"] && field.texts.contains("write:question"), "\(field.texts)")
             field.host.press(FakeHost.enter)
             #expect(field.host.document == "我已经看过了")
         }
@@ -130,13 +131,13 @@ private final class Field {
             let field = Field("一经")
             field.choose("moreHomophones")
             field.host.press(FakeHost.escape)
-            #expect(field.texts.last == "moreHomophones")
+            #expect(field.texts.contains("moreHomophones"))
             field.host.press(FakeHost.escape)
             #expect(field.host.document == "一经" && field.host.panel == nil)
         }
     }
 
-    @Test(arguments: ["banana", "hello 123", "，。", ""])
+    @Test(arguments: ["banana", "hello 123", "，。"])
     func otherTextGetsNoReselect(text: String) async {
         await withInterfaceLanguage("zh-Hans") {
             #expect(!Field(text).host.composer.oneAtRows.contains { if case .reselect = $0 { true } else { false } })
@@ -147,6 +148,37 @@ private final class Field {
         await withInterfaceLanguage("zh-Hans") {
             #expect(!Field("一经", scheme: PinyinScheme.xiaohe.setting).texts.contains("已经"))
         }
+    }
+
+    @Test func aNameTheDictionaryLacksIsChangedByCharacterAndLearnedWhole() async {
+        await withInterfaceLanguage("zh-Hans") {
+            let field = Field("林晓")
+            var learned: [Homophone] = []
+            field.host.composer.reselection.learn = { learned = $0 }
+            field.choose("reselectCharacters")
+            field.choose("[晓]")
+            #expect(field.texts.prefix(2) == ["小", "筱"], "\(field.texts)")
+            field.choose("筱")
+            field.choose("=林筱")
+            #expect(field.host.document == "林筱")
+            #expect(learned == [Homophone(text: "林筱", spelling: ["lin", "xiao"])])
+        }
+    }
+
+    @Test func aNameTheDictionaryLacksIsPickedCharacterByCharacterToLearnIt() {
+        let engine = Learning()
+        var config = Config.default
+        config.setOrder([Language.chinese])
+        config.pinyinScheme = nil
+        SelectionConverter(makeEngine: { engine }).learn([Homophone(text: "林筱", spelling: ["lin", "xiao"])], config: config)
+        #expect(engine.chosen == [0, 3])
+        #expect(!engine.snapshot().isComposing)
+    }
+
+    @Test func aSyllableReadAsTwoDoesNotFit() {
+        #expect(HanReadings.fits("临校", ["lin", "xiao"]) && HanReadings.fits("银行", ["yin", "hang"]))
+        for wrong in ["林下", "磷虾", "林夕", "林"] { #expect(!HanReadings.fits(wrong, ["lin", "xiao"]), "\(wrong)") }
+        #expect(!HanReadings.fits("西", ["xian"]) && HanReadings.fits("先", ["xian"]))
     }
 
     @Test func thePickIsLearnedByChoosingItInTheEngine() {

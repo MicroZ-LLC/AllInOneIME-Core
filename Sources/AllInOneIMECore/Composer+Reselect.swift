@@ -9,7 +9,7 @@ extension Composer {
         switch kind {
         case let .word(word):
             let found = reselection.found(for: word, near: false).prefix(Reselection.shownFirst)
-            return found.map { .reselect(.homophone($0)) } + rows + [.reselect(.more)]
+            return found.map { .reselect(.homophone($0)) } + rows + [.reselect(.more)] + (word.count > 1 ? [.reselect(.characters)] : [])
         case let .sentence(pieces):
             return pieces.contains(where: HanSelection.isHan) ? rows + [.reselect(.words)] : rows
         }
@@ -44,11 +44,24 @@ extension Composer {
             guard let selected = selection?.text, case let .sentence(pieces) = HanSelection(selected) else { return [] }
             reselection.pieces = pieces
             return reselectStep(.pieces)
+        case .characters:
+            guard let selected = selection?.text, case let .word(word) = HanSelection(selected) else { return [] }
+            reselection.pieces = word.map { String($0) }
+            return reselectStep(.pieces)
         case let .piece(index, _):
             return reselectStep(.piece(index))
         case let .putBack(text):
-            return putReselected(text, learning: reselection.picked.sorted { $0.key < $1.key }.map(\.value))
+            return putReselected(text, learning: pickedWords)
         }
+    }
+
+    private var pickedWords: [Homophone] {
+        let picked = reselection.picked
+        guard let selected = selection?.text, case .word = HanSelection(selected) else {
+            return picked.sorted { $0.key < $1.key }.map(\.value)
+        }
+        let spelling = reselection.pieces.enumerated().flatMap { picked[$0.offset]?.spelling ?? HanReadings.spellings(of: $0.element).first ?? [] }
+        return [Homophone(text: reselection.changed, spelling: spelling)]
     }
 
     func leaveReselectStep() -> [Effect]? {

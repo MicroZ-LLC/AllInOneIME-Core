@@ -47,20 +47,30 @@ public final class SelectionConverter {
         guard config.inputLanguages.contains(.chinese), config.typedPinyin == .full, let engine = readyEngine() else { return }
         for word in picked {
             Self.begin(word.spelling, with: engine, removed: config.removedCandidates)
-            for number in 0..<Self.pages {
-                guard let page = number == 0 ? engine.snapshot() : engine.candidatePage(number) else { break }
-                if let index = page.candidates.firstIndex(where: { $0.text == word.text }) {
-                    for _ in 0..<number { _ = engine.processKey(RimeKey.pageDown, mask: 0) }
-                    _ = engine.selectCandidate(onPage: index)
-                    break
-                }
-            }
+            var rest = word.text[...]
+            while !rest.isEmpty, let picked = Self.pickPrefix(of: rest, with: engine) { rest = rest.dropFirst(picked) }
             engine.clearComposition()
             _ = engine.takeCommit()
         }
     }
 
-    private static let pages = 3
+    private static let pagesOfWords = 3
+    private static let pagesOfCharacters = 8
+    private static let pagesLearnedFrom = 20
+
+    private static func pickPrefix(of text: Substring, with engine: PinyinEngine) -> Int? {
+        var best: (page: Int, index: Int, length: Int)?
+        for number in 0..<pagesLearnedFrom {
+            guard let page = number == 0 ? engine.snapshot() : engine.candidatePage(number), !page.candidates.isEmpty else { break }
+            for (index, candidate) in page.candidates.enumerated() where text.hasPrefix(candidate.text) && !candidate.text.isEmpty {
+                if candidate.text.count > best?.length ?? 0 { best = (number, index, candidate.text.count) }
+            }
+            if best?.length == text.count { break }
+        }
+        guard let best else { return nil }
+        for _ in 0..<best.page { _ = engine.processKey(RimeKey.pageDown, mask: 0) }
+        return engine.selectCandidate(onPage: best.index) ? best.length : nil
+    }
 
     private static func interleaved(_ lists: [[Homophone]]) -> [Homophone] {
         (0..<(lists.map(\.count).max() ?? 0)).flatMap { place in lists.compactMap { $0.indices.contains(place) ? $0[place] : nil } }
@@ -77,13 +87,13 @@ public final class SelectionConverter {
     private static func candidates(_ spelling: [String], with engine: PinyinEngine, removed: [String]) -> [String] {
         begin(spelling, with: engine, removed: removed)
         var found: [String] = []
-        for number in 0..<pages {
+        for number in 0..<(spelling.count == 1 ? pagesOfCharacters : pagesOfWords) {
             guard let page = number == 0 ? engine.snapshot() : engine.candidatePage(number), !page.candidates.isEmpty else { break }
             found += page.candidates.map(\.text)
         }
         engine.clearComposition()
         _ = engine.takeCommit()
-        return found.filter { $0.count == spelling.count && HanSelection.isHan($0) }
+        return found.filter { HanSelection.isHan($0) && HanReadings.fits($0, spelling) }
     }
 
     private func readyEngine() -> PinyinEngine? {

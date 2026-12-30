@@ -15,6 +15,10 @@ extension PanelPresenter {
             return Row(
                 label: "", text: t.tr("重选里面的词", "Pick a word again"), comment: "", kind: .candidate, icon: icon,
                 action: t.tr("选择", "choose"))
+        case .characters:
+            return Row(
+                label: "", text: t.tr("只改其中一个字", "Change one character"), comment: "", kind: .candidate, icon: icon,
+                action: t.tr("选择", "choose"))
         case let .piece(_, word):
             return Row(label: "", text: word, comment: "", kind: .candidate, icon: icon, action: t.tr("选择", "choose"))
         case let .putBack(text):

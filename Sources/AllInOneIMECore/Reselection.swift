@@ -16,6 +16,7 @@ public enum ReselectRow: Equatable, Sendable {
     case homophone(Homophone)
     case more
     case words
+    case characters
     case piece(Int, String)
     case putBack(String)
 
@@ -24,6 +25,7 @@ public enum ReselectRow: Equatable, Sendable {
         case let .homophone(found): return "homophone:" + found.text + found.shownSpelling
         case .more: return "moreHomophones"
         case .words: return "reselectWords"
+        case .characters: return "reselectCharacters"
         case let .piece(index, _): return "piece:\(index)"
         case .putBack: return "putBack"
         }

@@ -23,6 +23,17 @@ public enum HanReadings {
         }
     }
 
+    static func fits(_ word: String, _ spelling: [String]) -> Bool {
+        guard word.unicodeScalars.count == spelling.count else { return false }
+        return zip(word.unicodeScalars, spelling).allSatisfy { !splits($1) || syllables(of: $0).contains($1) }
+    }
+
+    private static func splits(_ syllable: String) -> Bool {
+        syllable.indices.dropFirst().contains {
+            Pinyin.syllables.contains(String(syllable[..<$0])) && Pinyin.syllables.contains(String(syllable[$0...]))
+        }
+    }
+
     static func syllables(of scalar: Unicode.Scalar) -> [String] {
         guard scalar.properties.isIdeographic else { return [] }
         if let several = heteronyms[scalar] { return several }
