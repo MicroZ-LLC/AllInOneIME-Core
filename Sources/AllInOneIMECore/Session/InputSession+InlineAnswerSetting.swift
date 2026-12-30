@@ -66,7 +66,6 @@ extension InputSession {
         let typed = autocomplete.typed.text
         return !services.autocomplete.learning.answersStopped(.currency, in: app)
             && InlineAnswer.wantsRates(before: typed, in: impersonalAnswerSetting(services.loadSettings()))
-            && services.currencyRates.mayArrive()
     }
 
     func inlineAnswerLooksUp(before: String, seen: Date?) {
@@ -135,6 +134,11 @@ extension InputSession {
         guard autocomplete.typedAfterMoney != nil else { return }
         autocomplete.typedAfterMoney = nil
         inlineAnswerEnded(.currency, taken: false)
+    }
+
+    func autocompleteReadCounts(_ id: Int, forAnswer: Bool, beside suggested: AutocompleteField.Suggestion?) -> Bool {
+        if forAnswer { return ratesMayChange(suggested) && !caretMayHaveMovedSinceKey() }
+        return id == autocomplete.readsBesideSuggestion ? ratesMayChange(suggested) : suggested == nil
     }
 
     func lastKeyIsMissing(in context: FieldContext) -> Bool {

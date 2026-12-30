@@ -43,8 +43,13 @@ extension InputSession {
         let mayShow = !inserted.isEmpty && autocompleteMayShow()
         let text = mayShow ? inlineAnswerText(after: inserted) : nil
         let found = text.flatMap { inlineAnswerFound(before: $0.before, after: $0.after) }
-        let waitsForRates = mayShow && text == nil && autocomplete.suggestion?.isAIs == true && currencyWaitsForRates()
         let coming = found?.answer.kind ?? (mayShow && text == nil ? inlineAnswerToCome(before: autocomplete.typed.text) : nil)
+        let waitsForRates = mayShow && text == nil && autocomplete.suggestion?.isAIs == true && currencyWaitsForRates()
+        if found == nil, coming != nil || waitsForRates, autocompleteGoesOn(with: inserted) {
+            autocompleteSchedulePause()
+            autocomplete.readsBesideSuggestion = autocomplete.pause
+            return false
+        }
         currencyGoesOn(with: inserted, found: found)
         inlineAnswerTakeDown(for: coming ?? (waitsForRates ? .currency : nil), found: found, inserted: inserted)
         if let text, let found { return inlineAnswerShow(found, in: text) }
@@ -60,6 +65,11 @@ extension InputSession {
         (autocomplete.reading, autocomplete.readsForAnswer) = (autocomplete.pause, true)
         emit(.readField(id: autocomplete.pause, focus: fieldSession))
         return true
+    }
+
+    private func autocompleteGoesOn(with inserted: String) -> Bool {
+        guard let suggestion = autocomplete.suggestion, suggestion.isAIs, autocompleteMayRun() else { return false }
+        return suggestion.text.hasPrefix(inserted) && suggestion.text != inserted
     }
 
     private func inlineAnswerTakeDown(for coming: InlineAnswer.Kind?, found: InlineAnswer.Found?, inserted: String) {

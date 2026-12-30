@@ -33,7 +33,7 @@ struct AutocompleteField {
     var keyWatch = 0
     var taken: Taken?
     var told: FieldText?
-    var readsForAnswer = false, readsWithoutAI: Int?
+    var readsForAnswer = false, readsWithoutAI: Int?, readsBesideSuggestion: Int?
     var typedAfterMoney: String?
     var answersWaitForRoute: (pause: Int, before: String, seen: Date?)?
     var typedFromLineStart = false
@@ -263,7 +263,7 @@ extension InputSession {
     }
 
     func autocompletePaused(_ token: Int) {
-        guard token == autocomplete.pause, autocomplete.suggestion == nil else { return }
+        guard token == autocomplete.pause, (autocomplete.suggestion != nil) == (token == autocomplete.readsBesideSuggestion) else { return }
         if autocomplete.promise.waited, autocompleteMayShow() { return promiseReadField() }
         guard autocompleteMayRun() || autocomplete.readsWithoutAI == token && autocompleteMayShow() else { return }
         (autocomplete.reading, autocomplete.readsForAnswer) = (token, false)
@@ -274,8 +274,7 @@ extension InputSession {
         guard id == autocomplete.reading, id == autocomplete.pause else { return }
         let (readsForAnswer, suggested) = (autocomplete.readsForAnswer, autocomplete.suggestion)
         (autocomplete.reading, autocomplete.readsForAnswer) = (nil, false)
-        guard suggested == nil || readsForAnswer && ratesMayChange(suggested), !readsForAnswer || !caretMayHaveMovedSinceKey()
-        else { return }
+        guard autocompleteReadCounts(id, forAnswer: readsForAnswer, beside: suggested) else { return }
         guard context.read.contains(.secure), !context.secure else { return }
         if passwordField == .yes {
             autocompleteForgetTyped()
@@ -300,7 +299,7 @@ extension InputSession {
         }
         if selection?.isEmpty != false, let line, inlineAnswerRead(line) || suggested == nil && promiseRead(line) { return }
         if suggested?.answer == .currency { autocompleteEnded(.unseen) }
-        guard !readsForAnswer, autocompleteMayRun(),
+        guard !readsForAnswer, suggested == nil, autocompleteMayRun(),
             let request = Autocomplete.context(text, selection: selection, typed: typed)
         else { return }
         if text == nil { log.notice("autocomplete \(id): the field told no text; what was typed since the focus stands in") }

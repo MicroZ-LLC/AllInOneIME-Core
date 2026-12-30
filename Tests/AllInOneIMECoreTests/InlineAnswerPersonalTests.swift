@@ -342,6 +342,8 @@ import AllInOneIMETestSupport
                 r.host.press(key, with: context)
             }
             #expect(r.host.document == typed.first + typed.rest && lookedUp.withLock { $0 } == 0)
+            r.pauseEnds()
+            #expect(r.host.ghost == " here", "nothing to put in: the suggestion stays")
         }
     }
 

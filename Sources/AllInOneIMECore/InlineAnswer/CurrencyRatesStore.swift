@@ -47,11 +47,6 @@ public final class CurrencyRatesStore: Sendable {
 
     public func current(now: Date) -> CurrencyRates? { state.withLock { $0.rates }.flatMap { $0.isCurrent(at: now) ? $0 : nil } }
 
-    func mayArrive() -> Bool {
-        let now = now()
-        return current(now: now) == nil && state.withLock { $0.fetching || !$0.fileRead || $0.needsDownload(at: now) }
-    }
-
     func wanted(mayDownload: Bool = true, arrived: @escaping @Sendable () -> Void) {
         let now = now()
         let starts = state.withLock { state in
