@@ -25,6 +25,7 @@ extension Composer {
         oneAtReset()
         oneAtCache = nil
         selectionChinese.read = nil
+        reselection.reset()
         setLevelOnePhase()
         draftOpenedByChord = byChord
         return .consumed([.updateMarkedText, .showPanel])

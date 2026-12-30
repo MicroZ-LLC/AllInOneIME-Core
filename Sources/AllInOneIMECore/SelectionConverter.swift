@@ -23,6 +23,69 @@ public final class SelectionConverter {
         return Self.convert(selection, with: engine, removed: config.removedCandidates)
     }
 
+    public func homophones(of word: String, near: Bool, config: Config) -> [Homophone] {
+        guard config.inputLanguages.contains(.chinese), config.typedPinyin == .full else { return [] }
+        let spellings = HanReadings.spellings(of: word)
+        guard !spellings.isEmpty, let engine = readyEngine() else { return [] }
+        let read = spellings.map { ($0, Self.candidates($0, with: engine, removed: config.removedCandidates)) }
+        let known = read.filter { $0.1.contains(word) }, unknown = read.filter { !$0.1.contains(word) }
+        var lists = (known + unknown).map { spelling, texts in
+            texts.filter { $0 != word }.map { Homophone(text: $0, spelling: spelling) }
+        }
+        var found = Self.interleaved(lists)
+        if near {
+            lists = spellings.flatMap(HanReadings.near).map { spelling in
+                Self.candidates(spelling, with: engine, removed: config.removedCandidates).map { Homophone(text: $0, spelling: spelling) }
+            }
+            found += Self.interleaved(lists)
+        }
+        var seen: Set<String> = [word]
+        return found.filter { seen.insert($0.text).inserted }
+    }
+
+    public func learn(_ picked: [Homophone], config: Config) {
+        guard config.inputLanguages.contains(.chinese), config.typedPinyin == .full, let engine = readyEngine() else { return }
+        for word in picked {
+            Self.begin(word.spelling, with: engine, removed: config.removedCandidates)
+            for number in 0..<Self.pages {
+                guard let page = number == 0 ? engine.snapshot() : engine.candidatePage(number) else { break }
+                if let index = page.candidates.firstIndex(where: { $0.text == word.text }) {
+                    for _ in 0..<number { _ = engine.processKey(RimeKey.pageDown, mask: 0) }
+                    _ = engine.selectCandidate(onPage: index)
+                    break
+                }
+            }
+            engine.clearComposition()
+            _ = engine.takeCommit()
+        }
+    }
+
+    private static let pages = 3
+
+    private static func interleaved(_ lists: [[Homophone]]) -> [Homophone] {
+        (0..<(lists.map(\.count).max() ?? 0)).flatMap { place in lists.compactMap { $0.indices.contains(place) ? $0[place] : nil } }
+    }
+
+    private static func begin(_ spelling: [String], with engine: PinyinEngine, removed: [String]) {
+        _ = engine.selectSchema(PinyinScheme.full.schema)
+        engine.setAsciiMode(false)
+        engine.setRemovedCandidates(removed)
+        engine.clearComposition()
+        engine.type(spelling.joined(separator: "'"))
+    }
+
+    private static func candidates(_ spelling: [String], with engine: PinyinEngine, removed: [String]) -> [String] {
+        begin(spelling, with: engine, removed: removed)
+        var found: [String] = []
+        for number in 0..<pages {
+            guard let page = number == 0 ? engine.snapshot() : engine.candidatePage(number), !page.candidates.isEmpty else { break }
+            found += page.candidates.map(\.text)
+        }
+        engine.clearComposition()
+        _ = engine.takeCommit()
+        return found.filter { $0.count == spelling.count && HanSelection.isHan($0) }
+    }
+
     private func readyEngine() -> PinyinEngine? {
         if let engine, isValid(engine) { return engine }
         engine = makeEngine()

@@ -113,6 +113,8 @@ extension PanelPresenter {
             return Row(
                 label: "", text: t.tr("转成中文：\(chinese)", "Turn into Chinese: \(chinese)"), comment: "", kind: .candidate,
                 icon: IconToken(.scriptInsert, color: .blue), action: t.tr("替换", "replace"))
+        case let .reselect(row):
+            return reselectRow(row)
         case .askFront, .write(.question):
             return askRow(action, composer)
         case let .write(command):

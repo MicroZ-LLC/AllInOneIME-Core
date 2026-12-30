@@ -117,7 +117,7 @@ enum ClipboardFilter {
         return (spelled, initials, spelledU)
     }
 
-    private static func syllable(_ scalar: Unicode.Scalar) -> String? {
+    static func syllable(_ scalar: Unicode.Scalar) -> String? {
         if let known = syllables.withLock({ $0[scalar] }) { return known.isEmpty ? nil : known }
         let latin =
             String(scalar).applyingTransform(.mandarinToLatin, reverse: false)?.decomposedStringWithCanonicalMapping
