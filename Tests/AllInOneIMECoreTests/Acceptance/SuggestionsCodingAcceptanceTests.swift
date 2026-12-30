@@ -190,7 +190,7 @@ struct SuggestionsCodingAcceptanceTests {
                 field.noteTimers()
                 world.clock.advance(0.2)
                 field.press(SuggestionKeys.key("H"))
-                world.clock.advance(1.5)
+                world.clock.advance(2.5)
                 field.fireTimers()
                 field.host.modifiers(ModifierChange(key: .modifier(.shift, .left), modifiers: [], timestamp: world.clock.timestamp))
                 field.noteTimers()

@@ -13,7 +13,7 @@ struct TranslateSwitchPendingHintTests {
             let before = field.host.outputs.count
             TranslateAsYouTypeSwitchHoldAcceptanceTests.shift(field, down: true)
             world.config.translateAsYouType = staysOn
-            TranslateAsYouTypeSwitchHoldAcceptanceTests.wait(0.6, field)
+            TranslateAsYouTypeSwitchHoldAcceptanceTests.wait(1.1, field)
             let said = field.host.outputs.dropFirst(before).map { "\($0)" }
             #expect(said.contains { $0.contains(hint) } == staysOn, "\(said)")
         }
