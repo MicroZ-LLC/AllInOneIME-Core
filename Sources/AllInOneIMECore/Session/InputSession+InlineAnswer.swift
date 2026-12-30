@@ -43,11 +43,12 @@ extension InputSession {
         let mayShow = !inserted.isEmpty && autocompleteMayShow()
         let text = mayShow ? inlineAnswerText(after: inserted) : nil
         let found = text.flatMap { inlineAnswerFound(before: $0.before, after: $0.after) }
+        let mayCome = found != nil || mayShow && text == nil && inlineAnswerMayCome(before: autocomplete.typed.text)
         currencyGoesOn(with: inserted, found: found)
-        inlineAnswerTakeDown(for: found, inserted: inserted)
+        inlineAnswerTakeDown(for: found, mayCome: mayCome, inserted: inserted)
         if let text, let found { return inlineAnswerShow(found, in: text) }
         guard mayShow, text == nil, autocomplete.suggestion == nil else { return false }
-        guard inlineAnswerMayCome(before: autocomplete.typed.text) else {
+        guard mayCome else {
             guard inlineAnswerNeedsTheField() else { return false }
             autocompleteSchedulePause()
             autocomplete.readsWithoutAI = autocomplete.pause
@@ -60,7 +61,7 @@ extension InputSession {
         return true
     }
 
-    private func inlineAnswerTakeDown(for found: InlineAnswer.Found?, inserted: String) {
+    private func inlineAnswerTakeDown(for found: InlineAnswer.Found?, mayCome: Bool, inserted: String) {
         guard let suggestion = autocomplete.suggestion else { return }
         if suggestion.answer == .currency, found?.answer.kind != .currency, InlineAnswer.mayNameATarget(inserted), !inserted.isEmpty {
             autocompleteEnded(.unseen)
@@ -68,7 +69,7 @@ extension InputSession {
         } else if let kind = suggestion.answer {
             let wordGoesOn = suggestion.mayBeUnfinished && inserted.first.map { $0.isASCII && $0.isLetter } == true
             autocompleteEnded(found?.answer.kind == kind || wordGoesOn ? .unseen : .dismissed)
-        } else if found != nil {
+        } else if mayCome {
             autocompleteEnded(suggestion.text == inserted ? .typedThrough : suggestion.text.hasPrefix(inserted) ? .unseen : .dismissed)
         }
     }
@@ -100,10 +101,13 @@ extension InputSession {
     }
 
     private func inlineAnswerEntry(_ found: InlineAnswer.Found, _ text: FieldText) -> Autocomplete.Cache.Entry {
-        let context = Autocomplete.Context(
-            before: String(text.before.suffix(Autocomplete.beforeLimit)), after: Autocomplete.following(text.after))
         let answer = found.answer, isPersonal = answer.kind == .mail || answer.kind == .link
-        return Autocomplete.Cache.Entry(isPersonal ? "\(answer.kind) \(answer.text.hashValue)" : answer.text, for: context, in: app)
+        var before = String(text.before.suffix(Autocomplete.beforeLimit)), kept = answer.text
+        if isPersonal {
+            if before.last?.isWhitespace == true { before.removeLast() }
+            kept = "\(answer.kind) \(answer.text.trimmingCharacters(in: .whitespaces).hashValue)"
+        }
+        return Autocomplete.Cache.Entry(kept, for: .init(before: before, after: Autocomplete.following(text.after)), in: app)
     }
 
     private func inlineAnswerShow(_ found: InlineAnswer.Found, in text: FieldText) -> Bool {

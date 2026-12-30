@@ -265,6 +265,40 @@ import AllInOneIMETestSupport
         }
     }
 
+    static let spaced = [
+        ("my email is", "li@example.com"), ("My email address is", "li@example.com"), ("我的邮箱是", "li@example.com"), ("link:", "https://example.com/a"),
+        ("链接：", "https://example.com/a"),
+    ]
+
+    @Test(arguments: spaced, [" ", "\u{A0}"]) func aSpaceTypedAfterTheWordsStillGetsTheAnswer(_ asked: (String, String), space: String) async {
+        await withInterfaceLanguage("en") {
+            let r = Self.rigWithBoth()
+            r.start()
+            r.host.type(asked.0 + space)
+            #expect(r.host.ghost == asked.1)
+            r.take()
+            #expect(r.host.document == asked.0 + space + asked.1)
+            r.start()
+            r.host.type(asked.0 + space)
+            #expect(r.host.press(InlineAnswerSessionTests.escape) && r.host.ghost == nil)
+            for again in [asked.0, asked.0 + space] {
+                r.start()
+                r.host.type(again)
+                #expect(r.host.ghost == nil, "\(again): turned down once")
+            }
+        }
+    }
+
+    @Test(arguments: ["my email is  ", "我的邮箱 ", "what my email is ", "my email is a", "没有链接： ", "link:\n"])
+    func nothingElseAfterTheWordsGetsIt(typed: String) async {
+        await withInterfaceLanguage("en") {
+            let r = Self.rigWithBoth()
+            r.start()
+            r.host.type(typed)
+            #expect(r.host.ghost == nil)
+        }
+    }
+
     enum Gone: CaseIterable { case cleared, stopped, old, fromTheFuture, nothing }
 
     @Test(arguments: Gone.allCases) func aLinkNoLongerInTheHistoryIsNotPutIn(gone: Gone) async {

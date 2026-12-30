@@ -205,6 +205,27 @@ import AllInOneIMETestSupport
         }
     }
 
+    @Test(arguments: [true, false], [true, false])
+    func theAnswerTakesThePlaceOfASuggestionThatIsTypedThrough(ratesAreThere: Bool, toldLate: Bool) async throws {
+        let store = CurrencyRatesStore(file: nil) { InlineAnswerMoreKindsTests.rates }
+        if ratesAreThere { await CurrencyRatesStoreTests.arrives(store) }
+        await withInterfaceLanguage("en") {
+            let r = InlineAnswerSessionTests().rig(wantedOnly: true, suggests: " TWD exchange rate", services: { $0.currencyRates = store })
+            r.start()
+            r.host.type("300 USD to")
+            r.pauseEnds()
+            #expect(r.host.ghost == " TWD exchange rate")
+            for character in " TWD" {
+                let key = character == " " ? FakeHost.space : KeyEvent(keyCode: 0, characters: String(character))
+                var told = r.host.context(wantedFor: key)
+                if toldLate, let text = told.text { told.text = FieldText(before: String(text.before.dropLast()), after: text.after) }
+                r.host.press(key, with: told)
+            }
+            if r.host.ghost != " (≈ NT$9,600)" { r.pauseEnds() }
+            #expect(r.host.settle(timeout: 10) { r.host.ghost == " (≈ NT$9,600)" }, "\(r.host.ghost ?? "nothing")")
+        }
+    }
+
     @Test func theAnswerStaysWhenTheAIAnswersAfterIt() async {
         await withInterfaceLanguage("en") {
             let (r, arrive) = Self.waitingForRates()

@@ -107,7 +107,7 @@ extension InputSession {
         guard suggestion.answer == .mail || suggestion.answer == .link else { return true }
         guard let shown = suggestion.kept else { return false }
         let now = InlineAnswer.found(before: shown.before, after: "", in: inlineAnswerSetting(before: shown.before))
-        return now?.answer.text == suggestion.text
+        return now?.answer.text.trimmingCharacters(in: .whitespaces) == suggestion.text.trimmingCharacters(in: .whitespaces)
     }
 
     func currencyGoesOn(with inserted: String, found: InlineAnswer.Found?) {
