@@ -281,13 +281,13 @@ extension InputSession {
             log.notice("autocomplete: a password field; off in it")
             return
         }
-        guard autocompleteMayShow(), !readsForAnswer || !lastKeyIsMissing(in: context) else { return }
+        guard autocompleteMayShow() else { return }
         let text = context.read.contains(.text) ? context.text : nil
         let selection = context.read.contains(.selectedRange) ? context.selectedRange : nil
         let now = services.uptime()
         autocomplete.known = text.flatMap { selection?.isEmpty == false ? nil : ($0, now, now) }
         let typed = caretMayHaveMoved(within: services.uptime() - autocomplete.typedAt) ? "" : autocomplete.typed.text
-        let line = text ?? autocompleteTypedLine(typed, caret: selection?.lowerBound)
+        let line = text.map(withKeysItLacks) ?? autocompleteTypedLine(typed, caret: selection?.lowerBound)
         guard !services.keyPressedWithin(services.uptime() - autocomplete.keyAt - AutocompleteField.keyMargin) else {
             autocompleteForgetTyped()
             return log.notice("autocomplete \(id): a key only the app saw since the last one typed; not asked")

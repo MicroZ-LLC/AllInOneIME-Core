@@ -141,10 +141,9 @@ extension InputSession {
         return id == autocomplete.readsBesideSuggestion ? ratesMayChange(suggested) : suggested == nil
     }
 
-    func lastKeyIsMissing(in context: FieldContext) -> Bool {
-        let typed = autocomplete.typed.text
-        guard typed.count > 1, context.read.contains(.text), let before = context.text?.before else { return false }
-        return !before.hasSuffix(typed) && before.hasSuffix(typed.dropLast())
+    func withKeysItLacks(_ told: FieldText) -> FieldText {
+        guard !caretMayHaveMoved(within: services.uptime() - autocomplete.typedAt) else { return told }
+        return FieldText(before: autocomplete.typed.addedWhereMissing(to: told.before) ?? told.before, after: told.after)
     }
 
     func caretMayHaveMovedSinceKey() -> Bool { caretMayHaveMoved(within: services.uptime() - autocomplete.keyAt) }

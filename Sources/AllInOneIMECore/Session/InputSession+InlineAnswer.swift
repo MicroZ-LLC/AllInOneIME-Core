@@ -87,9 +87,9 @@ extension InputSession {
 
     func inlineAnswerText(after inserted: String) -> FieldText? {
         if let told = autocomplete.told {
-            let typed = autocomplete.typed.text.dropLast(inserted.count)
-            guard told.before.hasSuffix(typed) || typed.hasSuffix(told.before) else { return nil }
-            return FieldText(before: told.before + inserted, after: told.after)
+            let typed = Autocomplete.Typed(String(autocomplete.typed.text.dropLast(inserted.count)))
+            let before = typed.addedWhereMissing(to: told.before) ?? (typed.text.hasSuffix(told.before) ? told.before : nil)
+            return before.map { FieldText(before: $0 + inserted, after: told.after) }
         }
         guard let known = autocomplete.known, !caretMayHaveMoved(within: services.uptime() - known.readAt) else { return nil }
         return known.text
