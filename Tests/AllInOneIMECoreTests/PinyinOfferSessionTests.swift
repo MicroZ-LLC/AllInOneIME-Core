@@ -38,6 +38,7 @@ struct PinyinOfferSessionTests {
         config.uiLanguage = "en"
         config.setOrder([Language.chinese, .english])
         config.pinyinScheme = nil
+        config.setTrial(.pinyinOffer, on: on)
         change(&config)
         let fixed = config, clock = Uptime(), model = CloudModel { _ in " and more." }
         var services = SessionServices(converter: model.converter { fixed }, loadSettings: { fixed })
@@ -52,7 +53,6 @@ struct PinyinOfferSessionTests {
         services.autocomplete = AutocompleteStore()
         let host = FakeHost(services: services)
         (host.app, host.terminal, host.passwordField) = (app, terminal, passwordField)
-        host.session.pinyinOffer.isOn = { on }
         host.appTypesKeys = true
         host.readsWhatIsWanted = true
         host.document = document
@@ -235,7 +235,7 @@ struct PinyinOfferSessionTests {
             let r = rig()
             r.write(Self.letters)
             #expect(r.host.offer != nil)
-            r.host.session.pinyinOffer.isOn = { false }
+            r.host.session.services.loadSettings = { .default }
             r.clock.advance(0.5)
             #expect(!r.take() && r.host.offer == nil && r.host.document == Self.letters)
             #expect(r.input == .language(.english))

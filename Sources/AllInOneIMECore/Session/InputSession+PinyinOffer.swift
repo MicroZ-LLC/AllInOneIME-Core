@@ -14,7 +14,6 @@ struct PinyinOfferField {
     var token = 0
     var reading: Int?
     var declined: Set<String> = []
-    var isOn: () -> Bool = { false }
     var convert: (TypedPinyin) -> (letters: String, chinese: String)? = { _ in nil }
 }
 
@@ -28,7 +27,7 @@ extension InputSession {
         guard let offer = pinyinOffer.offer else { return nil }
         let shownFor = services.uptime() - offer.shownAt
         pinyinOfferEnded()
-        guard pinyinOffer.isOn() else { return nil }
+        guard pinyinOfferIsOn() else { return nil }
         if caretMayHaveMoved(within: shownFor) {
             pinyinOffer.typed.moved()
             return nil
@@ -43,7 +42,7 @@ extension InputSession {
     }
 
     func pinyinOfferAfterKey(_ key: KeyEvent, handled: Bool, inserted: String) {
-        guard pinyinOffer.isOn() else { return pinyinOfferLeft() }
+        guard pinyinOfferIsOn() else { return pinyinOfferLeft() }
         let plain = key.modifiers.subtracting(.capsLock).subtracting(.sides).isDisjoint(with: [.command, .control, .option])
         if !inserted.isEmpty {
             pinyinOffer.typed.typed(inserted)
@@ -126,17 +125,19 @@ extension InputSession {
         learningSwitched(from: before)
     }
 
+    private func pinyinOfferIsOn() -> Bool { services.loadSettings().tries(.pinyinOffer) }
+
     private func pinyinOfferMayShow() -> Bool {
         pinyinOfferApplies(in: currentField) && !nothingLeavesDevice() && !suggestionsHoldTheCaret && !clipboard.shown
             && !composer.wantsPanel && composer.voice == .off
     }
 
     private func pinyinOfferApplies(in current: FieldInfo) -> Bool {
-        guard pinyinOffer.isOn(), composer.input == .language(.english), !composer.isComposing, composer.translateMode == nil, engine != nil,
+        guard composer.input == .language(.english), !composer.isComposing, composer.translateMode == nil, engine != nil,
             !current.textStaysHere, !EnglishWords.isRemote(current.app), !CodeEditors.contains(current.app)
         else { return false }
         let config = services.loadSettings()
-        return config.inputLanguages.contains(.chinese) && config.typedPinyin == .full
+        return config.tries(.pinyinOffer) && config.inputLanguages.contains(.chinese) && config.typedPinyin == .full
     }
 
     private static func pinyinOfferText(_ chinese: String) -> String {
