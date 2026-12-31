@@ -67,9 +67,7 @@ public final class InputSession {
     var keptDraft: KeptDraft?
     var keyBeingHandled: KeyEvent?
     var fieldText: FieldText?
-    private var selectionReported: Range<Int>??
-    private var selectionReading: Int?
-    private var selectionReads = 0
+    private var selectionReads = SelectionReads()
     var fieldSession = 0
     private var noticeToken = 0
     private var voiceArmToken = 0
@@ -184,8 +182,8 @@ public final class InputSession {
             case .textPutInWithoutKey: textPutInWithoutKey()
             case let .conversation(read, focus): conversationRead(read, focus: focus)
             case let .selection(selected, id):
-                guard id == selectionReading, composer.selectionPending else { return }
-                selectionReading = nil
+                guard selectionReads.awaits(id), composer.selectionPending else { return }
+                selectionReads.answered()
                 perform(composer.selectionRead(usable(selected)))
             case let .task(id, update):
                 guard tasks.isCurrent(id) else { return }
@@ -562,7 +560,7 @@ public final class InputSession {
         var wants: FieldContext.Parts = [.secure]
         guard context.read.contains(.secure), !context.secure, !field.secure else { return wants }
         if suggestionsWantPasswordField() { wants.insert(.passwordField) }
-        if composer.draftInPanel || composer.selectionInTheWay, selectionReported != nil { wants.insert(.selectedRange) }
+        if composer.draftInPanel || composer.selectionInTheWay, selectionReads.reported != nil { wants.insert(.selectedRange) }
         let config = services.loadSettings(), mayRead = fieldMayBeRead(given: context)
         wants.formUnion(magicKeyWants(for: key, given: context, config: config, mayRead: mayRead))
         if composer.draftCommand == .reply, !(context.field ?? field).textStaysHere,
@@ -640,7 +638,7 @@ public final class InputSession {
         }
         if composer.pendingAccent == nil { deadKeys.reset() }
         let key = deadKeys.compose(event, in: services.keyTranslator())
-        if composer.draftInPanel, let reported = selectionReported, context.read.contains(.selectedRange),
+        if composer.draftInPanel, let reported = selectionReads.reported, context.read.contains(.selectedRange),
             !SessionText.selectionUnchanged(context.selectedRange, reported: reported, in: context.field ?? keyField ?? field)
         {
             log.notice("the selection changed while a command was written on it: given up")
@@ -653,9 +651,7 @@ public final class InputSession {
         let pending = composer.selectionPending
         var response = handleKeyDownDrawingChatSelection(key)
         if composer.selectionPending, !pending {
-            selectionReads += 1
-            selectionReading = selectionReads
-            emit(.readSelection(id: selectionReads))
+            emit(.readSelection(id: selectionReads.ask()))
         }
         if composer.pendingAccent == nil { deadKeys.reset() }
         passwordFieldRefusal = nil
@@ -696,10 +692,10 @@ public final class InputSession {
     private func readSelection() -> Composer.Selection? {
         guard let context = keyContext, selectionMayBeReadAfterKey() else { return nil }
         guard context.read.contains(.selection), let selection = context.selection, selectionMayBeRead() else {
-            if selectionFollowsKey() { selectionReported = .some(context.read.contains(.selectedRange) ? context.selectedRange : nil) }
+            if selectionFollowsKey() { selectionReads.report(context.read.contains(.selectedRange) ? context.selectedRange : nil) }
             return nil
         }
-        selectionReported = .some(context.read.contains(.selectedRange) ? context.selectedRange : selection.range)
+        selectionReads.report(context.read.contains(.selectedRange) ? context.selectedRange : selection.range)
         return selection
     }
 
