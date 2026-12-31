@@ -717,7 +717,7 @@ public final class SettingsService: @unchecked Sendable {
         var builder = SettingsSchema(
             store: store, platform: platform, keySource: keySource, tests: tests,
             libraryEntries: libraryEntries, library: library)
-        (builder.recentApps, builder.sessionAvailability, builder.lettersAsTyped) = (recentApps(), sessionAvailability(), lettersAsTyped)
+        (builder.recentApps, builder.sessionAvailability) = (recentApps(), sessionAvailability())
         (builder.hosted, builder.chinesePack, builder.updates, builder.notesFolder) = (hosted, chinesePack, updates, notesFolder)
         if store.config.ai == .provider(.hosted), keySource(.hosted) != .none {
             builder.hosted?.loadOnce { [weak self] in self?.statusesChanged() }

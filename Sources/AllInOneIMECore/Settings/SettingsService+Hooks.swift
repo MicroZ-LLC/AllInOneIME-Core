@@ -13,7 +13,6 @@ extension SettingsService {
         var hosted: HostedSettings?
         var chinesePack: LanguagePackSettings?
         var updates: UpdateSettings?
-        var lettersAsTyped: LettersAsTypedSettings?
         var notesFolder: URL?
         var commandShelf: CommandShelfSettings?
         var autocomplete: AutocompleteSettings?
@@ -43,10 +42,6 @@ extension SettingsService {
     public var updates: UpdateSettings? {
         get { hooks.withLock { $0.updates } }
         set { hooks.withLock { $0.updates = newValue } }
-    }
-    public var lettersAsTyped: LettersAsTypedSettings? {
-        get { hooks.withLock { $0.lettersAsTyped } }
-        set { hooks.withLock { $0.lettersAsTyped = newValue } }
     }
     public var hosted: HostedSettings? {
         get { hooks.withLock { $0.hosted } }
