@@ -334,6 +334,21 @@ import Testing
         }
     }
 
+    @Test(arguments: ["3+6=", "3+5=8", "3+"], [false, true]) func aTabThatIsTheAppsStaysSoAfterTheTextChanged(now: String, isShifted: Bool) async {
+        await withInterfaceLanguage("en") {
+            let r = Self.rig(), tab = InlineAnswerSessionTests.tab
+            r.start()
+            r.host.type("3+5=")
+            #expect(r.host.ghost == "8")
+            r.clock.advance(isShifted ? 1 : 0.05)
+            var context = r.host.context(wantedFor: tab)
+            context.read.formUnion([.text, .selectedRange])
+            context.text = FieldText(before: now, after: "")
+            let key = KeyEvent(keyCode: tab.keyCode, characters: "\t", modifiers: isShifted ? .shift : [])
+            #expect(!r.host.press(key, with: context) && r.host.ghost == nil)
+        }
+    }
+
     @Test func aSpaceTheAppAddedIsNotFollowedByAnother() async {
         await withInterfaceLanguage("en") {
             let r = Self.rig()

@@ -120,11 +120,11 @@ extension InputSession {
             return nil
         }
         if let use = Autocomplete.tab(event, shownFor: now - suggestion.shownAt) {
-            guard inlineAnswerStillStands(suggestion) else { return inlineAnswerGivesWay(suggestion) }
             guard use == .accept else {
                 autocompleteEnded(.dismissed)
                 return nil
             }
+            guard inlineAnswerStillStands(suggestion) else { return inlineAnswerGivesWay(suggestion) }
             emit(.rowByKey)
             if let promise = suggestion.promise { return promiseTaken(promise) }
             perform([.commit(suggestion.text)])
