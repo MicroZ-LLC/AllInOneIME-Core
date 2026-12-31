@@ -36,7 +36,7 @@ struct AutocompleteField {
     var readsForAnswer = false, readsWithoutAI: Int?, readsBesideSuggestion: Int?
     var typedAfterMoney: String?
     var answersWaitForRoute: (pause: Int, before: String, seen: Date?)?
-    var typedFromLineStart = false, readsAgain = 0
+    var typedFromLineStart = false, readsAgain: (count: Int, told: String?) = (0, nil)
     var warmed = false
     var known: (text: FieldText, readAt: TimeInterval, followedAt: TimeInterval)?
     static let knownFor: TimeInterval = 3
@@ -103,7 +103,7 @@ extension InputSession {
 
     func autocompleteBeforeKey(_ event: KeyEvent) -> Bool? {
         if autocomplete.keyOpen { autocomplete.known = nil }
-        (autocomplete.keyOpen, autocomplete.keyAt, autocomplete.readsAgain) = (true, services.uptime(), 0)
+        (autocomplete.keyOpen, autocomplete.keyAt, autocomplete.readsAgain) = (true, services.uptime(), (0, nil))
         autocomplete.told = autocomplete.active ? autocompleteTextTold() : nil
         guard autocomplete.active || autocomplete.suggestion != nil || autocomplete.taken != nil else { return nil }
         let now = services.uptime()
@@ -285,8 +285,8 @@ extension InputSession {
         let text = context.read.contains(.text) ? context.text : nil
         let selection = context.read.contains(.selectedRange) ? context.selectedRange : nil
         let isUnsure = inlineAnswerMayBeWrong(text, selection)
-        if isUnsure, inlineAnswerReadsAgain(beside: suggested) { return }
-        autocompleteKnows(text, selection)
+        if isUnsure, inlineAnswerReadsAgain(text, forAnswer: readsForAnswer, beside: suggested) { return }
+        autocompleteKnows(isUnsure ? nil : text, selection)
         let typed = caretMayHaveMoved(within: services.uptime() - autocomplete.typedAt) ? "" : autocomplete.typed.text
         let line = isUnsure ? nil : text.map(withKeysItLacks) ?? autocompleteTypedLine(typed, caret: selection?.lowerBound)
         guard !services.keyPressedWithin(services.uptime() - autocomplete.keyAt - AutocompleteField.keyMargin) else {

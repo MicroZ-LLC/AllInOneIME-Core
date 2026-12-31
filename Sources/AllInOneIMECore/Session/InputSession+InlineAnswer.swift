@@ -43,7 +43,7 @@ extension InputSession {
         let mayShow = !inserted.isEmpty && autocompleteMayShow()
         let text = mayShow ? inlineAnswerText(after: inserted) : nil
         let found = text.flatMap { inlineAnswerFound(before: $0.before, after: $0.after) }
-        let coming = found?.answer.kind ?? (mayShow && text == nil ? inlineAnswerToCome(before: autocomplete.typed.text) : nil)
+        let coming = found?.answer.kind ?? (mayShow && text == nil ? inlineAnswerToCome(after: inserted) : nil)
         let waitsForRates = mayShow && text == nil && autocomplete.suggestion?.isAIs == true && currencyWaitsForRates()
         if found == nil, coming != nil || waitsForRates, autocompleteGoesOn(with: inserted) {
             autocompleteSchedulePause()
@@ -52,7 +52,11 @@ extension InputSession {
         }
         currencyGoesOn(with: inserted, found: found)
         inlineAnswerTakeDown(for: coming ?? (waitsForRates ? .currency : nil), found: found, inserted: inserted)
-        if let text, let found { return inlineAnswerShow(found, in: text) }
+        if let text, let found {
+            let now = services.uptime()
+            autocomplete.known = (text, now, now)
+            return inlineAnswerShow(found, in: text)
+        }
         guard mayShow, text == nil, autocomplete.suggestion == nil else { return false }
         guard coming != nil else {
             guard waitsForRates || inlineAnswerNeedsTheField() else { return false }
@@ -65,6 +69,11 @@ extension InputSession {
         (autocomplete.reading, autocomplete.readsForAnswer) = (autocomplete.pause, true)
         emit(.readField(id: autocomplete.pause, focus: fieldSession))
         return true
+    }
+
+    private func inlineAnswerToCome(after inserted: String) -> InlineAnswer.Kind? {
+        inlineAnswerToCome(before: autocomplete.typed.text)
+            ?? autocomplete.told.flatMap { inlineAnswerToCome(before: $0.before + inserted) }
     }
 
     private func autocompleteGoesOn(with inserted: String) -> Bool {
@@ -87,11 +96,15 @@ extension InputSession {
 
     func inlineAnswerText(after inserted: String) -> FieldText? {
         if let told = autocomplete.told {
-            let typed = Autocomplete.Typed(String(autocomplete.typed.text.dropLast(inserted.count)))
-            return typed.addedWhereMissing(to: told.before).map { FieldText(before: $0 + inserted, after: told.after) }
+            let typed = String(autocomplete.typed.text.dropLast(inserted.count))
+            switch autocompleteReading(of: told, typed: typed, then: inserted) {
+            case let .sure(before): return FieldText(before: before + inserted, after: told.after)
+            case .doubtful(showsAll: true) where autocomplete.known?.text.before == told.before + inserted: return autocomplete.known?.text
+            case .doubtful, .showsNothing, .anotherText: return nil
+            }
         }
         guard let known = autocomplete.known, !caretMayHaveMoved(within: services.uptime() - known.readAt),
-            autocomplete.typed.addedWhereMissing(to: known.text.before) == known.text.before
+            autocompleteReading(of: known.text) == .sure(known.text.before)
         else { return nil }
         return known.text
     }

@@ -147,18 +147,21 @@ extension InputSession {
     }
 
     func inlineAnswerMayBeWrong(_ told: FieldText?, _ selection: Range<Int>?) -> Bool {
-        let typed = autocomplete.typed
-        guard let told, selection?.isEmpty != false, !typed.text.isEmpty, typed.addedWhereMissing(to: told.before) == nil,
-            !caretMayHaveMoved(within: services.uptime() - autocomplete.typedAt)
+        guard let told, selection?.isEmpty != false, !caretMayHaveMoved(within: services.uptime() - autocomplete.typedAt)
         else { return false }
-        return inlineAnswerToCome(before: typed.text) != nil
-            || typed.startsAtTheEnd(of: told.before) && inlineAnswerFound(before: told.before, after: told.after) != nil
+        switch autocompleteReading(of: told) {
+        case .sure, .anotherText: return false
+        case let .doubtful(showsAll): return !showsAll || autocomplete.readsAgain.told != told.before
+        case .showsNothing:
+            return [autocomplete.typed.text, told.before].contains { inlineAnswerToCome(before: $0) != nil }
+                && Autocomplete.isBlankToTheLineEnd(told.after)
+        }
     }
 
-    func inlineAnswerReadsAgain(beside suggested: AutocompleteField.Suggestion?) -> Bool {
-        guard autocomplete.readsAgain < AutocompleteField.mostReadsAgain else { return false }
+    func inlineAnswerReadsAgain(_ told: FieldText?, forAnswer: Bool, beside suggested: AutocompleteField.Suggestion?) -> Bool {
+        guard autocomplete.readsAgain.count < AutocompleteField.mostReadsAgain else { return false }
         autocomplete.known = nil
-        autocomplete.readsAgain += 1
+        autocomplete.readsAgain = (autocomplete.readsAgain.count + 1, forAnswer ? nil : told?.before)
         log.notice("autocomplete: the field doesn't tell what was typed yet; read again")
         autocompleteSchedulePause()
         let pause = autocomplete.pause
@@ -166,9 +169,15 @@ extension InputSession {
         return true
     }
 
+    func autocompleteReading(of told: FieldText, typed: String? = nil, then inserted: String = "") -> Autocomplete.Typed.Reading {
+        let typed = typed.map(Autocomplete.Typed.init) ?? autocomplete.typed
+        return typed.reading(of: told.before) { inlineAnswerFound(before: $0 + inserted, after: told.after)?.answer.text }
+    }
+
     func withKeysItLacks(_ told: FieldText) -> FieldText {
-        guard !caretMayHaveMoved(within: services.uptime() - autocomplete.typedAt) else { return told }
-        return FieldText(before: autocomplete.typed.addedWhereMissing(to: told.before) ?? told.before, after: told.after)
+        guard !caretMayHaveMoved(within: services.uptime() - autocomplete.typedAt), case let .sure(before) = autocompleteReading(of: told)
+        else { return told }
+        return FieldText(before: before, after: told.after)
     }
 
     func caretMayHaveMovedSinceKey() -> Bool { caretMayHaveMoved(within: services.uptime() - autocomplete.keyAt) }

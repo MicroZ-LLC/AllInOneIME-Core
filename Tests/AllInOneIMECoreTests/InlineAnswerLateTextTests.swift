@@ -55,7 +55,7 @@ import Testing
         press(text.map { $0 == " " ? FakeHost.space : KeyEvent(keyCode: 0, characters: String($0)) }, r, app, states)
         r.clock.advance(0.7)
         readsSince.withLock { $0 = 0 }
-        for _ in 0..<3 where r.host.ghost == nil { r.pauseEnds() }
+        for _ in 0..<4 where r.host.ghost == nil { r.pauseEnds() }
         r.clock.advance(0.2)
         press([InlineAnswerSessionTests.tab], r, app, states)
         return r
@@ -110,9 +110,15 @@ import Testing
         await withInterfaceLanguage("en") { #expect(Self.typed(asked.0, in: app).host.document == asked.0 + asked.1) }
     }
 
-    static let more = App.all + [App(toldLate: 3, readLate: 4, corrects: false), App(toldLate: 4, readLate: 5, corrects: false)]
+    static let more = App.all + [App(toldLate: 3, readLate: 4, corrects: false), App(toldLate: 4, readLate: 5, corrects: false), App(toldLate: 5, readLate: 6, corrects: false)]
 
-    @Test(arguments: [("total ", "1+2=", "3"), ("2", "2+2=", "24"), ("1+", "1+2=", "4"), ("1", "11+1=", "112"), ("", "1+1=", "2"), ("", "5 miles", " (8 km)")], more)
+    static let afterOther = [
+        ("total ", "1+2=", "3"), ("2", "2+2=", "24"), ("1+", "1+2=", "4"), ("1", "11+1=", "112"), ("", "1+1=", "2"), ("", "5 miles", " (8 km)"),
+        ("", "1+1234512345=", "1234512346"), ("1+", "1234512345=", "1234512346"), ("5+1", "1=", "16"), ("15% of 23", "3", " = 34.95"),
+        ("15% of 23", "000000", " = 3450000"),
+    ]
+
+    @Test(arguments: afterOther, more)
     func aSumTypedAfterOtherTextIsRightOrDoesNotCome(_ typed: (String, String, String), app: App) async {
         await withInterfaceLanguage("en") {
             let document = Self.typed(typed.1, after: typed.0, in: app).host.document
@@ -143,10 +149,17 @@ import Testing
     func anAppThatNeverCatchesUpGetsNoAnswerRatherThanAWrongOne(_ typed: (String, String)) async {
         await withInterfaceLanguage("en") {
             let r = Self.typed(typed.1, after: typed.0, in: App(toldLate: 4, readLate: 5, corrects: false), catchesUp: false)
-            for _ in 0..<4 {
-                #expect(!r.host.document.contains("=") && r.host.ghost?.contains("=") != true, "\(r.host.ghost ?? "nothing")")
-                r.pauseEnds()
-            }
+            let whole = typed.0 + typed.1, right = typed.1.hasSuffix(" ") ? "= 345000" : " = 3450000"
+            #expect([whole, whole + "\t", whole + " and more.", whole + right].contains(r.host.document), "\(r.host.document)")
+        }
+    }
+
+    @Test(arguments: [("my email is ", "a"), ("my email is ", "ab"), ("3+5=", "a"), ("we walked 5 miles", " or")], [false, true])
+    func anAnswerOfTheTextBeforeDoesNotComeWhenTheNewKeysAreNotTold(_ typed: (String, String), catchesUp: Bool) async {
+        await withInterfaceLanguage("en") {
+            let r = Self.typed(typed.1, after: typed.0, in: App(toldLate: 3, readLate: 3, corrects: false), catchesUp: catchesUp)
+            #expect(r.host.document.hasPrefix(typed.0 + typed.1))
+            #expect(!r.host.document.contains("@") && !r.host.document.contains("8"), "\(r.host.document)")
         }
     }
 

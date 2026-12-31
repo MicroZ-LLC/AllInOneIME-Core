@@ -1,34 +1,50 @@
 import Foundation
 
 extension Autocomplete.Typed {
-    private static let mostMissing = 3
+    enum Reading: Equatable {
+        case sure(String)
+        case doubtful(showsAll: Bool)
+        case showsNothing
+        case anotherText
+    }
+
+    private struct Fit {
+        var missing: Int, left: Int, same: Int
+        var isWhole: Bool { same == left }
+        var rank: (Int, Int, Int) { (same, isWhole ? 1 : 0, -missing) }
+    }
+
+    private static let mostMissing = 12
     private static let compared = 5
+    private static let hardlyByChance = 2
     private static let looked = 64
-    private static let spaces = " \u{A0}\u{3000}"
+    private static let alike: [Character: Character] = [
+        "\u{A0}": " ", "\u{3000}": " ", "“": "\"", "”": "\"", "‘": "'", "’": "'",
+    ]
 
     init(_ text: String) {
         self.init()
         add(text)
     }
 
-    func addedWhereMissing(to told: String) -> String? {
+    func reading(of told: String, answer: (String) -> String?) -> Reading {
         let typed = Self.plain(text.suffix(Self.looked)), end = Self.plain(told.suffix(Self.looked))
-        let fits = (0...Self.mostMissing).map { missing in
-            (missing: missing, left: typed.count - missing, same: typed.dropLast(missing).commonSuffix(with: end))
-        }.filter { $0.same >= ($0.missing == 0 ? min(Self.compared, $0.left) : Self.compared) }
-        guard let most = fits.map(\.same).max() else { return nil }
-        let best = fits.filter { $0.same == most }
-        return best.count == 1 ? told + text.suffix(best[0].missing) : nil
+        guard !typed.isEmpty else { return .sure(told) }
+        let fits = (0...min(Self.mostMissing, typed.count)).map { missing in
+            Fit(missing: missing, left: typed.count - missing, same: typed.dropLast(missing).commonSuffix(with: end))
+        }
+        let shown = fits.filter { $0.left > 0 && ($0.isWhole || $0.same >= Self.compared) }
+        guard let best = shown.max(by: { $0.rank < $1.rank }) else { return typed.count > Self.mostMissing ? .anotherText : .showsNothing }
+        let chance = best.missing == 0 ? Self.hardlyByChance : Self.compared
+        let rivals = fits.filter {
+            $0.missing != best.missing && ($0.isWhole || $0.same == best.same) && best.same - $0.left < chance
+        }
+        let read = told + text.suffix(best.missing), found = rivals.isEmpty ? nil : answer(read)
+        let isDoubtful = rivals.contains { rival in answer(told + text.suffix(rival.missing)).map { $0 != found } ?? false }
+        return isDoubtful ? .doubtful(showsAll: best.missing == 0) : .sure(read)
     }
 
-    func startsAtTheEnd(of told: String) -> Bool {
-        let end = Self.plain(told.suffix(Self.looked)), typed = Self.plain(text[...])
-        return (1...Self.looked).contains { $0 < typed.count && end.hasSuffix(typed.prefix($0)) }
-    }
-
-    private static func plain(_ text: Substring) -> String {
-        String(text.map { spaces.contains($0) ? " " : $0 }).lowercased()
-    }
+    private static func plain(_ text: Substring) -> String { String(text.map { alike[$0] ?? $0 }).lowercased() }
 }
 
 extension StringProtocol {

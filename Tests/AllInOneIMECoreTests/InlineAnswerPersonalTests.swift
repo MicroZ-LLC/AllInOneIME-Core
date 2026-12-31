@@ -150,7 +150,7 @@ import AllInOneIMETestSupport
             r.host.document = there + "\nHello "
             r.host.caretOffset = r.host.document.utf16.count
             r.host.focus()
-            r.host.type("there")
+            r.host.type("there, everyone")
             clock.advance(0.1)
             if clicks { clickedAt.withLock { $0 = clock.now } }
             r.host.caretOffset = there.utf16.count
