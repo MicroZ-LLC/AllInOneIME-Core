@@ -40,8 +40,8 @@ import Testing
         }
     }
 
-    static func typed(_ text: String, after before: String = "", in app: App, catchesUp: Bool = true) -> InlineAnswerSessionTests.Rig {
-        let r = rig(), states = Locked(initialState: [before]), readsSince = Locked<Int?>(initialState: nil)
+    static func typed(_ text: String, after before: String = "", in app: App, catchesUp: Bool = true, rig r: InlineAnswerSessionTests.Rig = rig()) -> InlineAnswerSessionTests.Rig {
+        let states = Locked(initialState: [before]), readsSince = Locked<Int?>(initialState: nil)
         r.start(before)
         r.host.reading = FakeHost.FieldReads(
             context: { [host = r.host] in
@@ -183,6 +183,28 @@ import Testing
                 let rest = String(document.dropFirst(whole.count))
                 #expect(document.hasPrefix(whole) && ["", "\t", " and more.", "and more.", right].contains(rest), "\(document)")
             }
+        }
+    }
+
+    @Test(arguments: [("link", "abc:"), ("so link", "and then more:"), ("my email", "s is "), ("my email", "s that went out is ")], [1, 2, 4, 5, 12])
+    func textOnlyGuessedAtLooksNothingPersonalUp(_ text: (there: String, typed: String), late: Int) async {
+        await withInterfaceLanguage("en") {
+            let lookedUp = Locked(initialState: 0), looks: @Sendable () -> Void = { lookedUp.withLock { $0 += 1 } }
+            let rig = InlineAnswerSessionTests().rig(wantedOnly: true, suggests: " and more.", services: {
+                $0.accountMail = {
+                    looks()
+                    return "li@example.com"
+                }
+                $0.clipboardHistory = ClipboardHistoryServices(state: { .recording }, items: {
+                    looks()
+                    return []
+                })
+            })
+            for catchesUp in [true, false] {
+                let app = App(toldLate: late, readLate: late, corrects: false)
+                _ = Self.typed(text.typed, after: text.there, in: app, catchesUp: catchesUp, rig: rig)
+            }
+            #expect(lookedUp.withLock { $0 } == 0)
         }
     }
 

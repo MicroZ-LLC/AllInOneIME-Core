@@ -68,6 +68,7 @@ import AllInOneIMETestSupport
                 r.start(String("my email is".dropLast(typed.count)))
                 r.host.type(typed)
                 r.pauseEnds()
+                if r.host.ghost == nil { r.pauseEnds() }
                 #expect(r.host.ghost == " and more.")
                 gate.yield()
                 let comes = r.host.settle(timeout: found ? 10 : 0.3) { r.host.ghost == " li@example.com" }

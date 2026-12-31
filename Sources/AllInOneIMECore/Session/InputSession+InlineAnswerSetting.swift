@@ -193,7 +193,13 @@ extension InputSession {
 
     func autocompleteReading(of told: FieldText, typed: String? = nil, then inserted: String = "") -> Autocomplete.Typed.Reading {
         let typed = typed.map(Autocomplete.Typed.init) ?? autocomplete.typed
-        return typed.reading(of: told.before) { inlineAnswerFound(before: $0 + inserted, after: told.after)?.answer.text }
+        return typed.reading(of: told.before) { inlineAnswerToCompare(before: $0 + inserted, after: told.after) }
+    }
+
+    private func inlineAnswerToCompare(before: String, after: String) -> String? {
+        guard Autocomplete.isBlankToTheLineEnd(after) else { return nil }
+        guard let asked = personalAnswerAsked(before: before) else { return inlineAnswerFound(before: before, after: after)?.answer.text }
+        return before.last?.isWhitespace == true ? asked.rawValue : " " + asked.rawValue
     }
 
     func withKeysItLacks(_ told: FieldText) -> FieldText {
