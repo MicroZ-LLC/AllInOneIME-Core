@@ -107,9 +107,14 @@ extension InputSession {
     private func typingFixValue(_ asked: String, behind before: String) -> Value? {
         let line = Autocomplete.caretLine(before)
         let isWide = Autocomplete.languageText(before).contains(where: \.isWideLetter)
-        let form = ["mail": "my email is", "link": "link:"][asked] ?? (isWide ? "是 " : "") + asked
-        guard let answer = inlineAnswerFound(before: form)?.answer else { return nil }
-        let text = Self.bare(answer)
+        let told = ToldValue(asked: asked, line: line, now: Platform.current.clock.now, ownZone: services.inlineAnswerPlace().timeZone)
+        let form = ["mail": "my email is", "link": "link:"][asked] ?? (isWide ? "是 " : "") + told.inSeason
+        guard let answer = inlineAnswerFound(before: form)?.answer else {
+            if currencyWaitsForRates(before: form) { services.currencyRates.wanted(mayDownload: autocompleteShowsOn()) {} }
+            return nil
+        }
+        guard told.mayAnswer(answer.kind) else { return nil }
+        let text = answer.kind == .sum ? ToldValue.rounded(Self.bare(answer)) : Self.bare(answer)
         return text.isEmpty ? nil : Value(answer, askedWith: form, text: Self.joint(behind: line, answer.kind) + text)
     }
 

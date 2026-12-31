@@ -13,7 +13,8 @@ struct TypingCorrection: Equatable {
         guard holdsTheWholeLine, (1...Self.mostFixes).contains(fixes.count), fixes.allSatisfy(\.isASlip) else { return nil }
         let places = fixes.compactMap { fix in Self.onlyPlace(of: fix.wrong, in: line).map { (fix: fix, range: $0) } }
             .sorted { $0.range.lowerBound < $1.range.lowerBound }
-        guard places.count == fixes.count, zip(places, places.dropFirst()).allSatisfy({ $0.range.upperBound <= $1.range.lowerBound })
+        guard places.count == fixes.count, !places.contains(where: { $0.range.upperBound == line.endIndex && $0.fix.onlyGoesOn }),
+            zip(places, places.dropFirst()).allSatisfy({ $0.range.upperBound <= $1.range.lowerBound })
         else { return nil }
         var (corrected, from) = (String(start), line.startIndex)
         for place in places {

@@ -111,7 +111,7 @@ extension Prompt {
                 ]
             } : []
         let fixes = context.takesFixes && !onDevice
-        let note = (fixes ? typingFixRules : "") + (context.messages.isEmpty ? "" : "\n\n" + autocompleteConversationNote)
+        let note = (fixes ? typingFixNote : "") + (context.messages.isEmpty ? "" : "\n\n" + autocompleteConversationNote)
         return ConverseRequest(
             system: [.init(autocompleteSystem(app: app, spaced: spaced, onDevice: onDevice) + note)],
             messages: examples + [.init(role: "user", text: autocompleteMessage(context))],

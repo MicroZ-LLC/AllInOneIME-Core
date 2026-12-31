@@ -94,6 +94,57 @@ import Testing
     }
 
     @Test(arguments: [
+        ("柏林下午四点的会，换成伦敦那边是", "<value>4pm CET</value>"), ("It starts at 4pm Berlin time, which in San Francisco is", "<value>4pm CET</value>"),
+        ("那就说好了，下周三见，也就是", "<value>in 7 days</value>"), ("下周三开会，也就是", "<value>in 3 days</value>"),
+        ("I was in from 9:15 to 17:50 with a 45 minute break, a total of", "<value>9:15-17:50</value>"),
+        ("早上八点半进公司，晚上九点四十才走，今天干了", "<value>8:30-9:40</value>"),
+        ("Can you send me the lates", "<fix>lates→latest</fix><continuation> version?</continuation>"),
+    ])
+    func anAnswerToAnotherQuestionShowsNothing(_ typed: String, _ told: String) async { await Self.expect(nil, for: typed, told) }
+
+    @Test(arguments: [
+        ("他们伦敦早上九点上班，那我这边就是", "<value>9am GMT</value>", "北京时间 17:00"), ("我们两周后交初稿，即", "<value>in 2 weeks</value>", ""),
+        ("We ship in two weeks, so on", "<value>in 2 weeks</value>", ""), ("早上八点半进公司，晚上九点四十才走，今天干了", "<value>8:30am-9:40pm</value>", "13 小时 10 分钟"),
+        ("268 三个人平摊，一人", "<value>268/3=</value>", "89.33"), ("今年 320 万，去年 256 万，同比涨了", "<value>(320-256)/256=</value>", "0.25"),
+        ("I will recieve", "<fix>recieve→receive</fix><continuation> it.</continuation>", "recieve→receive it."),
+    ])
+    func anAnswerToTheQuestionShows(_ typed: String, _ told: String, _ shown: String) async { await Self.expect(shown, for: typed, told) }
+
+    @Test(arguments: [("2027-01-15T04:00:00Z", "10am PST"), ("2027-07-15T04:00:00Z", "10am PDT")])
+    func aZoneTheModelNamedFollowsTheSeason(_ now: String, _ asked: String) throws {
+        let day = try #require(ISO8601DateFormatter().date(from: now)), own = try #require(TimeZone(identifier: "Asia/Shanghai"))
+        for told in ["10am PST", "10am PDT"] {
+            #expect(ToldValue(asked: told, line: "太平洋时间早上十点，我这边是", now: day, ownZone: own).inSeason == asked)
+            #expect(ToldValue(asked: told, line: "at \(told), so here", now: day, ownZone: own).inSeason == told, "as the user wrote it")
+        }
+    }
+
+    @Test func anAmountWaitsForTheRatesAndIsThereNextTime() async {
+        await withInterfaceLanguage("zh-Hans") {
+            let r = Self.rig("<value>130 USD to CNY</value>"), rates = CurrencyRatesStore(file: nil) { InlineAnswerMoreKindsTests.rates }
+            r.host.session.services.currencyRates = rates
+            r.start("这双鞋一百三十美金，那就")
+            r.host.type("是")
+            r.pauseEnds()
+            #expect(r.host.ghost == nil && r.host.settle(timeout: 10) { rates.current(now: Platform.current.clock.now) != nil })
+            r.start("这双鞋一百三十美金，那就")
+            r.host.type("是")
+            r.pauseEnds()
+            #expect(r.host.ghost?.contains("910 元") == true, "shows \(r.host.ghost ?? "nothing")")
+        }
+    }
+
+    private static func expect(_ shown: String?, for typed: String, _ told: String) async {
+        await withInterfaceLanguage("zh-Hans") {
+            let r = rig(told)
+            r.start(String(typed.dropLast()))
+            r.host.type(String(typed.suffix(1)))
+            r.pauseEnds()
+            #expect(shown.map { Self.shown(r.host.ghost)?.contains($0) ?? false || $0.isEmpty && r.host.ghost != nil } ?? (r.host.ghost == nil), "shows \(r.host.ghost ?? "nothing")")
+        }
+    }
+
+    @Test(arguments: [
         "<fix>我太难→我太南</fix><continuation>了。</continuation>", "<fix>苹果→香蕉</fix><continuation>了。</continuation>", "<value>the weather</value>", "<fix>坏的</fix><continuation>了。</continuation>",
     ])
     func whatCantBeCheckedShowsNothing(_ told: String) async {

@@ -16,6 +16,8 @@ public struct TypingFix: Equatable, Sendable {
         return (wrong + right).contains(where: \.isWideLetter) ? soundsTheSame : isOneKeyApart
     }
 
+    var onlyGoesOn: Bool { right.hasPrefix(wrong) }
+
     private static func isANumber(_ character: Character) -> Bool {
         character.isNumber && !character.isWideLetter || "零〇一二三四五六七八九十百千万萬亿億两兩俩倆仨壹贰貳叁參肆伍陆陸柒捌玖拾佰仟".contains(character)
     }
