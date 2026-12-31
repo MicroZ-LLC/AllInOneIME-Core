@@ -6,6 +6,9 @@ extension InlineAnswer {
         var line = typed
         if line.take(longestOf: mailPhrases) != nil {
             let length = line.length
+            if line.take("给") || line.take("給") {
+                return line.last.map("发發寄传傳转轉".contains) == true ? [Match(length: length) { _ in mail }] : []
+            }
             return line.take(longestOf: ["不是", "不知道", "问", "問"]) == nil ? [Match(length: length) { _ in mail }] : []
         }
         if line.take(longestOf: bareMailPhrases) != nil {

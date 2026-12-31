@@ -8,11 +8,18 @@ struct ToldMeasure {
         guard let number = numbers.only else { return false }
         let units = Self.names.found(in: numbers.characters)
         guard let told = units.first(where: { saysIt(answer, numbers.characters, number, $0) }) else { return false }
-        let rest = String(numbers.characters[max(number.range.upperBound, told.range.upperBound)...]).lowercased()
-            .drop { $0.isWhitespace }
-        let goesOn = ["半", "per ", "an ", "a ", "/", "每"].contains(where: rest.hasPrefix) || rest.contains("half") || rest.contains("一共")
-        return !goesOn && units.allSatisfy { $0.tag == told.tag || $0.tag == Self.unit(of: answer) }
+        let measure = number.range.lowerBound..<max(number.range.upperBound, told.range.upperBound)
+        let ask = PlainAsk(characters: numbers.characters, amount: measure, names: units)
+        let text = line.lowercased()
+        return told.tag != "oz" && ask.isAllThatFollows && ask.isForOne && !Self.notTheMeasure.contains(where: text.contains)
+            && units.allSatisfy { $0.tag == told.tag || $0.tag == Self.unit(of: answer) }
     }
+
+    private static let notTheMeasure = [
+        "高了", "低了", "升", "降", "涨", "漲", "差了", "相差", "温差", "溫差", "压", "壓", "drop", "rose", "fell", "pressure", "tire", "warmer", "colder",
+        "cooler",
+        "hotter", "difference",
+    ]
 
     private func saysIt(_ answer: String, _ characters: [Character], _ number: ToldNumbers.Number, _ unit: ToldNames.Named) -> Bool {
         let last = max(unit.range.upperBound, number.range.upperBound)

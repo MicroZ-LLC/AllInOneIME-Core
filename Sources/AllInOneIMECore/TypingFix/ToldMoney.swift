@@ -10,31 +10,31 @@ struct ToldMoney {
             let target = money.target ?? ownCurrency, let amount = numbers.only, amount.value == money.amount
         else { return false }
         let named = Self.names.found(in: numbers.characters, unknownSigns: Self.signs)
-        guard named.contains(where: { Self.isTheSame($0.tag, money.source) }) else { return false }
-        let rest = String(numbers.characters[amount.range.upperBound...]).lowercased()
-        guard !Self.goesOn(rest), !Self.asksForMore.contains(where: rest.contains) else { return false }
+        guard named.contains(where: { Self.isTheSame($0.tag, money.source) && isBeside(amount.range, $0.range, numbers.characters) })
+        else { return false }
+        let ask = PlainAsk(characters: numbers.characters, amount: amount.range, names: named)
+        guard ask.isAllThatFollows, ask.isForOne else { return false }
         guard let last = named.last(where: { !Self.isTheSame($0.tag, money.source) }) else {
-            return !Self.into.contains(where: rest.contains) && (target == ownCurrency || target == "CNY" && line.containsHan)
+            return target == ownCurrency || target == "CNY" && line.containsHan
         }
         return Self.isTheSame(last.tag, target)
     }
 
+    static func namesTwoCurrencies(_ line: String) -> Bool {
+        let named = Set(names.found(in: Array(line), unknownSigns: signs).map(\.tag))
+        return named.count > 1 && !named.isSubset(of: ["CNY", yuanOrYen])
+    }
+
+    private func isBeside(_ amount: Range<Int>, _ name: Range<Int>, _ characters: [Character]) -> Bool {
+        let between = min(amount.upperBound, name.upperBound)..<max(amount.lowerBound, name.lowerBound)
+        return characters[between].allSatisfy(\.isWhitespace)
+    }
+
     private static let yuanOrYen = "¥"
     private static let signs: Set<Character> = Set("$¥￥€£")
-    private static let into = ["成", "兑", "兌", " in "]
-    private static let asksForMore = [
-        "一共", "总共", "總共", "合计", "合計", "加起来", "加起來", "每", "人均", "平摊", "平攤", "平分", "剩", "找零", "税", "稅", "小费", "小費", "折后", "折後", "total",
-        "each",
-        "tip", "split", "left", "tax", "off", "per person",
-    ]
 
     private static func isTheSame(_ named: String, _ code: String) -> Bool {
         named == code || named == yuanOrYen && ["CNY", "JPY"].contains(code)
-    }
-
-    private static func goesOn(_ rest: String) -> Bool {
-        let word = rest.drop(while: \.isWhitespace).prefix { $0.isLetter && !$0.isWide }
-        return ["k", "m", "b", "thousand", "million", "billion", "hundred", "grand"].contains(word)
     }
 
     private static let names: ToldNames = {

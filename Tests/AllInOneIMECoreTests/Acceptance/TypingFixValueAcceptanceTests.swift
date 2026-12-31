@@ -269,3 +269,45 @@ enum ToldValues {
     @Test(arguments: ["小王的邮箱是", "老板的新邮箱是", "I usually reach Tom at"])
     func someoneElsesIsNotFilledIn(_ typed: String) async { await T.expectNothing(typed, "mail") }
 }
+
+@Suite(.serialized) struct TypingFixValueEverydayAcceptanceTests {
+    typealias T = ToldValues
+
+    @Test(arguments: [
+        "快递直接寄给我，地址是", "你下班来找我吧，地址是", "Please ship it to me, the address is", "Come to my place, my address is",
+    ])
+    func whereTheUserLivesIsNoMail(_ typed: String) async { await T.expectNothing(typed, "mail") }
+
+    @Test(arguments: ["客户给我的邮箱是", "我们公司的邮箱是", "把小王的联系方式发给我，邮箱是", "我的旧邮箱是", "My old email was"])
+    func anotherAddressThanTheUsersOwn(_ typed: String) async { await T.expectNothing(typed, "mail") }
+
+    @Test(arguments: [
+        ("这杯咖啡 12 盎司，也就是", "12 oz"), ("The bottle holds 16 oz of water, so about", "16 oz"), ("胎压打到 35 磅，也就是", "35 pounds"),
+        ("今天比昨天高了 10 华氏度，也就是", "10°F"), ("It dropped 10 degrees Fahrenheit overnight, which is", "10°F"),
+    ])
+    func whatTheUnitMeasuresHereIsSomethingElse(_ typed: String, _ value: String) async { await T.expectNothing(typed, value) }
+
+    @Test(arguments: [
+        ("单程 5 英里，来回大概", "5 miles"), ("It's 5 miles each way, so the round trip is about", "5 miles"), ("我每天跑 5 英里，一周就是", "5 miles"),
+        ("Three bags of 20 pounds, so in total about", "20 pounds"), ("会员每月 20 美元，一年下来大概", "20 USD to CNY"),
+        ("We stayed three nights at 120 USD, so in RMB that's about", "120 USD to CNY"), ("Two tickets at 30 USD, so in yuan about", "30 USD to CNY"),
+        ("The hotel is $120 a night, so for a week that's about", "120 USD to CNY"), ("原价 300 美元，现在半价，大概", "300 USD to CNY"),
+    ])
+    func oneOfThemIsNotAllOfThem(_ typed: String, _ value: String) async { await T.expectNothing(typed, value, withRates: true) }
+
+    @Test(arguments: [
+        ("两双鞋，每双 95 欧元，折成人民币大概", "95*2="), ("Three nights at 120 USD, so in RMB that's about", "120*3="),
+    ])
+    func aSumInTheWrongCurrency(_ typed: String, _ value: String) async { await T.expectNothing(typed, value, withRates: true) }
+
+    @Test(arguments: [
+        ("原价 1299，现在 974，相当于打了", "974/1299="), ("计划 200 单，做完 150 单，完成了", "150/200="),
+        ("6 of the 120 visitors bought something, which is about", "6/120="), ("Sales went from 256 to 320, up", "(320-256)/256="),
+    ])
+    func aShareInOtherWords(_ typed: String, _ value: String) async { await T.expectNothing(typed, value) }
+
+    @Test func tenThousandsAreNotLostInASum() async {
+        let shown = await T.ghost("今年 320 万，去年 256 万，多了", "<value>320-256=</value>")
+        #expect(shown.map { $0.contains("万") || $0 == "640000" } ?? true, "shows \(shown ?? "")")
+    }
+}
