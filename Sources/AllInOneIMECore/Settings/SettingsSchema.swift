@@ -23,7 +23,7 @@ struct SettingsSchema {
     var sessionAvailability: [SessionAgent: ClaudeSession.Availability]?
     var hosted: HostedSettings?
     var (chinesePack, updates, commandShelf): (LanguagePackSettings?, UpdateSettings?, CommandShelfSettings?),
-        autocomplete: AutocompleteSettings?
+        (autocomplete, lettersAsTyped): (AutocompleteSettings?, LettersAsTypedSettings?)
     var notesFolder: URL?
     var addedApps = AddedApps()
     var extensions = ExtensionIndex.empty
@@ -294,7 +294,7 @@ struct SettingsSchema {
         add(languages, to: &fields) { value in
             store.config.setOrder(Self.strings(value).compactMap(Language.init(rawValue:)))
         }
-        fields += chinesePackFields()
+        fields += chinesePackFields() + lettersAsTypedFields()
         code(&fields)
         add(
             choice(

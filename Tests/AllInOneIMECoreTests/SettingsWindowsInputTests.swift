@@ -141,6 +141,19 @@ struct SettingsWindowsInputTests {
         #expect(asked.withLock { $0 } == 1)
     }
 
+    @Test func theLettersRememberedAreForgottenAtOnce() async throws {
+        let store = LettersAsTypedTests.store()
+        let rig = try SettingsRig(#""inputLanguages": ["en", "zh"], "uiLanguage": "en""#)
+        rig.service.lettersAsTyped = LettersAsTypedSettings(store)
+        #expect(!rig.ids.contains("lettersAsTyped"))
+        store.typedAsLetters("xswl")
+        store.typedAsLetters("wsm")
+        let row = try #require(rig.field("lettersAsTyped"))
+        #expect(row.kind == .button && row.actions == ["remove"] && row.label.contains("2"), "\(row.label)")
+        #expect(await rig.perform("lettersAsTyped", "remove") == nil)
+        #expect(store.lettersAsTypedCount == 0 && !rig.ids.contains("lettersAsTyped"))
+    }
+
     @Test(arguments: [SettingsPlatform.windows, .mac])
     func windowsHasThePinyinSchemesOnly(platform: SettingsPlatform) throws {
         let rig = try SettingsRig(#""inputLanguages": ["zh"]"#, platform: platform)
