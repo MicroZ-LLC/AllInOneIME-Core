@@ -182,6 +182,8 @@ jobs:
           restore-keys: core-test-linux-swift-6.4-${{ hashFiles('Package.resolved') }}-
       - name: Build the core's tests
         run: swift build --build-tests
+      - name: Tests that wait leave room for other work
+        run: Scripts/waiting-tests-threads-test.sh
       - name: The core's tests, offline
         run: |
           useradd --create-home tests

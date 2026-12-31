@@ -9,6 +9,10 @@
 #     every test started at once the waiting ones held them all and the work they wait for (`FakeHost.settle`'s) had
 #     none: on a loaded Mac, tests waiting 10 s for what takes milliseconds failed (the Makefile's TEST_THREADS). A
 #     width the caller set stays (quality.yml's 8 on GitHub's machines, which have few cores).
+#   - On Linux, Swift's runtime has no such queues: it runs one job per CPU whatever that setting says (measured: 4 at
+#     once with 4 CPUs), and a test that waits holds its place. On GitHub's 4 CPUs, tests waiting together held every
+#     place, the work they waited for never ran, and the whole run stood still until their 60 s were over. So the
+#     tests' program is told of 64 CPUs (waiting-tests-threads.c), and other work goes on while tests wait, as on macOS.
 #   - Off macOS, the acceptance tests of what only Apple's Foundation does are skipped, by name: requests byte for byte
 #     as Apple's writes them (a Double with 17 digits, 0.69999999999999996, where Linux's writes 0.7; a header's name as
 #     set, x-api-key, where Linux's capitalizes it: the same requests otherwise), settings compared with NSDictionary
@@ -41,6 +45,15 @@ if [ "${ALLINONEIME_CI_HOSTED:-}" = 1 ]; then
     echo "On a hosted runner: skipping the tests in Scripts/hosted-runner-skips.txt (mac-test runs them on the Mac mini)."
     set -- --skip "$hosted" "$@"
 fi
+if [ "$(uname -s)" = Linux ]; then
+    clang -shared -fPIC "$root/Scripts/waiting-tests-threads.c" -o "$run/waiting-tests-threads.so" -ldl
+    export WAITING_TESTS_SEEN="$run/waiting-tests-seen"
+    export LD_PRELOAD="$run/waiting-tests-threads.so${LD_PRELOAD:+:$LD_PRELOAD}"
+fi
 status=0
 TMPDIR="$run/" "$root/Scripts/retry-failed-tests.sh" swift test --package-path "$root" "$@" || status=$?
+if [ "$status" = 0 ] && [ -n "${WAITING_TESTS_SEEN:-}" ] && [ ! -e "$WAITING_TESTS_SEEN" ]; then
+    echo "test.sh: the tests ran without waiting-tests-threads.c: their program has a name it doesn't know" >&2
+    status=1
+fi
 exit "$status"
