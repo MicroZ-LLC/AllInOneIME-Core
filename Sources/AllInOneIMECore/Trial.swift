@@ -1,7 +1,7 @@
 import Foundation
 
 public enum Trial: String, CaseIterable, Identifiable, Sendable {
-    case scriptMaker, pinyinOffer, reselect
+    case scriptMaker, pinyinOffer, reselect, voiceModel
 
     public var id: String { rawValue }
 
