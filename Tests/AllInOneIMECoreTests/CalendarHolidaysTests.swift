@@ -73,6 +73,41 @@ import Testing
         #expect(answer("days until Independence Day", independence) == nil)
     }
 
+    @Test(arguments: [("CN", 274), ("HK", 274), ("TW", 283), ("US", nil)])
+    func theNationalDayIsTheRegionsOwn(_ region: String, _ days: Int?) {
+        let both = [Self.entry("国庆节", 10, 1, through: 7, in: "CN"), Self.entry("國慶日", 10, 10, in: "TW")]
+        #expect(answer("离国庆还有", both, region: region) == days.map { " \($0) 天" })
+    }
+
+    @Test(arguments: [("CN", 121), ("US", 249), ("NZ", nil)])
+    func labourDayIsTheRegionsOwn(_ region: String, _ days: Int?) {
+        let both = [Self.entry("劳动节", 5, 1, in: "CN"), Self.entry("劳动节", 9, 6, in: "US")]
+        #expect(answer("离劳动节还有", both, region: region) == days.map { " \($0) 天" })
+    }
+
+    @Test func aVeryLongTitleAndAShortLine() {
+        let days = [Self.entry(String(repeating: "Holiday ", count: 50_000), 7, 4), Self.entry("Juneteenth", 6, 19)]
+        #expect(answer("还有", days) == nil && answer("days until", days) == nil)
+        #expect(answer("days until Juneteenth", days) == " = 170")
+    }
+
+    @Test(arguments: [true, false]) func aTableHandedOverCountsOnlyWhileTheSettingIsOn(_ on: Bool) async {
+        await withInterfaceLanguage("en") {
+            let r = InlineAnswerSessionTests().rig(change: { $0.calendarHolidays = on }) {
+                $0.inlineAnswerPlace = { .init(timeZone: .gmt, region: "US") }
+                $0.calendarHolidays = {
+                    let now = Platform.current.clock.now
+                    let day = CalendarHolidays.Entry(
+                        calendar: "US", title: "Juneteenth", from: now + 3 * 86400, through: now + 3 * 86400, timeZone: .gmt)
+                    return CalendarHolidays([day])
+                }
+            }
+            r.start()
+            r.host.type("days until Juneteenth")
+            #expect(r.host.ghost == (on ? " = 3" : nil))
+        }
+    }
+
     @Test func duringAHolidayThatOneCalendarMakesLonger() {
         let days = [
             Self.entry("春节", 2, 6, through: 8, in: "A"), Self.entry("春节", 1, 26, year: 2028, in: "A"),

@@ -58,10 +58,10 @@ extension InlineAnswer {
         switch day {
         case let .builtIn(day): return next(day, from: today, in: setting)
         case let .inCalendars(holidays, name):
-            let builtIn = builtInDays[CalendarHolidays.key(name)], starts = holidays.starts(of: name, from: today)
-            guard starts.count > 1 else { return starts.first ?? builtIn.flatMap { next($0, from: today, in: setting) } }
-            let earliest = min(starts.min() ?? today, today)
-            return builtIn.flatMap { next($0, from: earliest, in: setting) }.flatMap { starts.contains($0) ? $0 : nil }
+            let key = CalendarHolidays.key(name), starts = holidays.starts(of: name, from: today)
+            guard starts.count > 1 else { return starts.first ?? builtInDays[key].flatMap { next($0, from: today, in: setting) } }
+            let earliest = min(starts.min() ?? today, today), held = heldDays(key, in: setting.region.uppercased())
+            return held.flatMap { next($0, from: earliest, in: setting) }.flatMap { starts.contains($0) ? $0 : nil }
         }
     }
 
@@ -70,6 +70,10 @@ extension InlineAnswer {
         guard let day = day.observed(in: setting.region) else { return nil }
         return (year - 1...year + yearsAhead).lazy.compactMap { day.date(in: $0, calendar) }
             .map { CalendarHolidays.Day(of: $0, in: setting.timeZone) }.first { $0 >= first }
+    }
+
+    private static func heldDays(_ key: String, in region: String) -> NamedDay? {
+        daysHeldByRegion[key].map { $0[region] } ?? builtInDays[key]
     }
 
     private static let builtInDays = Dictionary(
@@ -84,7 +88,7 @@ extension InlineAnswerLine {
 
     fileprivate mutating func takeName(in holidays: CalendarHolidays?, after leads: [String]) -> InlineAnswer.CountedDay? {
         guard let holidays, !holidays.isEmpty else { return nil }
-        for length in (1...holidays.longestTypedName).reversed() {
+        for length in stride(from: min(holidays.longestTypedName, end), to: 0, by: -1) {
             var line = self
             guard let name = line.take(last: length), name.first?.isWhitespace == false, name.last?.isWhitespace == false else { continue }
             let nameTaken = line

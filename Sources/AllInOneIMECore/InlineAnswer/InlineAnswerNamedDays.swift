@@ -65,6 +65,21 @@ extension InlineAnswer {
         "父亲节": .fathersDay, "父親節": .fathersDay, "感恩节": .thanksgiving, "感恩節": .thanksgiving,
     ]
 
+    static let daysHeldByRegion: [String: [String: NamedDay]] = [
+        "国庆": [
+            "CN": .on(month: 10, day: 1), "HK": .on(month: 10, day: 1), "MO": .on(month: 10, day: 1), "TW": .on(month: 10, day: 10),
+        ],
+        "劳动": [
+            "CN": .on(month: 5, day: 1), "HK": .on(month: 5, day: 1), "MO": .on(month: 5, day: 1), "TW": .on(month: 5, day: 1),
+            "SG": .on(month: 5, day: 1), "MY": .on(month: 5, day: 1),
+            "US": .weekday(.monday, ofTheMonth: 1, month: 9), "CA": .weekday(.monday, ofTheMonth: 1, month: 9),
+        ],
+        "儿童": [
+            "CN": .on(month: 6, day: 1), "MO": .on(month: 6, day: 1), "TW": .on(month: 4, day: 4), "HK": .on(month: 4, day: 4),
+            "JP": .on(month: 5, day: 5), "KR": .on(month: 5, day: 5),
+        ],
+    ]
+
     static let englishDays: [String: NamedDay] = [
         "christmas": .on(month: 12, day: 25), "halloween": .on(month: 10, day: 31),
         "new year's day": .on(month: 1, day: 1), "new year’s day": .on(month: 1, day: 1),

@@ -20,7 +20,7 @@ extension InputSession {
             now: now, timeZone: place.timeZone, region: place.region, interfaceLanguage: UIText.language,
             writesChinese: config.inputLanguages.contains(.chinese))
         setting.rates = services.currencyRates.current(now: now)
-        setting.holidays = services.calendarHolidays()
+        setting.holidays = config.calendarHolidays ? services.calendarHolidays() : nil
         return setting
     }
 
