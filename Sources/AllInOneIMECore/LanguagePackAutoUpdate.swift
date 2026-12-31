@@ -58,7 +58,11 @@ public enum LanguagePackAutoUpdate {
     ) async throws -> LanguagePackRecord {
         let store = library.store
         try await LanguagePackSwitch(pack: pack, store: store, shell: shell).finishAnEarlierWayBack()
-        let choice = try library.choose(pack, in: try await library.fetchIndex())
+        let index = try await library.fetchIndex()
+        if let file = library.authorFile(of: pack, in: index) {
+            return try await install(file, of: pack, library: library, shell: shell, progress: progress)
+        }
+        let choice = try library.choose(pack, in: index)
         try FileManager.default.createDirectory(at: store.directory, withIntermediateDirectories: true)
         guard shell.hasRoom(toDownload: choice.entry, in: store.directory) else { throw CocoaError(.fileWriteOutOfSpace) }
         let prepared = try await library.prepare(choice.entry, pack: pack, progress: progress)
@@ -67,6 +71,21 @@ public enum LanguagePackAutoUpdate {
             guard shell.hasRoom(toSwitchTo: prepared, in: store.directory) else { throw CocoaError(.fileWriteOutOfSpace) }
             return try await LanguagePackSwitch(pack: pack, store: store, shell: shell)
                 .putInPlace(prepared, asUpgrade: choice.isUpgrade, now: Date())
+        }
+    }
+
+    private static func install(
+        _ file: LanguagePackIndex.AuthorFile, of pack: LanguagePack, library: LanguagePackLibrary, shell: LanguagePackShell,
+        progress: @escaping @Sendable (Double) -> Void
+    ) async throws -> LanguagePackRecord {
+        let store = library.store
+        guard store.installed(pack) == nil else { throw LanguagePackError.noNewerVersion(pack.id) }
+        try FileManager.default.createDirectory(at: store.directory, withIntermediateDirectories: true)
+        guard shell.hasRoom(for: file, in: store.directory) else { throw CocoaError(.fileWriteOutOfSpace) }
+        let prepared = try await library.prepare(file, pack: pack, progress: progress)
+        defer { prepared.discard() }
+        return try await LanguagePackTurn.take(pack, in: store) {
+            try await LanguagePackSwitch(pack: pack, store: store, shell: shell).putInPlace(prepared, asUpgrade: false, now: Date())
         }
     }
 

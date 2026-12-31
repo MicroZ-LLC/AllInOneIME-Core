@@ -143,7 +143,7 @@ extension LanguagePackStore {
 
     public func clearLeftovers(olderThan age: TimeInterval = 86_400) {
         let files = FileManager.default
-        let prefixes = LanguagePack.catalog.flatMap { [".\($0.id).tmp-", ".\($0.id).removing-"] }
+        let prefixes = (LanguagePack.catalog + [.chineseSentences]).flatMap { [".\($0.id).tmp-", ".\($0.id).removing-"] }
         for name in (try? files.contentsOfDirectory(atPath: directory.path)) ?? [] where prefixes.contains(where: name.hasPrefix) {
             let item = directory.appendingPathComponent(name)
             guard let changed = (try? files.attributesOfItem(atPath: item.path))?[.modificationDate] as? Date,

@@ -26,6 +26,8 @@ public struct LanguagePackShell: Sendable {
         return hasRoom(entry.installedSize.map { size + 2 * Double($0) } ?? 4 * size, in: folder)
     }
 
+    func hasRoom(for file: LanguagePackIndex.AuthorFile, in folder: URL) -> Bool { hasRoom(Double(file.maxSize), in: folder) }
+
     func hasRoom(toSwitchTo prepared: PreparedLanguagePack, in folder: URL) -> Bool {
         hasRoom(Double(prepared.entry.installedSize ?? prepared.unpackedSize), in: folder)
     }

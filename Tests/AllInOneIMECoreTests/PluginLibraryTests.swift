@@ -6,11 +6,11 @@ import Testing
 @testable import AllInOneIMECore
 
 final class LibraryStubProtocol: URLProtocol, @unchecked Sendable {
-    private static let state = OSAllocatedUnfairLock(initialState: (responses: [String: (Int, Data)](), asked: [String](),
+    private static let state = OSAllocatedUnfairLock(initialState: (responses: [String: (Int, Data, [String: String])](), asked: [String](),
                                                                     userAgents: [String: String]()))
 
-    static func serve(_ url: String, _ body: Data, status: Int = 200) {
-        state.withLock { $0.responses[url] = (status, body) }
+    static func serve(_ url: String, _ body: Data, status: Int = 200, headers: [String: String] = [:]) {
+        state.withLock { $0.responses[url] = (status, body, headers) }
     }
 
     static func asked(host: String) -> [String] {
@@ -32,12 +32,12 @@ final class LibraryStubProtocol: URLProtocol, @unchecked Sendable {
 
     override func startLoading() {
         let url = request.url!
-        let (status, body) = Self.state.withLock { state -> (Int, Data) in
+        let (status, body, headers) = Self.state.withLock { state -> (Int, Data, [String: String]) in
             state.asked.append(url.absoluteString)
             state.userAgents[url.absoluteString] = request.value(forHTTPHeaderField: "User-Agent")
-            return state.responses[url.absoluteString] ?? (404, Data("Not Found".utf8))
+            return state.responses[url.absoluteString] ?? (404, Data("Not Found".utf8), [:])
         }
-        let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: [:])!
+        let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: body)
         client?.urlProtocolDidFinishLoading(self)

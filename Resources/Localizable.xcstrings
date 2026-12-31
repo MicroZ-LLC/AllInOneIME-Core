@@ -66839,6 +66839,53 @@
         }
       }
     },
+    "By amzxyz (Wanxiang Pinyin), downloaded from the author's GitHub, CC BY 4.0" : {
+      "comment" : "作者 amzxyz（万象拼音），从作者的 GitHub 下载，CC BY 4.0",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von amzxyz (Wanxiang Pinyin), vom GitHub des Autors geladen, CC BY 4.0"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De amzxyz (Wanxiang Pinyin), descargado del GitHub del autor, CC BY 4.0"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Par amzxyz (Wanxiang Pinyin), téléchargé depuis le GitHub de l’auteur, CC BY 4.0"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "作者 amzxyz（万象拼音）、作者の GitHub からダウンロード、CC BY 4.0"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "제작자 amzxyz(Wanxiang Pinyin), 제작자의 GitHub에서 다운로드, CC BY 4.0"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De amzxyz (Wanxiang Pinyin), baixado do GitHub do autor, CC BY 4.0"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "作者 amzxyz（萬象拼音），從作者的 GitHub 下載，CC BY 4.0"
+          }
+        }
+      }
+    },
     "Candidates side by side, like the system's own: ← → choose (in pinyin, once the caret is at the end), ↓ opens five rows, - = turn the page." : {
       "comment" : "候选并排，像系统自带的输入法：← → 选词（拼音里先把光标移到末尾），↓ 展开五行，- = 翻页。",
       "localizations" : {

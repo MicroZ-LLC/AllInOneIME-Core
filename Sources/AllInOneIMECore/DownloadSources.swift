@@ -54,7 +54,7 @@ struct DownloadSources: Sendable {
 
         func attempt(_ index: Int, pace: DownloadPace?) async throws {
             let hash = try await Download.run(
-                urls[index], to: file, expectedSize: expectedSize, configuration: configuration,
+                urls[index], to: file, size: .exactly(expectedSize), configuration: configuration,
                 allowsLocalHTTP: allowsLocalHTTP, allowsRedirect: allowsRedirect, pace: pace,
                 progress: progress)
             try check(hash)
