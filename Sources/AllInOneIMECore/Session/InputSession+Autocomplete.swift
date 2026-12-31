@@ -80,8 +80,7 @@ extension InputSession {
         autocomplete = AutocompleteField()
         (autocomplete.pause, autocomplete.routeLookup, autocomplete.promise.settled) = (pause, lookup, settled)
         tasks.cancel(.autocomplete)
-        let config = services.loadSettings()
-        autocompleteTakeSettings(config)
+        autocompleteTakeSettings(services.loadSettings())
     }
 
     func autocompleteTakeSettings(_ config: Config) {
