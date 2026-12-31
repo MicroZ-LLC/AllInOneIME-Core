@@ -178,6 +178,29 @@ import AllInOneIMETestSupport
         }
     }
 
+    @Test(arguments: [("\t", 0), ("x", 5), ("", 4)])
+    func aConversionThatComesBackAfterALateSpaceCountsOnce(_ then: String, notTaken: Int) async throws {
+        let store = CurrencyRatesStore(file: nil) { InlineAnswerMoreKindsTests.rates }
+        try await CurrencyRatesStoreTests.arrives(store)
+        try await withInterfaceLanguage("en") {
+            let r = InlineAnswerMoreKindsTests.rig { $0.currencyRates = store }
+            r.start()
+            let app = try #require(r.host.session.app)
+            r.store.learn { $0.setAnswersNotTaken(4, .currency, in: app) }
+            r.host.type("300 USD")
+            #expect(r.host.ghost == " (≈ ¥2,100)")
+            var context = r.host.context(wantedFor: FakeHost.space)
+            context.text = nil
+            r.host.session.autocomplete.known = nil
+            r.host.press(FakeHost.space, with: context)
+            r.pauseEnds()
+            #expect(r.host.ghost == "(≈ ¥2,100)", "\(r.host.ghost ?? "nothing")")
+            if then == "\t" { r.take() } else { r.host.type(then) }
+            r.start()
+            #expect(r.store.learning.answersNotTaken(.currency, in: app) == notTaken)
+        }
+    }
+
     @Test(arguments: [("300 US", "D"), ("300美", "元"), ("300 E", "uro"), ("300 Eur", "o"), ("300 USD to JP", "Y"), ("300 US", "D to TWD"), ("300 US", "D  to TWD"), ("300 ", "USD to TWD"), ("300美", "元换成台币"), ("300 y", "en in euros"), ("3", "00 USD"), ("3", "00美元"), ("3", " 万美元"), ("1.", "5 USD"), ("I owe ", "300 USD")], [true, false])
     func anAmountThatWasPartlyThereAlreadyGetsItsRates(_ amount: (there: String, typed: String), usedUp: Bool) async {
         await withInterfaceLanguage("en") {

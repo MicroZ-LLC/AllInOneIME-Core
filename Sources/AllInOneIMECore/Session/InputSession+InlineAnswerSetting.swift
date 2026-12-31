@@ -141,9 +141,9 @@ extension InputSession {
         return id == autocomplete.readsBesideSuggestion ? ratesMayChange(suggested) : suggested == nil
     }
 
-    func autocompleteKnows(_ text: FieldText?, _ selection: Range<Int>?) {
+    func autocompleteKnows(_ text: FieldText?, _ selection: Range<Int>?, atAPause: Bool) {
         let now = services.uptime()
-        if text == nil { autocomplete.readsAgain.told = nil }
+        if atAPause { autocomplete.readsAgain.told = text?.before }
         autocomplete.known = text.flatMap { selection?.isEmpty == false ? nil : (withKeysItLacks($0), now, now) }
     }
 

@@ -135,6 +135,7 @@ extension InputSession {
         guard !leftToTheSystem, autocomplete.suggestion?.answer != found.answer.kind || autocomplete.suggestion?.text != found.answer.text
         else { return true }
         autocompleteEnded(.unseen)
+        if found.answer.kind == .currency { autocomplete.typedAfterMoney = nil }
         autocomplete.suggestion = AutocompleteField.Suggestion(
             text: found.answer.text, shownAt: services.uptime(), kept: inlineAnswerEntry(found, text), answer: found.answer.kind,
             mayBeUnfinished: found.mayBeUnfinished)

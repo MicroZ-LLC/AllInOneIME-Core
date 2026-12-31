@@ -286,7 +286,7 @@ extension InputSession {
         let selection = context.read.contains(.selectedRange) ? context.selectedRange : nil
         let isUnsure = inlineAnswerMayBeWrong(text, selection)
         if isUnsure, inlineAnswerReadsAgain(text, forAnswer: readsForAnswer, beside: suggested) { return }
-        autocompleteKnows(isUnsure ? nil : text, selection)
+        autocompleteKnows(isUnsure ? nil : text, selection, atAPause: !readsForAnswer)
         let typed = caretMayHaveMoved(within: services.uptime() - autocomplete.typedAt) ? "" : autocomplete.typed.text
         let line = isUnsure ? nil : text.map(withKeysItLacks) ?? autocompleteTypedLine(typed, caret: selection?.lowerBound)
         guard !services.keyPressedWithin(services.uptime() - autocomplete.keyAt - AutocompleteField.keyMargin) else {
