@@ -27,7 +27,7 @@ struct AutocompleteField {
     var reading: Int?
     var asked: Int?
     var request: Autocomplete.Context?
-    var caret: Int?
+    var place: Place?
     var askedAt: TimeInterval = 0
     var typed = Autocomplete.Typed()
     var typedAt: TimeInterval = 0
@@ -312,8 +312,8 @@ extension InputSession {
             return
         }
         autocomplete.asked = id
-        autocomplete.caret = typingFixPlace(text, selection, isUnsure: isUnsure)
-        request.takesFixes = autocomplete.caret != nil
+        autocomplete.place = typingFixPlace(text, selection, isUnsure: isUnsure)
+        request.takesFixes = autocomplete.place != nil
         (autocomplete.request, autocomplete.askedAt) = (request, services.uptime())
         services.autocomplete.count { $0.asked += 1 }
         log.notice("autocomplete \(id): asked (\(request.before.count) + \(request.after.count) characters)")

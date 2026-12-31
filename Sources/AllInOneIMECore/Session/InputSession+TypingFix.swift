@@ -1,15 +1,24 @@
 import Foundation
 
 extension AutocompleteField {
+    struct Place: Equatable {
+        var caret: Int
+        var before: String
+        var after: String
+
+        init(_ text: FieldText, caret: Int) {
+            self.caret = caret
+            before = String(text.before.suffix(Autocomplete.beforeLimit))
+            after = String(text.after.filter { !Composer.zeroWidthFillers.contains($0) }.prefix(Autocomplete.afterLimit))
+        }
+    }
+
     struct Fix: Equatable {
         var replacement: TypingCorrection.Replacement
-        var context: Autocomplete.Context
+        var place: Place
 
         func isStillFor(_ told: FieldText, selection: Range<Int>?) -> Bool {
-            let isWhole = context.before.count < Autocomplete.beforeLimit
-            guard isWhole ? told.before == context.before : told.before.hasSuffix(context.before) else { return false }
-            let caret = replacement.range.upperBound
-            return Autocomplete.following(told.after) == context.after && (selection.map { $0 == caret..<caret } ?? true)
+            Place(told, caret: place.caret) == place && (selection.map { $0 == place.caret..<place.caret } ?? true)
         }
     }
 
@@ -28,10 +37,10 @@ extension AutocompleteField {
 }
 
 extension InputSession {
-    func typingFixPlace(_ text: FieldText?, _ selection: Range<Int>?, isUnsure: Bool) -> Int? {
+    func typingFixPlace(_ text: FieldText?, _ selection: Range<Int>?, isUnsure: Bool) -> AutocompleteField.Place? {
         guard services.fixesTypedSlips, !isUnsure, let text, let selection, selection.isEmpty, withKeysItLacks(text).before == text.before
         else { return nil }
-        return selection.lowerBound
+        return AutocompleteField.Place(text, caret: selection.lowerBound)
     }
 
     func typingFixPut(_ answer: Autocomplete.Answer) -> AutocompleteField.Put? {
@@ -41,21 +50,23 @@ extension InputSession {
                 AutocompleteField.Put(shown: $0.text, kept: $0.kept, personal: $0.personal)
             }
         }
-        guard let caret = autocomplete.caret, let correction = TypingCorrection(answer.fixes, in: context.before) else { return nil }
+        guard let place = autocomplete.place, let correction = TypingCorrection(answer.fixes, in: context.before) else { return nil }
         let corrected = correction.corrected
         let known = answer.value.map { typingFixValue($0, behind: corrected) } ?? typingFixKnown(behind: corrected)
         let added = known?.text ?? answer.text ?? ""
-        guard let replacement = correction.replacement(adding: added, caret: caret) else { return nil }
+        guard let replacement = correction.replacement(adding: added, caret: place.caret) else { return nil }
         return AutocompleteField.Put(
             shown: TypingFixLine.shown(correction.fixes, then: added), kept: TypingFixLine.shown(correction.fixes, then: ""),
-            fix: .init(replacement: replacement, context: context), personal: known?.personal)
+            fix: .init(replacement: replacement, place: place), personal: known?.personal)
     }
 
     func typingFixStillStands(_ suggestion: AutocompleteField.Suggestion) -> Bool {
-        if let personal = suggestion.personal, Self.bare(inlineAnswerFound(before: personal.askedWith)?.answer.text) != personal.text {
+        if let personal = suggestion.personal, inlineAnswerFound(before: personal.askedWith).map({ Self.bare($0.answer) }) != personal.text
+        {
             return false
         }
-        guard let fix = suggestion.fix, let told = autocomplete.told else { return true }
+        guard let fix = suggestion.fix else { return true }
+        guard let told = autocomplete.told else { return false }
         return fix.isStillFor(told, selection: keyContext.flatMap { $0.read.contains(.selectedRange) ? $0.selectedRange : nil })
     }
 
@@ -83,8 +94,8 @@ extension InputSession {
         init(_ answer: InlineAnswer.Answer, askedWith: String, text: String) {
             self.text = text
             personal =
-                answer.kind == .mail || answer.kind == .link
-                ? .init(kind: answer.kind, askedWith: askedWith, text: InputSession.bare(answer.text)) : nil
+                InputSession.isPersonal(answer.kind)
+                ? .init(kind: answer.kind, askedWith: askedWith, text: InputSession.bare(answer)) : nil
             kept = personal == nil ? text : "\(answer.kind) \(text.hashValue)"
         }
     }
@@ -98,17 +109,21 @@ extension InputSession {
         let isWide = Autocomplete.languageText(before).contains(where: \.isWideLetter)
         let form = ["mail": "my email is", "link": "link:"][asked] ?? (isWide ? "是 " : "") + asked
         guard let answer = inlineAnswerFound(before: form)?.answer else { return nil }
-        let text = Self.bare(answer.text)
+        let text = Self.bare(answer)
         return text.isEmpty ? nil : Value(answer, askedWith: form, text: Self.joint(behind: line, answer.kind) + text)
     }
 
-    private static func bare(_ answer: String?) -> String { (answer ?? "").trimmingCharacters(in: aroundAValue) }
+    private static func bare(_ answer: InlineAnswer.Answer) -> String {
+        answer.text.trimmingCharacters(in: isPersonal(answer.kind) ? CharacterSet(charactersIn: " ：") : aroundAValue)
+    }
+
+    private static func isPersonal(_ kind: InlineAnswer.Kind) -> Bool { kind == .mail || kind == .link }
 
     private static let aroundAValue = CharacterSet(charactersIn: " =：:（）()约")
 
     private static func joint(behind line: String, _ kind: InlineAnswer.Kind) -> String {
         guard let last = line.last, !last.isWhitespace else { return "" }
-        if last.isWideLetter { return kind == .mail || kind == .link ? ("是到为為给給".contains(last) ? "" : "：") : "" }
+        if last.isWideLetter { return isPersonal(kind) ? ("是到为為给給".contains(last) ? "" : "：") : "" }
         return last.isWide || "=(（\"“".contains(last) ? "" : " "
     }
 }

@@ -8,17 +8,39 @@ struct TypingFixText {
     init(_ raw: String) {
         let opening = raw.range(of: Autocomplete.opening, options: .literal)
         let closing = opening.flatMap { raw.range(of: Autocomplete.closing, options: .literal, range: $0.upperBound..<raw.endIndex) }
-        let told = opening.map { $0.lowerBound..<(closing?.upperBound ?? raw.endIndex) }
-        let front = Around(raw[..<(told?.lowerBound ?? raw.endIndex)]), back = Around(raw[(told?.upperBound ?? raw.endIndex)...])
-        fixes = front.fixes + back.fixes
-        value = (front.values + back.values).lazy.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.first { !$0.isEmpty }
-        rest = front.rest + (told.map { raw[$0] } ?? "") + back.rest
+        guard let opening else {
+            self.init([Around(raw[...])], continuation: "")
+            return
+        }
+        let end = closing ?? raw.endIndex..<raw.endIndex
+        let inside = raw[opening.upperBound..<end.lowerBound], startsWithATag = Self.startsWithATag(inside)
+        let within = startsWithATag ? Around(inside) : Around(rest: String(inside))
+        self.init(
+            [Around(raw[..<opening.lowerBound]), within, Around(raw[end.upperBound...])],
+            continuation: Autocomplete.opening + within.rest + raw[end])
     }
 
+    private init(_ parts: [Around], continuation: String) {
+        fixes = parts.flatMap(\.fixes)
+        value = parts.flatMap(\.values).lazy.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.first { !$0.isEmpty }
+        let told = parts.count == 3 ? parts[0].rest + continuation + parts[2].rest : parts[0].rest
+        rest = Self.tags.contains(where: told.contains) ? "" : told
+    }
+
+    static func startsWithAFix(_ text: some StringProtocol) -> Bool { text.drop(while: \.isWhitespace).hasPrefix("<fix>") }
+
+    private static func startsWithATag(_ text: some StringProtocol) -> Bool {
+        startsWithAFix(text) || text.drop(while: \.isWhitespace).hasPrefix("<value>")
+    }
+
+    private static let tags = ["<fix>", "</fix>", "<value>", "</value>"]
+
     private struct Around {
-        var fixes: [TypingFix]
-        var values: [String]
+        var fixes: [TypingFix] = []
+        var values: [String] = []
         var rest: String
+
+        init(rest: String) { self.rest = rest }
 
         init(_ text: Substring) {
             let (withoutFixes, told) = TypingFixText.taking("fix", from: String(text))

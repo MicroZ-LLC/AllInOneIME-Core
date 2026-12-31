@@ -450,3 +450,167 @@ struct TypingFixPrivacyAcceptanceTests {
     @Test(arguments: [("油箱地址电画", "邮箱第只电话"), ("油箱", "邮")])
     func threeChangedOrAnotherLengthIsNoSlip(_ wrong: String, _ right: String) { #expect(!TypingFix(wrong: wrong, right: right).isASlip) }
 }
+
+@Suite(.serialized)
+struct TypingFixSecondPassAcceptanceTests {
+    typealias T = TypingFixPauses
+
+    static func withoutText(_ r: T.Rig) -> FieldContext {
+        var context = r.host.context
+        (context.text, context.read) = (nil, context.read.subtracting(.text))
+        return context
+    }
+
+    @Test(arguments: [
+        "<continuation><fix>油箱→邮箱</fix>发给你了。</continuation>", "<continuation><value>mail</value></continuation>",
+        "<fix>油箱→邮箱</fix><continuation><value>480/3=</value></continuation>", "<continuation>发给你了，<fix>油箱→邮箱</fix>",
+    ])
+    func tagsWrittenInsideTheContinuationAreNeverShown(_ answer: String) async {
+        await T.english {
+            let r = T.rig(answer)
+            T.pause(r, T.slip)
+            #expect(r.host.ghost?.contains("<") != true, "shows \(r.host.ghost ?? "")")
+        }
+    }
+
+    @Test(arguments: [" the <value> tag in this file", " a <fix>b</fix> pair in this file", " <value>8080</value> in this file"])
+    func offTheAnswerIsReadAsBefore(_ answer: String) async {
+        await T.english {
+            let r = T.rig(answer, on: false), before = "We should write"
+            T.pause(r, before)
+            #expect(r.host.ghost == Autocomplete.trimmed(answer, before: before))
+        }
+    }
+
+    @Test(arguments: [false, true]) func aFinishedAnswerCountsThoughTheStreamBreaksOffBehindIt(on: Bool) async {
+        await T.english {
+            let r = T.rig("", on: on)
+            r.model.hold = true
+            r.start("We should mee")
+            r.host.type("t")
+            r.clock.advance(1)
+            r.host.fireTimers { if case .autocomplete = $0 { true } else { false } }
+            r.host.settle(timeout: 5) { r.model.waiting == 1 }
+            r.model.release(CloudAutocomplete.fails(.networkConnectionLost, after: "<continuation> at noon.</continuation>"))
+            r.host.settle(timeout: 5) { r.host.session.autocomplete.asked == nil }
+            #expect(r.host.ghost == " at noon.")
+        }
+    }
+
+    @Test(arguments: ["\u{200B}", "\u{FEFF}\n下一行", " \n\n下一行"]) func whatStandsBehindTheCaretUnseenDoesNotStopTheFix(_ after: String) async {
+        await T.english {
+            let r = T.rig(T.sentFix)
+            T.pause(r, T.slip, after: after)
+            #expect(r.host.ghost != nil)
+            r.take()
+            #expect(r.host.document == "我的邮箱是发给你了。" + after)
+        }
+    }
+
+    @Test(arguments: [("\n第二行\n第三行", "\n第二行\n别的字"), ("", "\n\n"), ("\n第二行", "\n\n第二行")])
+    func aChangeFurtherBehindTheCaretIsAChangeToo(_ then: String, _ now: String) async {
+        await T.english {
+            let r = T.rig(T.sentFix)
+            T.pause(r, T.slip, after: then)
+            #expect(r.host.ghost != nil)
+            r.host.document = T.slip + now
+            r.clock.advance(0.5)
+            r.host.press(FakeHost.tab)
+            #expect(r.host.document == T.slip + now)
+        }
+    }
+
+    @Test(arguments: ["他的油箱是", "我的邮箱是"]) func aFieldThatTellsNoTextAtTabIsLeftAlone(_ now: String) async {
+        await T.english {
+            let r = T.rig(T.sentFix)
+            T.pause(r, T.slip)
+            r.host.document = now
+            r.clock.advance(0.5)
+            r.host.press(FakeHost.tab, with: Self.withoutText(r))
+            #expect(r.host.document == now)
+            #expect(r.store.metrics.accepted == 0, "nothing was put in")
+        }
+    }
+
+    @Test(arguments: [T.slip, "他的油箱是"]) func aShellThatReadsOnlyWhatIsWanted(_ now: String) async {
+        await T.english {
+            let r = T.rig(T.sentFix)
+            r.host.readsWhatIsWanted = true
+            T.pause(r, T.slip)
+            #expect(r.host.ghost != nil)
+            r.host.document = now
+            r.clock.advance(0.5)
+            r.host.press(FakeHost.tab)
+            #expect(r.host.document == (now == T.slip ? "我的邮箱是发给你了。" : now))
+        }
+    }
+
+    @Test(arguments: ["https://example.com/wiki/Swift_(language)", "https://example.com/?token=YWJj=", "https://example.com/a"])
+    func theWholeLinkGoesIn(_ link: String) async {
+        await T.english {
+            let r = T.rig("<value>link</value>"), now = Date()
+            r.host.keepClipboardHistory()
+            (r.host.clipboardNow, r.host.clipboardHistory) = (now, [ClipboardHistoryItem(text: link, copiedAt: now - 60)])
+            T.pause(r, "文档在这里，你看是")
+            r.take()
+            #expect(r.host.document == "文档在这里，你看是" + link)
+        }
+    }
+
+    @Test(arguments: ["你看 https://example.com/油箱 这里", "@油箱侠 你在吗", "附件是油箱.pdf 请看"])
+    func aChineseWordInsideAnAddressAFileOrANameStays(_ before: String) async {
+        await T.english {
+            let r = T.rig(T.sentFix)
+            T.pause(r, before)
+            #expect(r.host.ghost == nil)
+        }
+    }
+
+    @Test func fixesToldInAnotherOrderGoInTheirPlaces() async {
+        await T.english {
+            let r = T.rig("<fix>电化→电话</fix><fix>油箱→邮箱</fix><continuation>都发你了。</continuation>")
+            T.pause(r, "👍🏽我的油箱和电化")
+            r.take()
+            #expect(r.host.document == "👍🏽我的邮箱和电话都发你了。")
+        }
+    }
+
+    @Test func theAddressTypedIntoIsFinishedByTab() async {
+        await T.english {
+            let r = T.rig("<value>mail</value>", account: T.mail)
+            T.pause(r, "Reach me any time at")
+            #expect(r.host.ghost == " " + T.mail)
+            r.host.type(" c")
+            #expect(r.host.ghost == String(T.mail.dropFirst()))
+            r.take()
+            #expect(r.host.document == "Reach me any time at " + T.mail)
+        }
+    }
+
+    @Test func anAtSignBehindTheFixedWordIsOneBehindAnyWord() async {
+        await T.english {
+            let typed = T.rig("")
+            typed.start("I will ")
+            typed.host.type("receive@")
+            let fixed = T.rig("<fix>recieve→receive</fix>")
+            fixed.start("I will ")
+            fixed.host.type("recieve")
+            fixed.pauseEnds()
+            fixed.take()
+            fixed.host.type("@")
+            #expect(fixed.host.document == typed.host.document)
+            #expect((fixed.host.panel == nil) == (typed.host.panel == nil))
+        }
+    }
+
+    @Test(arguments: [("伍佰", "舞佰"), ("陆仟", "录仟"), ("fourth", "forth"), ("fifth", "filth"), ("zero", "hero")])
+    func theseAreNumbersToo(_ wrong: String, _ right: String) { #expect(!TypingFix(wrong: wrong, right: right).isASlip) }
+
+    @Test(arguments: [
+        ("牠", "它"), ("註", "注"), ("佔", "占"), ("唸", "念"), ("昇", "升"), ("溼", "湿"), ("菸", "烟"), ("牀", "床"), ("峯", "峰"), ("啓", "启"), ("祕", "秘"),
+        ("盃", "杯"), ("徵", "征"), ("迴", "回"), ("暱", "昵"), ("掛", "挂"), ("綫", "线"), ("衆", "众"), ("託", "托"), ("麪", "面"),
+    ])
+    func anotherWayToWriteTheSameCharacter(_ one: String, _ other: String) {
+        #expect(!TypingFix(wrong: one, right: other).isASlip && !TypingFix(wrong: other, right: one).isASlip)
+    }
+}

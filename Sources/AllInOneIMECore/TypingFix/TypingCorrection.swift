@@ -48,13 +48,23 @@ struct TypingCorrection: Equatable {
     }
 
     private static func isWhole(_ place: Range<String.Index>, in line: String) -> Bool {
-        guard let first = line[place].first, !first.isWide else { return true }
+        guard let first = line[place].first else { return false }
+        if first.isWide { return !isInAnAddressOrAName(place, in: line) }
         let before = line[..<place.lowerBound].reversed().prefix(while: isInsideAToken)
         let after = line[place.upperBound...].prefix(while: isInsideAToken)
         return before.allSatisfy { !joinsWords($0) }
             && after.enumerated().allSatisfy { index, character in
                 character == "." ? index == after.count - 1 : !joinsWords(character)
             }
+    }
+
+    private static func isInAnAddressOrAName(_ place: Range<String.Index>, in line: String) -> Bool {
+        let before = line[..<place.lowerBound].split(whereSeparator: \.isWhitespace).last.map(String.init) ?? ""
+        let token = line[..<place.lowerBound].last?.isWhitespace == false ? before : ""
+        let after = line[place.upperBound...].prefix(2)
+        if token.contains("://") || token.last.map({ "@#/\\_.".contains($0) }) == true { return true }
+        guard let next = after.first else { return false }
+        return "@/\\_".contains(next) || next == "." && after.last?.isASCII == true && after.last?.isLetter == true
     }
 
     private static func isInsideAToken(_ character: Character) -> Bool { !character.isWhitespace && !character.isWide }

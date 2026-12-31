@@ -17,7 +17,7 @@ public struct TypingFix: Equatable, Sendable {
     }
 
     private static func isANumber(_ character: Character) -> Bool {
-        character.isNumber && !character.isWideLetter || "零〇一二三四五六七八九十百千万萬亿億两兩俩倆仨".contains(character)
+        character.isNumber && !character.isWideLetter || "零〇一二三四五六七八九十百千万萬亿億两兩俩倆仨壹贰貳叁參肆伍陆陸柒捌玖拾佰仟".contains(character)
     }
 
     private var soundsTheSame: Bool {
@@ -39,7 +39,8 @@ public struct TypingFix: Equatable, Sendable {
     private static let numberWords: Set<String> = [
         "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen",
         "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty",
-        "ninety", "hundred", "thousand", "million", "billion", "first", "second", "third", "half", "once", "twice",
+        "ninety", "hundred", "thousand", "million", "billion", "first", "second", "third", "fourth", "fifth", "sixth",
+        "seventh", "eighth", "ninth", "tenth", "zero", "half", "once", "twice",
     ]
 }
 
@@ -67,9 +68,13 @@ enum ChineseSound {
     static func isOneCharacter(_ one: Character, _ other: Character) -> Bool { simplified(one) == simplified(other) }
 
     private static func simplified(_ character: Character) -> String {
-        if character == "妳" { return "你" }
+        if let usual = variants[character] { return usual }
         return String(character).applyingTransform(StringTransform(rawValue: "Hant-Hans"), reverse: false) ?? String(character)
     }
+
+    private static let variants: [Character: String] = [
+        "妳": "你", "牠": "它", "祂": "他", "峯": "峰", "麪": "面", "羣": "群", "裏": "里", "爲": "为", "喫": "吃", "著": "着",
+    ]
 
     private static func spelled(_ character: Character) -> String? {
         guard character.isWideLetter, let scalar = character.unicodeScalars.first, character.unicodeScalars.count == 1,

@@ -704,17 +704,21 @@ extension Converter {
         let body = redaction?.protect(request, sent: Prompt.autocompleteMessage(sent)) ?? request
         var text = "", inputTokens: Int?, outputTokens: Int?
         try Task.checkCancellation()
-        for try await event in client.stream(body, config: config, hostedPath: .complete, loadCredentials: credentials, loadKey: key) {
-            switch event {
-            case let .textDelta(delta): text += delta
-            case let .textReplaced(whole): text = whole
-            case let .metadata(_, input, output): (inputTokens, outputTokens) = (input ?? inputTokens, output ?? outputTokens)
-            case .messageStop: break
+        let isEnough = { Autocomplete.isEnough($0, inForm: route != .onDevice, before: sent.before) }
+        do {
+            for try await event in client.stream(body, config: config, hostedPath: .complete, loadCredentials: credentials, loadKey: key) {
+                switch event {
+                case let .textDelta(delta): text += delta
+                case let .textReplaced(whole): text = whole
+                case let .metadata(_, input, output): (inputTokens, outputTokens) = (input ?? inputTokens, output ?? outputTokens)
+                case .messageStop: break
+                }
+                if !sent.takesFixes, isEnough(text) { break }
             }
-            if !sent.takesFixes, Autocomplete.isEnough(text, inForm: route != .onDevice, before: sent.before) { break }
+        } catch  where sent.takesFixes && isEnough(TypingFixText(text).rest) {
         }
         try Task.checkCancellation()
-        let told = route == .onDevice ? nil : TypingFixText(text)
+        let told = sent.takesFixes || route != .onDevice && TypingFixText.startsWithAFix(text) ? TypingFixText(text) : nil
         let restored = Autocomplete.suggestion(told?.rest ?? text, for: sent, typed: context.before, onDevice: route == .onDevice) {
             redaction?.restore($0) ?? $0
         }
