@@ -60,9 +60,13 @@ public struct CalendarHolidays: Equatable, Sendable {
 
     private static func name(ofTheDayItself title: String) -> String? {
         let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let last = title.last, !")）]］】".contains(last) else { return nil }
-        return key(title)
+        guard let last = title.last else { return nil }
+        guard ")）]］】".contains(last) else { return key(title) }
+        let note = title.split(whereSeparator: { "(（[［【".contains($0) }).last?.lowercased() ?? ""
+        return notesOfAnotherDay.contains(where: note.contains) ? nil : key(title)
     }
+
+    private static let notesOfAnotherDay = ["休", "班", "假", "observed", "substitute", "lieu", "day off", "振替", "대체"]
 
     private static let endingsOfFestivals: Set<Character> = ["节", "日"]
 

@@ -55,6 +55,13 @@ import Testing
         #expect(answer("days until Boxing Day (observed)", days) == nil)
     }
 
+    @Test func aNameWithBracketsOfItsOwnCountsAsItIsWritten() {
+        let days = [Self.entry("Diwali (Deepavali)", 10, 29), Self.entry("Juneteenth (Substitute day)", 6, 18)]
+        #expect(answer("days until Diwali (Deepavali)", days) == " = 302")
+        #expect(answer("days until diwali", days) == nil)
+        #expect(answer("days until Juneteenth (Substitute day)", days) == nil)
+    }
+
     @Test func daysInARowCountToTheFirst() {
         let days = [Self.entry("Eid", 3, 10), Self.entry("Eid", 3, 11), Self.entry("Eid", 5, 1, through: 3)]
         #expect(answer("days until Eid", days) == " = 69")
