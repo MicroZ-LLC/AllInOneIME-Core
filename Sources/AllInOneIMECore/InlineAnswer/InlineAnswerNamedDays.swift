@@ -4,6 +4,18 @@ extension InlineAnswer {
     enum NamedDay: Sendable {
         case on(month: Int, day: Int)
         case lunar(LunarDay, daysAfter: Int)
+        case weekday(Weekday, ofTheMonth: Int, month: Int)
+        case qingming
+        case mothersDay, fathersDay, thanksgiving
+
+        func observed(in region: String) -> NamedDay? {
+            switch self {
+            case .on, .lunar, .weekday, .qingming: self
+            case .mothersDay: InlineAnswer.mothersDays[region.uppercased()]
+            case .fathersDay: InlineAnswer.fathersDays[region.uppercased()]
+            case .thanksgiving: InlineAnswer.thanksgiving(in: region.uppercased())
+            }
+        }
 
         func date(in year: Int, _ calendar: Calendar) -> Date? {
             switch self {
@@ -13,6 +25,16 @@ extension InlineAnswer {
                 let written = days[named.rawValue]
                 return Self.date(year, written / 100, written % 100, calendar)
                     .flatMap { calendar.date(byAdding: .day, value: daysAfter, to: $0) }
+            case let .weekday(weekday, nth, month):
+                guard let first = Self.date(year, month, 1, calendar), let days = calendar.range(of: .day, in: .month, for: first)?.count
+                else { return nil }
+                let firstOne = 1 + (weekday.rawValue - calendar.component(.weekday, from: first) + 7) % 7
+                let day = firstOne + 7 * (nth - 1)
+                return Self.date(year, month, day > days ? day - 7 : day, calendar)
+            case .qingming:
+                guard lunarDays[year] != nil else { return nil }
+                return Self.date(year, 4, yearsWithQingmingOnThe5th.contains(year) ? 5 : 4, calendar)
+            case .mothersDay, .fathersDay, .thanksgiving: return nil
             }
         }
 
@@ -22,6 +44,8 @@ extension InlineAnswer {
             return read.month == month && read.day == day ? date : nil
         }
     }
+
+    enum Weekday: Int, Sendable { case sunday = 1, monday, tuesday, wednesday, thursday, friday, saturday }
 
     enum LunarDay: Int, Sendable { case newYear, dragonBoat, sevens, midAutumn, doubleNinth }
 
@@ -40,12 +64,16 @@ extension InlineAnswer {
         "中秋": .lunar(.midAutumn, daysAfter: 0), "中秋节": .lunar(.midAutumn, daysAfter: 0), "中秋節": .lunar(.midAutumn, daysAfter: 0),
         "重阳": .lunar(.doubleNinth, daysAfter: 0), "重陽": .lunar(.doubleNinth, daysAfter: 0),
         "重阳节": .lunar(.doubleNinth, daysAfter: 0), "重陽節": .lunar(.doubleNinth, daysAfter: 0),
+        "清明": .qingming, "清明节": .qingming, "清明節": .qingming, "母亲节": .mothersDay, "母親節": .mothersDay,
+        "父亲节": .fathersDay, "父親節": .fathersDay, "感恩节": .thanksgiving, "感恩節": .thanksgiving,
     ]
 
     static let englishDays: [String: NamedDay] = [
         "christmas": .on(month: 12, day: 25), "halloween": .on(month: 10, day: 31),
         "new year's day": .on(month: 1, day: 1), "new year’s day": .on(month: 1, day: 1),
         "valentine's day": .on(month: 2, day: 14), "valentine’s day": .on(month: 2, day: 14),
+        "mother's day": .mothersDay, "mother’s day": .mothersDay, "father's day": .fathersDay, "father’s day": .fathersDay,
+        "thanksgiving": .thanksgiving, "thanksgiving day": .thanksgiving,
     ]
 
     static let lunarDays: [Int: [Int]] = [
