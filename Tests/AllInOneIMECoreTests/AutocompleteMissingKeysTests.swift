@@ -4,6 +4,14 @@ import Testing
 @testable import AllInOneIMECore
 
 @Suite struct AutocompleteMissingKeysTests {
+    @Test(arguments: [
+        ("Sounds good, see you", "The total is 12*3=", Autocomplete.Typed.Reading.anotherText), ("total--3+5=8 and", "total—3+5=", .showsNothing),
+        ("ab", "3+5=", .showsNothing),
+    ])
+    func aTextUnlikeWhatWasTypedIsAnotherOneOnlyAfterManyKeys(typed: String, told: String, reading: Autocomplete.Typed.Reading) {
+        #expect(Autocomplete.Typed(typed).reading(of: told) { _ in nil } == reading)
+    }
+
     @Test func theKeysAddedToALateTextNeverChangeItsAnswer() {
         let now = Date(timeIntervalSince1970: 1_766_448_000), utc = TimeZone(secondsFromGMT: 0) ?? .current
         let setting = InlineAnswer.Setting(now: now, timeZone: utc, region: "US", interfaceLanguage: "en", writesChinese: false)

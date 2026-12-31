@@ -168,6 +168,14 @@ import Testing
         }
     }
 
+    @Test(arguments: ["total--3+5=8 and", "so--5 miles or", "total--3+5=8 or more"], [3, 5, 8])
+    func anAnswerThatWasTypedOverDoesNotComeFromACorrectedLateText(typed: String, late: Int) async {
+        await withInterfaceLanguage("en") {
+            let document = Self.typed(typed, in: App(toldLate: late, readLate: late, corrects: true)).host.document
+            #expect(document.hasPrefix(typed) && !document.dropFirst(typed.count).contains { $0.isNumber }, "\(document)")
+        }
+    }
+
     @Test(arguments: [("my email is ", "a"), ("my email is ", "ab"), ("3+5=", "a"), ("we walked 5 miles", " or")], [false, true])
     func anAnswerOfTheTextBeforeDoesNotComeWhenTheNewKeysAreNotTold(_ typed: (String, String), catchesUp: Bool) async {
         await withInterfaceLanguage("en") {

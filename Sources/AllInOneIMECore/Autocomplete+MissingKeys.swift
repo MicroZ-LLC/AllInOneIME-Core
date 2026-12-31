@@ -34,7 +34,10 @@ extension Autocomplete.Typed {
             Fit(missing: missing, left: typed.count - missing, same: typed.dropLast(missing).commonSuffix(with: end))
         }
         let shown = fits.filter { $0.left > 0 && ($0.isWhole || $0.same >= Self.compared) }
-        guard let best = shown.max(by: { $0.rank < $1.rank }) else { return typed.count > Self.mostMissing ? .anotherText : .showsNothing }
+        guard let best = shown.max(by: { $0.rank < $1.rank }) else {
+            let isUnlike = fits.allSatisfy { $0.left > 0 && $0.same < Self.hardlyByChance }
+            return isUnlike ? .anotherText : .showsNothing
+        }
         let chance = !best.isWhole ? Self.looked : best.missing == 0 ? Self.hardlyByChance : Self.compared
         let rivals = fits.filter {
             $0.missing != best.missing && ($0.isWhole || $0.same == best.same) && best.same - $0.left < chance
