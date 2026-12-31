@@ -14,7 +14,6 @@ extension Composer {
         selectionReading.open(
             with: readSelection(), follows: selectionFollows, rangeTold: selectionRangeTold,
             isFirstCharacter: selectionToldIsTheFirstCharacter)
-        parkedForSelection = nil
         draft = commandTrigger
         paletteHighlight = 0
         oneAtReset()

@@ -363,8 +363,6 @@ public final class Composer {
     var selectionReading = SelectionReading()
     public var selectionFollows: () -> Bool = { false }
     public var selectionRangeTold: () -> Bool? = { false }, selectionToldIsTheFirstCharacter: () -> Bool = { false }
-    var parkedForSelection: ParkedForSelection?
-    var parkedOnRow: OneAt.Action?, parkedRowChosen = false
     public private(set) var messageRecipient: Recipient?
     var recipients = LiveRows<Recipient>(limit: Composer.recentLiveLimit, id: \.handle)
     public var recipientResults: [Recipient] { recipients.rows }
@@ -1845,7 +1843,6 @@ public final class Composer {
         if phase == .idle {
             draftOpenedByChord = false
             selectionReading.reset()
-            parkedForSelection = nil
         }
         if messageRecipient != nil, draftCommand?.kind != .message { messageRecipient = nil }
         if recipients.query != nil, !pickingRecipient { clearRecipientResults() }
@@ -2594,7 +2591,6 @@ public final class Composer {
         let typed = draftHasOutsideText ? nil : typed
         let (selected, inTheWay) = (selection, end == .kept && selectionInTheWay)
         selectionReading.reset()
-        parkedForSelection = nil
         var effects: [Effect] = []
         if case let .translating(id) = phase {
             effects.append(leaving && activeCommand?.script?.output == .show ? .detachScript(id: id) : .cancelConversion)

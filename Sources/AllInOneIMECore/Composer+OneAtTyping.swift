@@ -8,7 +8,6 @@ struct OneAtList {
     var waiting: (text: String, id: Int)?
     var waits = 0
     var runsNow = false
-    var parkedRuns = false
     var replayedRuns = false
 
     mutating func reset() {

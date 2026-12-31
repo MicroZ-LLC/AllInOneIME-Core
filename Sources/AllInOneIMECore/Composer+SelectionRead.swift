@@ -31,13 +31,13 @@ extension Composer {
         if let before = parkedForSelection, before != .settings {
             guard case let .key(event) = parked, event.key == .escape else { return }
         }
-        parkedForSelection = parked
-        oneAtList.parkedRuns = oneAtList.runsNow
-        if case let .row(row) = parked {
-            (parkedOnRow, parkedRowChosen) = (row, true)
+        let row: OneAt.Action?, chosen: Bool
+        if case let .row(clicked) = parked {
+            (row, chosen) = (clicked, true)
         } else {
-            (parkedOnRow, parkedRowChosen) = (rowOfTheKey(), oneAtHighlightMoved)
+            (row, chosen) = (rowOfTheKey(), oneAtHighlightMoved)
         }
+        selectionReading.park(.init(what: parked, row: row, isRowChosen: chosen, runs: oneAtList.runsNow))
     }
 
     private func rowOfTheKey() -> OneAt.Action? {
@@ -155,7 +155,7 @@ extension Composer {
         case let .key(event)? where !parkedKeyDoesRow(event): return false
         default: break
         }
-        switch parkedOnRow {
+        switch selectionReading.parked?.row {
         case .command?, .write?, .edit?, .askFront?, .lastResult?: return true
         case .chinese?, .reselect?, .value?, .open?, .reminder?, .insert?, nil: return false
         }
@@ -163,16 +163,15 @@ extension Composer {
 
     func takeBackParkedKey() {
         guard parkedCanBeTakenBack else { return }
-        parkedForSelection = nil
-        parkedOnRow = nil
+        _ = selectionReading.takeParked()
     }
 
     func typesOnBehindParkedKey(before event: KeyEvent) -> [Effect] {
-        guard case let .command(command)? = parkedOnRow, parkedCompletes, !placesPick(event) else {
+        guard case let .command(command)? = selectionReading.parked?.row, parkedCompletes, !placesPick(event) else {
             takeBackParkedKey()
             return []
         }
-        (parkedForSelection, parkedOnRow) = (nil, nil)
+        _ = selectionReading.takeParked()
         return doOneAt(.command(command), run: false)
     }
 
@@ -207,9 +206,7 @@ extension Composer {
     }
 
     private func doneReading(_ selected: Selection?) -> [Effect] {
-        let (parked, row, chosen) = (parkedForSelection, parkedOnRow, parkedRowChosen)
-        parkedForSelection = nil
-        parkedOnRow = nil
+        let parked = selectionReading.takeParked(), row = parked?.row, chosen = parked?.isRowChosen ?? false
         guard !isLevelTwo, draft.hasPrefix(commandTrigger) else { return [] }
         if let selected, Selection.isNone(selected.text) {
             selectionReading.nothingIsSelected()
@@ -219,11 +216,11 @@ extension Composer {
             oneAtCache = nil
         }
         let effects = forField([.updateMarkedText, .showPanel])
-        switch parked {
+        switch parked?.what {
         case let .key(event)?:
             return effects
                 + doParked(on: row, chosen: chosen, doesRow: parkedKeyDoesRow(event), run: event.key != .tab) {
-                    replayParked(event, runs: oneAtList.parkedRuns)
+                    replayParked(event, runs: parked?.runs ?? false)
                 }
         case .actionKeyTap?:
             return effects + doParked(on: row, chosen: chosen, doesRow: true) { forField(actionKeyPressed() ?? []) }

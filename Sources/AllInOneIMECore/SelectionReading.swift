@@ -8,7 +8,15 @@ struct SelectionReading {
         case unread
     }
 
+    struct Parked {
+        var what: Composer.ParkedForSelection
+        var row: OneAt.Action?
+        var isRowChosen: Bool
+        var runs: Bool
+    }
+
     private(set) var step = Step.none
+    private(set) var parked: Parked?
     private(set) var rangeTold: Bool? = false
     private(set) var mayBeBlank = false
 
@@ -35,6 +43,7 @@ struct SelectionReading {
         let onlyBlanks = told != nil && usable == nil, reads = usable == nil && follows()
         rangeTold = onlyBlanks && !reads ? false : tellsRange()
         mayBeBlank = onlyBlanks || isFirstCharacter()
+        parked = nil
         if let usable {
             take(usable)
         } else if reads {
@@ -66,13 +75,22 @@ struct SelectionReading {
 
     mutating func selectionIsGone() { (step, rangeTold) = (.none, false) }
 
-    mutating func reset() { step = .none }
+    mutating func park(_ parked: Parked) { self.parked = parked }
+
+    mutating func takeParked() -> Parked? {
+        defer { parked = nil }
+        return parked
+    }
+
+    mutating func reset() { (step, parked) = (.none, nil) }
 }
 
 extension Composer {
     public var selection: Selection? { selectionReading.selection }
 
     public var selectionPending: Bool { selectionReading.isReading }
+
+    var parkedForSelection: ParkedForSelection? { selectionReading.parked?.what }
 
     var selectionFits: Bool { selectionReading.fits }
 

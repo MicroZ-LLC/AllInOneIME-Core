@@ -135,7 +135,7 @@ extension Composer {
         guard oneAt != nil else { return [] }
         guard selection == nil, !selectionUnread, oneAtHoldsSentence else { return doOneAt(.command(.settings), run: true) }
         guard !selectionPending else {
-            parkedForSelection = nil
+            _ = selectionReading.takeParked()
             parkForSelection(.settings)
             return []
         }
