@@ -5,12 +5,12 @@ extension PinyinScheme {
         switch self {
         case .zhuyin: return Self.zhuyinData
         case .wubi: return Self.wubiData
-        case .quick: return Self.quickData + [Self.wordWeights]
+        case .quick: return Self.quickData
         default: return []
         }
     }
 
-    private static let wordWeights = "essay.txt"
+    var packDataItTypesBestWith: [String] { self == .quick ? packData + ["essay.txt"] : packData }
 
     private var compiledFiles: [String] {
         guard !isPinyin else { return [] }

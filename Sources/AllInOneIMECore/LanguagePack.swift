@@ -339,6 +339,15 @@ public struct LanguagePackStore: Sendable {
         return pack.filesNeeded(by: config).contains { !FileManager.default.fileExists(atPath: folder.appendingPathComponent($0).path) }
     }
 
+    public func typesBetterWithNewer(_ pack: LanguagePack, for config: Config) -> Bool {
+        guard pack == .chinesePinyin else { return false }
+        let folder = folder(pack)
+        return lacksFiles(pack, for: config)
+            || config.typedPinyin.packDataItTypesBestWith.contains {
+                !FileManager.default.fileExists(atPath: folder.appendingPathComponent($0).path)
+            }
+    }
+
     public func lacksOwnFiles(_ pack: LanguagePack) -> Bool {
         guard let own = pack.ownFiles, let record = installed(pack), SemVer.compare(record.version, own.since) >= 0 else { return false }
         let folder = folder(pack)

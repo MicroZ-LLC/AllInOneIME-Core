@@ -90,15 +90,16 @@ struct ChinesePackOwnDataTests {
         config.pinyinScheme = PinyinScheme.zhuyin.rawValue
         #expect(LanguagePack.chinesePinyin.filesNeeded(by: config) == PinyinScheme.zhuyinData)
         config.pinyinScheme = PinyinScheme.quick.rawValue
-        #expect(LanguagePack.chinesePinyin.filesNeeded(by: config) == PinyinScheme.quickData + ["essay.txt"])
+        #expect(LanguagePack.chinesePinyin.filesNeeded(by: config) == PinyinScheme.quickData)
         #expect(LanguagePack.koreanHangul.filesNeeded(by: config).isEmpty)
 
         try setUp()
         #expect(store.lacksFiles(.chinesePinyin, for: config), "pack 1.0.0 has no Quick")
         for name in PinyinScheme.quickData { try write("# \(name)", pack.appendingPathComponent(name)) }
-        #expect(store.lacksFiles(.chinesePinyin, for: config), "nor the words' weights, which came with Zhuyin's data")
-        try write("你\t1", pack.appendingPathComponent("essay.txt"))
         #expect(!store.lacksFiles(.chinesePinyin, for: config))
+        #expect(store.typesBetterWithNewer(.chinesePinyin, for: config), "the words' weights came with Zhuyin's data")
+        try write("你\t1", pack.appendingPathComponent("essay.txt"))
+        #expect(!store.typesBetterWithNewer(.chinesePinyin, for: config))
         config.pinyinScheme = nil
         #expect(store.lacksFiles(.chinesePinyin, for: config), "nor the Cangjie table")
     }
@@ -185,7 +186,7 @@ struct ChinesePackOwnDataTests {
         #expect(Doctor.Facts.Pack.of(.chinesePinyin, in: store, for: .fresh) == .installed)
         #expect(Doctor.Facts.Pack.of(.chinesePinyin, in: store, for: quick) == .lacksFiles)
 
-        try setUp(version: "1.1.0", own: Dictionary(uniqueKeysWithValues: (own.files + ["essay.txt"]).map { ($0, "x") }))
+        try setUp(version: "1.1.0", own: Dictionary(uniqueKeysWithValues: own.files.map { ($0, "x") }))
         #expect(!store.lacksOwnFiles(.chinesePinyin))
         #expect(Doctor.Facts.Pack.of(.chinesePinyin, in: store, for: quick) == .installed)
         try FileManager.default.removeItem(at: pack.appendingPathComponent("quick5.dict.yaml"))
