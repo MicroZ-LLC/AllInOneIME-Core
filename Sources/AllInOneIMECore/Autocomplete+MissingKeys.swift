@@ -35,12 +35,12 @@ extension Autocomplete.Typed {
         }
         let shown = fits.filter { $0.left > 0 && ($0.isWhole || $0.same >= Self.compared) }
         guard let best = shown.max(by: { $0.rank < $1.rank }) else { return typed.count > Self.mostMissing ? .anotherText : .showsNothing }
-        let chance = best.missing == 0 ? Self.hardlyByChance : Self.compared
+        let chance = !best.isWhole ? Self.looked : best.missing == 0 ? Self.hardlyByChance : Self.compared
         let rivals = fits.filter {
             $0.missing != best.missing && ($0.isWhole || $0.same == best.same) && best.same - $0.left < chance
         }
         let read = told + text.suffix(best.missing), found = rivals.isEmpty ? nil : answer(read)
-        let isDoubtful = rivals.contains { rival in answer(told + text.suffix(rival.missing)).map { $0 != found } ?? false }
+        let isDoubtful = rivals.contains { answer(told + text.suffix($0.missing)) != found }
         return isDoubtful ? .doubtful(showsAll: best.missing == 0) : .sure(read)
     }
 

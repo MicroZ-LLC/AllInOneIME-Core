@@ -128,7 +128,10 @@ import AllInOneIMETestSupport
         }
     }
 
-    @Test(arguments: ["my email is", "link:"], [true, false]) func aClickAfterWhatAsksForItLooksUpNothing(there: String, clicks: Bool) async {
+    static let moves = [(typed: "there", clicks: true, comes: false), ("there", false, false), ("there, everyone", true, false), ("there, everyone", false, true)]
+
+    @Test(arguments: ["my email is", "link:"], moves)
+    func afterAClickOrAFewKeysNotInTheTextItIsNotAnswered(there: String, _ move: (typed: String, clicks: Bool, comes: Bool)) async {
         await withInterfaceLanguage("en") {
             let lookedUp = Locked(initialState: 0), clickedAt = Locked<TimeInterval?>(initialState: nil)
             let r = InlineAnswerSessionTests().rig(
@@ -150,13 +153,14 @@ import AllInOneIMETestSupport
             r.host.document = there + "\nHello "
             r.host.caretOffset = r.host.document.utf16.count
             r.host.focus()
-            r.host.type("there, everyone")
+            r.host.type(move.typed)
             clock.advance(0.1)
-            if clicks { clickedAt.withLock { $0 = clock.now } }
+            if move.clicks { clickedAt.withLock { $0 = clock.now } }
             r.host.caretOffset = there.utf16.count
-            r.pauseEnds()
+            for _ in 0..<(move.comes ? 1 : 5) { r.pauseEnds() }
             r.host.settle(timeout: 0.3) { false }
-            #expect((lookedUp.withLock { $0 } == 0) == clicks && r.host.ghost?.contains("example") != clicks, "\(r.host.ghost ?? "nothing")")
+            #expect((lookedUp.withLock { $0 } > 0) == move.comes, "looked up")
+            #expect((r.host.ghost?.contains("example") == true) == move.comes, "\(r.host.ghost ?? "nothing")")
         }
     }
 
