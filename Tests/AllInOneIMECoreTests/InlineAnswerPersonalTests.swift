@@ -68,6 +68,7 @@ import AllInOneIMETestSupport
                 r.start(String("my email is".dropLast(typed.count)))
                 r.host.type(typed)
                 r.pauseEnds()
+                if r.host.ghost == nil { r.pauseEnds() }
                 #expect(r.host.ghost == " and more.")
                 gate.yield()
                 let comes = r.host.settle(timeout: found ? 10 : 0.3) { r.host.ghost == " li@example.com" }
@@ -128,7 +129,10 @@ import AllInOneIMETestSupport
         }
     }
 
-    @Test(arguments: ["my email is", "link:"], [true, false]) func aClickAfterWhatAsksForItLooksUpNothing(there: String, clicks: Bool) async {
+    static let moves = [(typed: "there", clicks: true, comes: false), ("there", false, false), ("there, everyone", true, false), ("there, everyone", false, true)]
+
+    @Test(arguments: ["my email is", "link:"], moves)
+    func afterAClickOrAFewKeysNotInTheTextItIsNotAnswered(there: String, _ move: (typed: String, clicks: Bool, comes: Bool)) async {
         await withInterfaceLanguage("en") {
             let lookedUp = Locked(initialState: 0), clickedAt = Locked<TimeInterval?>(initialState: nil)
             let r = InlineAnswerSessionTests().rig(
@@ -150,13 +154,14 @@ import AllInOneIMETestSupport
             r.host.document = there + "\nHello "
             r.host.caretOffset = r.host.document.utf16.count
             r.host.focus()
-            r.host.type("there")
+            r.host.type(move.typed)
             clock.advance(0.1)
-            if clicks { clickedAt.withLock { $0 = clock.now } }
+            if move.clicks { clickedAt.withLock { $0 = clock.now } }
             r.host.caretOffset = there.utf16.count
-            r.pauseEnds()
+            for _ in 0..<(move.comes ? 1 : 5) { r.pauseEnds() }
             r.host.settle(timeout: 0.3) { false }
-            #expect((lookedUp.withLock { $0 } == 0) == clicks && r.host.ghost?.contains("example") != clicks, "\(r.host.ghost ?? "nothing")")
+            #expect((lookedUp.withLock { $0 } > 0) == move.comes, "looked up")
+            #expect((r.host.ghost?.contains("example") == true) == move.comes, "\(r.host.ghost ?? "nothing")")
         }
     }
 
@@ -289,7 +294,7 @@ import AllInOneIMETestSupport
         }
     }
 
-    @Test(arguments: spaced, [true, false]) func aSpaceTypedWhileTheAnswerIsUpIsNotANo(_ asked: (String, String), toldLate: Bool) async throws {
+    @Test(arguments: spaced + [("3+5=", "8"), ("we walked 5 miles", "(8 km)")], [true, false]) func aSpaceTypedWhileTheAnswerIsUpIsNotANo(_ asked: (String, String), toldLate: Bool) async throws {
         try await withInterfaceLanguage("en") {
             let r = Self.rigWithBoth()
             r.start()
@@ -302,6 +307,8 @@ import AllInOneIMETestSupport
             #expect(r.store.learning.answersNotTaken(kind, in: "com.example.editor") == 0)
             if r.host.ghost == nil { r.pauseEnds() }
             #expect(r.host.ghost == asked.1)
+            r.clock.advance(0.05)
+            #expect(r.host.press(InlineAnswerSessionTests.tab) && r.host.document == asked.0 + " " + asked.1, "Tab right after the space")
         }
     }
 

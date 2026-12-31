@@ -1,5 +1,18 @@
 import Foundation
 
+extension AutocompleteField {
+    struct SinceKey {
+        var readsAgain = 0
+        var told: String?
+        var tookDown: (text: String, shownAt: TimeInterval)?
+
+        func shownAt(_ text: String) -> TimeInterval? {
+            let isTheSame = tookDown?.text.trimmingCharacters(in: .whitespaces) == text.trimmingCharacters(in: .whitespaces)
+            return isTheSame ? tookDown?.shownAt : nil
+        }
+    }
+}
+
 extension InputSession {
     private func impersonalAnswerSetting(_ config: Config) -> InlineAnswer.Setting {
         let place = services.inlineAnswerPlace(), now = Platform.current.clock.now
@@ -62,8 +75,8 @@ extension InputSession {
             && InlineAnswer.mayNeedRates(typed: typed, in: inlineAnswerSetting(before: typed))
     }
 
-    func currencyWaitsForRates() -> Bool {
-        let typed = autocomplete.typed.text
+    func currencyWaitsForRates(before text: String? = nil) -> Bool {
+        let typed = text ?? autocomplete.typed.text
         return !services.autocomplete.learning.answersStopped(.currency, in: app)
             && InlineAnswer.wantsRates(before: typed, in: impersonalAnswerSetting(services.loadSettings()))
     }
@@ -141,9 +154,58 @@ extension InputSession {
         return id == autocomplete.readsBesideSuggestion ? ratesMayChange(suggested) : suggested == nil
     }
 
+    func autocompleteKnows(_ text: FieldText?, _ selection: Range<Int>?, atAPause: Bool) {
+        let now = services.uptime()
+        if atAPause { autocomplete.sinceKey.told = text?.before }
+        autocomplete.known = text.flatMap { selection?.isEmpty == false ? nil : (withKeysItLacks($0), now, now) }
+    }
+
+    func inlineAnswerMayBeWrong(_ told: FieldText?, _ selection: Range<Int>?) -> Bool {
+        guard let told, selection?.isEmpty != false, !caretMayHaveMoved(within: services.uptime() - autocomplete.typedAt)
+        else { return false }
+        switch autocompleteReading(of: told) {
+        case .sure, .anotherText: return false
+        case let .doubtful(showsAll): return !showsAll || autocomplete.sinceKey.told != told.before
+        case .showsNothing:
+            return Autocomplete.isBlankToTheLineEnd(told.after)
+                && autocomplete.typed.readings(after: told.before).contains {
+                    inlineAnswerToCome(before: $0) != nil || currencyWaitsForRates(before: $0)
+                }
+        }
+    }
+
+    func inlineAnswerToCome(where told: String, then inserted: String = "") -> InlineAnswer.Kind? {
+        let typed = autocomplete.typed.text
+        return [typed, told + inserted, told + typed].lazy.compactMap { self.inlineAnswerToCome(before: $0) }.first
+    }
+
+    func inlineAnswerReadsAgain(_ told: FieldText?, forAnswer: Bool, beside suggested: AutocompleteField.Suggestion?) -> Bool {
+        guard autocomplete.sinceKey.readsAgain < AutocompleteField.mostReadsAgain else { return false }
+        autocomplete.known = nil
+        autocomplete.sinceKey.readsAgain += 1
+        autocomplete.sinceKey.told = forAnswer ? nil : told?.before
+        log.notice("autocomplete: the field doesn't tell what was typed yet; read again")
+        autocompleteSchedulePause()
+        let pause = autocomplete.pause
+        if suggested == nil { autocomplete.readsWithoutAI = pause } else { autocomplete.readsBesideSuggestion = pause }
+        return true
+    }
+
+    func autocompleteReading(of told: FieldText, typed: String? = nil, then inserted: String = "") -> Autocomplete.Typed.Reading {
+        let typed = typed.map(Autocomplete.Typed.init) ?? autocomplete.typed
+        return typed.reading(of: told.before) { inlineAnswerToCompare(before: $0 + inserted, after: told.after) }
+    }
+
+    private func inlineAnswerToCompare(before: String, after: String) -> String? {
+        guard Autocomplete.isBlankToTheLineEnd(after) else { return nil }
+        guard let asked = personalAnswerAsked(before: before) else { return inlineAnswerFound(before: before, after: after)?.answer.text }
+        return before.last?.isWhitespace == true ? asked.rawValue : " " + asked.rawValue
+    }
+
     func withKeysItLacks(_ told: FieldText) -> FieldText {
-        guard !caretMayHaveMoved(within: services.uptime() - autocomplete.typedAt) else { return told }
-        return FieldText(before: autocomplete.typed.addedWhereMissing(to: told.before) ?? told.before, after: told.after)
+        guard !caretMayHaveMoved(within: services.uptime() - autocomplete.typedAt), case let .sure(before) = autocompleteReading(of: told)
+        else { return told }
+        return FieldText(before: before, after: told.after)
     }
 
     func caretMayHaveMovedSinceKey() -> Bool { caretMayHaveMoved(within: services.uptime() - autocomplete.keyAt) }

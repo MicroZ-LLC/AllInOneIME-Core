@@ -2582,8 +2582,7 @@ public final class Composer {
             return finish(committing: "") + [.sendMessage(recipient, text: all[index].text, command: command), used(command)]
         }
         if let effects = commitReply(all[index]) { return effects }
-        if typesResults { return finish(committing: "", selection: .replaced) + [.typeOut(all[index].text)] }
-        return finish(committing: all[index].text)
+        return putIn(all[index].text, isResult: all[index].kind != .original)
     }
 
     enum SelectionEnd {

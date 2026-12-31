@@ -203,9 +203,12 @@ struct WireAutocompleteAcceptanceTests {
         app.pass(1)
         #expect(app.ghost == nil && app.panels.isEmpty)
         app.answersReads = true
-        try app.type(" and 2+2=")
+        try app.type(" ")
         app.pass(0.1)
-        #expect(app.ghost == "4" && app.panels == [true])
+        #expect(app.ghost == "8" && app.panels == [true], "one space keeps the sum's answer")
+        try app.type("and 2+2=")
+        app.pass(0.1)
+        #expect(app.ghost == "4" && app.panels == [true, false, true])
     }
 
     @Test func aCommandOpenedWhileItIsShownKeepsThePanel() throws {

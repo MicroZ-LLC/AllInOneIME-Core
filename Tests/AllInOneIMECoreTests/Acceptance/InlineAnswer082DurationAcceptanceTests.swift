@@ -60,8 +60,12 @@ import Testing
     }
 
     @Test(arguments: [
-        ("离春节还有", 39), ("距离国庆还有", 276), ("距中秋还有", 260), ("离6月1日还有", 154), ("離春節還有", 39), ("距離中秋節還有", 260), ("離聖誕節還有", 361),
-        ("今天距离春节还有", 39), ("離6月1日還有", 154), ("离12月30日还有", 1), ("距12月28日还有", 364),
+        ("离春节还有", SystemLunarFestival.spring.daysFromTuesday), ("距离国庆还有", 276),
+        ("距中秋还有", SystemLunarFestival.midAutumn.daysFromTuesday), ("离6月1日还有", 154),
+        ("離春節還有", SystemLunarFestival.spring.daysFromTuesday),
+        ("距離中秋節還有", SystemLunarFestival.midAutumn.daysFromTuesday), ("離聖誕節還有", 361),
+        ("今天距离春节还有", SystemLunarFestival.spring.daysFromTuesday),
+        ("離6月1日還有", 154), ("离12月30日还有", 1), ("距12月28日还有", 364),
     ])
     func theSpecsOwnWords(_ before: String, _ days: Int) {
         for ui in ["en", "zh-Hans", "zh-Hant"] {
@@ -70,8 +74,12 @@ import Testing
     }
 
     static let named: [([String], Int)] = [
-        (["元旦"], 3), (["春节"], 39), (["除夕"], 38), (["元宵节", "元宵"], 53), (["情人节"], 47), (["劳动节", "五一"], 123), (["儿童节"], 154),
-        (["端午节", "端午"], 162), (["七夕"], 222), (["中秋节", "中秋"], 260), (["国庆节", "国庆", "十一"], 276), (["重阳节", "重阳"], 283),
+        (["元旦"], 3), (["春节"], SystemLunarFestival.spring.daysFromTuesday),
+        (["除夕"], SystemLunarFestival.eve.daysFromTuesday), (["元宵节", "元宵"], SystemLunarFestival.lanterns.daysFromTuesday),
+        (["情人节"], 47), (["劳动节", "五一"], 123), (["儿童节"], 154),
+        (["端午节", "端午"], SystemLunarFestival.dragonBoat.daysFromTuesday), (["七夕"], SystemLunarFestival.seventh.daysFromTuesday),
+        (["中秋节", "中秋"], SystemLunarFestival.midAutumn.daysFromTuesday), (["国庆节", "国庆", "十一"], 276),
+        (["重阳节", "重阳"], SystemLunarFestival.ninth.daysFromTuesday),
         (["平安夜"], 360), (["圣诞节", "圣诞"], 361), (["年底"], 2),
     ]
 
@@ -105,11 +113,12 @@ import Testing
     }
 
     @Test func theLunarNewYearOfTheYearAfter() {
-        #expect(Answers.answer("离春节还有", Self.on(2027, 2, 5))?.text == " 1 天")
-        #expect(Answers.answer("离除夕还有", Self.on(2027, 2, 5)) == nil)
-        #expect(Answers.answer("离春节还有", Self.on(2027, 2, 6)) == nil)
-        #expect(Answers.answer("离春节还有", Self.on(2027, 2, 7))?.text == " 353 天")
-        #expect(Answers.answer("离春节还有", Self.on(2026, 2, 10))?.text == " 7 天")
+        let spring = SystemLunarFestival.spring, days = spring.days(from: 2027, 1, 1)
+        #expect(Answers.answer("离春节还有", Self.on(2027, 1, days))?.text == " 1 天")
+        #expect(Answers.answer("离除夕还有", Self.on(2027, 1, days)) == nil)
+        #expect(Answers.answer("离春节还有", Self.on(2027, 1, 1 + days)) == nil)
+        #expect(Answers.answer("离春节还有", Self.on(2027, 1, 2 + days))?.text == " \(spring.days(from: 2027, 1, 2 + days)) 天")
+        #expect(Answers.answer("离春节还有", Self.on(2026, 2, 10))?.text == " \(spring.days(from: 2026, 2, 10)) 天")
     }
 
     @Test func todayIsTheDayInTheMacsZone() {

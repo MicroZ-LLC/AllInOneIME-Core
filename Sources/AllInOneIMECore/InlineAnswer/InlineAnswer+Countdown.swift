@@ -3,10 +3,10 @@ import Foundation
 extension InlineAnswer {
     static let countdown = Finder(kind: .countdown) { line, setting in
         let calendar = setting.calendar(), today = calendar.startOfDay(for: setting.now)
-        if let (day, length) = chineseCountdown(line), let days = days(until: day, from: today, calendar) {
+        if let (day, length) = chineseCountdown(line), let days = days(until: day.observed(in: setting.region), from: today, calendar) {
             return [Match(length: length) { _ in " \(days) 天" }]
         }
-        if let (day, length) = englishCountdown(line), let days = days(until: day, from: today, calendar) {
+        if let (day, length) = englishCountdown(line), let days = days(until: day.observed(in: setting.region), from: today, calendar) {
             return [Match(length: length) { _ in " = \(days)" }]
         }
         return []
@@ -41,10 +41,10 @@ extension InlineAnswer {
     private static let asksForDays = ["how many", "how many more", "number of", "remaining", "the"]
     private static let yearsAhead = 8
 
-    private static func days(until day: NamedDay, from today: Date, _ calendar: Calendar) -> Int? {
+    private static func days(until day: NamedDay?, from today: Date, _ calendar: Calendar) -> Int? {
         let year = calendar.component(.year, from: today)
         for year in year...year + yearsAhead {
-            guard let next = day.date(in: year, calendar), next >= today else { continue }
+            guard let next = day?.date(in: year, calendar), next >= today else { continue }
             let days = calendar.dateComponents([.day], from: today, to: next).day ?? 0
             return days > 0 ? days : nil
         }

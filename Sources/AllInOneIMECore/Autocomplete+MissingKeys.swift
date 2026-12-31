@@ -1,37 +1,66 @@
 import Foundation
 
 extension Autocomplete.Typed {
-    private static let mostMissing = 3
+    enum Reading: Equatable {
+        case sure(String)
+        case doubtful(showsAll: Bool)
+        case showsNothing
+        case anotherText
+    }
+
+    private struct Fit {
+        var missing: Int, left: Int, same: Int
+        var isWhole: Bool { same == left }
+        var rank: (Int, Int, Int) { (same, isWhole ? 1 : 0, -missing) }
+    }
+
+    private static let mostMissing = 12
     private static let compared = 5
+    private static let hardlyByChance = 2
     private static let looked = 64
-    private static let spaces = " \u{A0}\u{3000}"
+    private static let alike: [Character: Character] = [
+        "\u{A0}": " ", "\u{3000}": " ", "“": "\"", "”": "\"", "‘": "'", "’": "'",
+    ]
+
+    private static let corrections = [(told: "—", typed: "--"), (told: "–", typed: "--"), (told: "…", typed: "...")]
 
     init(_ text: String) {
         self.init()
         add(text)
     }
 
-    func addedWhereMissing(to told: String) -> String? {
-        let typed = Self.plain(text.suffix(Self.looked)), end = Self.plain(told.suffix(Self.looked))
-        let fits = (0...Self.mostMissing).filter {
-            typed.count >= 2 * $0 || typed.count > $0 && typed.count - $0 == told.count
-        }.map { missing in
-            (missing: missing, left: typed.count - missing, same: typed.dropLast(missing).commonSuffix(with: end))
-        }.filter { $0.same >= min(Self.compared, $0.left) }
-        let best = fits.max { ($0.same, $0.same - $0.left, -$0.missing) < ($1.same, $1.same - $1.left, -$1.missing) }
-        return best.map { told + text.suffix($0.missing) } ?? addedSpaces(to: told, typed: typed, end: end)
+    func reading(of told: String, answer: (String) -> String?) -> Reading {
+        let typed = Self.plain(text.suffix(Self.looked)), end = Self.uncorrected(Self.plain(told.suffix(Self.looked)), typed: typed)
+        guard !typed.isEmpty else { return .sure(told) }
+        let fits = (0...min(Self.mostMissing, typed.count)).map { missing in
+            Fit(missing: missing, left: typed.count - missing, same: typed.dropLast(missing).commonSuffix(with: end))
+        }
+        let shown = fits.filter { $0.left > 0 && ($0.isWhole || $0.same >= Self.compared) }
+        guard let best = shown.max(by: { $0.rank < $1.rank }) else {
+            guard let alike = fits.filter({ $0.same >= Self.hardlyByChance }).max(by: { $0.rank < $1.rank }) else {
+                let mayLackKeys = (1...min(Self.mostMissing, text.count)).contains { answer(told + text.suffix($0)) != nil }
+                return typed.count > Self.mostMissing && !mayLackKeys ? .anotherText : .showsNothing
+            }
+            return answer(told + text.suffix(alike.missing)) == nil ? .showsNothing : .doubtful(showsAll: alike.missing == 0)
+        }
+        let chance = !best.isWhole ? Self.looked : best.missing == 0 ? Self.hardlyByChance : Self.compared
+        let rivals = fits.filter {
+            $0.missing != best.missing && ($0.isWhole || $0.same == best.same) && best.same - $0.left < chance
+        }
+        let read = told + text.suffix(best.missing), found = rivals.isEmpty ? nil : answer(read)
+        let isDoubtful = rivals.contains { answer(told + text.suffix($0.missing)) != found }
+        return isDoubtful ? .doubtful(showsAll: best.missing == 0) : .sure(read)
     }
 
-    private func addedSpaces(to told: String, typed: String, end: String) -> String? {
-        let spaces = typed.reversed().prefix { $0 == " " }.count
-        let word = typed.dropLast(spaces).reversed().prefix { !$0.isWhitespace }.count
-        guard spaces > 0, word > 0, typed.dropLast(spaces).commonSuffix(with: end) >= word else { return nil }
-        return told + text.suffix(spaces)
+    func readings(after told: String) -> [String] {
+        [text] + (0...min(Self.mostMissing, text.count)).map { told + text.suffix($0) }
     }
 
-    private static func plain(_ text: Substring) -> String {
-        String(text.map { spaces.contains($0) ? " " : $0 }).lowercased()
+    private static func uncorrected(_ told: String, typed: String) -> String {
+        corrections.reduce(told) { typed.contains($1.typed) ? $0.replacingOccurrences(of: $1.told, with: $1.typed) : $0 }
     }
+
+    private static func plain(_ text: Substring) -> String { String(text.map { alike[$0] ?? $0 }).lowercased() }
 }
 
 extension StringProtocol {

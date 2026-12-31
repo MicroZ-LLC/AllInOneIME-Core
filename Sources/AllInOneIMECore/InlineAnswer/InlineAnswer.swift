@@ -84,9 +84,7 @@ public enum InlineAnswer {
         found(before: before, after: after, in: setting)?.answer
     }
 
-    private static let filledIn: Set<Kind> = [.mail, .link]
-
-    private static func lineToAnswer(_ before: String) -> (line: String, spaced: Bool)? {
+    static func lineToAnswer(_ before: String) -> (line: String, spaced: Bool)? {
         var line = Autocomplete.caretLine(before)
         let spaced = line.last.map { " \u{A0}\u{3000}".contains($0) } == true
         if spaced { line.removeLast() }
@@ -102,9 +100,7 @@ public enum InlineAnswer {
     }
 
     static func asks(for finder: Finder, before: String, in setting: Setting) -> Bool {
-        guard let (whole, spaced) = lineToAnswer(before), TextLanguage.hasOwnRules(whole), !spaced || filledIn.contains(finder.kind) else {
-            return false
-        }
+        guard let (whole, spaced) = lineToAnswer(before), TextLanguage.hasOwnRules(whole) else { return false }
         var probe = setting
         (probe.mail, probe.link) = ("?", "?")
         return finder.matches(InlineAnswerLine(whole.suffix(scanned), startsLine: whole.count <= scanned), probe)
@@ -116,12 +112,12 @@ public enum InlineAnswer {
         guard let (whole, spaced) = lineToAnswer(before) else { return nil }
         let line = InlineAnswerLine(whole.suffix(scanned), startsLine: whole.count <= scanned)
         var longest: Found?
-        for finder in finders(for: whole) where !spaced || filledIn.contains(finder.kind) {
+        for finder in finders(for: whole) {
             for match in finder.matches(line, setting) where match.length > longest?.length ?? 0 {
                 guard let text = text(of: match, in: whole, spaced: spaced, setting) else { continue }
                 longest = Found(
                     answer: Answer(kind: finder.kind, text: text), length: match.length,
-                    mayBeUnfinished: match.mayBeUnfinished)
+                    mayBeUnfinished: match.mayBeUnfinished && !spaced)
             }
         }
         return longest

@@ -24,55 +24,66 @@ struct CurrencyRatesStoreTests {
         var downloads: Int { state.withLock { $0.downloads } }
     }
 
-    static func arrives(_ store: CurrencyRatesStore) async { await withCheckedContinuation { done in store.wanted { done.resume() } } }
+    static func arrives(_ store: CurrencyRatesStore) async throws {
+        let came = Locked(initialState: false)
+        store.wanted { came.withLock { $0 = true } }
+        try #require(await Timing.eventually { came.withLock { $0 } }, "the rates never came")
+        try await ends(store)
+    }
+
+    static func ends(_ store: CurrencyRatesStore) async throws {
+        try #require(await Timing.eventually { !store.isAtWork }, "the store never ended its work")
+    }
 
     @Test func aFreshFileIsReadAndNothingIsDownloaded() async throws {
         let file = TestScratch.temporary("rates-\(UUID().uuidString)/rates.json"), first = Source()
         let kept = first.store(file)
-        await Self.arrives(kept)
+        try await Self.arrives(kept)
         #expect(first.downloads == 1 && kept.current(now: Self.day)?.perDollar["CNY"] == 7)
         let later = Source()
         later.pass(hours: 20)
         let read = later.store(file)
         #expect(read.current(now: later.now) == nil, "the file isn't read before an amount is typed")
-        await Self.arrives(read)
+        try await Self.arrives(read)
         #expect(later.downloads == 0 && read.current(now: later.now)?.perDollar["CNY"] == 7)
         try FileManager.default.removeItem(at: file.deletingLastPathComponent())
     }
 
     @Test func anOldFileStandsInWhenTheDownloadFails() async throws {
         let file = TestScratch.temporary("rates-\(UUID().uuidString)/rates.json")
-        await Self.arrives(Source().store(file))
+        try await Self.arrives(Source().store(file))
         let later = Source()
         later.state.withLock { $0.fails = true }
         later.pass(hours: 72)
         let store = later.store(file)
-        await Self.arrives(store)
+        try await Self.arrives(store)
         #expect(later.downloads == 1 && store.current(now: later.now)?.perDollar["CNY"] == 7)
         for _ in 1...3 { store.wanted {} }
         #expect(later.downloads == 1, "not again within the hour")
         later.state.withLock { $0.fails = false }
         later.pass(hours: 1.1)
-        await Self.arrives(store)
+        try await Self.arrives(store)
         #expect(later.downloads == 2 && store.current(now: later.now)?.perDollar["CNY"] == 8)
         try FileManager.default.removeItem(at: file.deletingLastPathComponent())
     }
 
     @Test(arguments: [true, false]) func aFailureCountsAfterARestartToo(hasOldRates: Bool) async throws {
         let file = TestScratch.temporary("rates-\(UUID().uuidString)/rates.json"), source = Source()
-        if hasOldRates { await Self.arrives(source.store(file)) }
+        if hasOldRates { try await Self.arrives(source.store(file)) }
         source.state.withLock { ($0.downloads, $0.fails) = (0, true) }
         source.pass(hours: 48)
         let first = source.store(file)
         first.wanted {}
-        #expect(await Timing.eventually { Self.heldUntil(file) == source.now.addingTimeInterval(3600) })
+        try await Self.ends(first)
+        #expect(Self.heldUntil(file) == source.now.addingTimeInterval(3600))
         let restarted = source.store(file)
         restarted.wanted {}
-        #expect(await !Timing.eventually(within: 0.3) { source.downloads > 1 }, "not again within the hour")
+        try await Self.ends(restarted)
+        #expect(source.downloads == 1, "not again within the hour")
         #expect((restarted.current(now: source.now) != nil) == hasOldRates)
         source.state.withLock { $0.fails = false }
         source.pass(hours: 1.1)
-        await Self.arrives(source.store(file))
+        try await Self.arrives(source.store(file))
         #expect(source.downloads == 2)
         try FileManager.default.removeItem(at: file.deletingLastPathComponent())
     }
@@ -95,15 +106,17 @@ struct CurrencyRatesStoreTests {
             try Data().write(to: folder)
             return CurrencyRates(perDollar: ["USD": 1], fetchedAt: source.now)
         })
-        await Self.arrives(first)
+        try await Self.arrives(first)
         #expect(first.current(now: source.now) != nil)
         try FileManager.default.removeItem(at: folder)
         try FileManager.default.moveItem(at: aside, to: folder)
         source.pass(hours: 23)
-        source.store(file).wanted {}
-        #expect(await !Timing.eventually(within: 0.3) { source.downloads > 0 })
+        let sameDay = source.store(file)
+        sameDay.wanted {}
+        try await Self.ends(sameDay)
+        #expect(source.downloads == 0)
         source.pass(hours: 1.1)
-        await Self.arrives(source.store(file))
+        try await Self.arrives(source.store(file))
         #expect(source.downloads == 1)
         try FileManager.default.removeItem(at: folder)
     }
@@ -111,8 +124,12 @@ struct CurrencyRatesStoreTests {
     @Test func nothingIsDownloadedWhereItCannotBeKept() async throws {
         let notAFolder = TestScratch.temporary("rates-\(UUID().uuidString)"), source = Source()
         try Data().write(to: notAFolder)
-        for _ in 1...2 { source.store(notAFolder.appendingPathComponent("rates.json")).wanted {} }
-        #expect(await !Timing.eventually(within: 0.3) { source.downloads > 0 })
+        for _ in 1...2 {
+            let store = source.store(notAFolder.appendingPathComponent("rates.json"))
+            store.wanted {}
+            try await Self.ends(store)
+        }
+        #expect(source.downloads == 0)
         try FileManager.default.removeItem(at: notAFolder)
     }
 
