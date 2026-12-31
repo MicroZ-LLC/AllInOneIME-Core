@@ -55,9 +55,17 @@ extension Autocomplete.Typed {
         return isDoubtful ? .doubtful(showsAll: best.missing == 0) : .sure(read)
     }
 
-    func readingsShown(in told: String) -> [String] {
-        let fits = compared(with: told).fits
-        return fits.contains(where: \.isShown) ? fits.filter { $0.isShown || $0.isWhole }.map { told + text.suffix($0.missing) } : []
+    func readings(of told: String, answeredFor before: String?) -> [String] {
+        guard !told.isEmpty else { return [] }
+        let fits = compared(with: told).fits, shown = Set(fits.filter(\.isShown).map(\.missing))
+        let read = fits.map { (missing: $0.missing, text: told + text.suffix($0.missing)) }
+        let still = read.filter { shown.contains($0.missing) || before.map(Self.line) == Self.line($0.text) }.map(\.text)
+        return shown.isEmpty ? [told] + still : still
+    }
+
+    private static func line(_ text: String) -> String {
+        let end = text.last?.isWhitespace == true ? text.dropLast() : text[...]
+        return plain(end.suffix(looked))
     }
 
     private func compared(with told: String) -> (typed: String, end: String, fits: [Fit]) {

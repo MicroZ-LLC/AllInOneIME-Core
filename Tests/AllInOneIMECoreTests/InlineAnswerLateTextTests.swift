@@ -40,7 +40,7 @@ import Testing
         }
     }
 
-    static func typed(_ text: String, after before: String = "", in app: App, tabIn: App? = nil, catchesUp: Bool = true, rig r: InlineAnswerSessionTests.Rig = rig()) -> InlineAnswerSessionTests.Rig {
+    static func typed(_ text: String, after before: String = "", in app: App, catchesUp: Bool = true, rig r: InlineAnswerSessionTests.Rig = rig()) -> InlineAnswerSessionTests.Rig {
         let states = Locked(initialState: [before]), readsSince = Locked<Int?>(initialState: nil)
         r.start(before)
         r.host.reading = FakeHost.FieldReads(
@@ -58,7 +58,8 @@ import Testing
         readsSince.withLock { $0 = 0 }
         for _ in 0..<4 where r.host.ghost == nil { r.pauseEnds() }
         r.clock.advance(0.2)
-        press([InlineAnswerSessionTests.tab], r, tabIn ?? app, states)
+        let hasCaughtUp = catchesUp && readsSince.withLock { $0 ?? 0 } > 1
+        press([InlineAnswerSessionTests.tab], r, hasCaughtUp ? App(toldLate: 0, readLate: 0, corrects: app.corrects) : app, states)
         return r
     }
 
@@ -320,6 +321,19 @@ import Testing
         }
     }
 
+    @Test(arguments: ["3+6=", "", "3+5=8", "see you"]) func anAnswerIsNotPutAfterTextTheAppChangedSince(now: String) async {
+        await withInterfaceLanguage("en") {
+            let r = Self.rig()
+            r.start()
+            r.host.type("3+5=")
+            #expect(r.host.ghost == "8")
+            r.clock.advance(1)
+            r.host.document = now
+            r.host.press(InlineAnswerSessionTests.tab)
+            #expect([now, now + "\t"].contains(r.host.document), "\(r.host.document)")
+        }
+    }
+
     @Test func anAnswerIsNotPutOverTextSelectedSince() async {
         await withInterfaceLanguage("en") {
             let r = Self.rig()
@@ -337,8 +351,7 @@ import Testing
     @Test(arguments: ["my email iz ", "Hi, my email iz ", "adn my email iz "], [0, 1, 2])
     func aWordCorrectedAtTheSpaceStillGetsTheAnswer(typed: String, toldLate: Int) async {
         await withInterfaceLanguage("en") {
-            let caughtUp = App(toldLate: 0, readLate: 0, corrects: true)
-            let r = Self.typed(typed, in: App(toldLate: toldLate, readLate: 0, corrects: true), tabIn: caughtUp)
+            let r = Self.typed(typed, in: App(toldLate: toldLate, readLate: 0, corrects: true))
             #expect(r.host.document == typed + "li@example.com")
         }
     }
