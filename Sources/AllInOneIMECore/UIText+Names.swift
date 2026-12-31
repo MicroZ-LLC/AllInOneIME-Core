@@ -168,7 +168,9 @@ extension InterfaceWords {
         reminder.when(now: now, language: language, clock24: UIText.clock24 ?? ReminderDraft.systemUses24HourClock)
     }
 
-    public var noteDestinationName: String { UIText.noteDestinationState.withLock { $0 } ?? tr("备忘录", "Notes") }
+    public var noteDestinationName: String {
+        UIText.scopedInterface?.noteDestinationName ?? UIText.noteDestinationState.withLock { $0 } ?? tr("备忘录", "Notes")
+    }
 
     public func answerLabel(_ command: Command?) -> String {
         if command?.kind == .run { return command?.plugin.map { UIText.commandPrefix + $0.name } ?? tr("输出", "output") }
@@ -338,13 +340,25 @@ extension UIText {
     }
 
     public static var agentName: String {
-        get { agentNameState.withLock { $0 } }
-        set { agentNameState.withLock { $0 = newValue } }
+        get { scopedInterface?.agentName ?? agentNameState.withLock { $0 } }
+        set {
+            if let scoped = scopedInterface {
+                scoped.agentName = newValue
+                return
+            }
+            agentNameState.withLock { $0 = newValue }
+        }
     }
 
     public static var noteDestinationName: String {
         get { words.noteDestinationName }
-        set { noteDestinationState.withLock { $0 = newValue } }
+        set {
+            if let scoped = scopedInterface {
+                scoped.noteDestinationName = newValue
+                return
+            }
+            noteDestinationState.withLock { $0 = newValue }
+        }
     }
 
     public static var commandTrigger: String {
