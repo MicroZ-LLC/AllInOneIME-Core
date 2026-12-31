@@ -36,7 +36,7 @@ struct AutocompleteField {
     var readsForAnswer = false, readsWithoutAI: Int?, readsBesideSuggestion: Int?
     var typedAfterMoney: String?
     var answersWaitForRoute: (pause: Int, before: String, seen: Date?)?
-    var typedFromLineStart = false, readsAgain: (count: Int, told: String?) = (0, nil)
+    var typedFromLineStart = false, sinceKey = SinceKey()
     var warmed = false
     var known: (text: FieldText, readAt: TimeInterval, followedAt: TimeInterval)?
     static let knownFor: TimeInterval = 3
@@ -88,7 +88,7 @@ extension InputSession {
         autocomplete.active =
             Autocomplete.isOn(in: app, config: config, stopped: false)
             && Autocomplete.blocker(in: info, secureInput: false, config: config, composing: false, translating: false) == nil
-        if !autocomplete.active { (autocomplete.known, autocomplete.readsAgain) = (nil, (0, nil)) }
+        if !autocomplete.active { (autocomplete.known, autocomplete.sinceKey) = (nil, .init()) }
         autocompleteLookUpRoute(config)
     }
 
@@ -97,13 +97,13 @@ extension InputSession {
         currencyNotTaken()
         autocomplete.pause += 1
         autocompleteForgetTyped()
-        (autocomplete.known, autocomplete.answersWaitForRoute, autocomplete.readsAgain) = (nil, nil, (0, nil))
+        (autocomplete.known, autocomplete.answersWaitForRoute, autocomplete.sinceKey) = (nil, nil, .init())
         tasks.cancel(.autocomplete)
     }
 
     func autocompleteBeforeKey(_ event: KeyEvent) -> Bool? {
         if autocomplete.keyOpen { autocomplete.known = nil }
-        (autocomplete.keyOpen, autocomplete.keyAt, autocomplete.readsAgain) = (true, services.uptime(), (0, nil))
+        (autocomplete.keyOpen, autocomplete.keyAt, autocomplete.sinceKey) = (true, services.uptime(), .init())
         autocomplete.told = autocomplete.active ? autocompleteTextTold() : nil
         guard autocomplete.active || autocomplete.suggestion != nil || autocomplete.taken != nil else { return nil }
         let now = services.uptime()

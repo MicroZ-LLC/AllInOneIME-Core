@@ -293,7 +293,7 @@ import AllInOneIMETestSupport
         }
     }
 
-    @Test(arguments: spaced, [true, false]) func aSpaceTypedWhileTheAnswerIsUpIsNotANo(_ asked: (String, String), toldLate: Bool) async throws {
+    @Test(arguments: spaced + [("3+5=", "8"), ("we walked 5 miles", "(8 km)")], [true, false]) func aSpaceTypedWhileTheAnswerIsUpIsNotANo(_ asked: (String, String), toldLate: Bool) async throws {
         try await withInterfaceLanguage("en") {
             let r = Self.rigWithBoth()
             r.start()
@@ -306,6 +306,8 @@ import AllInOneIMETestSupport
             #expect(r.store.learning.answersNotTaken(kind, in: "com.example.editor") == 0)
             if r.host.ghost == nil { r.pauseEnds() }
             #expect(r.host.ghost == asked.1)
+            r.clock.advance(0.05)
+            #expect(r.host.press(InlineAnswerSessionTests.tab) && r.host.document == asked.0 + " " + asked.1, "Tab right after the space")
         }
     }
 

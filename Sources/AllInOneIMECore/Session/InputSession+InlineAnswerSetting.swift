@@ -1,5 +1,18 @@
 import Foundation
 
+extension AutocompleteField {
+    struct SinceKey {
+        var readsAgain = 0
+        var told: String?
+        var tookDown: (text: String, shownAt: TimeInterval)?
+
+        func shownAt(_ text: String) -> TimeInterval? {
+            let isTheSame = tookDown?.text.trimmingCharacters(in: .whitespaces) == text.trimmingCharacters(in: .whitespaces)
+            return isTheSame ? tookDown?.shownAt : nil
+        }
+    }
+}
+
 extension InputSession {
     private func impersonalAnswerSetting(_ config: Config) -> InlineAnswer.Setting {
         let place = services.inlineAnswerPlace(), now = Platform.current.clock.now
@@ -143,7 +156,7 @@ extension InputSession {
 
     func autocompleteKnows(_ text: FieldText?, _ selection: Range<Int>?, atAPause: Bool) {
         let now = services.uptime()
-        if atAPause { autocomplete.readsAgain.told = text?.before }
+        if atAPause { autocomplete.sinceKey.told = text?.before }
         autocomplete.known = text.flatMap { selection?.isEmpty == false ? nil : (withKeysItLacks($0), now, now) }
     }
 
@@ -152,7 +165,7 @@ extension InputSession {
         else { return false }
         switch autocompleteReading(of: told) {
         case .sure, .anotherText: return false
-        case let .doubtful(showsAll): return !showsAll || autocomplete.readsAgain.told != told.before
+        case let .doubtful(showsAll): return !showsAll || autocomplete.sinceKey.told != told.before
         case .showsNothing:
             return Autocomplete.isBlankToTheLineEnd(told.after)
                 && autocomplete.typed.readings(after: told.before).contains {
@@ -167,9 +180,10 @@ extension InputSession {
     }
 
     func inlineAnswerReadsAgain(_ told: FieldText?, forAnswer: Bool, beside suggested: AutocompleteField.Suggestion?) -> Bool {
-        guard autocomplete.readsAgain.count < AutocompleteField.mostReadsAgain else { return false }
+        guard autocomplete.sinceKey.readsAgain < AutocompleteField.mostReadsAgain else { return false }
         autocomplete.known = nil
-        autocomplete.readsAgain = (autocomplete.readsAgain.count + 1, forAnswer ? nil : told?.before)
+        autocomplete.sinceKey.readsAgain += 1
+        autocomplete.sinceKey.told = forAnswer ? nil : told?.before
         log.notice("autocomplete: the field doesn't tell what was typed yet; read again")
         autocompleteSchedulePause()
         let pause = autocomplete.pause

@@ -79,6 +79,7 @@ extension InputSession {
 
     private func inlineAnswerTakeDown(for coming: InlineAnswer.Kind?, found: InlineAnswer.Found?, inserted: String) {
         guard let suggestion = autocomplete.suggestion else { return }
+        if suggestion.answer != nil { autocomplete.sinceKey.tookDown = (suggestion.text, suggestion.shownAt) }
         if suggestion.answer == .currency, found?.answer.kind != .currency, InlineAnswer.mayNameATarget(inserted), !inserted.isEmpty {
             autocompleteEnded(.unseen)
             autocomplete.typedAfterMoney = inserted
@@ -137,8 +138,8 @@ extension InputSession {
         autocompleteEnded(.unseen)
         if found.answer.kind == .currency { autocomplete.typedAfterMoney = nil }
         autocomplete.suggestion = AutocompleteField.Suggestion(
-            text: found.answer.text, shownAt: services.uptime(), kept: inlineAnswerEntry(found, text), answer: found.answer.kind,
-            mayBeUnfinished: found.mayBeUnfinished)
+            text: found.answer.text, shownAt: autocomplete.sinceKey.shownAt(found.answer.text) ?? services.uptime(),
+            kept: inlineAnswerEntry(found, text), answer: found.answer.kind, mayBeUnfinished: found.mayBeUnfinished)
         log.notice("autocomplete: an inline answer up (\(found.answer.kind.rawValue))")
         emit(.ghost(found.answer.text))
         autocompleteWatchKeys()
