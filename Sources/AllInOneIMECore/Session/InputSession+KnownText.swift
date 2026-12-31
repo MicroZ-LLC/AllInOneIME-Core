@@ -53,6 +53,7 @@ extension InputSession {
         prepareKeyField(context, keepsText: !readsTextOnlyForSpacing(event, context))
         lastTypedBeforeKey(context)
         followFieldBeforeKey(context)
+        countResultTakenBack(by: event)
     }
 
     func followFieldBeforeKey(_ context: FieldContext) {

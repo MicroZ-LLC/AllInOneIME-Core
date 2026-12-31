@@ -36,12 +36,12 @@ struct AutocompleteField {
     var readsForAnswer = false, readsWithoutAI: Int?, readsBesideSuggestion: Int?
     var typedAfterMoney: String?
     var answersWaitForRoute: (pause: Int, before: String, seen: Date?)?
-    var typedFromLineStart = false
+    var typedFromLineStart = false, sinceKey = SinceKey()
     var warmed = false
     var known: (text: FieldText, readAt: TimeInterval, followedAt: TimeInterval)?
     static let knownFor: TimeInterval = 3
     static let stillBeforeRead: TimeInterval = 1
-    static let keyMargin: TimeInterval = 0.05
+    static let keyMargin: TimeInterval = 0.05, mostReadsAgain = 3
     var keyOpen = false
     var fastRoute: Autocomplete.Route??
     var routeLookup = 0
@@ -84,19 +84,28 @@ extension InputSession {
         autocompleteTakeSettings(config)
     }
 
+    func autocompleteTakeSettings(_ config: Config) {
+        let info = FieldInfo(app: app, terminal: terminal, secure: field.secure)
+        autocomplete.active =
+            Autocomplete.isOn(in: app, config: config, stopped: false)
+            && Autocomplete.blocker(in: info, secureInput: false, config: config, composing: false, translating: false) == nil
+        if !autocomplete.active { (autocomplete.known, autocomplete.sinceKey) = (nil, .init()) }
+        autocompleteLookUpRoute(config)
+    }
+
     func autocompleteLeft(_ end: SuggestionEnd, keepingPinyin: Bool = false) {
         if !keepingPinyin { pinyinOfferLeft() }
         autocompleteEnded(end)
         currencyNotTaken()
         autocomplete.pause += 1
         autocompleteForgetTyped()
-        (autocomplete.known, autocomplete.answersWaitForRoute) = (nil, nil)
+        (autocomplete.known, autocomplete.answersWaitForRoute, autocomplete.sinceKey) = (nil, nil, .init())
         tasks.cancel(.autocomplete)
     }
 
     func autocompleteBeforeKey(_ event: KeyEvent) -> Bool? {
         if autocomplete.keyOpen { autocomplete.known = nil }
-        (autocomplete.keyOpen, autocomplete.keyAt) = (true, services.uptime())
+        (autocomplete.keyOpen, autocomplete.keyAt, autocomplete.sinceKey) = (true, services.uptime(), .init())
         autocomplete.told = autocomplete.active ? autocompleteTextTold() : nil
         guard autocomplete.active || autocomplete.suggestion != nil || autocomplete.taken != nil else { return nil }
         let now = services.uptime()
@@ -277,10 +286,11 @@ extension InputSession {
         guard autocompleteMayShow() else { return }
         let text = context.read.contains(.text) ? context.text : nil
         let selection = context.read.contains(.selectedRange) ? context.selectedRange : nil
-        let now = services.uptime()
-        autocomplete.known = text.flatMap { selection?.isEmpty == false ? nil : (withKeysItLacks($0), now, now) }
+        let isUnsure = inlineAnswerMayBeWrong(text, selection)
+        if isUnsure, inlineAnswerReadsAgain(text, forAnswer: readsForAnswer, beside: suggested) { return }
+        autocompleteKnows(isUnsure ? nil : text, selection, atAPause: !readsForAnswer)
         let typed = caretMayHaveMoved(within: services.uptime() - autocomplete.typedAt) ? "" : autocomplete.typed.text
-        let line = text.map(withKeysItLacks) ?? autocompleteTypedLine(typed, caret: selection?.lowerBound)
+        let line = isUnsure ? nil : text.map(withKeysItLacks) ?? autocompleteTypedLine(typed, caret: selection?.lowerBound)
         guard !services.keyPressedWithin(services.uptime() - autocomplete.keyAt - AutocompleteField.keyMargin) else {
             autocompleteForgetTyped()
             return log.notice("autocomplete \(id): a key only the app saw since the last one typed; not asked")
@@ -301,8 +311,7 @@ extension InputSession {
             return
         }
         autocomplete.asked = id
-        autocomplete.request = request
-        autocomplete.askedAt = services.uptime()
+        (autocomplete.request, autocomplete.askedAt) = (request, services.uptime())
         services.autocomplete.count { $0.asked += 1 }
         log.notice("autocomplete \(id): asked (\(request.before.count) + \(request.after.count) characters)")
         tasks.autocomplete(request, app: app, id: id, converter: services.converter, messages: autocompleteMessagesReader())

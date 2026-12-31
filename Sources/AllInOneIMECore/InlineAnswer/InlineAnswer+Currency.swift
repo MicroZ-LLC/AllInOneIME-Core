@@ -10,8 +10,7 @@ extension InlineAnswer {
     }
 
     static func wantsRates(before: String, in setting: Setting) -> Bool {
-        let whole = Autocomplete.caretLine(before)
-        guard let last = whole.last, last.isLetter, TextLanguage.hasOwnRules(whole) else { return false }
+        guard let (whole, _) = lineToAnswer(before), whole.last?.isLetter == true, TextLanguage.hasOwnRules(whole) else { return false }
         let line = InlineAnswerLine(whole.suffix(scanned), startsLine: whole.count <= scanned)
         return typedMoney(line, codes: worldCurrencies.contains).flatMap { target(of: $0, setting) } != nil
     }
