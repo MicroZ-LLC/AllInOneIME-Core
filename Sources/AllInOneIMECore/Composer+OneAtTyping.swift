@@ -1,7 +1,7 @@
 import Foundation
 
-struct OneAtList {
-    static let pause: TimeInterval = 0.5
+package struct OneAtList {
+    package static let pause: TimeInterval = 0.5
 
     var top = 0
     var open: String?
@@ -84,7 +84,7 @@ extension Composer {
 
     func openOneAtList() { (oneAtList.open, oneAtList.waiting) = (oneAtListText, nil) }
 
-    func waitToOpenOneAtList() -> Int? {
+    package func waitToOpenOneAtList() -> Int? {
         guard oneAtFolded, !wordsToPick else {
             oneAtList.waiting = nil
             return nil
@@ -96,7 +96,7 @@ extension Composer {
         return oneAtList.waits
     }
 
-    func oneAtPaused(id: Int) -> [Effect] {
+    package func oneAtPaused(id: Int) -> [Effect] {
         guard oneAtList.waiting?.id == id, oneAtList.waiting?.text == oneAtListText, oneAtFolded, !wordsToPick else { return [] }
         openOneAtList()
         return [.showPanel]
