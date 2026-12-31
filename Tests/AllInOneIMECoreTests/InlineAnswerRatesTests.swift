@@ -277,7 +277,7 @@ import AllInOneIMETestSupport
             return InlineAnswerMoreKindsTests.rates
         }
         if rates != .slow { gate.finish() }
-        if rates == .there { await CurrencyRatesStoreTests.arrives(store) }
+        if rates == .there { try await CurrencyRatesStoreTests.arrives(store) }
         await withInterfaceLanguage("en") {
             let r = InlineAnswerSessionTests().rig(wantedOnly: true, suggests: " TWD exchange rate", services: { $0.currencyRates = store })
             r.start()
@@ -304,7 +304,7 @@ import AllInOneIMETestSupport
         _ text: (there: String, typed: String, through: String, rest: String, answer: String)
     ) async throws {
         let store = CurrencyRatesStore(file: nil) { InlineAnswerMoreKindsTests.rates }
-        await CurrencyRatesStoreTests.arrives(store)
+        try await CurrencyRatesStoreTests.arrives(store)
         await withInterfaceLanguage("en") {
             let r = InlineAnswerSessionTests().rig(wantedOnly: true, suggests: text.through + text.rest, services: {
                 $0.currencyRates = store

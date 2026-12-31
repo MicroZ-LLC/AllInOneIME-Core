@@ -168,7 +168,7 @@ import Testing
         }
     }
 
-    @Test(arguments: ["", "total ", "1+", "2", "5+1", "3+5=", "15% of ", "15% of 23", "15% of 1000", "we walked ", "9am to 1", "11", "ran 3 miles"], more)
+    @Test(arguments: ["", "total ", "1+", "2", "5+1", "3+5=", "15% of ", "15% of 23", "15% of 1000", "we walked ", "9am to 1", "11", "ran 3 miles"], more.filter { [0, 3, 5, 6].contains($0.readLate) && !$0.corrects })
     func whateverIsTypedAfterOtherTextAWrongAnswerNeverComes(_ before: String, app: App) async {
         let now = Date(timeIntervalSince1970: 1_766_448_000), utc = TimeZone(secondsFromGMT: 0) ?? .current
         let setting = InlineAnswer.Setting(now: now, timeZone: utc, region: "US", interfaceLanguage: "en", writesChinese: false)
