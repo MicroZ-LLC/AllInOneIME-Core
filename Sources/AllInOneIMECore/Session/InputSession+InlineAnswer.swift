@@ -149,7 +149,8 @@ extension InputSession {
         if found.answer.kind == .currency { autocomplete.typedAfterMoney = nil }
         autocomplete.suggestion = AutocompleteField.Suggestion(
             text: found.answer.text, shownAt: autocomplete.sinceKey.shownAt(found.answer.text) ?? services.uptime(),
-            kept: inlineAnswerEntry(found, text), answer: found.answer.kind, mayBeUnfinished: found.mayBeUnfinished)
+            kept: inlineAnswerEntry(found, text), answer: found.answer.kind, mayBeUnfinished: found.mayBeUnfinished,
+            toldLength: autocomplete.sinceKey.toldLength ?? autocomplete.told?.before.count ?? 0)
         log.notice("autocomplete: an inline answer up (\(found.answer.kind.rawValue))")
         emit(.ghost(found.answer.text))
         autocompleteWatchKeys()

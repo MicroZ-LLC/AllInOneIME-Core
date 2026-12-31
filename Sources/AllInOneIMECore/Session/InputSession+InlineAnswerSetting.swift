@@ -4,6 +4,7 @@ extension AutocompleteField {
     struct SinceKey {
         var readsAgain = 0
         var told: String?
+        var toldLength: Int?
         var tookDown: (text: String, shownAt: TimeInterval)?
 
         func shownAt(_ text: String) -> TimeInterval? {
@@ -131,7 +132,8 @@ extension InputSession {
         guard !textIsSelectedNow() else { return false }
         guard let told = autocomplete.told else { return true }
         let personal = suggestion.answer == .mail || suggestion.answer == .link ? suggestion.answer : nil
-        return autocomplete.typed.readings(of: told.before, answeredFor: suggestion.kept?.before).contains {
+        let readings = autocomplete.typed.readings(of: told.before, answeredFor: suggestion.kept?.before)
+        return (told.before.count < suggestion.toldLength ? [told.before] : readings).contains {
             personalAnswerAsked(before: $0) == personal
                 && inlineAnswerFound(before: $0, after: told.after)?.answer.text == suggestion.text
         }
@@ -149,6 +151,7 @@ extension InputSession {
     func inlineAnswerGivesWay(_ suggestion: AutocompleteField.Suggestion) -> Bool? {
         autocompleteEnded(.unseen)
         guard personalAnswerStillStands(suggestion), !textIsSelectedNow(), let told = autocomplete.told else { return nil }
+        if told.before.count < suggestion.toldLength { autocompleteForgetTyped() }
         if personalAnswerAsked(before: told.before) == nil, autocompleteReading(of: told) == .sure(told.before) {
             guard inlineAnswerRead(told), autocomplete.suggestion != nil else { return nil }
         } else {
@@ -184,6 +187,7 @@ extension InputSession {
     func autocompleteKnows(_ text: FieldText?, _ selection: Range<Int>?, atAPause: Bool) {
         let now = services.uptime()
         if atAPause { autocomplete.sinceKey.told = text?.before }
+        autocomplete.sinceKey.toldLength = text?.before.count
         autocomplete.known = text.flatMap { selection?.isEmpty == false ? nil : (withKeysItLacks($0), now, now) }
     }
 

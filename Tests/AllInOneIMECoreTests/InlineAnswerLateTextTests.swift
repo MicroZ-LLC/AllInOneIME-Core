@@ -58,7 +58,7 @@ import Testing
         readsSince.withLock { $0 = 0 }
         for _ in 0..<4 where r.host.ghost == nil { r.pauseEnds() }
         r.clock.advance(0.2)
-        let hasCaughtUp = catchesUp && readsSince.withLock { $0 ?? 0 } > 1
+        let hasCaughtUp = app.readLate == 0 || catchesUp && readsSince.withLock { $0 ?? 0 } > 1
         press([InlineAnswerSessionTests.tab], r, hasCaughtUp ? App(toldLate: 0, readLate: 0, corrects: app.corrects) : app, states)
         return r
     }
@@ -321,16 +321,26 @@ import Testing
         }
     }
 
-    @Test(arguments: ["3+6=", "", "3+5=8", "see you"]) func anAnswerIsNotPutAfterTextTheAppChangedSince(now: String) async {
+    static let changed = [
+        ("3+5=", "3+6="), ("3+5=", ""), ("3+5=", "3+5=8"), ("3+5=", "see you"), ("3+5=", "3+"), ("my email is", "my"), ("my email is ", "my em"),
+        ("link:", "lin"), ("15% of 230", "15% of 2"), ("5 miles", "5"),
+    ]
+
+    @Test(arguments: changed) func anAnswerIsNotPutAfterTextTheAppChangedSince(typed: String, now: String) async {
         await withInterfaceLanguage("en") {
             let r = Self.rig()
             r.start()
-            r.host.type("3+5=")
-            #expect(r.host.ghost == "8")
-            r.clock.advance(1)
+            r.host.type(typed)
+            for _ in 0..<4 where r.host.ghost == nil { r.pauseEnds() }
+            #expect(r.host.ghost != nil)
             r.host.document = now
-            r.host.press(InlineAnswerSessionTests.tab)
-            #expect([now, now + "\t"].contains(r.host.document), "\(r.host.document)")
+            for _ in 0..<2 {
+                r.clock.advance(1)
+                r.host.press(InlineAnswerSessionTests.tab)
+                r.pauseEnds()
+            }
+            let right = now == "15% of 2" ? " = 0.3" : ""
+            #expect(["", "\t", "\t\t", right].contains(String(r.host.document.dropFirst(now.count))), "\(r.host.document)")
         }
     }
 

@@ -10,6 +10,7 @@ struct AutocompleteField {
         var answer: InlineAnswer.Kind?
         var mayBeUnfinished = false
         var promise: PromiseReminder.Found?
+        var toldLength = 0
         var isAIs: Bool { answer == nil && promise == nil }
     }
 
