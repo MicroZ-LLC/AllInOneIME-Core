@@ -288,8 +288,8 @@ jobs:
 
   repro-check-linux:
     # The reproduction tests on GitHub's Linux first: it starts at once, while GitHub's Macs often wait for each other.
-    # Reproduced here, the Mac isn't asked. Not reproduced here (a test of Apple's own, one that doesn't run on Linux),
-    # this job says so and passes, and repro-check decides on the Mac, as before.
+    # When every named test is reproduced here, the Mac isn't asked. When one isn't (a test of Apple's own, one that
+    # doesn't run on Linux), this job says so and passes, and repro-check decides on the Mac, as before.
     name: "Quality gate: repro-check (Linux)"
     needs: follow-up-check
     if: ${{ !cancelled() && needs.follow-up-check.outputs.repro == 'true' }}
@@ -322,7 +322,7 @@ jobs:
           git show "origin/$PR_BASE:Scripts/check-pr-rules.py" > "$REPRO/check-pr-rules.py" \
             || cp Scripts/check-pr-rules.py "$REPRO/check-pr-rules.py"
           if su tests -c 'python3 -I -B "$REPRO/check-pr-rules.py" repro --base "origin/$PR_BASE" --head HEAD \
-            --tests "$REPRO_TESTS" --worktree "$REPRO/base" --scratch-path "$REPRO/build"' > "$REPRO/log.txt" 2>&1; then
+            --tests "$REPRO_TESTS" --every-name --worktree "$REPRO/base" --scratch-path "$REPRO/build"' > "$REPRO/log.txt" 2>&1; then
             cat "$REPRO/log.txt"
             echo "reproduced=true" >> "$GITHUB_OUTPUT"
           else
