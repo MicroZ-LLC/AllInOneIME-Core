@@ -1,6 +1,16 @@
 import AllInOneIMECore
 @testable import AllInOneIMEWire
+import Foundation
 import Testing
+
+private final class DrawingHost: WireHost, @unchecked Sendable {
+    let clock = ManualClock(now: 1000)
+    private(set) var drawnFolded: [Bool] = []
+
+    func perform(_ effect: Composer.Effect, in session: ComposerSession) {}
+    func panel(shown: Bool, in session: ComposerSession) { if shown { drawnFolded.append(session.composer.oneAtFolded) } }
+    func later(_ seconds: TimeInterval, _ work: @escaping @Sendable () -> Void) { clock.after(seconds, work) }
+}
 
 struct OneAtListPauseWireTests {
     private func typed(_ text: String) throws -> (app: WireAutocompleteApp, session: ComposerSession) {
@@ -44,5 +54,17 @@ struct OneAtListPauseWireTests {
         app.pass(1)
         #expect(!session.composer.wantsPanel)
         #expect(app.panels == panels)
+    }
+
+    @Test func theListIsDrawnAgainAsItOpens() throws {
+        let host = DrawingHost()
+        let session = ClipboardApp.session(host, process: "notepad.exe")
+        _ = session.focus(serial: 1, field: nil)
+        for (time, character) in zip(1000..., "@im") {
+            _ = session.keyDown(KeyFrame(sid: 1, t: UInt64(time), key: try WireAutocompleteApp.key(character), ctx: nil))
+        }
+        #expect(host.drawnFolded.last == true, "\(host.drawnFolded)")
+        host.clock.advance(to: host.clock.now + 0.6)
+        #expect(host.drawnFolded.last == false, "\(host.drawnFolded)")
     }
 }
