@@ -28,8 +28,8 @@ public struct LanguagePack: Sendable, Equatable, Hashable, Identifiable {
     public func filesNeeded(by config: Config) -> [String] {
         guard self == .chinesePinyin else { return [] }
         let scheme = config.typedPinyin
-        if scheme == .quick { return PinyinScheme.quickData }
-        guard scheme.isPinyin, let code = config.typedShapeCode, code.isPackTable else { return [] }
+        guard scheme.isPinyin else { return scheme.packData }
+        guard let code = config.typedShapeCode, code.isPackTable else { return [] }
         return [code.tablePath]
     }
 

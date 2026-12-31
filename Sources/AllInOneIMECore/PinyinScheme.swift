@@ -123,7 +123,7 @@ public enum PinyinScheme: String, CaseIterable, Sendable {
         let missing = sharedData.map {
             !FileManager.default.fileExists(atPath: $0.appendingPathComponent("\(scheme.schema).schema.yaml").path)
         }
-        let listed = missing == true ? PinyinScheme.full : scheme
+        let listed = missing == true && !scheme.typesFromCompiledFiles(in: userDir) ? PinyinScheme.full : scheme
         let wanted = listed.schemaList
         var current: String?
         if let attributes = try? FileManager.default.attributesOfItem(atPath: url.path) {

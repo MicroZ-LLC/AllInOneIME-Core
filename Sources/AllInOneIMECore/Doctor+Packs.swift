@@ -35,14 +35,14 @@ extension Doctor {
                             "A newer \(name) language pack couldn't be installed automatically; the installed one stays in use"), t))
             case .lacksFiles:
                 installed.append(name)
-                let quick = TypingWay.quick.name(in: t.language)
+                let way = TypingWay(config.typedPinyin).name(in: t.language)
                 out.append(
                     packNeedsUpdate(
                         language,
-                        config.typedPinyin == .quick
+                        !config.typedPinyin.isPinyin
                             ? t.tr(
-                                "\(quick)要用新版的中文语言包，更新以前照常打拼音",
-                                "\(quick) needs a newer Chinese language pack; until then pinyin types as before")
+                                "\(way)要用新版的中文语言包，更新以前照常打拼音",
+                                "\(way) needs a newer Chinese language pack; until then pinyin types as before")
                             : t.tr(
                                 "仓颉辅助码要用新版的中文语言包，更新以前照常打拼音",
                                 "Cangjie shape codes need a newer Chinese language pack; until then pinyin types as before"), t))
@@ -67,9 +67,13 @@ extension Doctor {
 }
 
 extension Doctor.Facts.Pack {
-    public static func of(_ pack: LanguagePack, in store: LanguagePackStore, for config: Config) -> Self {
+    public static func of(
+        _ pack: LanguagePack, in store: LanguagePackStore, for config: Config, rimeUserFolder: URL? = nil
+    ) -> Self {
         if store.lacksOwnFiles(pack) { return .damaged }
-        if store.lacksFiles(pack, for: config) { return .lacksFiles }
+        if store.lacksFiles(pack, for: config) {
+            return rimeUserFolder.map(config.typedPinyin.typesFromCompiledFiles) == true ? .outdated : .lacksFiles
+        }
         return store.autoUpdateKeepsFailing(pack) ? .outdated : .installed
     }
 }
