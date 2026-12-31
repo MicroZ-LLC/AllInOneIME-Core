@@ -42,8 +42,11 @@ jobs:
   lint:
     name: "Quality gate: lint"
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    # The macOS 27 SDK (Xcode 27), as the core's tests need: macos-26 ships Xcode 26.x.
-    runs-on: xcode-27
+    # On GitHub's Linux, which starts at once, while its Macs often wait for each other. The same checks: `swift format`
+    # of the toolchain, SwiftLint with SourceKit (custom_rules needs it), and the scripts. Ubuntu 24.04 (noble): SwiftLint
+    # needs its libxml2.so.2, which newer ones no longer have.
+    runs-on: ubuntu-latest
+    container: swift:6.4.3-noble
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
@@ -66,8 +69,18 @@ jobs:
             lint-build-${{ runner.os }}-${{ hashFiles('Package.swift', 'Package.resolved', 'Scripts/strings/**',
             'Scripts/StringsPlugin/**') }}
           restore-keys: lint-build-${{ runner.os }}-
+      - name: What the scripts need, and a user of the tests' own (Scripts/test.sh says why)
+        run: |
+          apt-get update -q && apt-get install -yq curl libxml2 make python3 unzip
+          useradd --create-home tests
+          mkdir -p "$HOME/.cache/allinoneime" .build
+          chown -R tests:tests . "$HOME/.cache/allinoneime"
+          chmod a+rx "$HOME" "$HOME/.cache"
+          git config --system --add safe.directory "$PWD"
       - name: make lint
-        run: make -k lint ${BASE:+LINT_BASE=origin/$BASE}
+        run: |
+          export ALLINONEIME_TOOL_CACHE="$HOME/.cache/allinoneime"
+          su tests -c "make -k lint ${BASE:+LINT_BASE=origin/$BASE}"
 
   changes:
     # Whether the change needs the test jobs. On GitHub's Linux machine: it only reads the paths the change touched.
