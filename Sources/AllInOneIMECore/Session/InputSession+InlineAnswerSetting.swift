@@ -154,9 +154,13 @@ extension InputSession {
         case .sure, .anotherText: return false
         case let .doubtful(showsAll): return !showsAll || autocomplete.readsAgain.told != told.before
         case .showsNothing:
-            return [autocomplete.typed.text, told.before].contains { inlineAnswerToCome(before: $0) != nil }
-                && Autocomplete.isBlankToTheLineEnd(told.after)
+            return inlineAnswerToCome(where: told.before) != nil && Autocomplete.isBlankToTheLineEnd(told.after)
         }
+    }
+
+    func inlineAnswerToCome(where told: String, then inserted: String = "") -> InlineAnswer.Kind? {
+        let typed = autocomplete.typed.text
+        return [typed, told + inserted, told + typed].lazy.compactMap { self.inlineAnswerToCome(before: $0) }.first
     }
 
     func inlineAnswerReadsAgain(_ told: FieldText?, forAnswer: Bool, beside suggested: AutocompleteField.Suggestion?) -> Bool {

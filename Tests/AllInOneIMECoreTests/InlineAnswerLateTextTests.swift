@@ -126,6 +126,20 @@ import Testing
         }
     }
 
+    static let whole = [
+        ("3+5=", "8"), ("1+1=", "2"), ("23*17=", "391"), ("my email is", " li@example.com"), ("link:", " https://example.com/a"),
+        ("15% of 230", " = 34.5"), ("5 miles", " (8 km)"), ("9am to 5pm", " (8 h)"), ("3+5= ", "8"), ("my email is ", "li@example.com"),
+    ]
+
+    @Test(arguments: whole, more) func whereverTheTypingStartsTheAnswerComes(_ asked: (String, String), app: App) async {
+        await withInterfaceLanguage("en") {
+            for there in 0..<asked.0.count {
+                let document = Self.typed(String(asked.0.dropFirst(there)), after: String(asked.0.prefix(there)), in: app).host.document
+                #expect(document == asked.0 + asked.1, "typed after \(asked.0.prefix(there).debugDescription)")
+            }
+        }
+    }
+
     @Test(arguments: [3, 4]) func aKeyAfterAPauseWithLateTextIsNotAnsweredFromIt(late: Int) async {
         await withInterfaceLanguage("en") {
             let r = Self.rig(), keys = "1+2=".map { KeyEvent(keyCode: 0, characters: String($0)) }
