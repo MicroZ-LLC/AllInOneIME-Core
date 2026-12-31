@@ -126,20 +126,9 @@ extension Composer {
 
     public var readsSelection: Bool { selectionPending && (oneAt != nil || commandTakesSelection) }
 
-    var selectionUnread: Bool { selection == nil && !selectionMayBeBlank && (selectionTold != false || selectionEnded) }
-
-    var selectionMayCome: Bool { selectionPending && selectionTold != false && !selectionMayBeBlank }
-
-    var selectionInTheWay: Bool {
-        guard selection == nil, !selectionMayBeBlank, draftStartsWithTrigger else { return false }
-        return selectionMayCome || selectionEnded && selectionTold == true
-    }
-
-    var selectionStays: Bool { selection != nil || selectionInTheWay && (!selectionPending || selectionTold == true) }
-
     func rangeToldAgain(_ range: Range<Int>?) {
         guard !selectionPending, selectionInTheWay, range?.isEmpty == true else { return }
-        (selectionTold, selectionEnded) = (false, false)
+        selectionReading.selectionIsGone()
     }
 
     public func settleSelectionRead(before event: KeyEvent) -> [Effect] {
@@ -153,8 +142,9 @@ extension Composer {
     }
 
     func endSelectionRead() -> [Effect] {
-        if selectionPending { (selectionEnded, selectionTold) = (true, selectionTold ?? true) }
-        return selectionRead(nil)
+        guard selectionPending else { return [] }
+        selectionReading.giveUp()
+        return doneReading(nil)
     }
 
     private var parkedCanBeTakenBack: Bool {
@@ -201,28 +191,31 @@ extension Composer {
 
     func leaveSelectionUnread() {
         guard selectionPending, parkedForSelection == nil else { return }
-        (selectionPending, selectionEnded, selectionTold) = (false, true, selectionTold ?? true)
+        selectionReading.giveUp()
     }
 
     func selectionReadOnLeaving() -> [Effect] {
-        if selectionPending, selectionTold == nil { selectionTold = true }
+        selectionReading.supposeRange()
         guard parkedForSelection != nil else { return [] }
         return giveUpSelectionRead()
     }
 
     public func selectionRead(_ selected: Selection?) -> [Effect] {
         guard selectionPending else { return [] }
-        (selectionPending, selectionEnded) = (false, selectionEnded || selected == nil && selectionTold == true)
+        selectionReading.end(found: selected != nil)
+        return doneReading(selected)
+    }
+
+    private func doneReading(_ selected: Selection?) -> [Effect] {
         let (parked, row, chosen) = (parkedForSelection, parkedOnRow, parkedRowChosen)
         parkedForSelection = nil
         parkedOnRow = nil
         guard !isLevelTwo, draft.hasPrefix(commandTrigger) else { return [] }
         if let selected, Selection.isNone(selected.text) {
-            selectionTold = false
+            selectionReading.nothingIsSelected()
         } else if let selected {
             dropFrontForSelection()
-            selection = selected
-            selectionFits = selected.text.count <= Self.maxSelectionLength
+            selectionReading.take(selected)
             oneAtCache = nil
         }
         let effects = forField([.updateMarkedText, .showPanel])

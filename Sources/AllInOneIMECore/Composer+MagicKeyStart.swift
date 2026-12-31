@@ -11,15 +11,10 @@ extension Composer {
     }
 
     func openCommandList(byChord: Bool) -> Response {
-        let told = readSelection()
-        selection = told.flatMap { Selection.isNone($0.text) ? nil : $0 }
-        selectionFits = (selection?.text.count ?? 0) <= Self.maxSelectionLength
-        selectionPending = selection == nil && selectionFollows()
+        selectionReading.open(
+            with: readSelection(), follows: selectionFollows, rangeTold: selectionRangeTold,
+            isFirstCharacter: selectionToldIsTheFirstCharacter)
         parkedForSelection = nil
-        let onlyBlanks = told != nil && selection == nil
-        selectionTold = onlyBlanks && !selectionPending ? false : selectionRangeTold()
-        selectionMayBeBlank = onlyBlanks || selectionToldIsTheFirstCharacter()
-        selectionEnded = told == nil && !selectionPending && selectionTold == true
         draft = commandTrigger
         paletteHighlight = 0
         oneAtReset()

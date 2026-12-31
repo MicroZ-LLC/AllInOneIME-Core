@@ -360,12 +360,11 @@ public final class Composer {
     public var appInUse: () -> String? = { nil }
     public var aiAllowed: () -> Bool = { true }
     public var parseReminder: (String) -> ReminderDraft? = { _ in nil }
-    public internal(set) var selectionPending = false
+    var selectionReading = SelectionReading()
     public var selectionFollows: () -> Bool = { false }
     public var selectionRangeTold: () -> Bool? = { false }, selectionToldIsTheFirstCharacter: () -> Bool = { false }
     var parkedForSelection: ParkedForSelection?
-    var parkedOnRow: OneAt.Action?, parkedRowChosen = false, selectionTold: Bool? = false, selectionEnded = false,
-        selectionMayBeBlank = false
+    var parkedOnRow: OneAt.Action?, parkedRowChosen = false
     public private(set) var messageRecipient: Recipient?
     var recipients = LiveRows<Recipient>(limit: Composer.recentLiveLimit, id: \.handle)
     public var recipientResults: [Recipient] { recipients.rows }
@@ -389,7 +388,6 @@ public final class Composer {
     public var launchesChecked: ((_ command: CustomCommand, _ input: String) -> Void)?
     public var noteLeavesDevice = false
     public var aiRefusal: () -> String? = { nil }
-    public internal(set) var selection: Selection?
     public var selectionChinese = SelectionChinese(), reselection = Reselection()
     public var readSelection: () -> Selection? = { nil }
     public var characterBeforeCaret: () -> Character? = { nil }
@@ -402,7 +400,6 @@ public final class Composer {
     public var outputLanguages: [OutputLanguage] = [.english, .chinese]
     public var chineseCharacters: ChineseCharacters = .simplified
     public var shapeCode: ShapeCode?
-    var selectionFits = false
 
     public internal(set) var draft = "" {
         didSet {
@@ -1847,7 +1844,7 @@ public final class Composer {
         phase = draft.isEmpty && !engineState.isComposing && hangul.isEmpty && pendingAccent == nil && voice == .off ? .idle : .drafting
         if phase == .idle {
             draftOpenedByChord = false
-            (selection, selectionPending, selectionEnded) = (nil, false, false)
+            selectionReading.reset()
             parkedForSelection = nil
         }
         if messageRecipient != nil, draftCommand?.kind != .message { messageRecipient = nil }
@@ -2596,7 +2593,7 @@ public final class Composer {
     ) -> [Effect] {
         let typed = draftHasOutsideText ? nil : typed
         let (selected, inTheWay) = (selection, end == .kept && selectionInTheWay)
-        (selection, selectionPending, selectionEnded) = (nil, false, false)
+        selectionReading.reset()
         parkedForSelection = nil
         var effects: [Effect] = []
         if case let .translating(id) = phase {
