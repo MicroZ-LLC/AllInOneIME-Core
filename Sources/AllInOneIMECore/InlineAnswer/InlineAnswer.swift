@@ -2,7 +2,7 @@ import Foundation
 
 public enum InlineAnswer {
     public enum Kind: String, CaseIterable, Sendable {
-        case sum, date, timeZone, unit, timestamp, currency, mail, link, portion, duration, countdown, capitals
+        case sum, date, timeZone, unit, timestamp, currency, mail, link, portion, duration, capitals
     }
 
     public struct Place: Sendable {
@@ -71,7 +71,7 @@ public enum InlineAnswer {
     private static func finders(inAnyLanguage: Bool) -> [Finder] {
         inAnyLanguage
             ? [sum, timestamp]
-            : [date, timeZone, unit, currency, mail, link, portion, duration, countdown, capitals]
+            : [date, timeZone, unit, currency, mail, link, portion, duration, capitals]
     }
 
     static func finders(for line: String) -> [Finder] {

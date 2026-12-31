@@ -7,7 +7,13 @@ struct InlineAnswerTaken: Equatable {
 
 extension InputSession {
     func inlineAnswerWants(for key: KeyEvent, given context: FieldContext, mayRead: Bool) -> FieldContext.Parts {
-        guard mayRead, autocomplete.active, !composer.isComposing, !(context.field ?? field).textStaysHere,
+        guard mayRead, autocomplete.active, !composer.isComposing, !(context.field ?? field).textStaysHere else { return [] }
+        if let suggestion = autocomplete.suggestion, suggestion.answer != nil,
+            Autocomplete.tab(key, shownFor: services.uptime() - suggestion.shownAt) == .accept
+        {
+            return [.selectedRange, .text]
+        }
+        guard
             key.modifiers.isDisjoint(with: [.command, .control]), let typed = key.printableText,
             typed == "=" || typed == "＝" || promiseMayClose(with: typed)
                 || inlineAnswerMayCome(before: autocomplete.typed.text + typed),
@@ -143,7 +149,8 @@ extension InputSession {
         if found.answer.kind == .currency { autocomplete.typedAfterMoney = nil }
         autocomplete.suggestion = AutocompleteField.Suggestion(
             text: found.answer.text, shownAt: autocomplete.sinceKey.shownAt(found.answer.text) ?? services.uptime(),
-            kept: inlineAnswerEntry(found, text), answer: found.answer.kind, mayBeUnfinished: found.mayBeUnfinished)
+            kept: inlineAnswerEntry(found, text), answer: found.answer.kind, mayBeUnfinished: found.mayBeUnfinished,
+            toldLength: autocomplete.sinceKey.toldLength ?? autocomplete.told?.before.count ?? 0)
         log.notice("autocomplete: an inline answer up (\(found.answer.kind.rawValue))")
         emit(.ghost(found.answer.text))
         autocompleteWatchKeys()

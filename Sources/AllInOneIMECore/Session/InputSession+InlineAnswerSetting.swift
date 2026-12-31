@@ -4,6 +4,7 @@ extension AutocompleteField {
     struct SinceKey {
         var readsAgain = 0
         var told: String?
+        var toldLength: Int?
         var tookDown: (text: String, shownAt: TimeInterval)?
 
         func shownAt(_ text: String) -> TimeInterval? {
@@ -126,10 +127,39 @@ extension InputSession {
     }
 
     func inlineAnswerStillStands(_ suggestion: AutocompleteField.Suggestion) -> Bool {
+        guard personalAnswerStillStands(suggestion) else { return false }
+        guard suggestion.answer != nil else { return true }
+        guard !textIsSelectedNow() else { return false }
+        guard let told = autocomplete.told else { return true }
+        let personal = suggestion.answer == .mail || suggestion.answer == .link ? suggestion.answer : nil
+        let readings = autocomplete.typed.readings(of: told.before, answeredFor: suggestion.kept?.before)
+        return (told.before.count < suggestion.toldLength ? [told.before] : readings).contains {
+            personalAnswerAsked(before: $0) == personal
+                && inlineAnswerFound(before: $0, after: told.after)?.answer.text == suggestion.text
+        }
+    }
+
+    private func textIsSelectedNow() -> Bool { keyContext?.selectedRange?.isEmpty == false }
+
+    private func personalAnswerStillStands(_ suggestion: AutocompleteField.Suggestion) -> Bool {
         guard suggestion.answer == .mail || suggestion.answer == .link else { return true }
         guard let shown = suggestion.kept else { return false }
         let now = InlineAnswer.found(before: shown.before, after: "", in: inlineAnswerSetting(before: shown.before))
         return now?.answer.text.trimmingCharacters(in: .whitespaces) == suggestion.text.trimmingCharacters(in: .whitespaces)
+    }
+
+    func inlineAnswerGivesWay(_ suggestion: AutocompleteField.Suggestion) -> Bool? {
+        autocompleteEnded(.unseen)
+        guard personalAnswerStillStands(suggestion), !textIsSelectedNow(), let told = autocomplete.told else { return nil }
+        if told.before.count < suggestion.toldLength { autocompleteForgetTyped() }
+        if personalAnswerAsked(before: told.before) == nil, autocompleteReading(of: told) == .sure(told.before) {
+            guard inlineAnswerRead(told), autocomplete.suggestion != nil else { return nil }
+        } else {
+            autocompleteSchedulePause()
+            autocomplete.readsWithoutAI = autocomplete.pause
+        }
+        autocomplete.keyOpen = false
+        return true
     }
 
     func currencyGoesOn(with inserted: String, found: InlineAnswer.Found?) {
@@ -157,6 +187,7 @@ extension InputSession {
     func autocompleteKnows(_ text: FieldText?, _ selection: Range<Int>?, atAPause: Bool) {
         let now = services.uptime()
         if atAPause { autocomplete.sinceKey.told = text?.before }
+        autocomplete.sinceKey.toldLength = text?.before.count
         autocomplete.known = text.flatMap { selection?.isEmpty == false ? nil : (withKeysItLacks($0), now, now) }
     }
 
