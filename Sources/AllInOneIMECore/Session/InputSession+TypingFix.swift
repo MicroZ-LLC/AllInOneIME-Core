@@ -53,7 +53,7 @@ extension InputSession {
         guard let place = autocomplete.place, let correction = TypingCorrection(answer.fixes, in: context.before) else { return nil }
         let corrected = correction.corrected
         let known = answer.value.map { typingFixValue($0, behind: corrected) } ?? typingFixKnown(behind: corrected)
-        let added = known?.text ?? answer.text ?? ""
+        let added = known?.text ?? (answer.value == nil ? answer.text : nil) ?? ""
         guard let replacement = correction.replacement(adding: added, caret: place.caret) else { return nil }
         return AutocompleteField.Put(
             shown: TypingFixLine.shown(correction.fixes, then: added), kept: TypingFixLine.shown(correction.fixes, then: ""),
@@ -61,7 +61,8 @@ extension InputSession {
     }
 
     func typingFixStillStands(_ suggestion: AutocompleteField.Suggestion) -> Bool {
-        if let personal = suggestion.personal, inlineAnswerFound(before: personal.askedWith).map({ Self.bare($0.answer) }) != personal.text
+        if let personal = suggestion.personal,
+            inlineAnswerFound(before: personal.askedWith).map({ ToldValue.bare($0.answer) }) != personal.text
         {
             return false
         }
@@ -94,8 +95,8 @@ extension InputSession {
         init(_ answer: InlineAnswer.Answer, askedWith: String, text: String) {
             self.text = text
             personal =
-                InputSession.isPersonal(answer.kind)
-                ? .init(kind: answer.kind, askedWith: askedWith, text: InputSession.bare(answer)) : nil
+                ToldValue.isPersonal(answer.kind)
+                ? .init(kind: answer.kind, askedWith: askedWith, text: ToldValue.bare(answer)) : nil
             kept = personal == nil ? text : "\(answer.kind) \(text.hashValue)"
         }
     }
@@ -105,30 +106,13 @@ extension InputSession {
     }
 
     private func typingFixValue(_ asked: String, behind before: String) -> Value? {
-        let line = Autocomplete.caretLine(before)
-        let isWide = Autocomplete.languageText(before).contains(where: \.isWideLetter)
-        let told = ToldValue(asked: asked, line: line, now: Platform.current.clock.now, ownZone: services.inlineAnswerPlace().timeZone)
-        let form = ["mail": "my email is", "link": "link:"][asked] ?? (isWide ? "是 " : "") + told.inSeason
-        guard let answer = inlineAnswerFound(before: form)?.answer else {
-            if currencyWaitsForRates(before: form) { services.currencyRates.wanted(mayDownload: autocompleteShowsOn()) {} }
+        let own = InlineAnswer.currency(ofRegion: services.inlineAnswerPlace().region)
+        let told = ToldValue(asked: asked, line: Autocomplete.caretLine(before), ownCurrency: own)
+        guard let answer = inlineAnswerFound(before: told.form)?.answer else {
+            if currencyWaitsForRates(before: told.form) { services.currencyRates.wanted(mayDownload: autocompleteShowsOn()) {} }
             return nil
         }
-        guard told.mayAnswer(answer.kind) else { return nil }
-        let text = answer.kind == .sum ? ToldValue.rounded(Self.bare(answer)) : Self.bare(answer)
-        return text.isEmpty ? nil : Value(answer, askedWith: form, text: Self.joint(behind: line, answer.kind) + text)
-    }
-
-    private static func bare(_ answer: InlineAnswer.Answer) -> String {
-        answer.text.trimmingCharacters(in: isPersonal(answer.kind) ? CharacterSet(charactersIn: " ：") : aroundAValue)
-    }
-
-    private static func isPersonal(_ kind: InlineAnswer.Kind) -> Bool { kind == .mail || kind == .link }
-
-    private static let aroundAValue = CharacterSet(charactersIn: " =：:（）()约")
-
-    private static func joint(behind line: String, _ kind: InlineAnswer.Kind) -> String {
-        guard let last = line.last, !last.isWhitespace else { return "" }
-        if last.isWideLetter { return isPersonal(kind) ? ("是到为為给給".contains(last) ? "" : "：") : "" }
-        return last.isWide || "=(（\"“".contains(last) ? "" : " "
+        guard let text = told.text(answer), !text.isEmpty else { return nil }
+        return Value(answer, askedWith: told.form, text: told.joint(answer.kind) + text)
     }
 }

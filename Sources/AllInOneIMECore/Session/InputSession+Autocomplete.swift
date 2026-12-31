@@ -335,7 +335,7 @@ extension InputSession {
                 }
             }
             let put = typingFixPut(answer)
-            guard let text = put?.shown ?? (answer.fixes.isEmpty ? answer.text : nil) else {
+            guard let text = put?.shown ?? (answer.fixes.isEmpty && answer.value == nil ? answer.text : nil) else {
                 log.notice("autocomplete \(request): nothing to suggest")
                 return
             }
