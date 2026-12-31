@@ -334,6 +334,22 @@ import Testing
         }
     }
 
+    @Test func aSpaceTheAppAddedIsNotFollowedByAnother() async {
+        await withInterfaceLanguage("en") {
+            let r = Self.rig()
+            r.start()
+            r.host.type("my email is")
+            for _ in 0..<4 where r.host.ghost == nil { r.pauseEnds() }
+            #expect(r.host.ghost == " li@example.com")
+            r.host.document = "my email is "
+            for _ in 0..<2 {
+                r.clock.advance(1)
+                r.host.press(InlineAnswerSessionTests.tab)
+            }
+            #expect(["my email is ", "my email is li@example.com"].contains(r.host.document), "\(r.host.document)")
+        }
+    }
+
     @Test func anAnswerIsNotPutOverTextSelectedSince() async {
         await withInterfaceLanguage("en") {
             let r = Self.rig()

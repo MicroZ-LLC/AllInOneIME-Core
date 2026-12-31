@@ -130,9 +130,8 @@ extension InputSession {
         guard suggestion.answer != nil else { return true }
         guard !textIsSelectedNow() else { return false }
         guard let told = autocomplete.told else { return true }
-        let shown = suggestion.text.trimmingCharacters(in: .whitespaces)
         return autocomplete.typed.readings(of: told.before, answeredFor: suggestion.kept?.before).contains {
-            inlineAnswerFound(before: $0, after: told.after)?.answer.text.trimmingCharacters(in: .whitespaces) == shown
+            inlineAnswerFound(before: $0, after: told.after)?.answer.text == suggestion.text
         }
     }
 
