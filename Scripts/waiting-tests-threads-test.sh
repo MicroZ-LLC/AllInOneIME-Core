@@ -17,18 +17,21 @@ for count in 0..<40 where started.wait(timeout: .now() + 45) == .timedOut {
     exit(1)
 }
 Task { work.signal() }
-for _ in 0..<40 { done.wait() }
+for count in 0..<40 where done.wait(timeout: .now() + 45) == .timedOut {
+    print("only \(count) of 40 waiting tasks went on")
+    exit(1)
+}
 print("cpus \(sysconf(Int32(_SC_NPROCESSORS_ONLN)))")
 SWIFT
 swiftc "$run/main.swift" -o "$run/core-test-runner"
 real=$(getconf _NPROCESSORS_ONLN)
 tests=$(LD_PRELOAD="$run/threads.so${LD_PRELOAD:+:$LD_PRELOAD}" "$run/core-test-runner") || { echo "$tests"; exit 1; }
 [ "$tests" = "cpus $([ "$real" -gt 64 ] && echo "$real" || echo 64)" ] || { echo "$tests"; exit 1; }
-[ ! -e "$run/seen" ] || { echo "a mark without a name for it"; exit 1; }
-WAITING_TESTS_SEEN="$run/seen" LD_PRELOAD="$run/threads.so${LD_PRELOAD:+:$LD_PRELOAD}" getconf _NPROCESSORS_ONLN > /dev/null
-[ ! -e "$run/seen" ] || { echo "another program left the tests' mark"; exit 1; }
-WAITING_TESTS_SEEN="$run/seen" LD_PRELOAD="$run/threads.so${LD_PRELOAD:+:$LD_PRELOAD}" "$run/core-test-runner" > /dev/null
-[ -e "$run/seen" ] || { echo "the tests' program left no mark"; exit 1; }
+[ ! -e "$run/mark" ] || { echo "a mark without a name for it"; exit 1; }
+WAITING_TESTS_MARK="$run/mark" LD_PRELOAD="$run/threads.so${LD_PRELOAD:+:$LD_PRELOAD}" getconf _NPROCESSORS_ONLN > /dev/null
+[ ! -e "$run/mark" ] || { echo "another program left the tests' mark"; exit 1; }
+WAITING_TESTS_MARK="$run/mark" LD_PRELOAD="$run/threads.so${LD_PRELOAD:+:$LD_PRELOAD}" "$run/core-test-runner" > /dev/null
+[ -e "$run/mark" ] || { echo "the tests' program left no mark"; exit 1; }
 other=$(LD_PRELOAD="$run/threads.so${LD_PRELOAD:+:$LD_PRELOAD}" getconf _NPROCESSORS_ONLN)
 [ "$other" = "$real" ] || { echo "another program was told of $other CPUs, not $real"; exit 1; }
 echo "waiting-tests-threads: OK"

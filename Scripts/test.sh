@@ -47,12 +47,12 @@ if [ "${ALLINONEIME_CI_HOSTED:-}" = 1 ]; then
 fi
 if [ "$(uname -s)" = Linux ]; then
     clang -shared -fPIC "$root/Scripts/waiting-tests-threads.c" -o "$run/waiting-tests-threads.so" -ldl
-    export WAITING_TESTS_SEEN="$run/waiting-tests-seen"
+    export WAITING_TESTS_MARK="$run/waiting-tests-mark"
     export LD_PRELOAD="$run/waiting-tests-threads.so${LD_PRELOAD:+:$LD_PRELOAD}"
 fi
 status=0
 TMPDIR="$run/" "$root/Scripts/retry-failed-tests.sh" swift test --package-path "$root" "$@" || status=$?
-if [ "$status" = 0 ] && [ -n "${WAITING_TESTS_SEEN:-}" ] && [ ! -e "$WAITING_TESTS_SEEN" ]; then
+if [ "$status" = 0 ] && [ -n "${WAITING_TESTS_MARK:-}" ] && [ ! -e "$WAITING_TESTS_MARK" ]; then
     echo "test.sh: the tests ran without waiting-tests-threads.c: their program has a name it doesn't know" >&2
     status=1
 fi
