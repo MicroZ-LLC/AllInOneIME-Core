@@ -56,20 +56,20 @@ extension InlineAnswer {
 
     private static func next(_ day: CountedDay, from today: CalendarHolidays.Day, in setting: Setting) -> CalendarHolidays.Day? {
         switch day {
-        case let .builtIn(day): return next(day, in: setting)
+        case let .builtIn(day): return next(day, from: today, in: setting)
         case let .inCalendars(holidays, name):
-            let builtIn = builtInDays[CalendarHolidays.key(name)].flatMap { next($0, in: setting) }
-            let starts = holidays.starts(of: name, from: today)
-            if starts.count > 1 { return builtIn.flatMap { starts.contains($0) ? $0 : nil } }
-            return starts.first ?? builtIn
+            let builtIn = builtInDays[CalendarHolidays.key(name)], starts = holidays.starts(of: name, from: today)
+            guard starts.count > 1 else { return starts.first ?? builtIn.flatMap { next($0, from: today, in: setting) } }
+            let earliest = min(starts.min() ?? today, today)
+            return builtIn.flatMap { next($0, from: earliest, in: setting) }.flatMap { starts.contains($0) ? $0 : nil }
         }
     }
 
-    private static func next(_ day: NamedDay, in setting: Setting) -> CalendarHolidays.Day? {
-        let calendar = setting.calendar(), today = calendar.startOfDay(for: setting.now), year = calendar.component(.year, from: today)
+    private static func next(_ day: NamedDay, from first: CalendarHolidays.Day, in setting: Setting) -> CalendarHolidays.Day? {
+        let calendar = setting.calendar(), year = calendar.component(.year, from: setting.now)
         guard let day = day.observed(in: setting.region) else { return nil }
-        return (year...year + yearsAhead).lazy.compactMap { day.date(in: $0, calendar) }.first { $0 >= today }
-            .map { CalendarHolidays.Day(of: $0, in: setting.timeZone) }
+        return (year - 1...year + yearsAhead).lazy.compactMap { day.date(in: $0, calendar) }
+            .map { CalendarHolidays.Day(of: $0, in: setting.timeZone) }.first { $0 >= first }
     }
 
     private static let builtInDays = Dictionary(

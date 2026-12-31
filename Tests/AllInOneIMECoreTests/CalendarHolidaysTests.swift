@@ -73,6 +73,16 @@ import Testing
         #expect(answer("days until Independence Day", independence) == nil)
     }
 
+    @Test func duringAHolidayThatOneCalendarMakesLonger() {
+        let days = [
+            Self.entry("春节", 2, 6, through: 8, in: "A"), Self.entry("春节", 1, 26, year: 2028, in: "A"),
+            Self.entry("春节", 2, 6, in: "B"), Self.entry("春节", 1, 26, year: 2028, in: "B"),
+        ]
+        #expect(answer("离春节还有", days, now: Self.date(2027, 2, 5)) == " 1 天")
+        #expect(answer("离春节还有", days, now: Self.date(2027, 2, 7)) == nil)
+        #expect(answer("离春节还有", days, now: Self.date(2027, 2, 9)) == " 351 天")
+    }
+
     @Test func builtInDaysStay() {
         let days = [Self.entry("Juneteenth", 6, 19), Self.entry("圣诞节", 12, 25, year: 2026)]
         #expect(answer("离圣诞节还有", days) == " 359 天")
@@ -91,6 +101,11 @@ import Testing
         for title in ["中国大陆节假日", "台灣節日", "日本の祝日", "대한민국 공휴일", "Feiertage in Deutschland", "Jours fériés en France"] {
             #expect(HolidayCalendar(id: "", title: title).isNamedForHolidays, "\(title)")
         }
+    }
+
+    @Test(arguments: ["香港假期", "TÜRKİYE TATİLLERİ", "Festdagar i Sverige", "Jours feries", "JOURS FÉRIÉS"])
+    func namesInCapitalsOrWithoutAccents(_ title: String) {
+        #expect(HolidayCalendar(id: "a", title: title).isNamedForHolidays)
     }
 
     @Test func theChoicesAreKeptOnThisMac() throws {
