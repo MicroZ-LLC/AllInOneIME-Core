@@ -130,8 +130,10 @@ extension InputSession {
         guard suggestion.answer != nil else { return true }
         guard !textIsSelectedNow() else { return false }
         guard let told = autocomplete.told else { return true }
+        let personal = suggestion.answer == .mail || suggestion.answer == .link ? suggestion.answer : nil
         return autocomplete.typed.readings(of: told.before, answeredFor: suggestion.kept?.before).contains {
-            inlineAnswerFound(before: $0, after: told.after)?.answer.text == suggestion.text
+            personalAnswerAsked(before: $0) == personal
+                && inlineAnswerFound(before: $0, after: told.after)?.answer.text == suggestion.text
         }
     }
 
@@ -147,7 +149,7 @@ extension InputSession {
     func inlineAnswerGivesWay(_ suggestion: AutocompleteField.Suggestion) -> Bool? {
         autocompleteEnded(.unseen)
         guard personalAnswerStillStands(suggestion), !textIsSelectedNow(), let told = autocomplete.told else { return nil }
-        if autocompleteReading(of: told) == .sure(told.before) {
+        if personalAnswerAsked(before: told.before) == nil, autocompleteReading(of: told) == .sure(told.before) {
             guard inlineAnswerRead(told), autocomplete.suggestion != nil else { return nil }
         } else {
             autocompleteSchedulePause()

@@ -349,6 +349,29 @@ import Testing
         }
     }
 
+    @Test(arguments: ["link:", "my email is ", "3+5=link:"]) func takingASumLooksNothingPersonalUp(now: String) async {
+        await withInterfaceLanguage("en") {
+            let lookedUp = Locked(initialState: 0), looks: @Sendable () -> Void = { lookedUp.withLock { $0 += 1 } }
+            let r = InlineAnswerSessionTests().rig(services: {
+                $0.accountMail = {
+                    looks()
+                    return "li@example.com"
+                }
+                $0.clipboardHistory = ClipboardHistoryServices(state: { .recording }, items: {
+                    looks()
+                    return []
+                })
+            })
+            r.start()
+            r.host.type("3+5=")
+            #expect(r.host.ghost == "8")
+            r.clock.advance(1)
+            r.host.document = now
+            r.host.press(InlineAnswerSessionTests.tab)
+            #expect(lookedUp.withLock { $0 } == 0 && !r.host.document.contains("8"), "\(r.host.document)")
+        }
+    }
+
     @Test func aSpaceTheAppAddedIsNotFollowedByAnother() async {
         await withInterfaceLanguage("en") {
             let r = Self.rig()
