@@ -18,7 +18,7 @@ import Testing
             guard corrects else { return FieldText(before: text, after: "") }
             let corrected = text.replacingOccurrences(of: "\"", with: "“").replacingOccurrences(of: "--", with: "—")
                 .replacingOccurrences(of: "my email", with: "My email").replacingOccurrences(of: "link:", with: "Link:")
-                .replacingOccurrences(of: "...", with: "…").replacingOccurrences(of: "adn", with: "and")
+                .replacingOccurrences(of: "...", with: "…").replacingOccurrences(of: "adn", with: "and").replacingOccurrences(of: " iz ", with: " is ")
             return FieldText(before: corrected, after: "")
         }
     }
@@ -262,6 +262,17 @@ import Testing
             let field = r.host.session.autocomplete
             for (name, value) in Mirror(reflecting: field).children where !["told", "request"].contains(name) {
                 #expect(!String(reflecting: value).contains("wombat"), "\(name ?? "")")
+            }
+        }
+    }
+
+    @Test(arguments: ["Hi, my email iz a", "Hi, my email iz an", "Hi, my email iz and"], [1, 2, 3])
+    func aCorrectedWordTheAppStopsAtIsNotAnsweredOnceTheTypingWentOn(typed: String, late: Int) async {
+        await withInterfaceLanguage("en") {
+            for catchesUp in [true, false] {
+                let r = Self.typed(typed, in: App(toldLate: late, readLate: late, corrects: true), catchesUp: catchesUp)
+                let rest = String(r.host.document.dropFirst(typed.count))
+                #expect(["", "\t", " and more.", "and more."].contains(rest), "\(r.host.document)")
             }
         }
     }

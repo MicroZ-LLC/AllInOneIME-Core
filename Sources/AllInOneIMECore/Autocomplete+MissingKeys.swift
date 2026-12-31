@@ -39,7 +39,8 @@ extension Autocomplete.Typed {
         guard let best = shown.max(by: { $0.rank < $1.rank }) else {
             guard let alike = fits.filter({ $0.same >= Self.hardlyByChance }).max(by: { $0.rank < $1.rank }) else {
                 let mayLackKeys = (1...min(Self.mostMissing, text.count)).contains { answer(told + text.suffix($0)) != nil }
-                return typed.count > Self.mostMissing && !mayLackKeys ? .anotherText : .showsNothing
+                let isAnother = typed.count > Self.mostMissing && !typed.sharesPart(of: Self.compared, with: end)
+                return isAnother && !mayLackKeys ? .anotherText : .showsNothing
             }
             return answer(told + text.suffix(alike.missing)) == nil ? .showsNothing : .doubtful(showsAll: alike.missing == 0)
         }
@@ -61,6 +62,14 @@ extension Autocomplete.Typed {
     }
 
     private static func plain(_ text: Substring) -> String { String(text.map { alike[$0] ?? $0 }).lowercased() }
+}
+
+extension String {
+    fileprivate func sharesPart(of length: Int, with other: String) -> Bool {
+        indices.contains { start in
+            index(start, offsetBy: length, limitedBy: endIndex).map { other.contains(self[start..<$0]) } ?? false
+        }
+    }
 }
 
 extension StringProtocol {
