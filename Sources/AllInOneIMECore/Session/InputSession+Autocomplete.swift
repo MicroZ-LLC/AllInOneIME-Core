@@ -10,6 +10,7 @@ struct AutocompleteField {
         var answer: InlineAnswer.Kind?
         var mayBeUnfinished = false
         var promise: PromiseReminder.Found?
+        var toldLength = 0
         var isAIs: Bool { answer == nil && promise == nil }
     }
 
@@ -113,14 +114,11 @@ extension InputSession {
             return nil
         }
         if let use = Autocomplete.tab(event, shownFor: now - suggestion.shownAt) {
-            guard inlineAnswerStillStands(suggestion) else {
-                autocompleteEnded(.unseen)
-                return nil
-            }
             guard use == .accept else {
                 autocompleteEnded(.dismissed)
                 return nil
             }
+            guard inlineAnswerStillStands(suggestion) else { return inlineAnswerGivesWay(suggestion) }
             emit(.rowByKey)
             if let promise = suggestion.promise { return promiseTaken(promise) }
             perform([.commit(suggestion.text)])
