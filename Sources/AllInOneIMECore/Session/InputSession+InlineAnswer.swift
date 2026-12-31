@@ -133,7 +133,11 @@ extension InputSession {
 
     private func inlineAnswerShow(_ found: InlineAnswer.Found, in text: FieldText) -> Bool {
         let leftToTheSystem = found.answer.kind == .sum && services.systemAnswersSums(app)
-        guard !leftToTheSystem, autocomplete.suggestion?.answer != found.answer.kind || autocomplete.suggestion?.text != found.answer.text
+        if leftToTheSystem {
+            autocompleteEnded(.unseen)
+            return true
+        }
+        guard autocomplete.suggestion?.answer != found.answer.kind || autocomplete.suggestion?.text != found.answer.text
         else { return true }
         autocompleteEnded(.unseen)
         if found.answer.kind == .currency { autocomplete.typedAfterMoney = nil }

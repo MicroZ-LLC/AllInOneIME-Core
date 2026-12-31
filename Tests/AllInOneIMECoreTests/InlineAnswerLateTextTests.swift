@@ -208,6 +208,25 @@ import Testing
         }
     }
 
+    @Test func aSumLeftToTheSystemTakesTheSuggestionTypedThroughDown() async {
+        await withInterfaceLanguage("en") {
+            let r = InlineAnswerSessionTests().rig(wantedOnly: true, suggests: "5=8 and more", services: { $0.systemAnswersSums = { _ in true } })
+            r.start("so 3")
+            r.host.type("+")
+            r.pauseEnds()
+            #expect(r.host.ghost == "5=8 and more")
+            r.clock.advance(4)
+            for character in "5=" {
+                let key = KeyEvent(keyCode: 0, characters: String(character))
+                var context = r.host.context(wantedFor: key)
+                context.text = nil
+                r.host.press(key, with: context)
+            }
+            r.pauseEnds()
+            #expect(r.host.document == "so 3+5=" && r.host.ghost == nil, "\(r.host.ghost ?? "nothing")")
+        }
+    }
+
     static let correcting = App.all.filter(\.corrects) + [(3, 4), (4, 4)].map { App(toldLate: $0, readLate: $1, corrects: true) }
 
     @Test(arguments: ["total--3+5=", "total--3+5= ", "so--12*3=", "total amount--3+5=", "the total is...3+5=", "the total adn 3+5="], correcting)
