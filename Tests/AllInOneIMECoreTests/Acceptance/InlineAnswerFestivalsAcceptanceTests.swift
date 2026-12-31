@@ -113,18 +113,34 @@ enum InlineAnswerFestivals {
         (2044, 4, 4, 364), (2045, 4, 4, 364), (2046, 4, 4, 365), (2047, 4, 5, 364), (2048, 4, 4, 364), (2049, 4, 4, 364),
     ]
 
+    static let daysAfter2050: [InlineAnswerFestivals.Day] = [
+        (2050, 4, 4, 365), (2051, 4, 5, 364), (2052, 4, 4, 364), (2053, 4, 4, 364), (2054, 4, 4, 365), (2055, 4, 5, 364),
+        (2056, 4, 4, 364), (2057, 4, 4, 364), (2058, 4, 4, 365), (2059, 4, 5, 364), (2060, 4, 4, 364), (2061, 4, 4, 364),
+        (2062, 4, 4, 365), (2063, 4, 5, 364), (2064, 4, 4, 364), (2065, 4, 4, 364), (2066, 4, 4, 365), (2067, 4, 5, 364),
+        (2068, 4, 4, 364), (2069, 4, 4, 364), (2070, 4, 4, 365), (2071, 4, 5, 364), (2072, 4, 4, 364), (2073, 4, 4, 364),
+        (2074, 4, 4, 364), (2075, 4, 4, 365), (2076, 4, 4, 364), (2077, 4, 4, 364), (2078, 4, 4, 364), (2079, 4, 4, 365),
+        (2080, 4, 4, 364), (2081, 4, 4, 364), (2082, 4, 4, 364), (2083, 4, 4, 365), (2084, 4, 4, 364), (2085, 4, 4, 364),
+        (2086, 4, 4, 364), (2087, 4, 4, 365), (2088, 4, 4, 364), (2089, 4, 4, 364), (2090, 4, 4, 364), (2091, 4, 4, 365),
+        (2092, 4, 4, 364), (2093, 4, 4, 364), (2094, 4, 4, 364), (2095, 4, 4, 365), (2096, 4, 4, 364), (2097, 4, 4, 364),
+        (2098, 4, 4, 364),
+    ]
+
     static func shown(_ day: InlineAnswerFestivals.Day, _ later: Int, _ hour: Int, _ region: String = "CN") -> String? {
         let now = InlineAnswerFestivals.date(day, later, hour)
         return Answers.answer("离清明还有", Answers.setting(now: now, region: region))?.text
     }
 
-    @Test func theDayOfTheSolarTermEveryYear() {
-        for day in Self.days {
+    @Test func theDayOfTheSolarTermEveryYear() { Self.falls(on: Self.days) }
+
+    @Test func theDayOfTheSolarTermToTheEndOfTheCentury() { Self.falls(on: Self.daysAfter2050) }
+
+    static func falls(on days: [InlineAnswerFestivals.Day]) {
+        for day in days {
             let told: Comment = "\(day.year)"
-            #expect(Self.shown(day, -1, 23) == " 1 天", told)
-            #expect(Self.shown(day, 0, 0) == nil, told)
-            #expect(Self.shown(day, 0, 23) == nil, told)
-            #expect(Self.shown(day, 1, 0) == " \(day.shownTheDayAfter) 天", told)
+            #expect(shown(day, -1, 23) == " 1 天", told)
+            #expect(shown(day, 0, 0) == nil, told)
+            #expect(shown(day, 0, 23) == nil, told)
+            #expect(shown(day, 1, 0) == " \(day.shownTheDayAfter) 天", told)
         }
     }
 
