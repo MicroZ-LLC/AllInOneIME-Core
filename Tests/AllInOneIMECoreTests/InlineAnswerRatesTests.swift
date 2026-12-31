@@ -270,7 +270,7 @@ import AllInOneIMETestSupport
             r.start(text.there)
             let pauses = Locked(initialState: 0)
             r.host.reading = FakeHost.FieldReads(
-                context: { [host = r.host] in
+                context: { [unowned host = r.host] in
                     var context = host.context
                     if pauses.withLock({ $0 }) < 2 { context.text = FieldText(before: String(host.document.dropLast(late)), after: "") }
                     return context

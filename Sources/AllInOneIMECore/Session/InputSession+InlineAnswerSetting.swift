@@ -126,10 +126,30 @@ extension InputSession {
     }
 
     func inlineAnswerStillStands(_ suggestion: AutocompleteField.Suggestion) -> Bool {
+        guard personalAnswerStillStands(suggestion) else { return false }
+        guard suggestion.answer != nil, let text = inlineAnswerTextNow() else { return true }
+        let now = inlineAnswerFound(before: text.before, after: text.after)?.answer.text
+        return now?.trimmingCharacters(in: .whitespaces) == suggestion.text.trimmingCharacters(in: .whitespaces)
+    }
+
+    private func personalAnswerStillStands(_ suggestion: AutocompleteField.Suggestion) -> Bool {
         guard suggestion.answer == .mail || suggestion.answer == .link else { return true }
         guard let shown = suggestion.kept else { return false }
         let now = InlineAnswer.found(before: shown.before, after: "", in: inlineAnswerSetting(before: shown.before))
         return now?.answer.text.trimmingCharacters(in: .whitespaces) == suggestion.text.trimmingCharacters(in: .whitespaces)
+    }
+
+    private func inlineAnswerTextNow() -> FieldText? {
+        autocomplete.told.flatMap { autocompleteReading(of: $0) == .sure($0.before) ? $0 : nil }
+    }
+
+    func inlineAnswerGivesWay(_ suggestion: AutocompleteField.Suggestion) -> Bool? {
+        autocompleteEnded(.unseen)
+        guard personalAnswerStillStands(suggestion), let text = inlineAnswerTextNow(), inlineAnswerRead(text),
+            autocomplete.suggestion != nil
+        else { return nil }
+        autocomplete.keyOpen = false
+        return true
     }
 
     func currencyGoesOn(with inserted: String, found: InlineAnswer.Found?) {

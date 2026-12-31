@@ -44,7 +44,7 @@ import Testing
         let states = Locked(initialState: [before]), readsSince = Locked<Int?>(initialState: nil)
         r.start(before)
         r.host.reading = FakeHost.FieldReads(
-            context: { [host = r.host] in
+            context: { [unowned host = r.host] in
                 var context = host.context
                 let caughtUp = readsSince.withLock { reads in
                     defer { reads? += 1 }
@@ -77,7 +77,7 @@ import Testing
             let r = Self.rig(suggests: "s here"), app = App(toldLate: 0, readLate: late, corrects: corrects), typed = Locked(initialState: [""])
             r.start()
             r.host.reading = FakeHost.FieldReads(
-                context: { [host = r.host] in
+                context: { [unowned host = r.host] in
                     var context = host.context
                     context.text = app.shown(typed.withLock { $0 }, late: app.readLate)
                     return context
@@ -146,7 +146,7 @@ import Testing
             let r = Self.rig(), keys = "1+2=".map { KeyEvent(keyCode: 0, characters: String($0)) }
             r.start("3+")
             r.host.reading = FakeHost.FieldReads(
-                context: { [host = r.host] in
+                context: { [unowned host = r.host] in
                     var context = host.context
                     context.text = FieldText(before: String(host.document.dropLast(late)), after: "")
                     return context
@@ -251,7 +251,7 @@ import Testing
             let r = Self.rig(), app = App(toldLate: late, readLate: late, corrects: true), states = Locked(initialState: ["wombat "])
             r.start("wombat ")
             r.host.reading = FakeHost.FieldReads(
-                context: { [host = r.host] in
+                context: { [unowned host = r.host] in
                     var context = host.context
                     context.text = app.shown(states.withLock { $0 }, late: late)
                     return context
@@ -280,6 +280,28 @@ import Testing
             let document = Self.typed(text.typed, after: text.there, in: app).host.document
             let right = InlineAnswer.found(before: whole, after: "", in: setting)?.answer.text
             #expect(["", "\t", " and more.", "and more.", right].contains(String(document.dropFirst(whole.count))), "\(document)")
+        }
+    }
+
+    static let again = [
+        (there: "1+", typed: "1+1=", late: 2, right: Optional("3")), ("91+2", "1+2=", 3, "114"), ("so 5 miles", "5 miles", 6, nil), ("link", "link:", 4, nil),
+        ("my email is", "my email is", 10, nil), ("we walked 5", "5 miles", 6, " (88.5 km)"),
+    ]
+
+    @Test(arguments: again) func whatIsTypedOnceMoreIsReadAgainAtTab(_ text: (there: String, typed: String, late: Int, right: String?)) async {
+        await withInterfaceLanguage("en") {
+            let r = Self.rig(), states = Locked(initialState: [text.there]), whole = text.there + text.typed
+            let late = App(toldLate: text.late, readLate: text.late, corrects: false), caughtUp = App(toldLate: 0, readLate: 0, corrects: false)
+            r.start(text.there)
+            Self.press(text.typed.map { $0 == " " ? FakeHost.space : KeyEvent(keyCode: 0, characters: String($0)) }, r, late, states)
+            r.clock.advance(1)
+            Self.press([InlineAnswerSessionTests.tab], r, caughtUp, states)
+            guard let right = text.right else { return #expect([whole, whole + "\t"].contains(r.host.document), "\(r.host.document)") }
+            guard r.host.ghost != nil else { return #expect([whole + right, whole + "\t"].contains(r.host.document), "\(r.host.document)") }
+            #expect(r.host.document == whole && r.host.ghost == right, "\(r.host.document)")
+            r.clock.advance(1)
+            Self.press([InlineAnswerSessionTests.tab], r, caughtUp, states)
+            #expect(r.host.document == whole + right)
         }
     }
 
