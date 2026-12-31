@@ -2,55 +2,26 @@ import Foundation
 
 extension InputSession {
     func followLetters(of englishWords: EnglishWordsEngine) {
-        englishWords.rawCommitted = { [weak self] in
-            guard let self else { return }
-            if !EnglishWords.isAbbreviation($0, scheme: self.englishWords?.scheme ?? .full) { self.learnEnglishWord($0) }
-            self.lettersFollowedBy($0, letters: $0)
-        }
-        englishWords.otherPicked = { [weak self] in self?.lettersFollowedBy($0, letters: $1) }
-        englishWords.lettersAsTyped = { [weak self] in self?.lettersOffered($0) }
-        englishWords.isOfferedAsLetters = { [weak self] in self?.isOfferedAsLetters($0) == true }
+        lettersRemembered.follow(englishWords) { [weak self] in self?.learnEnglishWord($0) }
     }
 
     func removeCandidate(_ text: String) {
-        defer { englishWords?.lettersPlaced = nil }
-        if isOfferedAsLetters(text) {
-            return services.learned.neverOffer(text)
-        }
-        if EnglishWords.key(text) == text.lowercased() { services.learned.forgetLetters(text) }
+        guard !lettersRemembered.removed(text, in: englishWords) else { return }
         removedCandidates.removed(text)
         services.removeCandidate(text)
     }
 
-    private func isOfferedAsLetters(_ text: String) -> Bool {
-        guard let englishWords, let placed = englishWords.lettersPlaced, placed.typed == EnglishWords.key(text) else { return false }
-        return englishWords.rawInput == text && !englishWords.words.contains(text)
-            && (placed.place != nil || services.learned.asTyped(text) != nil)
+    private var lettersRemembered: LettersRemembered {
+        LettersRemembered(learned: services.learned, config: { [weak self] in self?.lettersConfig() }) { [log] in
+            log.notice("remembered letters put in as typed (\($0) letters)")
+        }
     }
 
-    private func lettersOffered(_ letters: String) -> LettersAsTyped? {
-        guard let kept = services.learned.asTyped(letters), kept.removed || remembersLetters(letters) else { return nil }
-        return kept
-    }
-
-    private func remembersLetters(_ letters: String) -> Bool {
-        guard services.suggestions.settingsValid(), let removed = englishWords?.removedKeys,
-            let config = EnglishWords.learningConfig(
-                in: FieldInfo(app: app, terminal: terminal, secure: field.secure),
-                secureInput: fieldIsPrivate(unknown: true, untold: true), config: services.loadSettings)
-        else { return false }
-        return EnglishWords.remembersLetters(letters, config: config, removed: removed)
-    }
-
-    private func lettersFollowedBy(_ text: String, letters: String) {
-        let asTyped = text == letters
-        guard asTyped || text.lowercased() != letters.lowercased() else { return }
-        guard asTyped || services.learned.asTyped(letters) != nil || englishWords?.cameFirst(letters) == true,
-            remembersLetters(letters)
-        else { return }
-        guard asTyped else { return services.learned.otherPicked(for: letters) }
-        services.learned.typedAsLetters(letters)
-        log.notice("remembered letters put in as typed (\(letters.count) letters)")
+    private func lettersConfig() -> Config? {
+        guard services.suggestions.settingsValid() else { return nil }
+        return EnglishWords.learningConfig(
+            in: FieldInfo(app: app, terminal: terminal, secure: field.secure),
+            secureInput: fieldIsPrivate(unknown: true, untold: true), config: services.loadSettings)
     }
 
     func learned(_ typed: String, _ englishWords: EnglishWordsEngine) -> Bool {
