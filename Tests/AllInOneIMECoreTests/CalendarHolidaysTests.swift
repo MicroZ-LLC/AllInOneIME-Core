@@ -62,6 +62,15 @@ import Testing
         #expect(answer("days until Juneteenth (Substitute day)", days) == nil)
     }
 
+    @Test func aCountryInBracketsIsNoNoteOfADayOff() {
+        for country in ["西班牙", "台湾", "Spain"] {
+            #expect(answer("离国庆日（\(country)）还有", [Self.entry("国庆日（\(country)）", 10, 12)]) == " 285 天", "\(country)")
+        }
+        for note in ["休", "班", "补休", "調休", "补班", "上班", "放假", "補假", "休3天", "休息日", "振替休日"] {
+            #expect(answer("离植树节（\(note)）还有", [Self.entry("植树节（\(note)）", 3, 12)]) == nil, "\(note)")
+        }
+    }
+
     @Test func daysInARowCountToTheFirst() {
         let days = [Self.entry("Eid", 3, 10), Self.entry("Eid", 3, 11), Self.entry("Eid", 5, 1, through: 3)]
         #expect(answer("days until Eid", days) == " = 69")

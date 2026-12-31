@@ -62,11 +62,14 @@ public struct CalendarHolidays: Equatable, Sendable {
         let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let last = title.last else { return nil }
         guard ")）]］】".contains(last) else { return key(title) }
-        let note = title.split(whereSeparator: { "(（[［【".contains($0) }).last?.lowercased() ?? ""
-        return notesOfAnotherDay.contains(where: note.contains) ? nil : key(title)
+        let note = title.dropLast().split(whereSeparator: { "(（[［【".contains($0) }).last.map { simplified(String($0)) } ?? ""
+        return isOfAnotherDay(note) ? nil : key(title)
     }
 
-    private static let notesOfAnotherDay = ["休", "班", "假", "observed", "substitute", "lieu", "day off", "振替", "대체"]
+    private static func isOfAnotherDay(_ note: String) -> Bool {
+        ["休", "班"].contains(where: note.hasPrefix) || ["休", "班", "假", "休日", "假日", "工作日"].contains(where: note.hasSuffix)
+            || ["observed", "substitute", "lieu", "day off", "振替", "대체"].contains(where: note.contains)
+    }
 
     private static let endingsOfFestivals: Set<Character> = ["节", "日"]
 
