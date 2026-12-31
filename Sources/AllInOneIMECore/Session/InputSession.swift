@@ -134,7 +134,7 @@ public final class InputSession {
             defer {
                 if case .key = event {} else { autocompleteSettle() }
             }
-            switch event.bounded {
+            switch notingForCounts(event.bounded) {
             case let .key(key, context):
                 keptDraftTypedIn(context)
                 handled = self.key(key, withoutDeletedText(context))
