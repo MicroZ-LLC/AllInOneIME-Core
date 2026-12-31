@@ -58,8 +58,8 @@ extension InlineAnswer {
         switch day {
         case let .builtIn(day): return next(day, from: today, in: setting)
         case let .inCalendars(holidays, name):
-            let key = CalendarHolidays.key(name), starts = holidays.starts(of: name, from: today)
-            guard starts.count > 1 else { return starts.first ?? builtInDays[key].flatMap { next($0, from: today, in: setting) } }
+            let key = CalendarHolidays.key(name), (starts, agree) = holidays.starts(of: name, from: today)
+            guard !agree else { return starts.first ?? builtInDays[key].flatMap { next($0, from: today, in: setting) } }
             let earliest = min(starts.min() ?? today, today), held = heldDays(key, in: setting.region.uppercased())
             return held.flatMap { next($0, from: earliest, in: setting) }.flatMap { starts.contains($0) ? $0 : nil }
         }

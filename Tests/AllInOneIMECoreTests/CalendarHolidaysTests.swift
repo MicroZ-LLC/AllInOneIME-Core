@@ -115,6 +115,15 @@ import Testing
         }
     }
 
+    @Test func aCalendarWithNoLaterDayStillDisagrees() {
+        let days = [Self.entry("Father's Day", 6, 20, in: "US"), Self.entry("Father's Day", 9, 5, in: "AU")]
+        #expect(answer("days until Father's Day", days, now: Self.date(2027, 6, 1)) == " = 19")
+        #expect(answer("days until Father's Day", days, now: Self.date(2027, 6, 21)) == nil)
+        #expect(answer("days until Father's Day", days, now: Self.date(2027, 6, 21), region: "AU") == " = 76")
+        #expect(answer("days until Father's Day", [days[1]], now: Self.date(2027, 6, 21)) == " = 76")
+        #expect(answer("days until Father's Day", days, now: Self.date(2027, 9, 6)) == " = 286")
+    }
+
     @Test func duringAHolidayThatOneCalendarMakesLonger() {
         let days = [
             Self.entry("春节", 2, 6, through: 8, in: "A"), Self.entry("春节", 1, 26, year: 2028, in: "A"),

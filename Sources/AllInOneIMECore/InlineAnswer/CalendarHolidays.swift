@@ -48,9 +48,9 @@ public struct CalendarHolidays: Equatable, Sendable {
         return spans[key] != nil && (!Self.isShort(typed) || shortNames.contains(key) || InlineAnswer.chineseDays[typed] != nil)
     }
 
-    func starts(of typed: String, from today: Day) -> Set<Day> {
-        guard let calendars = spans[Self.key(typed)] else { return [] }
-        return Set(calendars.values.compactMap { days in days.first { $0.upperBound >= today }?.lowerBound })
+    func starts(of typed: String, from today: Day) -> (days: Set<Day>, calendarsAgree: Bool) {
+        let starts = (spans[Self.key(typed)] ?? [:]).values.map { days in days.first { $0.upperBound >= today }?.lowerBound }
+        return (Set(starts.compactMap { $0 }), Set(starts).count <= 1)
     }
 
     private static func add(_ days: ClosedRange<Day>, to spans: inout [ClosedRange<Day>]) {
