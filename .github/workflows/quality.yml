@@ -1,6 +1,6 @@
 # The gate every change passes before it merges into mainline or a release branch (the rules: the macOS shell's
 # AGENTS.md, which AGENTS.md here points to), all on GitHub's machines: `make lint` (the static checks, against their
-# baselines) on the xcode-27 macOS runner, and the core's tests, offline (no keys, no AWS files, no live tests):
+# baselines) on Linux, and the core's tests, offline (no keys, no AWS files, no live tests):
 # core-test (macOS), `make test` (the core's build for iOS and in release, then its tests, but for those GitHub's
 # machine is too slow for: ALLINONEIME_CI_HOSTED=1), core-test (Linux), Scripts/test.sh, and on Windows the build and
 # the suites of what differs there. A pull request that changes only docs (the `changes` job, Scripts/test-scope.sh)
@@ -66,9 +66,9 @@ jobs:
         with:
           path: .build
           key: >-
-            lint-build-${{ runner.os }}-${{ hashFiles('Package.swift', 'Package.resolved', 'Scripts/strings/**',
+            lint-build-${{ runner.os }}-swift-6.4.3-${{ hashFiles('Package.swift', 'Package.resolved', 'Scripts/strings/**',
             'Scripts/StringsPlugin/**') }}
-          restore-keys: lint-build-${{ runner.os }}-
+          restore-keys: lint-build-${{ runner.os }}-swift-6.4.3-
       - name: What the scripts need, and a user of the tests' own (Scripts/test.sh says why)
         run: |
           apt-get update -q && apt-get install -yq curl libxml2 make python3 unzip
