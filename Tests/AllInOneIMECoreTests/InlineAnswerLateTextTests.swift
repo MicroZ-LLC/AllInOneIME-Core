@@ -283,6 +283,14 @@ import Testing
         }
     }
 
+    @Test(arguments: ["my email iz ", "Hi, my email iz ", "adn my email iz "], [0, 1, 2])
+    func aWordCorrectedAtTheSpaceStillGetsTheAnswer(typed: String, toldLate: Int) async {
+        await withInterfaceLanguage("en") {
+            let r = Self.typed(typed, in: App(toldLate: toldLate, readLate: 0, corrects: true))
+            #expect(r.host.document == typed + "li@example.com")
+        }
+    }
+
     @Test(arguments: ["Hi, my email iz a", "Hi, my email iz an", "Hi, my email iz and"], [1, 2, 3])
     func aCorrectedWordTheAppStopsAtIsNotAnsweredOnceTheTypingWentOn(typed: String, late: Int) async {
         await withInterfaceLanguage("en") {
