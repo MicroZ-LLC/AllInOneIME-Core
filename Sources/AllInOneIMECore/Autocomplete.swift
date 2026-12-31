@@ -55,8 +55,7 @@ public enum Autocomplete {
     }
 
     public struct Context: Equatable, Sendable {
-        public var before: String
-        public var after: String
+        public var before: String, after: String
         public var messages: [ChatTranscript.Message]
         var takesFixes = false
 
@@ -715,7 +714,8 @@ extension Converter {
                 }
                 if !sent.takesFixes, isEnough(text) { break }
             }
-        } catch  where sent.takesFixes && isEnough(TypingFixText(text).rest) {
+        } catch {
+            guard sent.takesFixes, isEnough(TypingFixText(text).rest) else { throw error }
         }
         try Task.checkCancellation()
         let told = sent.takesFixes || route != .onDevice && TypingFixText.startsWithAFix(text) ? TypingFixText(text) : nil
