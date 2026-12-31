@@ -16,13 +16,13 @@ import Testing
 
     @Test(arguments: [
         ("油箱", "邮箱"), ("在", "再"), ("的", "得"), ("帐号", "账号"), ("再见", "在见"), ("teh", "the"), ("tommorow", "tomorrow"), ("adress", "address"), ("recieve", "receive"),
-        ("晨光", "成光"), ("三搂", "三楼"), ("东经", "东京"), ("迟什么", "吃什么"),
+        ("晨光", "成光"), ("三搂", "三楼"), ("东经", "东京"), ("迟什么", "吃什么"), ("cant", "can't"), ("cnat", "cant"),
     ])
     func aSlipIsOne(_ wrong: String, _ right: String) { #expect(TypingFix(wrong: wrong, right: right).isASlip) }
 
     @Test(arguments: [
         ("油箱", "电子邮箱"), ("苹果", "香蕉"), ("乾净", "干净"), ("開會", "开会"), ("300", "800"), ("四点", "十点"), ("a1", "b1"), ("日七", "日期"), ("合同3份", "合同4份"), ("go", "do"), ("cat", "dog"), ("Slack", "slack"), ("", ""), ("邮箱", "邮箱"),
-        ("good", "great"), ("can't", "cannot"),
+        ("good", "great"), ("can't", "cannot"), ("买", "卖"), ("她", "他"), ("cant", "can"), ("now", "not"), ("jan", "jun"),
     ])
     func otherChangesAreNot(_ wrong: String, _ right: String) { #expect(!TypingFix(wrong: wrong, right: right).isASlip) }
 
@@ -98,12 +98,42 @@ import Testing
         ("今年 320 万，去年 256 万，同比涨了", "<value>(320-256)/256=</value>"), ("He's 6 foot 2, which is", "<value>6 feet</value>"),
         ("一根绳子五码，换成英尺是", "<value>5 yards</value>"), ("三天后交，也就是", "<value>in 3 days</value><continuation>周日。</continuation>"),
         ("Can you send me the lates", "<fix>lates→latest</fix><continuation> version?</continuation>"),
+        ("你直接联系我同事，邮箱是", "<value>mail</value>"),
+        ("抄送我老板，邮箱是", "<value>mail</value>"),
+        ("老板把他的邮箱发给我了，地址是", "<value>mail</value>"),
+        ("I'm adding Tom to the thread, email is", "<value>mail</value>"),
+        ("小王发我的新邮箱是", "<value>mail</value>"),
+        ("我的手机号是", "<value>mail</value>"),
+        ("He sent it to me, the email is", "<value>mail</value>"),
+        ("Tom will email me, address is", "<value>mail</value>"),
+        ("老板的邮箱是", "<value>link</value>"),
+        ("买了三本书，一共", "<value>3*25=</value>"),
+        ("总价 480 三个人平分每人", "<value>480/4=</value>"),
+        ("总价 480 三个人平分每人", "<value>480/5=</value>"),
+        ("工资 8 千，十二个月一共", "<value>8*12=</value>"),
+        ("My rent is 3k a month, so a year is", "<value>3*12=</value>"),
+        ("今天 30 号，三天后是", "<value>30+3=</value>"),
+        ("早上九点到下午六点，一共", "<value>18-9=</value>"),
+        ("开三个会，每个 45 分钟，一共", "<value>3*45=</value>"),
+        ("今天比昨天高 10 华氏度，也就是", "<value>10°F</value>"),
+        ("Accuracy is ±2°F, or about", "<value>2°F</value>"),
+        ("箱子 12 英寸宽，高大概", "<value>12 inches</value>"),
+        ("他 180 磅重，高大概", "<value>180 pounds</value>"),
     ])
     func whatIsntSureShowsNothing(_ typed: String, _ told: String) async { await Self.expect(nil, for: typed, told) }
 
     @Test(arguments: [
         ("268 三个人平摊，一人", "<value>268/3=</value>", "89.33"), ("The trail is 5 miles long, or about", "<value>5 miles</value>", " 8 km"),
         ("Bob isn't in, my email is", "<value>mail</value>", " li@example.com"), ("两块钱三个人分，每人 ¥", "<value>2/3=</value>", "0.67"),
+        ("把简历发给我，邮箱是", "<value>mail</value>", "li@example.com"),
+        ("你就发我的那个邮箱吧，地址是", "<value>mail</value>", "li@example.com"),
+        ("You can send it to me, my email is", "<value>mail</value>", " li@example.com"),
+        ("工资 8 千，十二个月一共", "<value>8000*12=</value>", "96000"),
+        ("My rent is 3k a month, so a year is", "<value>3000*12=</value>", " 36000"),
+        ("原价 300 打八折，到手", "<value>300*0.8=</value>", "240"),
+        ("The bill is 50 plus 20% tip, so the total is", "<value>50*1.2=</value>", " 60"),
+        ("今天最高 100 华氏度，也就是", "<value>100°F</value>", "37.8°C"),
+        ("箱子 12 英寸宽，大概", "<value>12 inches</value>", "30.5 厘米"),
         ("I will recieve", "<fix>recieve→receive</fix><continuation> it.</continuation>", "recieve→receive it."),
     ])
     func anAnswerToTheQuestionShows(_ typed: String, _ told: String, _ shown: String) async { await Self.expect(shown, for: typed, told) }
@@ -156,6 +186,33 @@ import Testing
             r.clock.advance(1)
             r.host.press(InlineAnswerSessionTests.tab)
             #expect(r.host.document == "发到你油桶：")
+        }
+    }
+
+    @Test func aValueOfTextThatChangedMeanwhileStaysOut() async {
+        await withInterfaceLanguage("zh-Hans") {
+            let r = Self.rig("<value>480/3=</value>")
+            r.start("总价 480 三个人平分每")
+            r.host.type("人")
+            r.pauseEnds()
+            #expect(r.host.ghost == "160")
+            r.host.document = "总价 600 三个人平分每人"
+            r.clock.advance(1)
+            r.host.press(InlineAnswerSessionTests.tab)
+            #expect(r.host.document == "总价 600 三个人平分每人")
+        }
+    }
+
+    @Test func aValueTypedHalfwayIsStillFinishedWithTab() async {
+        await withInterfaceLanguage("zh-Hans") {
+            let r = Self.rig("<value>480/3=</value>")
+            r.start("总价 480 三个人平分每")
+            r.host.type("人")
+            r.pauseEnds()
+            r.host.type("1")
+            #expect(r.host.ghost == "60")
+            r.take()
+            #expect(r.host.document == "总价 480 三个人平分每人160")
         }
     }
 

@@ -4,7 +4,7 @@ extension InputSession {
     func autocompleteShow(_ text: String, kept: Autocomplete.Cache.Entry, fromCache: Bool, put: AutocompleteField.Put? = nil) {
         let now = services.uptime()
         autocomplete.suggestion = AutocompleteField.Suggestion(
-            text: text, shownAt: now, kept: kept, fix: put?.fix, personal: put?.personal)
+            text: text, shownAt: now, kept: kept, place: put?.place, fix: put?.fix, personal: put?.personal)
         let waited = now - autocomplete.pauseStarted
         services.autocomplete.count { $0.shown(text, after: waited, fromCache: fromCache) }
         emit(.ghost(text))

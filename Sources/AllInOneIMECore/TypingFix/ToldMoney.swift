@@ -7,7 +7,8 @@ struct ToldMoney {
     func holds(_ asked: String) -> Bool {
         let numbers = ToldNumbers(line)
         guard let money = InlineAnswer.typedMoney(InlineAnswerLine(asked), codes: InlineAnswer.worldCurrencies.contains),
-            let target = money.target ?? ownCurrency, let amount = numbers.only, amount.value == money.amount
+            isTheYenOrYuanMeant(money.source), let target = money.target ?? ownCurrency, let amount = numbers.only,
+            amount.value == money.amount
         else { return false }
         let named = Self.names.found(in: numbers.characters, unknownSigns: Self.signs)
         guard named.contains(where: { Self.isTheSame($0.tag, money.source) && isBeside(amount.range, $0.range, numbers.characters) })
@@ -19,6 +20,17 @@ struct ToldMoney {
         }
         return Self.isTheSame(last.tag, target)
     }
+
+    private func isTheYenOrYuanMeant(_ source: String) -> Bool {
+        guard line.contains(where: "¥￥".contains), ["CNY", "JPY"].contains(source) else { return true }
+        let text = line.lowercased()
+        let isInJapan = Self.japan.contains(where: text.contains) || ownCurrency == "JPY"
+        let isInChina = Self.china.contains(where: text.contains) || line.containsHan || ownCurrency == "CNY"
+        return source == "JPY" ? isInJapan : isInChina && !isInJapan
+    }
+
+    private static let japan = ["japan", "tokyo", "osaka", "kyoto", "日本", "东京", "東京", "大阪", "京都", "日元", "日圆", "日圓", "yen", "jpy"]
+    private static let china = ["china", "beijing", "shanghai", "shenzhen", "guangzhou", "yuan", "rmb", "cny", "taobao"]
 
     static func namesTwoCurrencies(_ line: String) -> Bool {
         let named = Set(names.found(in: Array(line), unknownSigns: signs).map(\.tag))

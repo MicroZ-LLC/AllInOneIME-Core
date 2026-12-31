@@ -11,8 +11,18 @@ struct ToldMeasure {
         let measure = number.range.lowerBound..<max(number.range.upperBound, told.range.upperBound)
         let ask = PlainAsk(characters: numbers.characters, amount: measure, names: units)
         let text = line.lowercased()
-        return told.tag != "oz" && ask.isAllThatFollows && ask.isForOne && !Self.notTheMeasure.contains(where: text.contains)
+        let isADifference = Self.temperatures.contains(told.tag) && Self.differs(text)
+        return told.tag != "oz" && !isADifference && ask.isAllThatFollows && ask.isForOne
+            && !Self.notTheMeasure.contains(where: text.contains)
             && units.allSatisfy { $0.tag == told.tag || $0.tag == Self.unit(of: answer) }
+    }
+
+    private static let temperatures: Set = ["°c", "°f", "kelvin"]
+
+    private static func differs(_ line: String) -> Bool {
+        let bare = ["预热", "預熱", "加热", "加熱", "最高", "最低", "高温", "高溫", "低温", "低溫"].reduce(line) { $0.replacingOccurrences(of: $1, with: "") }
+        return bare.contains(where: "比高低冷热熱差±".contains) || bare.contains("+/-")
+            || bare.split { !$0.isLetter }.contains { ["than", "by", "up", "down", "within", "off", "plus", "minus"].contains($0) }
     }
 
     private static let notTheMeasure = [

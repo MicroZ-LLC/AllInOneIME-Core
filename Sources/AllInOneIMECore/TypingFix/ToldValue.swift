@@ -15,13 +15,20 @@ struct ToldValue {
         let bare = Self.bare(answer)
         switch answer.kind {
         case .mail: return MailOwner.isTheUser(in: line) ? bare : nil
-        case .link: return bare
+        case .link: return asksForALink ? bare : nil
         case .sum: return ToldSum(line: line).holds(asked, bare) ? Self.rounded(bare) : nil
         case .currency: return ToldMoney(line: line, ownCurrency: ownCurrency).holds(asked) ? behindASign(bare) : nil
         case .unit: return ToldMeasure(line: line).holds(bare) ? bare : nil
         case .date, .timeZone, .duration, .timestamp, .portion, .capitals: return nil
         }
     }
+
+    private var asksForALink: Bool {
+        let clause = line.lowercased().split { "，,。；;！!？?\n".contains($0) }.last.map(String.init) ?? ""
+        return !Self.notALink.contains(where: clause.contains) || MailOwner.isTheUser(in: line)
+    }
+
+    private static let notALink = ["邮", "郵", "信箱", "mail", "电话", "電話", "手机", "手機", "phone", "号码", "號碼", "密码", "密碼", "password"]
 
     func joint(_ kind: InlineAnswer.Kind) -> String {
         guard let last = line.last, !last.isWhitespace, !Self.signs.contains(last) else { return "" }

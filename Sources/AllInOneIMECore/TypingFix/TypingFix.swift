@@ -12,7 +12,7 @@ public struct TypingFix: Equatable, Sendable {
     static let shortestWord = 3
 
     var isASlip: Bool {
-        guard wrong != right, !(wrong + right).contains(where: \.isNewline) else { return false }
+        guard wrong != right, !(wrong + right).contains(where: \.isNewline), !turnsTheMeaning else { return false }
         return (wrong + right).contains(where: \.isWideLetter) ? soundsTheSame : isOneKeyApart
     }
 
@@ -21,6 +21,31 @@ public struct TypingFix: Equatable, Sendable {
     private static func isANumber(_ character: Character) -> Bool {
         character.isNumber && !character.isWideLetter || "零〇一二三四五六七八九十百千万萬亿億两兩俩倆仨壹贰貳叁參肆伍陆陸柒捌玖拾佰仟".contains(character)
     }
+
+    private var turnsTheMeaning: Bool {
+        if zip(wrong, right).contains(where: { pair in
+            pair.0 != pair.1 && Self.opposites.contains { $0.contains(pair.0) && $0.contains(pair.1) }
+        }) {
+            return (wrong + right).contains(where: \.isWideLetter)
+        }
+        if Self.dates.contains(wrong), Self.dates.contains(right) { return true }
+        return Self.isANo(wrong) != Self.isANo(right) && (Self.isANo(wrong) || Self.yes.contains(wrong))
+    }
+
+    private static func isANo(_ word: String) -> Bool {
+        ["no", "not", "nor", "never", "cant", "cannot", "wont", "dont", "doesnt", "didnt", "isnt", "arent", "wasnt"].contains(word)
+            || word.hasSuffix("n't")
+    }
+
+    private static let opposites: [Set<Character>] = [["买", "卖", "買", "賣"], ["他", "她", "它", "牠", "祂"]]
+    private static let yes: Set = [
+        "can", "won", "now", "note", "do", "does", "did", "is", "are", "was", "were", "has", "have", "had", "would", "could", "should",
+    ]
+    private static let dates: Set = [
+        "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec", "june", "july", "mon", "tue", "wed", "thu",
+        "fri",
+        "sat", "sun", "sunday", "monday",
+    ]
 
     private var soundsTheSame: Bool {
         guard wrong.count == right.count else { return false }
