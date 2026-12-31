@@ -44,13 +44,13 @@ extension InputSession {
         let text = mayShow ? inlineAnswerText(after: inserted) : nil
         let found = text.flatMap { inlineAnswerFound(before: $0.before, after: $0.after) }
         let mayCome = found == nil && mayShow && text == nil
-        let coming = mayCome ? inlineAnswerToCome(where: autocomplete.told?.before ?? "", then: inserted) : found?.answer.kind
-        let waitsForRates = mayShow && text == nil && autocomplete.suggestion?.isAIs == true && currencyWaitsForRates()
-        if found == nil, coming != nil || waitsForRates, autocompleteGoesOn(with: inserted) {
+        if mayCome, autocompleteGoesOn(with: inserted) {
             autocompleteSchedulePause()
             autocomplete.readsBesideSuggestion = autocomplete.pause
             return false
         }
+        let coming = mayCome ? inlineAnswerToCome(where: autocomplete.told?.before ?? "", then: inserted) : found?.answer.kind
+        let waitsForRates = mayShow && text == nil && autocomplete.suggestion?.isAIs == true && currencyWaitsForRates()
         currencyGoesOn(with: inserted, found: found)
         inlineAnswerTakeDown(for: coming ?? (waitsForRates ? .currency : nil), found: found, inserted: inserted)
         if let text, let found {

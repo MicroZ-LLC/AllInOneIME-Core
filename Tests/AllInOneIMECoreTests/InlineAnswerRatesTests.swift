@@ -271,6 +271,34 @@ import AllInOneIMETestSupport
         }
     }
 
+    @Test(arguments: [("300 USD ", "to", " TWD", " exchange rate", " (≈ NT$9,600)"), ("15% ", "of", " 230", " people", " = 34.5"), ("my ", "email", " is", " here", " li@example.com")])
+    func theAnswerOfATextThatWasPartlyThereTakesThePlaceOfASuggestionTypedThrough(
+        _ text: (there: String, typed: String, through: String, rest: String, answer: String)
+    ) async throws {
+        let store = CurrencyRatesStore(file: nil) { InlineAnswerMoreKindsTests.rates }
+        await CurrencyRatesStoreTests.arrives(store)
+        await withInterfaceLanguage("en") {
+            let r = InlineAnswerSessionTests().rig(wantedOnly: true, suggests: text.through + text.rest, services: {
+                $0.currencyRates = store
+                $0.accountMail = { "li@example.com" }
+            })
+            r.start(text.there)
+            r.host.type(text.typed)
+            r.pauseEnds()
+            #expect(r.host.ghost == text.through + text.rest)
+            r.clock.advance(4)
+            for character in text.through {
+                let key = character == " " ? FakeHost.space : KeyEvent(keyCode: 0, characters: String(character))
+                var context = r.host.context(wantedFor: key)
+                context.text = nil
+                r.host.press(key, with: context)
+            }
+            #expect(r.host.ghost == text.rest)
+            r.pauseEnds()
+            #expect(r.host.settle(timeout: 10) { r.host.ghost == text.answer }, "\(r.host.ghost ?? "nothing")")
+        }
+    }
+
     @Test func aSuggestionTypedThroughStaysWhenNoRatesCanCome() async {
         struct Offline: Error {}
         let store = CurrencyRatesStore(file: nil) { throw Offline() }
