@@ -127,10 +127,17 @@ extension InputSession {
 
     func inlineAnswerStillStands(_ suggestion: AutocompleteField.Suggestion) -> Bool {
         guard personalAnswerStillStands(suggestion) else { return false }
-        guard suggestion.answer != nil, let text = inlineAnswerTextNow() else { return true }
-        let now = inlineAnswerFound(before: text.before, after: text.after)?.answer.text
-        return now?.trimmingCharacters(in: .whitespaces) == suggestion.text.trimmingCharacters(in: .whitespaces)
+        guard suggestion.answer != nil else { return true }
+        guard !textIsSelectedNow() else { return false }
+        guard let told = autocomplete.told, case let readings = autocomplete.typed.readingsShown(in: told.before), !readings.isEmpty
+        else { return true }
+        let shown = suggestion.text.trimmingCharacters(in: .whitespaces)
+        return readings.contains {
+            inlineAnswerFound(before: $0, after: told.after)?.answer.text.trimmingCharacters(in: .whitespaces) == shown
+        }
     }
+
+    private func textIsSelectedNow() -> Bool { keyContext?.selectedRange?.isEmpty == false }
 
     private func personalAnswerStillStands(_ suggestion: AutocompleteField.Suggestion) -> Bool {
         guard suggestion.answer == .mail || suggestion.answer == .link else { return true }
@@ -139,15 +146,15 @@ extension InputSession {
         return now?.answer.text.trimmingCharacters(in: .whitespaces) == suggestion.text.trimmingCharacters(in: .whitespaces)
     }
 
-    private func inlineAnswerTextNow() -> FieldText? {
-        autocomplete.told.flatMap { autocompleteReading(of: $0) == .sure($0.before) ? $0 : nil }
-    }
-
     func inlineAnswerGivesWay(_ suggestion: AutocompleteField.Suggestion) -> Bool? {
         autocompleteEnded(.unseen)
-        guard personalAnswerStillStands(suggestion), let text = inlineAnswerTextNow(), inlineAnswerRead(text),
-            autocomplete.suggestion != nil
-        else { return nil }
+        guard personalAnswerStillStands(suggestion), !textIsSelectedNow(), let told = autocomplete.told else { return nil }
+        if autocompleteReading(of: told) == .sure(told.before) {
+            guard inlineAnswerRead(told), autocomplete.suggestion != nil else { return nil }
+        } else {
+            autocompleteSchedulePause()
+            autocomplete.readsWithoutAI = autocomplete.pause
+        }
         autocomplete.keyOpen = false
         return true
     }

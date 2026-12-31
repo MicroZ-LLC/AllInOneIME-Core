@@ -11,6 +11,7 @@ extension Autocomplete.Typed {
     private struct Fit {
         var missing: Int, left: Int, same: Int
         var isWhole: Bool { same == left }
+        var isShown: Bool { left > 0 && (isWhole || same >= Autocomplete.Typed.compared) }
         var rank: (Int, Int, Int) { (same, isWhole ? 1 : 0, -missing) }
     }
 
@@ -30,12 +31,9 @@ extension Autocomplete.Typed {
     }
 
     func reading(of told: String, answer: (String) -> String?) -> Reading {
-        let typed = Self.plain(text.suffix(Self.looked)), end = Self.uncorrected(Self.plain(told.suffix(Self.looked)), typed: typed)
+        let (typed, end, fits) = compared(with: told)
         guard !typed.isEmpty else { return .sure(told) }
-        let fits = (0...min(Self.mostMissing, typed.count)).map { missing in
-            Fit(missing: missing, left: typed.count - missing, same: typed.dropLast(missing).commonSuffix(with: end))
-        }
-        let shown = fits.filter { $0.left > 0 && ($0.isWhole || $0.same >= Self.compared) }
+        let shown = fits.filter(\.isShown)
         guard let best = shown.max(by: { $0.rank < $1.rank }) else {
             guard let alike = fits.filter({ $0.same >= Self.hardlyByChance }).max(by: { $0.rank < $1.rank }) else {
                 let mayLackKeys = (1...min(Self.mostMissing, text.count)).contains { answer(told + text.suffix($0)) != nil }
@@ -55,6 +53,19 @@ extension Autocomplete.Typed {
             return other != found && (isLikely || isHardToTell && $0.isWhole && ($0.left > 0 || other != nil))
         }
         return isDoubtful ? .doubtful(showsAll: best.missing == 0) : .sure(read)
+    }
+
+    func readingsShown(in told: String) -> [String] {
+        let fits = compared(with: told).fits
+        return fits.contains(where: \.isShown) ? fits.filter { $0.isShown || $0.isWhole }.map { told + text.suffix($0.missing) } : []
+    }
+
+    private func compared(with told: String) -> (typed: String, end: String, fits: [Fit]) {
+        let typed = Self.plain(text.suffix(Self.looked)), end = Self.uncorrected(Self.plain(told.suffix(Self.looked)), typed: typed)
+        let fits = (0...min(Self.mostMissing, typed.count)).map { missing in
+            Fit(missing: missing, left: typed.count - missing, same: typed.dropLast(missing).commonSuffix(with: end))
+        }
+        return (typed, end, fits)
     }
 
     func readings(after told: String) -> [String] {
