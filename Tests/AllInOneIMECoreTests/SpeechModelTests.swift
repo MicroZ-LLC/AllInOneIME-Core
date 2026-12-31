@@ -17,7 +17,7 @@ struct SpeechModelTests {
     @Test func isInstalledOnlyWithEveryFileWhole() async throws {
         try await inFolder { folder in
             let files = [SpeechModel.File(name: "a", bytes: 3, sha256: ""), SpeechModel.File(name: "b", bytes: 2, sha256: "")]
-            let model = model(files, in: folder)
+            let model = self.model(files, in: folder)
             #expect(!model.isInstalled)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try Data([1, 2, 3]).write(to: folder.appendingPathComponent("a"))
@@ -33,10 +33,11 @@ struct SpeechModelTests {
 
     @Test func aDownloadThatFailsLeavesNoModel() async throws {
         try await inFolder { folder in
-            let model = model([SpeechModel.File(name: "a", bytes: 3, sha256: "00")], in: folder)
+            let model = self.model([SpeechModel.File(name: "a", bytes: 3, sha256: "00")], in: folder)
             await #expect(throws: LanguagePackError.self) { try await model.download { _ in } }
             #expect(!model.isInstalled)
-            #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
+            let left = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+            #expect(left.isEmpty)
         }
     }
 
