@@ -72,8 +72,9 @@ public enum APIKeys {
         }
 
         public func sent(by provider: Provider, in config: Config) -> Source {
-            sent(by: provider, to: HTTPProviders.host(of: config.settings(for: provider)),
-                 savedFor: self == .keychain ? APIKeys.savedHost(provider) : nil)
+            sent(
+                by: provider, to: HTTPProviders.host(of: config.settings(for: provider)),
+                savedFor: self == .keychain ? APIKeys.savedHost(provider) : nil)
         }
     }
 
@@ -124,8 +125,10 @@ public enum APIKeys {
         try save(key, account: provider.rawValue, label: "AllInOneIME: \(provider.displayName)", host: host)
     }
 
-    public static func save(_ key: String, account: String, label: String, host: String? = nil,
-                            in store: Keychain = keychain) throws {
+    public static func save(
+        _ key: String, account: String, label: String, host: String? = nil,
+        in store: Keychain = keychain
+    ) throws {
         let key = key.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !key.isEmpty else { throw EmptyKey() }
         defer { cache.forget(account) }
@@ -173,8 +176,10 @@ public enum APIKeys {
         public var label: String?
         public var saved: Date?
 
-        public init(created: Date?, modified: Date?, comment: String?, ending: String? = nil, label: String? = nil,
-                    saved: Date? = nil) {
+        public init(
+            created: Date?, modified: Date?, comment: String?, ending: String? = nil, label: String? = nil,
+            saved: Date? = nil
+        ) {
             self.created = created
             self.modified = modified
             self.comment = comment
@@ -229,25 +234,35 @@ public enum APIKeys {
         public var accounts: @Sendable () -> [String]
         public var attributes: @Sendable (_ account: String) -> ItemAttributes?
         public var read: @Sendable (_ account: String) -> String?
-        public var write: @Sendable (_ account: String, _ key: String, _ label: String, _ comment: String, _ ending: String?,
-                                     _ saved: Date?) -> KeychainStatus
+        public var write:
+            @Sendable (
+                _ account: String, _ key: String, _ label: String, _ comment: String, _ ending: String?,
+                _ saved: Date?
+            ) -> KeychainStatus
         public var setComment: @Sendable (_ account: String, _ comment: String) -> KeychainStatus
         public var delete: @Sendable (_ account: String) -> KeychainStatus
         public var message: @Sendable (_ code: Int32) -> String?
-        public var add: (@Sendable (_ account: String, _ key: String, _ label: String, _ comment: String, _ ending: String?,
-                                    _ saved: Date?) -> KeychainStatus)?
+        public var add:
+            (
+                @Sendable (
+                    _ account: String, _ key: String, _ label: String, _ comment: String, _ ending: String?,
+                    _ saved: Date?
+                ) -> KeychainStatus
+            )?
         public var listing: (@Sendable () throws -> [String])?
         public var reading: (@Sendable (_ account: String) throws -> String?)?
 
-        public init(kind: Kind = .memory, accounts: @escaping @Sendable () -> [String] = { [] },
-                    attributes: @escaping @Sendable (String) -> ItemAttributes?, read: @escaping @Sendable (String) -> String?,
-                    write: @escaping @Sendable (String, String, String, String, String?, Date?) -> KeychainStatus,
-                    setComment: @escaping @Sendable (String, String) -> KeychainStatus,
-                    delete: @escaping @Sendable (String) -> KeychainStatus,
-                    message: @escaping @Sendable (Int32) -> String? = { _ in nil },
-                    add: (@Sendable (String, String, String, String, String?, Date?) -> KeychainStatus)? = nil,
-                    listing: (@Sendable () throws -> [String])? = nil,
-                    reading: (@Sendable (String) throws -> String?)? = nil) {
+        public init(
+            kind: Kind = .memory, accounts: @escaping @Sendable () -> [String] = { [] },
+            attributes: @escaping @Sendable (String) -> ItemAttributes?, read: @escaping @Sendable (String) -> String?,
+            write: @escaping @Sendable (String, String, String, String, String?, Date?) -> KeychainStatus,
+            setComment: @escaping @Sendable (String, String) -> KeychainStatus,
+            delete: @escaping @Sendable (String) -> KeychainStatus,
+            message: @escaping @Sendable (Int32) -> String? = { _ in nil },
+            add: (@Sendable (String, String, String, String, String?, Date?) -> KeychainStatus)? = nil,
+            listing: (@Sendable () throws -> [String])? = nil,
+            reading: (@Sendable (String) throws -> String?)? = nil
+        ) {
             self.kind = kind
             self.accounts = accounts
             self.attributes = attributes
@@ -273,8 +288,10 @@ public enum APIKeys {
 
         public static let duplicateItem: Int32 = -25299
 
-        public func adding(_ account: String, _ key: String, _ label: String, _ comment: String, _ ending: String?,
-                           _ saved: Date?) -> KeychainStatus {
+        public func adding(
+            _ account: String, _ key: String, _ label: String, _ comment: String, _ ending: String?,
+            _ saved: Date?
+        ) -> KeychainStatus {
             if let add { return add(account, key, label, comment, ending, saved) }
             guard attributes(account) == nil else { return .failed(Self.duplicateItem) }
             return write(account, key, label, comment, ending, saved)
@@ -287,8 +304,11 @@ public enum APIKeys {
         public static func inMemory() -> Keychain {
             final class Items: @unchecked Sendable {
                 let lock = NSLock()
-                var items: [String: (key: String, label: String, comment: String, ending: String?, created: Date, modified: Date,
-                                     saved: Date?)] = [:]
+                var items:
+                    [String: (
+                        key: String, label: String, comment: String, ending: String?, created: Date, modified: Date,
+                        saved: Date?
+                    )] = [:]
             }
             let store = Items()
             return Keychain(
@@ -297,8 +317,9 @@ public enum APIKeys {
                 attributes: { account in
                     store.lock.withLock {
                         store.items[account].map {
-                            ItemAttributes(created: $0.created, modified: $0.modified, comment: $0.comment, ending: $0.ending,
-                                           label: $0.label, saved: $0.saved)
+                            ItemAttributes(
+                                created: $0.created, modified: $0.modified, comment: $0.comment, ending: $0.ending,
+                                label: $0.label, saved: $0.saved)
                         }
                     }
                 },

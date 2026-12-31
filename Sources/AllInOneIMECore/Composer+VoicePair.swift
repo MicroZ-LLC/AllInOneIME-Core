@@ -10,7 +10,8 @@ extension Composer {
         let voiceBits = voicePairBits
         let voiceDown = !modifiers.isDisjoint(with: voiceBits), toggleDown = modifiers.contains(Modifiers.kind(kind))
         guard modifiers.subtracting(toggle).subtracting(voiceBits).subtracting(.capsLock).isEmpty,
-              !modifiers.isSuperset(of: Modifiers.sides(of: kind)) else {
+            !modifiers.isSuperset(of: Modifiers.sides(of: kind))
+        else {
             voiceKeys.pair = nil
             return nil
         }

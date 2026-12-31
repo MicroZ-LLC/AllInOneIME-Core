@@ -163,8 +163,9 @@ extension Composer {
         }
         let (plan, snippets, codeLeft) = innerPlan(typed)
         let intent = plan.isEmpty ? plan.input(outputs: []) : typed
-        var context = ReplyContext.make(intent: intent, selection: selectionInUse, message: message, screen: screen,
-                                        window: front, field: readFieldText(), provider: provider, chinese: chineseCharacters)
+        var context = ReplyContext.make(
+            intent: intent, selection: selectionInUse, message: message, screen: screen,
+            window: front, field: readFieldText(), provider: provider, chinese: chineseCharacters)
         if case let .front(.ready(read))? = attachment {
             (context.yourName, context.followUp) = (read.yourName, read.latestIsYours)
             context.windowIsConversation = read.isConversation
@@ -228,7 +229,8 @@ extension Composer {
     func handleReplyKey(_ event: KeyEvent) -> Response? {
         let modifiers = event.modifiers.subtracting(.capsLock), primary = Modifiers.kind(modifierRoles.primary)
         guard activeCommand == .reply, isLevelTwo, modifiers == primary,
-              event.charactersIgnoringModifiers.lowercased() == "r" else { return nil }
+            event.charactersIgnoringModifiers.lowercased() == "r"
+        else { return nil }
         guard offersMoreReplies else { return .consumed() }
         if let engine, engine.snapshot().isComposing {
             engine.clearComposition()
@@ -267,15 +269,17 @@ extension Composer {
             guard !Command.off.contains(where: { $0.name == old }) else {
                 return UIText.triggered(t.tr("你自己的 @\(old) 改名为 @\(new)", "Your own @\(old) is now @\(new)"))
             }
-            return UIText.triggered(t.tr("你自己的 @\(old) 改名为 @\(new)：@\(old) 现在是内置命令", "Your own @\(old) is now @\(new): @\(old) is built in"))
+            return UIText.triggered(
+                t.tr("你自己的 @\(old) 改名为 @\(new)：@\(old) 现在是内置命令", "Your own @\(old) is now @\(new): @\(old) is built in"))
         }
 
         public static func make(language: String, terms: PlatformTerms = Platform.current.terms) -> ReplyMessages {
             let t = InterfaceWords(language: language)
             let paste = terms.paste
             return ReplyMessages(
-                hint: t.tr("先选中或复制对方的消息，或截图后按 \(paste)；也可以直接写要回什么",
-                           "Select or copy their message, or take a screenshot and press \(paste); or write what to reply"),
+                hint: t.tr(
+                    "先选中或复制对方的消息，或截图后按 \(paste)；也可以直接写要回什么",
+                    "Select or copy their message, or take a screenshot and press \(paste); or write what to reply"),
                 reading: terms.device == .mac
                     ? t.tr("正在本机识别截图（第一次较慢）…", "Reading the screenshot on this Mac (slower the first time)…")
                     : t.tr("正在本机识别截图（第一次较慢）…", "Reading the screenshot on this PC (slower the first time)…"),

@@ -44,6 +44,7 @@ public struct EngineSnapshot: Equatable, Sendable {
 
 public protocol PinyinEngine: AnyObject {
     func processKey(_ keycode: Int32, mask: Int32) -> Bool
+    func type(_ letters: String)
     func takeCommit() -> String?
     func snapshot() -> EngineSnapshot
     func selectCandidate(onPage index: Int) -> Bool
@@ -59,9 +60,13 @@ public protocol PinyinEngine: AnyObject {
     func placeCaret(atLetter letter: Int) -> Bool
     func candidatePage(_ number: Int) -> EngineSnapshot?
     func forgetTypedDigit()
+    func otherWordPicked()
 }
 
 extension PinyinEngine {
+    public func type(_ letters: String) {
+        for letter in letters.utf8 { _ = processKey(Int32(letter), mask: 0) }
+    }
     public var language: Language { .chinese }
     public func apart(_ text: String) -> String { text }
     public func placeCaret(atLetter letter: Int) -> Bool { false }
@@ -70,6 +75,7 @@ extension PinyinEngine {
     public func selectSchema(_ id: String) -> Bool { false }
     public func candidatePage(_ number: Int) -> EngineSnapshot? { nil }
     public func forgetTypedDigit() {}
+    public func otherWordPicked() {}
 }
 
 extension String {
@@ -82,8 +88,8 @@ extension String {
         for scalar in unicodeScalars {
             switch scalar.properties.generalCategory {
             case .connectorPunctuation, .dashPunctuation, .openPunctuation, .closePunctuation,
-                 .initialPunctuation, .finalPunctuation, .otherPunctuation,
-                 .spaceSeparator, .lineSeparator, .paragraphSeparator, .control, .format:
+                .initialPunctuation, .finalPunctuation, .otherPunctuation,
+                .spaceSeparator, .lineSeparator, .paragraphSeparator, .control, .format:
                 continue
             default:
                 scalars.append(scalar)

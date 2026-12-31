@@ -3,6 +3,7 @@ import Foundation
 struct StartingCorrection {
     var started: Input?
     var switchedTo: Input?
+    var hinted = false
 }
 
 struct LearnedMessages {
@@ -28,18 +29,26 @@ extension InputSession {
 
     func learningSwitched(from before: Input) {
         autoLanguageSwitched(from: before)
-        guard startingCorrection.started != nil, composer.input != before else { return }
-        startingCorrection.switchedTo = composer.input
+        guard composer.input != before else { return }
+        let firstInField = startingCorrection.started == before && startingCorrection.switchedTo == nil
+        if startingCorrection.started != nil { startingCorrection.switchedTo = composer.input }
+        followSwitchForHint(from: before, firstInField: firstInField)
+    }
+
+    func sayLearned(_ text: String) {
+        say(text, long: true)
+        switchHint.shown = text
     }
 
     func learningTyped(_ key: KeyEvent) -> String? {
         guard let started = startingCorrection.started, key.printableText != nil || key.isDeadKey else { return nil }
-        let switched = startingCorrection.switchedTo
+        let (switched, hinted) = (startingCorrection.switchedTo, startingCorrection.hinted)
         startingCorrection = StartingCorrection()
         guard let app = field.app, let input = switched, input == composer.input, input != started else { return nil }
         guard services.learned.corrected(app, to: input) else { return nil }
         appliedDefaultInput = input
         log.notice("an app learned its starting input (\(input == .code ? "Code" : "a language"))")
+        guard !hinted else { return nil }
         let settings = services.loadSettings()
         let coding = settings.codingLanguage.map { CodingLanguagePack.title(of: $0) }
         let name = SessionText.inputName(input, language: UIText.language, coding: coding, chinese: settings.typedChinese)

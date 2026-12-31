@@ -78,8 +78,12 @@ struct SelectionReadWindowsRowAcceptanceTests {
             case .digit: press(Rows.optionDigit(1))
             case .movedAwayAndBack: press(FakeHost.down, FakeHost.up, FakeHost.enter)
             case .secondRow: press(FakeHost.down, FakeHost.enter)
-            case .secondRowClicked: field.host.send(.pick(1))
-            case .secondRowByDigit: press(Rows.optionDigit(2))
+            case .secondRowClicked:
+                Rows.waitForTheList(field.host)
+                field.host.send(.pick(1))
+            case .secondRowByDigit:
+                Rows.waitForTheList(field.host)
+                press(Rows.optionDigit(2))
             }
         }
     }
@@ -223,6 +227,7 @@ struct SelectionReadWindowsRowAcceptanceTests {
     static func questionAboutTheSelection(_ told: Told, _ request: Request) async throws -> String {
         let field = try selectedFromTheStart(told, request)
         let ask = try #require(Rows.plainIndex(field), "the premise: \(Rows.shown(field))")
+        Rows.waitForTheList(field.host)
         field.host.send(.pick(ask))
         let sent = try #require(await Rows.sent(field))
         try #require(sent.contains("<selected_text>\n\(told.selected)\n</selected_text>") && !sent.contains(Front.marker), "the premise: \(sent)")

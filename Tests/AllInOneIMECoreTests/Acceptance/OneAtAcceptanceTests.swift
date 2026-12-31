@@ -528,7 +528,7 @@ struct OneAtAcceptanceTests {
         }
     }
 
-    @Test func anAppIsFoundByThePinyinInitialsOfItsChineseName() async {
+    @Test(MacTerms()) func anAppIsFoundByThePinyinInitialsOfItsChineseName() async {
         await inEnglish {
             let world = World()
             for (letters, app) in [("wx", Suite.wechat), ("xtsz", Suite.systemSettings)] {

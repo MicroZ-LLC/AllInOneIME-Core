@@ -29,13 +29,17 @@ public enum PinyinScheme: String, CaseIterable, Sendable {
 
     public static var others: [PinyinScheme] { allCases.filter { $0 != .full } }
 
-    public static let zhuyinData = ["bopomofo.schema.yaml", "zhuyin.yaml", "terra_pinyin.dict.yaml", "stroke.schema.yaml",
-                                    "stroke.dict.yaml", "essay.txt"]
+    public static let zhuyinData = [
+        "bopomofo.schema.yaml", "zhuyin.yaml", "terra_pinyin.dict.yaml", "stroke.schema.yaml",
+        "stroke.dict.yaml", "essay.txt",
+    ]
 
     public static let wubiData = ["wubi86.schema.yaml", "wubi86.dict.yaml"]
 
-    public static let quickData = ["quick5.schema.yaml", "quick5.dict.yaml", "quick5.supplement.dict.yaml",
-                                   "cangjie5.base.dict.yaml"]
+    public static let quickData = [
+        "quick5.schema.yaml", "quick5.dict.yaml", "quick5.supplement.dict.yaml",
+        "cangjie5.base.dict.yaml",
+    ]
 
     static let zhuyinInitials = Set("1qaz2wsxedcrfv5tgbyhnujm8ik,9ol.0p;/-")
 
@@ -77,7 +81,8 @@ public enum PinyinScheme: String, CaseIterable, Sendable {
 
     public var schemaList: [String] { self == .full ? [Self.fullSchema] : [Self.fullSchema, rawValue] }
 
-    static let schemaListMarker = "# Written by AllInOneIME: the schemas used, full pinyin's and the Shuangpin scheme picked (Settings → Input → Chinese → Typing). Edits here are replaced."
+    static let schemaListMarker =
+        "# Written by AllInOneIME: the schemas used, full pinyin's and the Shuangpin scheme picked (Settings → Input → Chinese → Typing). Edits here are replaced."
 
     static func schemaListPatch(_ schemas: [String]) -> String {
         ([schemaListMarker, "patch:", "  schema_list:"] + schemas.map { "    - schema: \($0)" }).joined(separator: "\n") + "\n"
@@ -115,7 +120,9 @@ public enum PinyinScheme: String, CaseIterable, Sendable {
 
     public static func applySchemaList(_ scheme: PinyinScheme, userDir: URL, sharedData: URL? = nil) throws -> ListOutcome {
         let url = userDir.appendingPathComponent("default.custom.yaml")
-        let missing = sharedData.map { !FileManager.default.fileExists(atPath: $0.appendingPathComponent("\(scheme.schema).schema.yaml").path) }
+        let missing = sharedData.map {
+            !FileManager.default.fileExists(atPath: $0.appendingPathComponent("\(scheme.schema).schema.yaml").path)
+        }
         let listed = missing == true ? PinyinScheme.full : scheme
         let wanted = listed.schemaList
         var current: String?
@@ -137,22 +144,24 @@ public enum PinyinScheme: String, CaseIterable, Sendable {
     var algebra: [String] {
         switch self {
         case .full, .zhuyin, .wubi, .quick: return []
-        case .xiaohe: return Self.erase + Self.vowelsDoubled + [
-            "xform/iu$/Ⓠ/", "xform/(.)ei$/$1Ⓦ/", "xform/uan$/Ⓡ/", "xform/[uv]e$/Ⓣ/", "xform/un$/Ⓨ/", "xform/^sh/Ⓤ/",
-            "xform/^ch/Ⓘ/", "xform/^zh/Ⓥ/", "xform/uo$/Ⓞ/", "xform/ie$/Ⓟ/", "xform/(.)i?ong$/$1Ⓢ/", "xform/ing$|uai$/Ⓚ/",
-            "xform/(.)ai$/$1Ⓓ/", "xform/(.)en$/$1Ⓕ/", "xform/(.)eng$/$1Ⓖ/", "xform/[iu]ang$/Ⓛ/", "xform/(.)ang$/$1Ⓗ/",
-            "xform/ian$/Ⓜ/", "xform/(.)an$/$1Ⓙ/", "xform/(.)ou$/$1Ⓩ/", "xform/[iu]a$/Ⓧ/", "xform/iao$/Ⓝ/",
-            "xform/(.)ao$/$1Ⓒ/", "xform/ui$/Ⓥ/", "xform/in$/Ⓑ/",
-            "xlit/ⓆⓌⓇⓉⓎⓊⒾⓄⓅⓈⒹⒻⒼⒽⒿⓀⓁⓏⓍⒸⓋⒷⓃⓂ/qwrtyuiopsdfghjklzxcvbnm/",
-        ]
-        case .ziranma: return Self.erase + Self.vowelsDoubled + [
-            "xform/iu$/Ⓠ/", "xform/[iu]a$/Ⓦ/", "xform/[uv]an$/Ⓡ/", "xform/[uv]e$/Ⓣ/", "xform/ing$|uai$/Ⓨ/", "xform/^sh/Ⓤ/",
-            "xform/^ch/Ⓘ/", "xform/^zh/Ⓥ/", "xform/uo$/Ⓞ/", "xform/[uv]n$/Ⓟ/", "xform/(.)i?ong$/$1Ⓢ/",
-            "xform/[iu]ang$/Ⓓ/", "xform/(.)en$/$1Ⓕ/", "xform/(.)eng$/$1Ⓖ/", "xform/(.)ang$/$1Ⓗ/", "xform/ian$/Ⓜ/",
-            "xform/(.)an$/$1Ⓙ/", "xform/iao$/Ⓒ/", "xform/(.)ao$/$1Ⓚ/", "xform/(.)ai$/$1Ⓛ/", "xform/(.)ei$/$1Ⓩ/",
-            "xform/ie$/Ⓧ/", "xform/ui$/Ⓥ/", "xform/(.)ou$/$1Ⓑ/", "xform/in$/Ⓝ/",
-            "xlit/ⓆⓌⓇⓉⓎⓊⒾⓄⓅⓈⒹⒻⒼⒽⓂⒿⒸⓀⓁⓏⓍⓋⒷⓃ/qwrtyuiopsdfghmjcklzxvbn/",
-        ]
+        case .xiaohe:
+            return Self.erase + Self.vowelsDoubled + [
+                "xform/iu$/Ⓠ/", "xform/(.)ei$/$1Ⓦ/", "xform/uan$/Ⓡ/", "xform/[uv]e$/Ⓣ/", "xform/un$/Ⓨ/", "xform/^sh/Ⓤ/",
+                "xform/^ch/Ⓘ/", "xform/^zh/Ⓥ/", "xform/uo$/Ⓞ/", "xform/ie$/Ⓟ/", "xform/(.)i?ong$/$1Ⓢ/", "xform/ing$|uai$/Ⓚ/",
+                "xform/(.)ai$/$1Ⓓ/", "xform/(.)en$/$1Ⓕ/", "xform/(.)eng$/$1Ⓖ/", "xform/[iu]ang$/Ⓛ/", "xform/(.)ang$/$1Ⓗ/",
+                "xform/ian$/Ⓜ/", "xform/(.)an$/$1Ⓙ/", "xform/(.)ou$/$1Ⓩ/", "xform/[iu]a$/Ⓧ/", "xform/iao$/Ⓝ/",
+                "xform/(.)ao$/$1Ⓒ/", "xform/ui$/Ⓥ/", "xform/in$/Ⓑ/",
+                "xlit/ⓆⓌⓇⓉⓎⓊⒾⓄⓅⓈⒹⒻⒼⒽⒿⓀⓁⓏⓍⒸⓋⒷⓃⓂ/qwrtyuiopsdfghjklzxcvbnm/",
+            ]
+        case .ziranma:
+            return Self.erase + Self.vowelsDoubled + [
+                "xform/iu$/Ⓠ/", "xform/[iu]a$/Ⓦ/", "xform/[uv]an$/Ⓡ/", "xform/[uv]e$/Ⓣ/", "xform/ing$|uai$/Ⓨ/", "xform/^sh/Ⓤ/",
+                "xform/^ch/Ⓘ/", "xform/^zh/Ⓥ/", "xform/uo$/Ⓞ/", "xform/[uv]n$/Ⓟ/", "xform/(.)i?ong$/$1Ⓢ/",
+                "xform/[iu]ang$/Ⓓ/", "xform/(.)en$/$1Ⓕ/", "xform/(.)eng$/$1Ⓖ/", "xform/(.)ang$/$1Ⓗ/", "xform/ian$/Ⓜ/",
+                "xform/(.)an$/$1Ⓙ/", "xform/iao$/Ⓒ/", "xform/(.)ao$/$1Ⓚ/", "xform/(.)ai$/$1Ⓛ/", "xform/(.)ei$/$1Ⓩ/",
+                "xform/ie$/Ⓧ/", "xform/ui$/Ⓥ/", "xform/(.)ou$/$1Ⓑ/", "xform/in$/Ⓝ/",
+                "xlit/ⓆⓌⓇⓉⓎⓊⒾⓄⓅⓈⒹⒻⒼⒽⓂⒿⒸⓀⓁⓏⓍⓋⒷⓃ/qwrtyuiopsdfghmjcklzxvbn/",
+            ]
         case .microsoft, .sogou:
             let middle = ["xform/ie$/Ⓧ/", "xform/ui$/Ⓥ/"] + (self == .microsoft ? ["derive/Ⓣ$/Ⓥ/"] : [])
             return Self.erase + Self.zeroInitialO + [
@@ -165,30 +174,33 @@ public enum PinyinScheme: String, CaseIterable, Sendable {
                 "xform/(.)ou$/$1Ⓑ/", "xform/in$/Ⓝ/", "xform/ing$/;/",
                 "xlit/ⓆⓌⓇⓉⓎⓊⒾⓄⓅⓈⒹⒻⒼⒽⓂⒿⒸⓀⓁⓏⓍⓋⒷⓃ/qwrtyuiopsdfghmjcklzxvbn/",
             ]
-        case .zhinengABC: return Self.erase + [
-            "xform/^zh/Ⓐ/", "xform/^ch/Ⓔ/", "xform/^sh/Ⓥ/", "xform/^([aoe].*)$/Ⓞ$1/", "xform/ei$/Ⓠ/", "xform/ian$/Ⓦ/",
-            "xform/er$|iu$/Ⓡ/", "xform/[iu]ang$/Ⓣ/", "xform/ing$/Ⓨ/", "xform/uo$/Ⓞ/", "xform/uan$/Ⓟ/",
-            "xform/(.)i?ong$/$1Ⓢ/", "xform/[iu]a$/Ⓓ/", "xform/en$/Ⓕ/", "xform/eng$/Ⓖ/", "xform/ang$/Ⓗ/", "xform/an$/Ⓙ/",
-            "xform/iao$/Ⓩ/", "xform/ao$/Ⓚ/", "xform/in$|uai$/Ⓒ/", "xform/ai$/Ⓛ/", "xform/ie$/Ⓧ/", "xform/ou$/Ⓑ/",
-            "xform/un$/Ⓝ/", "xform/[uv]e$|ui$/Ⓜ/",
-            "xlit/ⓆⓌⒺⓇⓉⓎⓄⓅⒶⓈⒹⒻⒼⒽⒿⓀⓁⓏⓍⒸⓋⒷⓃⓂ/qwertyopasdfghjklzxcvbnm/",
-        ]
-        case .pinyinJiajia: return Self.erase + Self.zeroInitialO + [
-            "xform/iu$/Ⓝ/", "xform/[iu]a$/Ⓑ/", "xform/er$|ing$/Ⓠ/", "xform/[uv]an$/Ⓒ/", "xform/[uv]e$|uai$/Ⓧ/",
-            "xform/^sh/Ⓘ/", "xform/^ch/Ⓤ/", "xform/^zh/Ⓥ/", "xform/uo$/Ⓞ/", "xform/[uv]n$/Ⓩ/", "xform/i?ong$/Ⓨ/",
-            "xform/[iu]ang$/Ⓗ/", "xform/(.)en$/$1Ⓡ/", "xform/(.)eng$/$1Ⓣ/", "xform/(.)ang$/$1Ⓖ/", "xform/ian$/Ⓙ/",
-            "xform/(.)an$/$1Ⓕ/", "xform/iao$/Ⓚ/", "xform/(.)ao$/$1Ⓓ/", "xform/(.)ai$/$1Ⓢ/", "xform/(.)ei$/$1Ⓦ/",
-            "xform/ie$/Ⓜ/", "xform/ui$/Ⓥ/", "xform/(.)ou$/$1Ⓟ/", "xform/in$/Ⓛ/",
-            "xlit/ⓆⓌⓇⓉⓎⓊⒾⓄⓅⓈⒹⒻⒼⒽⓂⒿⒸⓀⓁⓏⓍⓋⒷⓃ/qwrtyuiopsdfghmjcklzxvbn/",
-        ]
-        case .ziguang: return Self.erase + [
-            "derive/^([jqxy])u$/$1v/", "xform/^([aoe].*)$/Ⓞ$1/", "xform/en$/Ⓦ/", "xform/eng$/Ⓣ/", "xform/in$|uai$/Ⓨ/",
-            "xform/^zh/Ⓤ/", "xform/^sh/Ⓘ/", "xform/uo$/Ⓞ/", "xform/ai$/Ⓟ/", "xform/^ch/Ⓐ/", "xform/[iu]ang$/Ⓖ/",
-            "xform/ang$/Ⓢ/", "xform/ie$/Ⓓ/", "xform/ian$/Ⓕ/", "xform/(.)i?ong$/$1Ⓗ/", "xform/er$|iu$/Ⓙ/", "xform/ei$/Ⓚ/",
-            "xform/uan$/Ⓛ/", "xform/ing$/;/", "xform/ou$/Ⓩ/", "xform/[iu]a$/Ⓧ/", "xform/iao$/Ⓑ/",
-            "xform/ue$|ui$|ve$/Ⓝ/", "xform/un$/Ⓜ/", "xform/ao$/Ⓠ/", "xform/an$/Ⓡ/",
-            "xlit/ⓌⓉⓎⓊⒾⓄⓅⒶⒼⓈⒹⒻⒽⒿⓀⓁⓏⓍⒷⓃⓂⓆⓇ/wtyuiopagsdfhjklzxbnmqr/",
-        ]
+        case .zhinengABC:
+            return Self.erase + [
+                "xform/^zh/Ⓐ/", "xform/^ch/Ⓔ/", "xform/^sh/Ⓥ/", "xform/^([aoe].*)$/Ⓞ$1/", "xform/ei$/Ⓠ/", "xform/ian$/Ⓦ/",
+                "xform/er$|iu$/Ⓡ/", "xform/[iu]ang$/Ⓣ/", "xform/ing$/Ⓨ/", "xform/uo$/Ⓞ/", "xform/uan$/Ⓟ/",
+                "xform/(.)i?ong$/$1Ⓢ/", "xform/[iu]a$/Ⓓ/", "xform/en$/Ⓕ/", "xform/eng$/Ⓖ/", "xform/ang$/Ⓗ/", "xform/an$/Ⓙ/",
+                "xform/iao$/Ⓩ/", "xform/ao$/Ⓚ/", "xform/in$|uai$/Ⓒ/", "xform/ai$/Ⓛ/", "xform/ie$/Ⓧ/", "xform/ou$/Ⓑ/",
+                "xform/un$/Ⓝ/", "xform/[uv]e$|ui$/Ⓜ/",
+                "xlit/ⓆⓌⒺⓇⓉⓎⓄⓅⒶⓈⒹⒻⒼⒽⒿⓀⓁⓏⓍⒸⓋⒷⓃⓂ/qwertyopasdfghjklzxcvbnm/",
+            ]
+        case .pinyinJiajia:
+            return Self.erase + Self.zeroInitialO + [
+                "xform/iu$/Ⓝ/", "xform/[iu]a$/Ⓑ/", "xform/er$|ing$/Ⓠ/", "xform/[uv]an$/Ⓒ/", "xform/[uv]e$|uai$/Ⓧ/",
+                "xform/^sh/Ⓘ/", "xform/^ch/Ⓤ/", "xform/^zh/Ⓥ/", "xform/uo$/Ⓞ/", "xform/[uv]n$/Ⓩ/", "xform/i?ong$/Ⓨ/",
+                "xform/[iu]ang$/Ⓗ/", "xform/(.)en$/$1Ⓡ/", "xform/(.)eng$/$1Ⓣ/", "xform/(.)ang$/$1Ⓖ/", "xform/ian$/Ⓙ/",
+                "xform/(.)an$/$1Ⓕ/", "xform/iao$/Ⓚ/", "xform/(.)ao$/$1Ⓓ/", "xform/(.)ai$/$1Ⓢ/", "xform/(.)ei$/$1Ⓦ/",
+                "xform/ie$/Ⓜ/", "xform/ui$/Ⓥ/", "xform/(.)ou$/$1Ⓟ/", "xform/in$/Ⓛ/",
+                "xlit/ⓆⓌⓇⓉⓎⓊⒾⓄⓅⓈⒹⒻⒼⒽⓂⒿⒸⓀⓁⓏⓍⓋⒷⓃ/qwrtyuiopsdfghmjcklzxvbn/",
+            ]
+        case .ziguang:
+            return Self.erase + [
+                "derive/^([jqxy])u$/$1v/", "xform/^([aoe].*)$/Ⓞ$1/", "xform/en$/Ⓦ/", "xform/eng$/Ⓣ/", "xform/in$|uai$/Ⓨ/",
+                "xform/^zh/Ⓤ/", "xform/^sh/Ⓘ/", "xform/uo$/Ⓞ/", "xform/ai$/Ⓟ/", "xform/^ch/Ⓐ/", "xform/[iu]ang$/Ⓖ/",
+                "xform/ang$/Ⓢ/", "xform/ie$/Ⓓ/", "xform/ian$/Ⓕ/", "xform/(.)i?ong$/$1Ⓗ/", "xform/er$|iu$/Ⓙ/", "xform/ei$/Ⓚ/",
+                "xform/uan$/Ⓛ/", "xform/ing$/;/", "xform/ou$/Ⓩ/", "xform/[iu]a$/Ⓧ/", "xform/iao$/Ⓑ/",
+                "xform/ue$|ui$|ve$/Ⓝ/", "xform/un$/Ⓜ/", "xform/ao$/Ⓠ/", "xform/an$/Ⓡ/",
+                "xlit/ⓌⓉⓎⓊⒾⓄⓅⒶⒼⓈⒹⒻⒽⒿⓀⓁⓏⓍⒷⓃⓂⓆⓇ/wtyuiopagsdfhjklzxbnmqr/",
+            ]
         }
     }
 

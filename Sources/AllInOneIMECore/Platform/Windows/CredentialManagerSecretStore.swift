@@ -3,7 +3,8 @@ import Foundation
 import WinSDK
 
 extension APIKeys.Keychain {
-    public static let credentialManager = credentialManager(service: APIKeys.service, folder: CorePaths.dataDir.appendingPathComponent("Secrets", isDirectory: true))
+    public static let credentialManager = credentialManager(
+        service: APIKeys.service, folder: CorePaths.dataDir.appendingPathComponent("Secrets", isDirectory: true))
 
     static func credentialManager(service: String, folder: URL) -> APIKeys.Keychain {
         let store = CredentialStore(service: service, folder: folder)
@@ -43,8 +44,9 @@ private final class CredentialStore: @unchecked Sendable {
         var file: String?
 
         var attributes: APIKeys.ItemAttributes {
-            APIKeys.ItemAttributes(created: created ?? modified, modified: modified, comment: comment, ending: ending,
-                                   label: label, saved: saved)
+            APIKeys.ItemAttributes(
+                created: created ?? modified, modified: modified, comment: comment, ending: ending,
+                label: label, saved: saved)
         }
     }
 
@@ -92,7 +94,8 @@ private final class CredentialStore: @unchecked Sendable {
         for index in 0..<Int(credential.AttributeCount) {
             guard let attribute = credential.Attributes?[index] else { break }
             guard let keyword = attribute.Keyword.map({ String(decodingCString: $0, as: UTF16.self) }),
-                  let value = attribute.Value else { continue }
+                let value = attribute.Value
+            else { continue }
             values[keyword] = String(decoding: UnsafeBufferPointer(start: value, count: Int(attribute.ValueSize)), as: UTF8.self)
         }
         return values
@@ -112,8 +115,9 @@ private final class CredentialStore: @unchecked Sendable {
         var accounts = Set<String>()
         for index in 0..<Int(count) {
             guard let credential = found[index]?.pointee, credential.`Type` == DWORD(CRED_TYPE_GENERIC),
-                  let name = credential.TargetName.map({ String(decodingCString: $0, as: UTF16.self) }),
-                  name.hasPrefix(prefix), name.count > prefix.count else { continue }
+                let name = credential.TargetName.map({ String(decodingCString: $0, as: UTF16.self) }),
+                name.hasPrefix(prefix), name.count > prefix.count
+            else { continue }
             accounts.insert(String(name.dropFirst(prefix.count)))
         }
         return accounts.sorted()
@@ -136,20 +140,26 @@ private final class CredentialStore: @unchecked Sendable {
     func key(_ item: Item) -> String? {
         guard let name = item.file else { return String(data: item.secret, encoding: .utf8) }
         guard Self.isFileName(name), let sealed = try? Data(contentsOf: folder.appendingPathComponent(name)),
-              let data = Self.unprotect(sealed, entropy: Data(name.utf8)) else { return nil }
+            let data = Self.unprotect(sealed, entropy: Data(name.utf8))
+        else { return nil }
         return String(data: data, encoding: .utf8)
     }
 
-    func write(_ account: String, key: String, label: String, comment: String, ending: String?,
-               saved: Date?) -> APIKeys.KeychainStatus {
+    func write(
+        _ account: String, key: String, label: String, comment: String, ending: String?,
+        saved: Date?
+    ) -> APIKeys.KeychainStatus {
         lock.withLock {
             let old = item(account)
-            var item = Item(secret: Data(key.utf8), comment: comment, label: label, created: old?.created ?? old?.modified ?? Date(),
-                            ending: APIKeys.ending(fromAttribute: APIKeys.endingAttribute(ending)), saved: saved ?? old?.saved)
+            var item = Item(
+                secret: Data(key.utf8), comment: comment, label: label, created: old?.created ?? old?.modified ?? Date(),
+                ending: APIKeys.ending(fromAttribute: APIKeys.endingAttribute(ending)), saved: saved ?? old?.saved)
             var written: URL?
             if item.secret.count > Self.maxSecret {
                 let name = "\(UUID().uuidString).secret"
-                guard let sealed = Self.protect(item.secret, entropy: Data(name.utf8)) else { return .failed(Int32(bitPattern: GetLastError())) }
+                guard let sealed = Self.protect(item.secret, entropy: Data(name.utf8)) else {
+                    return .failed(Int32(bitPattern: GetLastError()))
+                }
                 let url = folder.appendingPathComponent(name)
                 do {
                     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -194,9 +204,13 @@ private final class CredentialStore: @unchecked Sendable {
     }
 
     private func store(_ account: String, _ item: Item) -> APIKeys.KeychainStatus {
-        var values: [(String, String)] = [(Self.labelKeyword, item.label ?? ""),
-                                          (Self.createdKeyword, String(item.created?.timeIntervalSince1970 ?? 0))]
-        if let ending = item.ending { values.append((Self.endingKeyword, String(decoding: APIKeys.endingAttribute(ending), as: UTF8.self))) }
+        var values: [(String, String)] = [
+            (Self.labelKeyword, item.label ?? ""),
+            (Self.createdKeyword, String(item.created?.timeIntervalSince1970 ?? 0)),
+        ]
+        if let ending = item.ending {
+            values.append((Self.endingKeyword, String(decoding: APIKeys.endingAttribute(ending), as: UTF8.self)))
+        }
         if let saved = item.saved { values.append((Self.savedKeyword, APIKeys.savedAttribute(saved))) }
         if let file = item.file { values.append((Self.fileKeyword, file)) }
         let keywords = values.map { Array($0.0.utf16) + [0] }
@@ -208,8 +222,9 @@ private final class CredentialStore: @unchecked Sendable {
         let ok = withWideBuffers(keywords) { keywords in
             withByteBuffers(bytes) { values in
                 var attributes = (0..<keywords.count).map { index in
-                    CREDENTIAL_ATTRIBUTEW(Keyword: UnsafeMutablePointer(mutating: keywords[index]), Flags: 0,
-                                          ValueSize: DWORD(bytes[index].count), Value: UnsafeMutablePointer(mutating: values[index]))
+                    CREDENTIAL_ATTRIBUTEW(
+                        Keyword: UnsafeMutablePointer(mutating: keywords[index]), Flags: 0,
+                        ValueSize: DWORD(bytes[index].count), Value: UnsafeMutablePointer(mutating: values[index]))
                 }
                 return target.withUnsafeBufferPointer { target in
                     user.withUnsafeBufferPointer { user in
@@ -252,7 +267,8 @@ private final class CredentialStore: @unchecked Sendable {
         for name in files where !named.contains(name) {
             let url = folder.appendingPathComponent(name)
             guard let modified = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date,
-                  modified < before else { continue }
+                modified < before
+            else { continue }
             try? FileManager.default.removeItem(at: url)
         }
     }
@@ -273,8 +289,10 @@ private final class CredentialStore: @unchecked Sendable {
         }
     }
 
-    private static func crypt(_ data: Data, entropy: Data,
-                              _ call: (UnsafeMutablePointer<DATA_BLOB>, UnsafeMutablePointer<DATA_BLOB>, UnsafeMutablePointer<DATA_BLOB>) -> Bool) -> Data? {
+    private static func crypt(
+        _ data: Data, entropy: Data,
+        _ call: (UnsafeMutablePointer<DATA_BLOB>, UnsafeMutablePointer<DATA_BLOB>, UnsafeMutablePointer<DATA_BLOB>) -> Bool
+    ) -> Data? {
         var input = [UInt8](data), salt = [UInt8](entropy)
         return input.withUnsafeMutableBufferPointer { input in
             salt.withUnsafeMutableBufferPointer { salt in
@@ -294,8 +312,9 @@ private final class CredentialStore: @unchecked Sendable {
                 + "keys can be saved and read only when signed in to Windows with a password, PIN or Windows Hello"
         }
         var buffer = [WCHAR](repeating: 0, count: 512)
-        let count = FormatMessageW(DWORD(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS), nil, DWORD(bitPattern: code), 0,
-                                   &buffer, DWORD(buffer.count), nil)
+        let count = FormatMessageW(
+            DWORD(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS), nil, DWORD(bitPattern: code), 0,
+            &buffer, DWORD(buffer.count), nil)
         guard count > 0 else { return nil }
         let text = String(decoding: buffer[..<Int(count)], as: UTF16.self).trimmingCharacters(in: .whitespacesAndNewlines)
         return text.isEmpty ? nil : text

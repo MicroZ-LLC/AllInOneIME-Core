@@ -16,8 +16,9 @@ public struct QuestionHistory: Codable, Equatable, Sendable {
         public init(rounds: [QuestionChat.Round], date: Date) {
             let rounds = rounds.count > Self.keptRounds + 1 ? [rounds[0]] + rounds.suffix(Self.keptRounds) : rounds
             let last = rounds.last
-            self.init(question: rounds.first?.question ?? "", answer: last.map { $0.answer.isEmpty ? $0.versions.first ?? "" : $0.answer } ?? "",
-                      date: date)
+            self.init(
+                question: rounds.first?.question ?? "", answer: last.map { $0.answer.isEmpty ? $0.versions.first ?? "" : $0.answer } ?? "",
+                date: date)
             self.rounds = rounds.count > 1 || rounds.contains { !$0.versions.isEmpty } ? rounds : nil
         }
 
@@ -108,12 +109,14 @@ public struct QuestionHistory: Codable, Equatable, Sendable {
 
     @discardableResult
     public static func update(at url: URL = defaultURL, _ change: (inout QuestionHistory) -> Void) throws
-        -> (history: QuestionHistory, setAside: String?) {
+        -> (history: QuestionHistory, setAside: String?)
+    {
         try update(at: url, queued: nil, change)
     }
 
     static func update(at url: URL, queued: Int?, _ change: (inout QuestionHistory) -> Void) throws
-        -> (history: QuestionHistory, setAside: String?) {
+        -> (history: QuestionHistory, setAside: String?)
+    {
         try fileLock.withLock {
             defer { if let queued { QuestionsSwitchOff.ran(queued) } }
             var history = QuestionHistory()
@@ -132,8 +135,10 @@ public struct QuestionHistory: Codable, Equatable, Sendable {
 
     static let afterTicket = Locked<@Sendable (URL) -> Void>(initialState: { _ in })
 
-    public static func updateLater(at url: URL = defaultURL, _ change: @escaping @Sendable (inout QuestionHistory) -> Void,
-                                   done: @escaping @Sendable (Result<(history: QuestionHistory, setAside: String?), Error>) -> Void = { _ in }) {
+    public static func updateLater(
+        at url: URL = defaultURL, _ change: @escaping @Sendable (inout QuestionHistory) -> Void,
+        done: @escaping @Sendable (Result<(history: QuestionHistory, setAside: String?), Error>) -> Void = { _ in }
+    ) {
         let queued = QuestionsSwitchOff.queue(url)
         afterTicket.withLock { $0 }(url)
         fileQueue.async { done(Result { try update(at: url, queued: queued, change) }) }
@@ -142,12 +147,13 @@ public struct QuestionHistory: Codable, Equatable, Sendable {
     public static func clearLater(at url: URL = defaultURL, done: @escaping @Sendable (Result<Void, Error>) -> Void = { _ in }) {
         let queued = QuestionsSwitchOff.queue(url)
         fileQueue.async {
-            done(Result {
-                try fileLock.withLock {
-                    defer { QuestionsSwitchOff.ran(queued) }
-                    _ = try QuestionHistory().writeHeld(to: url, queued: queued)
-                }
-            })
+            done(
+                Result {
+                    try fileLock.withLock {
+                        defer { QuestionsSwitchOff.ran(queued) }
+                        _ = try QuestionHistory().writeHeld(to: url, queued: queued)
+                    }
+                })
         }
     }
 

@@ -5,10 +5,18 @@ import AllInOneIMETestSupport
 
 @Suite(.serialized)
 struct ReportDraftPreviewAcceptanceTests {
-    static func saysNothingSent(_ texts: [String]) -> Bool {
+    static func says(_ texts: [String], _ words: [String]) -> Bool {
         texts.contains { line in
-            !line.contains("\n") && ["nothing", "sent", "submit", "github"].allSatisfy { line.localizedCaseInsensitiveContains($0) }
+            !line.contains("\n") && words.allSatisfy { line.localizedCaseInsensitiveContains($0) }
         }
+    }
+
+    static func saysNothingSent(_ texts: [String]) -> Bool {
+        says(texts, ["nothing", "sent", "to us", "until", Platform.current.terms.enter])
+    }
+
+    static func saysWhatReturnSends(_ texts: [String]) -> Bool {
+        says(texts, [Platform.current.terms.enter, "send", " us", "not", "public", "no", "screenshot"])
     }
 
     @Test func s4_thePanelShowsTheDraftAsItIsWritten() async throws {
@@ -30,7 +38,7 @@ struct ReportDraftPreviewAcceptanceTests {
         }
     }
 
-    @Test func s4_returnOpensTheNewIssuePageWithTheTitleAndBody() async throws {
+    @Test func s4_returnOnGitHubsRowOpensTheNewIssuePageWithTheTitleAndBody() async throws {
         try await withInterfaceLanguage("en") {
             let rig = ReportDraftRig()
             rig.report("the panel flickers")
@@ -46,6 +54,7 @@ struct ReportDraftPreviewAcceptanceTests {
             #expect(body.contains("The candidate panel closed after a candidate was picked."))
             #expect(rig.host.document == document, "something was typed into the field: \(rig.host.document)")
             #expect(rig.requests.count == 1, "something more was sent: the page is only opened")
+            #expect(rig.service.messages.isEmpty, "the report was sent to us as well: \(rig.service.messages)")
         }
     }
 
@@ -105,28 +114,32 @@ struct ReportDraftPreviewAcceptanceTests {
             written.report("the panel flickers")
             written.settle()
             written.press(FakeHost.escape)
+            written.host.settle(timeout: 0.3) { false }
             #expect(written.issuePages.isEmpty && written.host.opened.isEmpty, "\(written.host.opened)")
+            #expect(written.service.messages.isEmpty, "sent after Esc: \(written.service.messages)")
             #expect(!written.pictureSteps.contains { if case .copy = $0 { true } else { false } }, "a screenshot after Esc")
             let writing = ReportDraftRig()
             writing.report("the panel flickers")
             writing.press(FakeHost.escape)
             writing.host.settle(timeout: 1) { false }
             #expect(writing.issuePages.isEmpty && writing.host.opened.isEmpty, "\(writing.host.opened)")
+            #expect(writing.service.messages.isEmpty, "sent after Esc: \(writing.service.messages)")
             #expect(!writing.pictureSteps.contains { if case .copy = $0 { true } else { false } }, "a screenshot after Esc")
         }
     }
 
-    @Test func s4_thePanelSaysNothingIsSentUntilSubmitOnGitHub() async throws {
+    @Test func s4_thePanelSaysNothingIsSentToUsUntilReturn() async throws {
         try await withInterfaceLanguage("en") {
             let rig = ReportDraftRig()
             rig.report("the panel flickers")
             #expect(Self.saysNothingSent(ReportDraftRig.texts(rig.host.panel)), "while written: \(ReportDraftRig.texts(rig.host.panel))")
             rig.settle()
-            #expect(Self.saysNothingSent(ReportDraftRig.texts(rig.host.panel)), "written: \(ReportDraftRig.texts(rig.host.panel))")
+            #expect(Self.saysWhatReturnSends(ReportDraftRig.texts(rig.host.panel)), "written: \(ReportDraftRig.texts(rig.host.panel))")
             let template = ReportDraftRig(answer: .httpError(500))
             template.report("the panel flickers")
             template.settle()
-            #expect(Self.saysNothingSent(ReportDraftRig.texts(template.host.panel)), "\(ReportDraftRig.texts(template.host.panel))")
+            #expect(Self.saysWhatReturnSends(ReportDraftRig.texts(template.host.panel)), "\(ReportDraftRig.texts(template.host.panel))")
+            #expect(rig.service.messages.isEmpty && template.service.messages.isEmpty, "sent before ⏎")
         }
     }
 }

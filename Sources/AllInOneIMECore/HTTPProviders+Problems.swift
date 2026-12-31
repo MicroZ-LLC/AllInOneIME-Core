@@ -15,8 +15,9 @@ extension HTTPProviders {
     static func problem(in object: [String: Any], provider: Provider) -> ProviderError? {
         if let error = object["error"] as? [String: Any] {
             if provider == .hosted, let type = errorType(error), hostedRefusals.contains(type) { return .refused(.hosted) }
-            return .stream(provider: provider, type: BedrockClient.capped(errorType(error) ?? "error", 100),
-                           message: BedrockClient.capped(error["message"] as? String ?? ""))
+            return .stream(
+                provider: provider, type: BedrockClient.capped(errorType(error) ?? "error", 100),
+                message: BedrockClient.capped(error["message"] as? String ?? ""))
         }
         guard provider == .openai else { return nil }
         if let message = object["error"] as? String {
@@ -27,14 +28,16 @@ extension HTTPProviders {
         let status = ((object["status"] as? Int) ?? (object["status"] as? String).flatMap { Int($0) }).flatMap { $0 >= 400 ? $0 : nil }
         let title = text("title"), detail = text("detail") ?? text("message")
         guard status != nil || title != nil || detail != nil else { return nil }
-        return .stream(provider: provider, type: BedrockClient.capped(status.map(String.init) ?? title ?? "error", 100),
-                       message: BedrockClient.capped(detail ?? title ?? ""))
+        return .stream(
+            provider: provider, type: BedrockClient.capped(status.map(String.init) ?? title ?? "error", 100),
+            message: BedrockClient.capped(detail ?? title ?? ""))
     }
 
     static func secret(of request: URLRequest) -> String? {
         let bearer = request.value(forHTTPHeaderField: "Authorization").map { $0.hasPrefix("Bearer ") ? String($0.dropFirst(7)) : $0 }
         guard let key = request.value(forHTTPHeaderField: "x-api-key") ?? request.value(forHTTPHeaderField: "x-goog-api-key") ?? bearer,
-              !key.isEmpty else { return nil }
+            !key.isEmpty
+        else { return nil }
         return key
     }
 

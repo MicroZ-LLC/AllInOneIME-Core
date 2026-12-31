@@ -34,12 +34,15 @@ public struct CodexBackend: SessionBackend {
         driver(sessionID: sessionID, agentSessionID: agentSessionID, resume: resume, directory: directory, web: web, mcp: .none)
     }
 
-    public func driver(sessionID: String, agentSessionID: String?, resume: Bool, directory: URL, web: SessionWeb,
-                       mcp: SessionMCP) -> any SessionDriver {
+    public func driver(
+        sessionID: String, agentSessionID: String?, resume: Bool, directory: URL, web: SessionWeb,
+        mcp: SessionMCP
+    ) -> any SessionDriver {
         let written = try? String(contentsOf: directory.appendingPathComponent("AGENTS.md"), encoding: .utf8)
         let instructions = written.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
-        return CodexDriver(directory: directory, threadID: agentSessionID, instructions: instructions ?? ClaudeSession.instructions,
-                           mcp: web == .open ? mcp : .none)
+        return CodexDriver(
+            directory: directory, threadID: agentSessionID, instructions: instructions ?? ClaudeSession.instructions,
+            mcp: web == .open ? mcp : .none)
     }
 
     public func availabilityArguments(settings: URL?) -> [String] { ["app-server"] }
@@ -47,22 +50,27 @@ public struct CodexBackend: SessionBackend {
     static let accountRequest = 2
 
     public var availabilityInput: [Data] {
-        [CodexDriver.line(["id": 1, "method": "initialize", "params": CodexDriver.initializeParams]),
-         CodexDriver.line(["method": "initialized"]),
-         CodexDriver.line(["id": Self.accountRequest, "method": "account/read", "params": [:] as [String: Any]])]
+        [
+            CodexDriver.line(["id": 1, "method": "initialize", "params": CodexDriver.initializeParams]),
+            CodexDriver.line(["method": "initialized"]),
+            CodexDriver.line(["id": Self.accountRequest, "method": "account/read", "params": [:] as [String: Any]]),
+        ]
     }
 
     public func signedIn(line: Data) -> Bool? {
         guard let object = try? OutsideJSON.object(with: line) as? [String: Any],
-              object["method"] == nil, object["id"] as? Int == Self.accountRequest else { return nil }
+            object["method"] == nil, object["id"] as? Int == Self.accountRequest
+        else { return nil }
         guard let result = object["result"] as? [String: Any] else { return false }
         return result["account"] is [String: Any] || result["requiresOpenaiAuth"] as? Bool == false
     }
 
     public func signedIn(status: Int32, output: Data) -> Bool? { nil }
 
-    public func terminalArguments(program: String, sessionID: String, agentSessionID: String?, resume: Bool,
-                                  followUp: Bool) -> [String] {
+    public func terminalArguments(
+        program: String, sessionID: String, agentSessionID: String?, resume: Bool,
+        followUp: Bool
+    ) -> [String] {
         [program] + (agentSessionID.map { ["resume", $0] } ?? []) + (followUp ? ["--"] : [])
     }
 }
@@ -100,8 +108,10 @@ final class CodexDriver: SessionDriver {
     static var initializeParams: [String: Any] { ["clientInfo": ["name": "allinoneime", "title": "AllInOneIME", "version": "1"]] }
 
     private var threadParams: [String: Any] {
-        var params: [String: Any] = ["cwd": directory.path, "sandbox": "read-only", "approvalPolicy": "never",
-                                     "developerInstructions": instructions + "\n\n" + Prompt.sessionDraftsRule]
+        var params: [String: Any] = [
+            "cwd": directory.path, "sandbox": "read-only", "approvalPolicy": "never",
+            "developerInstructions": instructions + "\n\n" + Prompt.sessionDraftsRule,
+        ]
         if !config.isEmpty { params["config"] = config }
         return params
     }
@@ -208,8 +218,10 @@ final class CodexDriver: SessionDriver {
         }
     }
 
-    private func response(_ kind: Request, result: [String: Any]?,
-                          error: [String: Any]?) -> (events: [ClaudeSession.Event], replies: [Data]) {
+    private func response(
+        _ kind: Request, result: [String: Any]?,
+        error: [String: Any]?
+    ) -> (events: [ClaudeSession.Event], replies: [Data]) {
         let failure = error.map(Self.error)
         switch kind {
         case .initialize:
@@ -259,7 +271,8 @@ final class CodexDriver: SessionDriver {
 
     private func becameReady(naming: Bool) -> (events: [ClaudeSession.Event], replies: [Data]) {
         ready = true
-        let name = naming && threadID != nil
+        let name =
+            naming && threadID != nil
             ? [request(.name, "thread/name/set", ["threadId": threadID ?? "", "name": SessionAgent.sessionName])] : []
         guard let text = queued else { return ([.started], name) }
         let images = queuedImages

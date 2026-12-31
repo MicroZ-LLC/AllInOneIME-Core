@@ -25,7 +25,8 @@ public enum HostedService {
 
     public static func checkoutURL(sub: String, email: String?, link: String = paymentLink) -> URL? {
         guard var components = URLComponents(string: link), !link.isEmpty else { return nil }
-        components.queryItems = [URLQueryItem(name: "client_reference_id", value: sub)]
+        components.queryItems =
+            [URLQueryItem(name: "client_reference_id", value: sub)]
             + (email.map { [URLQueryItem(name: "prefilled_email", value: $0)] } ?? [])
         return components.url
     }
@@ -62,15 +63,16 @@ public struct HostedSignIn: Sendable {
         components.host = domain
         components.path = "/oauth2/authorize"
         let challenge = Data(SHA256.hash(data: Data(verifier.utf8))).base64URL
-        components.queryItems = [
-            .init(name: "client_id", value: clientId),
-            .init(name: "redirect_uri", value: HostedService.redirectURI),
-            .init(name: "response_type", value: "code"),
-            .init(name: "scope", value: "openid email"),
-            .init(name: "code_challenge", value: challenge),
-            .init(name: "code_challenge_method", value: "S256"),
-            .init(name: "state", value: state),
-        ] + (method == .google ? [.init(name: "identity_provider", value: "Google")] : [])
+        components.queryItems =
+            [
+                .init(name: "client_id", value: clientId),
+                .init(name: "redirect_uri", value: HostedService.redirectURI),
+                .init(name: "response_type", value: "code"),
+                .init(name: "scope", value: "openid email"),
+                .init(name: "code_challenge", value: challenge),
+                .init(name: "code_challenge_method", value: "S256"),
+                .init(name: "state", value: state),
+            ] + (method == .google ? [.init(name: "identity_provider", value: "Google")] : [])
         return components.url!
     }
 
@@ -98,8 +100,9 @@ public struct HostedSignIn: Sendable {
         let (data, response) = try await HostedService.send(request, session: session)
         let object = try? OutsideJSON.object(with: data) as? [String: Any]
         guard (response as? HTTPURLResponse)?.statusCode == 200, let token = object?["id_token"] as? String else {
-            throw ProviderError.http(provider: .hosted, status: (response as? HTTPURLResponse)?.statusCode ?? 0,
-                                     type: object?["error"] as? String, message: object?["error_description"] as? String ?? "Sign-in failed")
+            throw ProviderError.http(
+                provider: .hosted, status: (response as? HTTPURLResponse)?.statusCode ?? 0,
+                type: object?["error"] as? String, message: object?["error_description"] as? String ?? "Sign-in failed")
         }
         return token
     }
@@ -121,27 +124,40 @@ public struct HostedAccount: Codable, Equatable, Sendable {
 
     public var isSubscribed: Bool { plan == "plus" }
 
-    public static func signIn(idToken: String, baseURL: String = HostedService.baseURL,
-                              session: URLSession = .shared) async throws -> HostedAccount {
+    public static func signIn(
+        idToken: String, baseURL: String = HostedService.baseURL,
+        session: URLSession = .shared
+    ) async throws -> HostedAccount {
         let body = try JSONSerialization.data(withJSONObject: ["idToken": idToken])
-        let object = try await call("/login", method: "POST", body: body, carrying: idToken, token: nil, baseURL: baseURL,
-                                    session: session)
+        let object = try await call(
+            "/login", method: "POST", body: body, carrying: idToken, token: nil, baseURL: baseURL,
+            session: session)
         guard let token = object["token"] as? String else { throw ProviderError.invalidResponse(.hosted, "no token") }
-        try APIKeys.save(token, for: .hosted)
-        return try account(object, token: token)
+        let account = try account(object, token: token)
+        try Task.checkCancellation()
+        try tokenLock.withLock { try APIKeys.save(token, for: .hosted) }
+        return account
     }
 
     public static func current(baseURL: String = HostedService.baseURL, session: URLSession = .shared) async throws -> HostedAccount? {
         guard let token = APIKeys.keychainKey(.hosted) else { return nil }
         do {
-            return try account(try await call("/me", method: "GET", body: nil, token: token, baseURL: baseURL, session: session), token: token)
+            return try account(
+                try await call("/me", method: "GET", body: nil, token: token, baseURL: baseURL, session: session), token: token)
         } catch ProviderError.signedOut {
-            try? APIKeys.remove(.hosted)
-            return nil
+            let signedInAgain = tokenLock.withLock {
+                let stored = APIKeys.keychainKey(.hosted)
+                guard stored == token else { return stored != nil }
+                try? APIKeys.remove(.hosted)
+                return false
+            }
+            return signedInAgain ? try await current(baseURL: baseURL, session: session) : nil
         }
     }
 
-    public static func signOut() throws { try APIKeys.remove(.hosted) }
+    public static func signOut() throws { try tokenLock.withLock { try APIKeys.remove(.hosted) } }
+
+    private static let tokenLock = NSLock()
 
     static func account(_ object: [String: Any], token: String) throws -> HostedAccount {
         let data = try JSONSerialization.data(withJSONObject: object)
@@ -153,13 +169,15 @@ public struct HostedAccount: Codable, Equatable, Sendable {
     static func sessionSubject(_ token: String) -> String? {
         let parts = token.split(separator: ".")
         guard parts.count == 3, let data = Data(base64URL: String(parts[1])),
-              let object = try? OutsideJSON.object(with: data) as? [String: Any]
+            let object = try? OutsideJSON.object(with: data) as? [String: Any]
         else { return nil }
         return object["sub"] as? String
     }
 
-    static func call(_ path: String, method: String, body: Data?, carrying credential: String? = nil, token: String?,
-                     baseURL: String, session: URLSession) async throws -> [String: Any] {
+    static func call(
+        _ path: String, method: String, body: Data?, carrying credential: String? = nil, token: String?,
+        baseURL: String, session: URLSession
+    ) async throws -> [String: Any] {
         let base = baseURL.trimmingCharacters(in: CharacterSet(charactersIn: "/ "))
         guard let url = URL(string: base + path), url.host != nil else { throw ProviderError.invalidBaseURL(baseURL) }
         var request = URLRequest(url: url, timeoutInterval: 15)

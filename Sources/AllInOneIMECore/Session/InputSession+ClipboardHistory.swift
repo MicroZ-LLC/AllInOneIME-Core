@@ -11,7 +11,7 @@ extension InputSession {
     func clipboardOpensIn() -> Bool? {
         let state = services.clipboardHistory.state()
         guard services.loadSettings().clipboardHistoryOn, state != .unavailable, clipboardPanelAllowed, !secureInputActive(),
-              composer.voice == .off
+            composer.voice == .off
         else { return nil }
         if composer.codeWord == nil, composer.takesPasteAnywhere || composer.takesFollowUpPaste { return state == .notAllowed ? nil : true }
         return composesBesidesCodeWord ? nil : false
@@ -62,9 +62,10 @@ extension InputSession {
         let rows = clipboardRows(content)
         guard !rows.isEmpty else { return say(composer.messages.nothingToPaste) }
         clipboardForget()
-        clipboard = ClipboardHistoryField(reads: clipboard.reads, rows: rows, all: rows, shown: true, command: reading.command,
-                                          first: services.clipboardHistory.firstShowing(),
-                                          passesPasteKey: rows.contains(where: \.isImage) && services.clipboardHistory.canPassPasteKey())
+        clipboard = ClipboardHistoryField(
+            reads: clipboard.reads, rows: rows, all: rows, shown: true, command: reading.command,
+            first: services.clipboardHistory.firstShowing(),
+            passesPasteKey: rows.contains(where: \.isImage) && services.clipboardHistory.canPassPasteKey())
         composer.optionPressed = nil
         if clipboardFilters, !ClipboardFilter.filtersAtOnce(rows) {
             clipboard.index = ClipboardFilter.Index(rows, language: UIText.language)
@@ -82,8 +83,7 @@ extension InputSession {
         case .image:
             if !(items.first?.image != nil && history.clipboardIsNewest()) { rows.append(.image) }
         case let .text(text):
-            if text.utf16.count <= ClipboardHistoryItem.maxLength * 4, text.count <= ClipboardHistoryItem.maxLength,
-               !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, items.first?.text != text {
+            if ClipboardHistoryItem.keeps(text), !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, items.first?.text != text {
                 rows.append(.text(text, copiedAt: nil))
                 current = text
             }
@@ -200,9 +200,10 @@ extension InputSession {
             clipboard.keys = clipboard.all.map { ClipboardFilter.key($0, language: language) }
         }
         let keys = clipboard.keys ?? []
-        clipboardKeeps(zip(clipboard.all, keys).compactMap { row, key in
-            key.map { ClipboardFilter.matches($0, filter) } == true ? row : nil
-        }, filter)
+        clipboardKeeps(
+            zip(clipboard.all, keys).compactMap { row, key in
+                key.map { ClipboardFilter.matches($0, filter) } == true ? row : nil
+            }, filter)
     }
 
     func clipboardFound(_ found: [Int], filter: String) {
@@ -218,7 +219,7 @@ extension InputSession {
         clipboardHandOn(held)
     }
 
-    private func clipboardFoundNow() {
+    func clipboardFoundNow() {
         let filter = clipboard.filter
         guard let found = clipboard.index.map({ $0.rowsNow(filter) }) ?? [] else { return clipboardNotFoundInTime() }
         tasks.cancel(.clipboardFilter)
@@ -236,6 +237,7 @@ extension InputSession {
     private func clipboardHandOn(_ held: [(event: KeyEvent, context: FieldContext)]) {
         guard !held.isEmpty else { return }
         log.notice("clipboard history: \(held.count) keys typed after ⏎ handed on")
+        if !clipboard.shown, let take = services.clipboardHistory.takesHeldKeys { return take(held.map(\.event)) }
         for (event, context) in held {
             let told = FieldContext(read: context.read.intersection([.secure]), field: context.field, secure: context.secure)
             if !keyHandedOn(event, told), let text = event.printableText { emit(.commit(text)) }
@@ -301,10 +303,6 @@ extension InputSession {
         if clipboard.shown { composer.optionPressed = nil }
         clipboard.index?.stop()
         clipboard = ClipboardHistoryField(reads: clipboard.reads)
-    }
-
-    func clipboardLeft() {
-        clipboardHide()
     }
 
     func clipboardPut(_ picked: [Int], key: KeyEvent?) {

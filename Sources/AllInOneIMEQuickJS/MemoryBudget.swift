@@ -54,7 +54,8 @@ final class MemoryBudget {
 
     private func allocate(_ size: Int, zeroed: Bool) -> UnsafeMutableRawPointer? {
         guard Self.valid(size), allows(size),
-              let block = zeroed ? calloc(1, size + Self.header) : malloc(size + Self.header) else { return nil }
+            let block = zeroed ? calloc(1, size + Self.header) : malloc(size + Self.header)
+        else { return nil }
         block.storeBytes(of: size, as: Int.self)
         used += size
         return block + Self.header
@@ -63,7 +64,8 @@ final class MemoryBudget {
     private func reallocate(_ block: UnsafeMutableRawPointer, to size: Int) -> UnsafeMutableRawPointer? {
         let old = Self.size(of: block)
         guard Self.valid(size), allows(size - old),
-              let moved = realloc(block - Self.header, size + Self.header) else { return nil }
+            let moved = realloc(block - Self.header, size + Self.header)
+        else { return nil }
         moved.storeBytes(of: size, as: Int.self)
         used += size - old
         return moved + Self.header

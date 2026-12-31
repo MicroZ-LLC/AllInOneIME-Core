@@ -33,8 +33,9 @@ extension RimeSession {
     }
 
     static func row(_ candidate: RimeCandidate, label: String) -> EngineCandidate {
-        EngineCandidate(label: label,
-                        text: candidate.text.map { String(cString: $0) } ?? "",
-                        comment: candidate.comment.map { String(cString: $0) } ?? "")
+        EngineCandidate(
+            label: label,
+            text: candidate.text.map { String(cString: $0) } ?? "",
+            comment: candidate.comment.map { String(cString: $0) } ?? "")
     }
 }

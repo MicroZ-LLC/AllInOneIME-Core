@@ -165,12 +165,19 @@ fileprivate enum PMContext {
 
     static func withTheSelectionKept(_ seen: Seen) -> Seen {
         var seen = seen
-        guard let footer = seen.panel?.footer, footersOfTheList.contains(footer) else { return seen }
-        seen.panel?.footer = selectionStays
-        for index in seen.panel?.hints.indices ?? 0..<0 where seen.panel?.hints[index].key == "Esc" {
-            seen.panel?.hints[index].text = "cancel, the selection stays"
-        }
+        seen.panel = seen.panel.map { withTheSelectionKept(in: $0) }
         return seen
+    }
+
+    static func withTheSelectionKept(in panel: PanelModel) -> PanelModel {
+        guard footersOfTheList.contains(panel.footer) else { return panel }
+        var panel = panel
+        panel.footer = selectionStays
+        for index in panel.hints.indices where panel.hints[index].key == "Esc" {
+            panel.hints[index].text = "cancel, the selection stays"
+        }
+        panel.folded = panel.folded.map { withTheSelectionKept(in: $0) }
+        return panel
     }
 
     static func seen(_ keys: Keys, app: String, terminal: Bool = false, field: Field, page: PMContextPage? = nil) -> Seen {

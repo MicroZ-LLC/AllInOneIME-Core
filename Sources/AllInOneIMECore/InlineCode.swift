@@ -3,11 +3,14 @@ import Foundation
 public enum InlineCode {
     public static let javaScriptHostOption = "--run-js"
 
-    public static func definition(for command: Command,
-                                  executable: String = Bundle.main.executablePath ?? CommandLine.arguments[0]) -> CustomCommand? {
+    public static func definition(
+        for command: Command,
+        executable: String = Bundle.main.executablePath ?? CommandLine.arguments[0]
+    ) -> CustomCommand? {
         guard command == .js else { return nil }
-        return CustomCommand(name: command.name, type: .run, argv: [executable, javaScriptHostOption], stdin: CustomCommand.placeholder,
-                             ascii: true, timeoutSeconds: CustomCommand.defaultTimeout)
+        return CustomCommand(
+            name: command.name, type: .run, argv: [executable, javaScriptHostOption], stdin: CustomCommand.placeholder,
+            ascii: true, timeoutSeconds: CustomCommand.defaultTimeout)
     }
 
     static let javaScriptPrelude = #"""
@@ -63,8 +66,10 @@ public enum InlineCode {
         })
         """#
 
-    static func runJavaScript(_ code: String, print: @escaping (String) -> Void, warn: @escaping (String) -> Void,
-                              engine: any ScriptEngine = Platform.current.scripts) throws {
+    static func runJavaScript(
+        _ code: String, print: @escaping (String) -> Void, warn: @escaping (String) -> Void,
+        engine: any ScriptEngine = Platform.current.scripts
+    ) throws {
         guard let context = engine.makeContext() else { throw InlineCodeError("JavaScript is not available") }
         let write = context.function { arguments in
             let text = arguments.first?.toString() ?? "undefined"
@@ -72,7 +77,7 @@ public enum InlineCode {
             return nil
         }
         guard let helpers = context.evaluate(javaScriptPrelude)?.call([write]), context.exception == nil,
-              let show = helpers.property("show"), let describe = helpers.property("describe")
+            let show = helpers.property("show"), let describe = helpers.property("describe")
         else { throw InlineCodeError("JavaScript is not available") }
 
         let trimmed = code.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -87,7 +92,8 @@ public enum InlineCode {
         message = message.split(whereSeparator: \.isNewline).first.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
         if message.isEmpty { message = "error" }
         if trimmed.contains(where: \.isNewline), let line = exception.property("line")?.numberValue {
-            message += " (line \(line.isFinite ? Int32(truncatingIfNeeded: Int64(line.truncatingRemainder(dividingBy: 4_294_967_296))) : 0))"
+            message +=
+                " (line \(line.isFinite ? Int32(truncatingIfNeeded: Int64(line.truncatingRemainder(dividingBy: 4_294_967_296))) : 0))"
         }
         throw InlineCodeError(message)
     }

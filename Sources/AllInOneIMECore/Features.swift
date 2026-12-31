@@ -10,6 +10,12 @@ public enum Features {
     static let frontContextShipped = true
 
     @TaskLocal static var frontContextInTests: Bool?
+
+    public static var sentenceModel: Bool { sentenceModelInTests ?? sentenceModelShipped }
+
+    static let sentenceModelShipped = false
+
+    @TaskLocal static var sentenceModelInTests: Bool?
 }
 
 extension UIText {

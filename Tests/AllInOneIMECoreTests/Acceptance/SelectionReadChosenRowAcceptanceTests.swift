@@ -69,7 +69,7 @@ struct SelectionReadChosenRowAcceptanceTests {
     func theRowReachedWithAnArrowKeyIsDoneWithAWordTypedInPinyin(_ magicKey: Rig.MagicKey) async throws {
         try await withInterfaceLanguage("en") {
             let rig = Rig(magicKey, chinese: true)
-            try Self.typed("gaiduanyidian", into: rig, then: Path.all[0])
+            try Self.typed("gaiduanyidian ", into: rig, then: Path.all[0])
             rig.press(FakeHost.enter)
             rig.expectStillReading("Return")
             rig.host.answerFieldReads()
@@ -119,6 +119,7 @@ struct SelectionReadChosenRowAcceptanceTests {
                 let rig = Rig(told: told)
                 rig.type(Self.sentence)
                 let row = try #require(rig.composer.oneAtRows.firstIndex { $0.id == "write:translate" }, "\(rig.shown)")
+                AskRowsRig.waitForTheList(rig.host)
                 if click { rig.host.send(.pick(row)) } else { rig.press(AskRowsRig.optionDigit(row + 1)) }
                 rig.expectStillReading("told \(told)")
                 rig.host.answerFieldReads()

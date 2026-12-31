@@ -126,19 +126,22 @@ extension TypeOut {
             func long(_ typed: Typing, _ extra: Int = 0) -> Bool {
                 lengthBefore.map { length == nil || length == $0 + typed.length + extra } ?? true
             }
-            let asTyped = read(field, NSRange(location: start + from, length: typing.length - from)) == typing.text(from: from)
+            let asTyped =
+                read(field, NSRange(location: start + from, length: typing.length - from)) == typing.text(from: from)
                 && long(typing)
             if asTyped && caret == start + typing.length { return .asTyped }
             if let (before, with) = lastFix, before.length >= from {
                 let shown = before.text(from: from)
                 let span = before.length - from
                 if caret == start + before.length, long(before),
-                   read(field, NSRange(location: start + from, length: span)) == shown {
+                    read(field, NSRange(location: start + from, length: span)) == shown
+                {
                     return .notFixed
                 }
                 let width = with.utf16.count
                 if width > 0, caret == start + before.length + width, long(before, width),
-                   read(field, NSRange(location: start + from, length: span + width)) == shown + with {
+                    read(field, NSRange(location: start + from, length: span + width)) == shown + with
+                {
                     return .inserted
                 }
             }
@@ -159,7 +162,9 @@ extension TypeOut {
                 typing = before
                 typing.keepTyped(adding: look == .inserted ? with : "")
                 fieldFailed = true
-                failure = look == .inserted ? "a typo's fix went in at the caret: replacement range ignored"
+                failure =
+                    look == .inserted
+                    ? "a typo's fix went in at the caret: replacement range ignored"
                     : "a typo's fix wasn't taken"
             case .moved:
                 var dropped = typing
@@ -178,8 +183,9 @@ extension TypeOut {
                 _ = dropped.dropTypo()
                 let should = dropped.text(from: from)
                 guard let caret = field.caret, caret >= start + from, caret - (start + from) <= should.utf16.count + 16,
-                      !should.isEmpty || caret > start + from,
-                      read(field, NSRange(location: start + from, length: caret - start - from)) != nil else {
+                    !should.isEmpty || caret > start + from,
+                    read(field, NSRange(location: start + from, length: caret - start - from)) != nil
+                else {
                     typing.keepTyped()
                     break
                 }

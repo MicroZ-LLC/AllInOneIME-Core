@@ -25,8 +25,10 @@ extension Converter {
 
     static let maxOutputBytes = 32 * 1024
 
-    static func finalResult(_ text: String, stopReason: String?, output: OutputLanguage? = .english,
-                            translations: [OutputLanguage] = [], ofOneLine: Bool = true) -> ConversionResult {
+    static func finalResult(
+        _ text: String, stopReason: String?, output: OutputLanguage? = .english,
+        translations: [OutputLanguage] = [], ofOneLine: Bool = true
+    ) -> ConversionResult {
         guard stopReason == "max_tokens" else {
             return CandidateParser.parse(text, isFinal: true, output: output, translations: translations, ofOneLine: ofOneLine)
         }

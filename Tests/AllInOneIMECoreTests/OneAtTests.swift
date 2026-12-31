@@ -527,7 +527,10 @@ struct OneAtTests {
             #expect(host.composer.engineState.isComposing && host.composer.selectionPending)
             host.composer.actionKey = .optionSpace
             for key in edits + spaced { #expect(host.composer.whileSelectionIsRead(key) == .edits, "composing: \(key)") }
-            for key in parks + [optionSpace] { #expect(host.composer.whileSelectionIsRead(key) == .parks, "composing: \(key)") }
+            for key in [FakeHost.enter, FakeHost.tab] { #expect(host.composer.whileSelectionIsRead(key) == .edits, "composing: \(key)") }
+            for key in [shiftEnterKey, FakeHost.escape, optionSpace] {
+                #expect(host.composer.whileSelectionIsRead(key) == .parks, "composing: \(key)")
+            }
         }
     }
 
@@ -954,7 +957,7 @@ struct OneAtTests {
         switch row {
         case .write, .edit, .askFront: return true
         case let .command(command): return command.usesAI
-        case .value, .open, .reminder, .insert, .lastResult: return false
+        case .value, .open, .reminder, .insert, .lastResult, .chinese: return false
         }
     }
 

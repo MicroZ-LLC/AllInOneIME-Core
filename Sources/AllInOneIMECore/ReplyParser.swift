@@ -40,7 +40,8 @@ public enum ReplyParser {
             let name = ns.substring(with: open.range(at: 1))
             let ends = isFinal && start != nil ? replyEnds(in: after) : (own: nil, first: nil)
             let first = AnswerTags.closing(name, in: after, final: isFinal).map { NSMaxRange(NSRange($0, in: after)) }
-            let balanced = ends.own == nil ? first : AnswerTags.closing(name, in: after, final: false).map { NSMaxRange(NSRange($0, in: after)) }
+            let balanced =
+                ends.own == nil ? first : AnswerTags.closing(name, in: after, final: false).map { NSMaxRange(NSRange($0, in: after)) }
             let length = balanced ?? [first, ends.own].compactMap { $0 }.min() ?? ends.first ?? (after as NSString).length
             return NSRange(location: open.range.location, length: open.range.length + length)
         }
@@ -48,8 +49,9 @@ public enum ReplyParser {
         var end = 0
         for match in tag.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
             while end < match.range.location,
-                  let block = controls.first(where: { $0.range.location >= end }).map(blockRange),
-                  block.location < match.range.location, start == nil || isBlank(end, block.location) {
+                let block = controls.first(where: { $0.range.location >= end }).map(blockRange),
+                block.location < match.range.location, start == nil || isBlank(end, block.location)
+            {
                 end = NSMaxRange(block)
             }
             guard match.range.location >= end else { continue }
@@ -64,7 +66,8 @@ public enum ReplyParser {
             close(at: ns.length, isComplete: false)
         }
         return out.map { withoutOpeningBlocks($0, request: request) }.map { line in
-            let isControl = AnswerTags.isControl(AnswerTags.read(line.text, final: line.isComplete), request: request, final: line.isComplete)
+            let isControl = AnswerTags.isControl(
+                AnswerTags.read(line.text, final: line.isComplete), request: request, final: line.isComplete)
             let asksForContext = !hasContext && namesContext(line.text, request: request)
             return isControl || holdsATag(line.text) || asksForContext ? CandidateLine("", isComplete: line.isComplete) : line
         }
@@ -112,7 +115,8 @@ public enum ReplyParser {
 
     private static let controlName = #"<\s*((?:[\w.-]+:)*(?:\#(AnswerTags.controlNames.sorted().joined(separator: "|"))))(?![\w:.-])"#
     private static let controlTag = try? NSRegularExpression(pattern: controlName + "[^>]*(?<!/)>", options: .caseInsensitive)
-    private static let emptyControlTag = try? NSRegularExpression(pattern: #"^\s*"# + controlName + #"[^<>]*/>\s*"#, options: .caseInsensitive)
+    private static let emptyControlTag = try? NSRegularExpression(
+        pattern: #"^\s*"# + controlName + #"[^<>]*/>\s*"#, options: .caseInsensitive)
 
     private static let contextTag = try? NSRegularExpression(
         pattern: #"</?(\#(AnswerTags.contextNames.sorted().joined(separator: "|")))(?![\w:.-])[^<>]*(?:>|$)"#, options: .caseInsensitive)

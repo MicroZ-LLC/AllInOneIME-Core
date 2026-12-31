@@ -5,8 +5,10 @@ public enum TranslateMode {
         AppClass(app: app).tone
     }
 
-    public static func target(last: OutputLanguage?, outputs: [OutputLanguage], inputs: [Language] = [],
-                              chinese: ChineseCharacters = .simplified) -> OutputLanguage? {
+    public static func target(
+        last: OutputLanguage?, outputs: [OutputLanguage], inputs: [Language] = [],
+        chinese: ChineseCharacters = .simplified
+    ) -> OutputLanguage? {
         last.flatMap { last in outputs.first { $0 == last } } ?? first(of: outputs, from: inputs, chinese: chinese) ?? outputs.first
     }
 
@@ -22,9 +24,11 @@ public enum TranslateMode {
         return name
     }
 
-    static let shortNames = ["en": "英", "zh": "中", "zh-Hant": "繁", "zh-Hant-TW": "繁", "zh-Hant-HK": "繁", "ja": "日", "ko": "韩",
-                             "fr": "法", "de": "德", "es": "西", "pt": "葡", "it": "意", "ru": "俄", "vi": "越", "th": "泰", "id": "印尼",
-                             "ar": "阿", "hi": "印"]
+    static let shortNames = [
+        "en": "英", "zh": "中", "zh-Hant": "繁", "zh-Hant-TW": "繁", "zh-Hant-HK": "繁", "ja": "日", "ko": "韩",
+        "fr": "法", "de": "德", "es": "西", "pt": "葡", "it": "意", "ru": "俄", "vi": "越", "th": "泰", "id": "印尼",
+        "ar": "阿", "hi": "印",
+    ]
 
     public static func tag(_ language: OutputLanguage, chinese: ChineseCharacters = .simplified) -> String {
         if language == .chinese, chinese.isTraditional { return "ZH-HANS" }
@@ -52,8 +56,9 @@ public enum TranslateMode {
         @discardableResult
         public mutating func enter(last: OutputLanguage?, config: Config) -> Session? {
             guard config.hasLanguageToTranslateInto,
-                  let target = TranslateMode.target(last: last, outputs: config.outputLanguages, inputs: config.inputLanguages,
-                                                    chinese: config.typedChinese)
+                let target = TranslateMode.target(
+                    last: last, outputs: config.outputLanguages, inputs: config.inputLanguages,
+                    chinese: config.typedChinese)
             else { return nil }
             let session = Session(target: target)
             self.session = session
@@ -72,12 +77,15 @@ public enum TranslateMode {
         }
 
         @discardableResult
-        public mutating func follow(outputs: [OutputLanguage], inputs: [Language] = [],
-                                    chinese: ChineseCharacters = .simplified) -> Bool {
+        public mutating func follow(
+            outputs: [OutputLanguage], inputs: [Language] = [],
+            chinese: ChineseCharacters = .simplified
+        ) -> Bool {
             let before = characters ?? chinese
             characters = chinese
             guard let session else { return false }
-            let typedNow = inputs.contains(.chinese) && Language.chinese.matches(session.target, chinese: chinese)
+            let typedNow =
+                inputs.contains(.chinese) && Language.chinese.matches(session.target, chinese: chinese)
                 && !Language.chinese.matches(session.target, chinese: before)
             guard typedNow || !outputs.contains(session.target) else { return false }
             let others = typedNow ? outputs.filter { $0 != session.target } : outputs
@@ -119,8 +127,10 @@ public enum TranslateMode {
         public var choices: [OutputLanguage]?
         public var chinese: ChineseCharacters
 
-        public init(source: Language, target: OutputLanguage, choices: [OutputLanguage]? = nil,
-                    chinese: ChineseCharacters = .simplified) {
+        public init(
+            source: Language, target: OutputLanguage, choices: [OutputLanguage]? = nil,
+            chinese: ChineseCharacters = .simplified
+        ) {
             (self.source, self.target, self.choices, self.chinese) = (source, target, choices, chinese)
         }
 
@@ -158,8 +168,10 @@ public enum TranslateMode {
         private var hinted = false
         private var toggled = false
 
-        public init(now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
-                    pointer: @escaping () -> CGPoint = ShiftHold.noPointer, stickyKeys: @escaping () -> Bool = { false }) {
+        public init(
+            now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
+            pointer: @escaping () -> CGPoint = ShiftHold.noPointer, stickyKeys: @escaping () -> Bool = { false }
+        ) {
             (self.now, self.pointer, self.stickyKeys) = (now, pointer, stickyKeys)
         }
 
@@ -228,7 +240,8 @@ public enum TranslateMode {
             let t = InterfaceWords(language: language)
             return Messages(
                 translating: t.tr("翻译中…", "Translating…", key: "translateMode.translating"),
-                secureInput: t.tr("系统安全输入已开启（密码框或锁屏），没有发给 AI", "secure input is on (a password field or the lock screen), nothing was sent"),
+                secureInput: t.tr(
+                    "系统安全输入已开启（密码框或锁屏），没有发给 AI", "secure input is on (a password field or the lock screen), nothing was sent"),
                 failedFormat: t.tr("没翻译成：{reason}（\(terms.enter) 重试）", "Not translated: {reason} (\(terms.enter) to retry)"))
         }
 
@@ -248,27 +261,34 @@ extension Prompt {
         system(plan) + "\n- " + tone.rule
     }
 
-    public static func translateModeRequest(for input: String, target: OutputLanguage, tone: AppTone,
-                                            config: Config) -> ConverseRequest {
+    public static func translateModeRequest(
+        for input: String, target: OutputLanguage, tone: AppTone,
+        config: Config
+    ) -> ConverseRequest {
         let plan = TranslateMode.plan(for: input, target: target, config: config)
         return ConverseRequest(
             system: [.init(translateModeSystem(plan, tone: tone))],
             messages: [.init(role: "user", text: input)],
-            inferenceConfig: .init(maxTokens: maxTokens(for: input, lines: plan.lineCount, config: config),
-                                   temperature: config.temperature))
+            inferenceConfig: .init(
+                maxTokens: maxTokens(for: input, lines: plan.lineCount, config: config),
+                temperature: config.temperature))
     }
 }
 
 extension Converter {
-    public func translateMode(_ input: String, target: OutputLanguage,
-                              app: String? = nil) -> AsyncThrowingStream<ConversionUpdate, Error> {
+    public func translateMode(
+        _ input: String, target: OutputLanguage,
+        app: String? = nil
+    ) -> AsyncThrowingStream<ConversionUpdate, Error> {
         taskStream { continuation in
             try await self.runTranslateMode(input, target: target, app: app, continuation: continuation)
         }
     }
 
-    private func runTranslateMode(_ input: String, target: OutputLanguage, app: String?,
-                                  continuation: AsyncThrowingStream<ConversionUpdate, Error>.Continuation) async throws {
+    private func runTranslateMode(
+        _ input: String, target: OutputLanguage, app: String?,
+        continuation: AsyncThrowingStream<ConversionUpdate, Error>.Continuation
+    ) async throws {
         let started = ContinuousClock.now
         func elapsed() -> TimeInterval {
             let d = ContinuousClock.now - started
@@ -281,8 +301,10 @@ extension Converter {
         let hidden = redaction?.count ?? 0
         let key = "mode|\(route.model)|\(Prompt.translateModeVersion)|\(target.code)|\(tone.rawValue)|\(input)"
         if let hit = cache.withLock({ $0.get(key) }) {
-            continuation.yield(ConversionUpdate(result: hit, rawText: "", isFinal: true, elapsed: elapsed(),
-                                                firstTokenLatency: nil, fromCache: true, hidden: hidden))
+            continuation.yield(
+                ConversionUpdate(
+                    result: hit, rawText: "", isFinal: true, elapsed: elapsed(),
+                    firstTokenLatency: nil, fromCache: true, hidden: hidden))
             return
         }
         let request = Prompt.translateModeRequest(for: input, target: target, tone: tone, config: config)
@@ -293,7 +315,9 @@ extension Converter {
         let parsed = Self.finalResult(text, stopReason: stopReason, output: nil, translations: [target], ofOneLine: oneLine)
         let final = redaction?.restore(parsed) ?? parsed
         if !final.isEmpty, stopReason != "max_tokens" { cache.withLock { $0.set(key, final) } }
-        continuation.yield(ConversionUpdate(result: final, rawText: text, isFinal: true, elapsed: elapsed(),
-                                            firstTokenLatency: firstToken, fromCache: false, hidden: hidden))
+        continuation.yield(
+            ConversionUpdate(
+                result: final, rawText: text, isFinal: true, elapsed: elapsed(),
+                firstTokenLatency: firstToken, fromCache: false, hidden: hidden))
     }
 }

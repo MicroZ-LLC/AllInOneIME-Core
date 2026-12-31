@@ -46,9 +46,10 @@ public enum ClaudeAgents {
     public static func lastReply(in transcript: String) -> String? {
         for line in transcript.split(separator: "\n").reversed() {
             guard line.contains("\"assistant\""),
-                  let object = try? OutsideJSON.object(with: Data(line.utf8)) as? [String: Any],
-                  object["type"] as? String == "assistant",
-                  let content = (object["message"] as? [String: Any])?["content"] as? [[String: Any]] else { continue }
+                let object = try? OutsideJSON.object(with: Data(line.utf8)) as? [String: Any],
+                object["type"] as? String == "assistant",
+                let content = (object["message"] as? [String: Any])?["content"] as? [[String: Any]]
+            else { continue }
             let parts = content.compactMap { $0["type"] as? String == "text" ? $0["text"] as? String : nil }
             let joined = parts.joined().trimmingCharacters(in: .whitespacesAndNewlines)
             if !joined.isEmpty { return joined }
@@ -67,9 +68,13 @@ public struct AgentSession: Codable, Equatable, Sendable {
     public var state: String?
     public var startedAt: Double?
     public var cwd: String?
+    public var openTurn: String?
+    public var lastTurn: String?
 
-    public init(id: String? = nil, pid: Int? = nil, sessionId: String, name: String? = nil, kind: String? = "background",
-                status: String? = nil, state: String? = nil, startedAt: Double? = nil, cwd: String? = nil) {
+    public init(
+        id: String? = nil, pid: Int? = nil, sessionId: String, name: String? = nil, kind: String? = "background",
+        status: String? = nil, state: String? = nil, startedAt: Double? = nil, cwd: String? = nil
+    ) {
         self.id = id
         self.pid = pid
         self.sessionId = sessionId
@@ -90,11 +95,19 @@ public struct AgentSession: Codable, Equatable, Sendable {
     public var progress: Progress {
         switch state?.lowercased() {
         case "done", "completed", "finished", "failed", "error", "errored", "cancelled", "canceled", "killed", "stopped",
-             "exited":
+            "exited":
             return .done
         case "working", "running", "starting", "queued", nil: return .working
         default: return .needsYou
         }
+    }
+
+    public var isCutShort: Bool {
+        ["failed", "error", "errored", "cancelled", "canceled", "killed", "stopped"].contains(state?.lowercased() ?? "")
+    }
+
+    public func endedTitle(asked prompt: String) -> String {
+        (isCutShort ? tr("Claude 没做完：", "Claude didn't finish: ") : tr("Claude 完成了：", "Claude is done: ")) + (name ?? prompt)
     }
 }
 
@@ -104,12 +117,16 @@ public struct AgentWatch: Codable, Equatable, Sendable {
         public var prompt: String
         public var started: Date
         public var toldWaiting = false
+        public var toldTurn: String?
+        public var restsOnReply: Bool?
 
         public init(id: String, prompt: String, started: Date = Platform.current.clock.now) {
             self.id = id
             self.prompt = prompt
             self.started = started
         }
+
+        func isDone(by session: AgentSession) -> Bool { session.shortID == id || session.sessionId.hasPrefix(id) }
     }
 
     public enum Event: Equatable, Sendable {
@@ -131,15 +148,23 @@ public struct AgentWatch: Codable, Equatable, Sendable {
         var events: [Event] = []
         var kept: [Task] = []
         for var task in tasks {
-            guard let session = sessions.first(where: { $0.shortID == task.id || $0.sessionId.hasPrefix(task.id) }) else {
+            guard let session = sessions.first(where: task.isDone) else {
                 if now.timeIntervalSince(task.started) < 60 { kept.append(task) }
                 continue
             }
             switch session.progress {
             case .done:
-                events.append(.done(task, session))
+                let ended = session.openTurn ?? session.lastTurn
+                if ended == nil || ended != task.toldTurn { events.append(.done(task, session)) }
+                guard let turn = session.openTurn else { continue }
+                (task.toldWaiting, task.toldTurn, task.restsOnReply) = (true, turn, true)
+                if now.timeIntervalSince(task.started) < 86400 { kept.append(task) }
             case .needsYou:
-                if !task.toldWaiting { events.append(.needsYou(task, session)) }
+                let stoppedSinceReply = task.restsOnReply == true ? session.status.map { $0 == "waiting" } : nil
+                if stoppedSinceReply ?? !task.toldWaiting {
+                    events.append(.needsYou(task, session))
+                    task.restsOnReply = nil
+                }
                 task.toldWaiting = true
                 if now.timeIntervalSince(task.started) < 86400 { kept.append(task) }
             case .working:

@@ -67,8 +67,9 @@ public enum NoteError: Error, LocalizedError, Equatable, Sendable {
         case .notionUnauthorized:
             return t.tr("Notion 令牌无效：在设置 → 笔记里粘贴新的", "The Notion token isn't valid: paste a new one in Settings → Notes")
         case .notionNotShared:
-            return t.tr("这个 Notion 页面没有分享给你的集成：··· → 连接",
-                        "The Notion page isn't shared with your integration: ··· → Connections")
+            return t.tr(
+                "这个 Notion 页面没有分享给你的集成：··· → 连接",
+                "The Notion page isn't shared with your integration: ··· → Connections")
         case .notionBusy:
             return t.tr("Notion 正忙：稍后再试", "Notion is busy: try again in a moment")
         case let .notionRefused(code):
@@ -76,8 +77,9 @@ public enum NoteError: Error, LocalizedError, Equatable, Sendable {
         case let .notionRefusedHTTP(status):
             return Self.notionRefused(code: "HTTP \(status)").message(language: language)
         case .notionDatabaseRefused:
-            return t.tr("Notion 没有接受这条笔记：打开设置 → 笔记，按「测试」",
-                        "Notion refused the note: open Settings → Notes and press Test")
+            return t.tr(
+                "Notion 没有接受这条笔记：打开设置 → 笔记，按「测试」",
+                "Notion refused the note: open Settings → Notes and press Test")
         case let .notionTrouble(status):
             return t.tr("Notion 出了问题（HTTP \(status)）", "Notion is having trouble (HTTP \(status))")
         case .offline:
@@ -120,11 +122,17 @@ public struct NoteSettings: Codable, Equatable, Sendable {
         return URL(fileURLWithPath: (path as NSString).expandingTildeInPath, isDirectory: true)
     }
 
+    public func withoutNotesApp(keptIn folder: URL) -> NoteSettings {
+        guard destination == .notes || destination == .folder && folderURL == nil else { return self }
+        return NoteSettings(destination: .folder, folder: folderURL == nil ? folder.path : self.folder, notion: notion)
+    }
+
     enum CodingKeys: String, CodingKey { case destination, folder, notion }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        destination = (try? c.decodeIfPresent(String.self, forKey: .destination)).flatMap { $0 }.flatMap(Destination.init(rawValue:))
+        destination =
+            (try? c.decodeIfPresent(String.self, forKey: .destination)).flatMap { $0 }.flatMap(Destination.init(rawValue:))
             ?? .notes
         folder = (try? c.decodeIfPresent(String.self, forKey: .folder)).flatMap { $0 }
         notion = (try? c.decodeIfPresent(NotionTarget.self, forKey: .notion)).flatMap { $0 }
@@ -139,9 +147,11 @@ public struct NoteSettings: Codable, Equatable, Sendable {
 }
 
 public enum NoteDestinations {
-    public static func make(_ settings: NoteSettings, system: any NoteDestination,
-                            session: URLSession = NotionAPI.session,
-                            token: @escaping @Sendable () -> String? = { NotionAPI.loadToken() }) -> any NoteDestination {
+    public static func make(
+        _ settings: NoteSettings, system: any NoteDestination,
+        session: URLSession = NotionAPI.session,
+        token: @escaping @Sendable () -> String? = { NotionAPI.loadToken() }
+    ) -> any NoteDestination {
         switch settings.destination {
         case .notes:
             return system

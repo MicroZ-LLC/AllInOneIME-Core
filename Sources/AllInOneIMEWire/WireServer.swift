@@ -10,10 +10,12 @@ public struct WireEnvironment: Sendable {
     public var makeComposer: @Sendable (_ field: WireField, _ peer: WirePeer) -> Composer
     public var log: @Sendable (String) -> Void
 
-    public init(host: WireHost, clock: WireClock = SystemClock(),
-                makeQueue: @escaping @Sendable (String) -> WireQueue = { DispatchWireQueue(label: $0) },
-                makeComposer: @escaping @Sendable (WireField, WirePeer) -> Composer = WireEnvironment.latinComposer,
-                log: @escaping @Sendable (String) -> Void = { _ in }) {
+    public init(
+        host: WireHost, clock: WireClock = SystemClock(),
+        makeQueue: @escaping @Sendable (String) -> WireQueue = { DispatchWireQueue(label: $0) },
+        makeComposer: @escaping @Sendable (WireField, WirePeer) -> Composer = WireEnvironment.latinComposer,
+        log: @escaping @Sendable (String) -> Void = { _ in }
+    ) {
         self.host = host
         self.clock = clock
         self.makeQueue = makeQueue
@@ -156,7 +158,8 @@ public final class WireServer: @unchecked Sendable {
             return refusing(WireFrame.Failure.badFrame("invalid JSON"), on: connection)
         }
         if frame.message.isSettings, let service = settings,
-           connection.queue.sync({ connection.settings && connection.version == frame.v }) {
+            connection.queue.sync({ connection.settings && connection.version == frame.v })
+        {
             return receiveSettings(frame, service: service, on: connection)
         }
         return connection.queue.sync { deliver(handle(frame, on: connection), on: connection) }
@@ -186,8 +189,10 @@ public final class WireServer: @unchecked Sendable {
         return []
     }
 
-    private func closing(_ connection: Connection, re: UInt32?, _ code: WireErrorCode, _ message: String,
-                         versions: [Int]? = nil) -> [Data] {
+    private func closing(
+        _ connection: Connection, re: UInt32?, _ code: WireErrorCode, _ message: String,
+        versions: [Int]? = nil
+    ) -> [Data] {
         environment.log("connection \(connection.id): \(code): \(message): closing")
         let data = encodeAll(connection, [connection.error(re: re, code, message, versions: versions)])
         shut(connection)
@@ -207,11 +212,13 @@ public final class WireServer: @unchecked Sendable {
             connection.version = common
             connection.capabilities = Set(hello.capabilities)
             connection.settings = hello.capabilities.contains(Hello.settings) && connection.peer.trusted && settings != nil
-            environment.log("connection \(connection.id): hello from \(hello.client.prefix(32)), v\(common)"
-                + (connection.settings ? ", settings" : ""))
-            let welcome = Welcome(version: common, engine: configuration.engineVersion, enginePid: configuration.enginePid,
-                                  capabilities: configuration.capabilities + (connection.settings ? [Hello.settings] : []),
-                                  limits: configuration.limits)
+            environment.log(
+                "connection \(connection.id): hello from \(hello.client.prefix(32)), v\(common)"
+                    + (connection.settings ? ", settings" : ""))
+            let welcome = Welcome(
+                version: common, engine: configuration.engineVersion, enginePid: configuration.enginePid,
+                capabilities: configuration.capabilities + (connection.settings ? [Hello.settings] : []),
+                limits: configuration.limits)
             return encodeAll(connection, [connection.frame(.welcome(re: id, welcome))])
         }
         guard frame.v == version else {
@@ -304,14 +311,16 @@ public final class WireServer: @unchecked Sendable {
             return []
 
         case let .applied(re, ok, reason, ctx):
-            if let ctx, let problem = check(ctx) { return error(.badMessage, problem) }
-            guard let sent = connection.unacked.removeValue(forKey: re) else { return [] }
-            connection.unackedBytes -= sent.bytes
+            let sent = connection.unacked.removeValue(forKey: re)
+            connection.unackedBytes -= sent?.bytes ?? 0
+            if let ctx, let problem = check(ctx, read: sent?.read == true) { return error(.badMessage, problem) }
+            guard let sent else { return [] }
             if !ok { environment.log("connection \(connection.id): apply \(re) refused: \((reason ?? "-").prefix(16))") }
             guard let session = connection.sessions[sent.sid]?.session else { return [] }
-            session.applied(context: ctx)
+            session.applied(context: ctx, focus: sent.focus, read: sent.read ? re : nil)
             if !connection.unacked.values.contains(where: { $0.sid == sent.sid }),
-               let held = connection.held.removeValue(forKey: sent.sid) {
+                let held = connection.held.removeValue(forKey: sent.sid)
+            {
                 send(held, for: session, on: connection)
             }
             return []
@@ -348,8 +357,10 @@ public final class WireServer: @unchecked Sendable {
         }
     }
 
-    private func settingsAnswers(_ message: ClientMessage, id: UInt32, service: SettingsService,
-                                 on connection: Connection) -> [EngineMessage] {
+    private func settingsAnswers(
+        _ message: ClientMessage, id: UInt32, service: SettingsService,
+        on connection: Connection
+    ) -> [EngineMessage] {
         func answer(_ problem: SettingsProblem? = nil, message: String? = nil) -> EngineMessage {
             Self.settingsAnswer(service, re: id, problem: problem, message: message)
         }
@@ -394,8 +405,10 @@ public final class WireServer: @unchecked Sendable {
         }
     }
 
-    private static func settingsAnswer(_ service: SettingsService, re: UInt32, problem: SettingsProblem? = nil,
-                                       message: String? = nil) -> EngineMessage {
+    private static func settingsAnswer(
+        _ service: SettingsService, re: UInt32, problem: SettingsProblem? = nil,
+        message: String? = nil
+    ) -> EngineMessage {
         let (revision, document) = service.current()
         return .settings(re: re, SettingsAnswer(revision: revision, document: document, problem: problem, message: message))
     }
@@ -433,8 +446,9 @@ public final class WireServer: @unchecked Sendable {
             let url = folder.appendingPathComponent("config.json")
             try Data(config.utf8).write(to: url)
             let library = PluginLibrary(directory: folder.appendingPathComponent("plugins", isDirectory: true))
-            let service = SettingsService(store: SettingsStore(configURL: url), platform: .windows, library: library,
-                                          secrets: .inMemory())
+            let service = SettingsService(
+                store: SettingsStore(configURL: url), platform: .windows, library: library,
+                secrets: .inMemory())
             service.keySource = { APIKeys.hasKeychainKey(account: $0.rawValue) ? .keychain : .none }
             let previous = lock.guarded { () -> RemovedWhenReleased? in
                 defer { testSettingsFolder = RemovedWhenReleased(folder) }
@@ -459,6 +473,10 @@ public final class WireServer: @unchecked Sendable {
         session.pushOutputs = { [unowned self, unowned session, unowned connection] outputs in
             self.pushApply(outputs, for: session, on: connection)
         }
+        session.askField = { [weak self, weak session, weak connection] in
+            guard let self, let session, let connection, connection.focused == session.sid, session.isFocused else { return nil }
+            return send([], for: session, on: connection)
+        }
         return session
     }
 
@@ -473,19 +491,20 @@ public final class WireServer: @unchecked Sendable {
         send(outputs, for: session, on: connection)
     }
 
-    private func send(_ outputs: [Output], for session: ComposerSession, on connection: Connection) {
-        guard connection.isOpen else { return }
+    @discardableResult private func send(_ outputs: [Output], for session: ComposerSession, on connection: Connection) -> UInt32? {
+        guard connection.isOpen else { return nil }
         let frame = connection.frame(.apply(sid: session.sid, focus: session.focusSerial, outputs: outputs))
-        guard let data = encode(frame) else { return }
-        connection.unacked[frame.id] = (session.sid, data.count)
+        guard let data = encode(frame) else { return nil }
+        connection.unacked[frame.id] = SentPush(sid: session.sid, bytes: data.count, read: outputs.isEmpty, focus: session.focusSerial)
         connection.unackedBytes += data.count
         guard connection.unacked.count <= configuration.unackedFrames, connection.unackedBytes <= configuration.unackedBytes else {
             environment.log("connection \(connection.id): \(connection.unacked.count) pushes unacknowledged: dropped")
             shut(connection)
             drop(connection.id)
-            return
+            return nil
         }
         push(connection.id, data)
+        return frame.id
     }
 
     private func shut(_ connection: Connection) {
@@ -494,38 +513,6 @@ public final class WireServer: @unchecked Sendable {
         connection.sessions = [:]
         connection.focused = nil
         connection.held = [:]
-    }
-
-    static func check(_ hello: Hello) -> String? {
-        if hello.client.utf16.count > FieldLimits.app || hello.capabilities.count > FieldLimits.scopes {
-            return "hello over its limits"
-        }
-        return nil
-    }
-
-    static func check(_ field: WireField) -> String? {
-        if field.app.utf16.count > FieldLimits.app { return "field.app over \(FieldLimits.app) units" }
-        if field.process.utf16.count > FieldLimits.app { return "field.process over \(FieldLimits.app) units" }
-        if field.layout.utf16.count > FieldLimits.app { return "field.layout over \(FieldLimits.app) units" }
-        if field.scopes.count > FieldLimits.scopes { return "field.scopes over \(FieldLimits.scopes) entries" }
-        return nil
-    }
-
-    func check(_ frame: KeyFrame) -> String? {
-        if frame.key.text.utf16.count > FieldLimits.keyText { return "key.text over \(FieldLimits.keyText) units" }
-        if (frame.key.textIgnoringModifiers?.utf16.count ?? 0) > FieldLimits.keyText {
-            return "key.textIgnoringModifiers over \(FieldLimits.keyText) units"
-        }
-        return frame.ctx.flatMap(check)
-    }
-
-    func check(_ ctx: WireContext) -> String? {
-        if ctx.before.utf16.count > FieldLimits.before { return "ctx.before over \(FieldLimits.before) units" }
-        if ctx.selText.utf16.count > configuration.limits.selection {
-            return "ctx.selText over \(configuration.limits.selection) units"
-        }
-        if let sel = ctx.sel, sel.count != 2 { return "ctx.sel isn't [start, end]" }
-        return nil
     }
 
     static func describe(_ error: DecodingError) -> String {
@@ -553,7 +540,8 @@ public final class WireServer: @unchecked Sendable {
             guard data.count <= WireFrame.engineLimit else {
                 environment.log("a \(frame.message.type) frame of \(data.count) bytes is over the limit: not sent")
                 guard let re = frame.message.re, frame.message.type != "error" else { return nil }
-                let refused = EngineMessage.error(re: re, code: .internal, message: "the answer is over the frame limit (\(data.count) bytes)")
+                let refused = EngineMessage.error(
+                    re: re, code: .internal, message: "the answer is over the frame limit (\(data.count) bytes)")
                 return try? WireJSON.encode(EngineFrame(v: frame.v, id: frame.id, refused))
             }
             return data
@@ -616,8 +604,9 @@ public final class WireServer: @unchecked Sendable {
         } else {
             ok = perform(directive, on: connection.id) || testDirective(directive, test)
         }
-        let answer = TestFrame(v: connection.version ?? WireVersion.current, id: 0, re: test.id, type: TestFrame.type,
-                               directive: nil, ok: ok)
+        let answer = TestFrame(
+            v: connection.version ?? WireVersion.current, id: 0, re: test.id, type: TestFrame.type,
+            directive: nil, ok: ok)
         return (try? WireJSON.encode(answer)) ?? Data()
     }
 }
@@ -633,8 +622,10 @@ public struct TestFrame: Codable, Sendable {
     public var config: String?
     public var ok: Bool?
 
-    public init(v: Int? = WireVersion.current, id: UInt32 = 0, re: UInt32? = nil, type: String = TestFrame.type,
-                directive: String?, fixture: ScriptedProvider.Fixture? = nil, config: String? = nil, ok: Bool? = nil) {
+    public init(
+        v: Int? = WireVersion.current, id: UInt32 = 0, re: UInt32? = nil, type: String = TestFrame.type,
+        directive: String?, fixture: ScriptedProvider.Fixture? = nil, config: String? = nil, ok: Bool? = nil
+    ) {
         self.v = v
         self.id = id
         self.re = re
@@ -670,7 +661,7 @@ final class Connection: @unchecked Sendable {
     var sessions: [UInt32: SessionRecord] = [:]
     var focused: UInt32?
     var keyTimes: [Double] = []
-    var unacked: [UInt32: (sid: UInt32, bytes: Int)] = [:]
+    var unacked: [UInt32: SentPush] = [:]
     var unackedBytes = 0
     var held: [UInt32: [Output]] = [:]
     private var lastID: UInt32 = 0

@@ -3,7 +3,7 @@ import Foundation
 extension Composer {
     public func wheel(by steps: Int) -> [Effect] {
         guard steps != 0 else { return [] }
-        if oneAt != nil || paletteQuery != nil && !paletteMatches.isEmpty { return scrollPalette(by: steps) }
+        if !oneAtTypesWords, oneAt != nil || paletteQuery != nil && !paletteMatches.isEmpty { return scrollPalette(by: steps) }
         let page = steps > 0 ? 1 : -1
         if engineState.isComposing, !engineState.candidates.isEmpty { return turnCandidatesPage(by: page) }
         if recipientQuery != nil, !currentRecipients.isEmpty {
@@ -34,7 +34,8 @@ extension Composer {
 
     private func turnCandidatesPage(by page: Int) -> [Effect] {
         guard let engine, engine.language != .hindi,
-              page > 0 ? !engineState.isLastPage : engineState.pageNumber > 0 else { return [] }
+            page > 0 ? !engineState.isLastPage : engineState.pageNumber > 0
+        else { return [] }
         _ = engine.processKey(page > 0 ? RimeKey.pageDown : RimeKey.pageUp, mask: 0)
         engineState = engine.snapshot()
         return [.updateMarkedText, .showPanel]

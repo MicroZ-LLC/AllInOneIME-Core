@@ -18,14 +18,16 @@ public struct Platform: Sendable {
     public var userLanguages: any UserLanguages
     public var machineID: String?
 
-    public init(secrets: SecretStore = Platform.systemSecrets, scripts: any ScriptEngine = Platform.systemScripts,
-                onDeviceModel: any OnDeviceModel = Platform.systemOnDeviceModel,
-                languages: any LanguageIdentifier = Platform.systemLanguages, dates: any DateDetector = Platform.systemDates,
-                text: any TextRecognizer = Platform.systemText,
-                processes: any ProcessLauncher = Platform.systemProcesses, files: any FileOps = SystemFileOps(),
-                defaults: any KeyValueStore = Platform.systemDefaults, clock: any WallClock = SystemWallClock(),
-                terms: PlatformTerms = Platform.systemTerms,
-                userLanguages: any UserLanguages = Platform.systemUserLanguages) {
+    public init(
+        secrets: SecretStore = Platform.systemSecrets, scripts: any ScriptEngine = Platform.systemScripts,
+        onDeviceModel: any OnDeviceModel = Platform.systemOnDeviceModel,
+        languages: any LanguageIdentifier = Platform.systemLanguages, dates: any DateDetector = Platform.systemDates,
+        text: any TextRecognizer = Platform.systemText,
+        processes: any ProcessLauncher = Platform.systemProcesses, files: any FileOps = SystemFileOps(),
+        defaults: any KeyValueStore = Platform.systemDefaults, clock: any WallClock = SystemWallClock(),
+        terms: PlatformTerms = Platform.systemTerms,
+        userLanguages: any UserLanguages = Platform.systemUserLanguages
+    ) {
         self.secrets = secrets
         self.scripts = scripts
         self.onDeviceModel = onDeviceModel

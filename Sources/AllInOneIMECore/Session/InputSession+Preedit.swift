@@ -12,7 +12,7 @@ extension InputSession {
             return dropKeptDraft()
         }
         autocompleteLeft(.ignored)
-        clipboardLeft()
+        caretPanelsHide()
         if case .cancel = event { return perform(composer.appTookMarkedText()) }
         if case .pointerDown = event { perform(composer.leaveField(.pointer)) } else { perform(composer.leaveField()) }
         suggestionsClicked()
@@ -20,6 +20,7 @@ extension InputSession {
 
     func followPreedit() {
         followResult(outputs)
+        agentResultMakesWay()
         guard keptDraft == nil, SessionText.panelInput(composer) != preeditShown else { return }
         showPanel()
     }
@@ -27,6 +28,7 @@ extension InputSession {
     func panelTold(_ panel: PanelModel?) -> PanelModel? {
         preeditShown = SessionText.panelInput(composer)
         composer.panelShown(panel != nil && composer.wantsPanel && !clipboard.shown)
+        waitForOneAtList()
         return panel
     }
 
@@ -36,5 +38,10 @@ extension InputSession {
         var panel = panel ?? PanelModel(detail: notice)
         if panel.input == nil { panel.input = input }
         return panel
+    }
+
+    private func waitForOneAtList() {
+        guard let id = composer.waitToOpenOneAtList() else { return }
+        emit(.startTimer(.oneAtPause(id), after: OneAtList.pause))
     }
 }

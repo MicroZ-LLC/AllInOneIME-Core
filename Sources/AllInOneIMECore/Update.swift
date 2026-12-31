@@ -170,11 +170,14 @@ public struct Updater: Sendable {
     public var systemVersion: String
     public var allowsLocalHTTP: Bool
     public var installID: String?
+    public var product = "AllInOneIME"
     public var manifestTimeout: TimeInterval = 60
 
-    public init(manifestURL: URL, publicKey: Data = Updater.publicKey,
-                configuration: URLSessionConfiguration? = nil, currentVersion: String = AppVersion.string,
-                systemVersion: String = Updater.thisSystem, allowsLocalHTTP: Bool = false, installID: String? = nil) {
+    public init(
+        manifestURL: URL, publicKey: Data = Updater.publicKey,
+        configuration: URLSessionConfiguration? = nil, currentVersion: String = AppVersion.string,
+        systemVersion: String = Updater.thisSystem, allowsLocalHTTP: Bool = false, installID: String? = nil
+    ) {
         self.manifestURL = manifestURL
         self.publicKey = publicKey
         self.configuration = configuration ?? Self.makeConfiguration()
@@ -186,7 +189,7 @@ public struct Updater: Sendable {
 
     public var manifestUserAgent: String? {
         guard let installID, InstallID.isValid(installID) else { return nil }
-        return "AllInOneIME/\(currentVersion) (install \(installID))"
+        return "\(product)/\(currentVersion) (install \(installID))"
     }
 
     public static var thisSystem: String {
@@ -254,16 +257,18 @@ public struct Updater: Sendable {
         return url
     }
 
-    public func download(_ manifest: UpdateManifest, to file: URL,
-                         progress: @escaping @Sendable (Double) -> Void = { _ in }) async throws {
+    public func download(
+        _ manifest: UpdateManifest, to file: URL,
+        progress: @escaping @Sendable (Double) -> Void = { _ in }
+    ) async throws {
         let url = try archiveURL(manifest)
         let local = allowsLocalHTTP
-        let hash: String
         do {
-            hash = try await Download.run(url, to: file, expectedSize: manifest.size, configuration: configuration,
-                                          allowsLocalHTTP: local,
-                                          allowsRedirect: { UpdateURLPolicy.allowsRedirect(to: $0, allowsLocalHTTP: local) },
-                                          progress: progress)
+            try await DownloadSources(listed: url).download(
+                to: file, expectedSize: manifest.size, configuration: configuration, allowsLocalHTTP: local,
+                allowsRedirect: { UpdateURLPolicy.allowsRedirect(to: $0, allowsLocalHTTP: local) },
+                check: { guard $0 == manifest.sha256.lowercased() else { throw UpdateError.hashMismatch } },
+                progress: progress)
         } catch let error as LanguagePackError {
             try? FileManager.default.removeItem(at: file)
             switch error {
@@ -276,10 +281,6 @@ public struct Updater: Sendable {
         } catch {
             try? FileManager.default.removeItem(at: file)
             throw error
-        }
-        guard hash == manifest.sha256.lowercased() else {
-            try? FileManager.default.removeItem(at: file)
-            throw UpdateError.hashMismatch
         }
     }
 
@@ -352,8 +353,10 @@ public struct UpdateResult: Codable, Equatable, Sendable {
     public var launchError: String?
     public var date: Date
 
-    public init(from: String, to: String, ok: Bool, error: String? = nil, launchError: String? = nil,
-                date: Date = Platform.current.clock.now) {
+    public init(
+        from: String, to: String, ok: Bool, error: String? = nil, launchError: String? = nil,
+        date: Date = Platform.current.clock.now
+    ) {
         self.from = from
         self.to = to
         self.ok = ok

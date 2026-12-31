@@ -18,23 +18,32 @@ extension Composer {
         return (trigger + other + " " + change(words)).trimmingCharacters(in: .whitespaces)
     }
 
+    private static func isUnchanged(_ version: String, from original: String) -> Bool {
+        let written = version.trimmingCharacters(in: .whitespacesAndNewlines),
+            typed = original.trimmingCharacters(in: .whitespacesAndNewlines)
+        return [typed, typed + ".", typed + "。"].contains(written)
+    }
+
     func aiChatMemo(_ source: ChatMemo.Source, _ written: [QuestionChat.Round], original: String, complete: Bool) -> ChatMemo {
         var rounds: [QuestionChat.Round] = [], picks: [Choice] = [], latestStart = 0, places: [[Int]] = []
         for (index, round) in written.enumerated() {
             let latest = index == written.count - 1, done = complete || !latest
             var parsed = AICommand.round(question: round.question, written: round.answer, complete: done)
-            var seen: Set<String> = index == 0 ? [original.wordingKey] : []
+            var seen: Set<String> = []
             let shown = parsed.versions.enumerated().filter { place, version in
                 let incoming = !done && place == parsed.versions.count - 1
-                return incoming || seen.insert(AICommand.labelled(version).text.wordingKey).inserted
+                let text = AICommand.labelled(version).text
+                return incoming || !(index == 0 && Self.isUnchanged(text, from: original)) && seen.insert(text.wordingKey).inserted
             }
             parsed.versions = shown.map(\.element)
             places.append(shown.map(\.offset))
             if latest { latestStart = picks.count }
             for (place, version) in parsed.versions.enumerated() {
                 let finished = done || place < parsed.versions.count - 1
-                picks.append(Choice(label: latest && !source.answering ? String(place + 1) : "", kind: .version,
-                                    text: AICommand.labelled(version).text, isComplete: finished))
+                picks.append(
+                    Choice(
+                        label: latest && !source.answering ? String(place + 1) : "", kind: .version,
+                        text: AICommand.labelled(version).text, isComplete: finished))
             }
             rounds.append(parsed)
         }
@@ -44,8 +53,9 @@ extension Composer {
             picks.append(Choice(label: source.answering ? "" : "0", kind: .original, text: original, isComplete: true))
             if latestVersion == nil { defaultPick = picks.count - 1 }
         }
-        return ChatMemo(source: source, rounds: rounds, picks: picks, latestStart: latestStart, defaultPick: defaultPick,
-                        places: places)
+        return ChatMemo(
+            source: source, rounds: rounds, picks: picks, latestStart: latestStart, defaultPick: defaultPick,
+            places: places)
     }
 
     func refinable(_ start: Effect, command: Command, input: String) -> Refinement.Request? {
@@ -71,9 +81,11 @@ extension Composer {
     var editChoices: [Choice] {
         let original = originalText
         var out = [Choice(label: "0", kind: .original, text: original, isComplete: true)]
-        var shownWordings: Set<String> = [original.wordingKey]
+        var shownWordings: Set<String> = []
         for line in result.versions {
-            if line.isComplete, !shownWordings.insert(line.text.wordingKey).inserted { continue }
+            if line.isComplete, Self.isUnchanged(line.text, from: original) || !shownWordings.insert(line.text.wordingKey).inserted {
+                continue
+            }
             out.append(Choice(label: String(out.count), kind: .version, text: line.text, isComplete: line.isComplete))
         }
         return out
@@ -90,8 +102,9 @@ extension Composer {
 
     func aiChatEmptyReturn() -> [Effect]? {
         guard isAIChat, phase == .choosing, !aiFirstRoundFailedShown, replyState.followUp == nil,
-              refineText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              !(engine?.snapshot().isComposing ?? false) else { return nil }
+            refineText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+            !composesLine
+        else { return nil }
         return commitChatPick(chatInsertChoice)
     }
 }

@@ -833,6 +833,7 @@ struct ComposerTests {
         _ = c.handleKeyDown(enterKey)
         type("nihao", c)
         #expect(c.markedText == "question › nihao" && c.draft == "@question ")
+        _ = c.handleKeyDown(spaceKey)
         #expect(c.handleKeyDown(enterKey).effects.first == .startCommand(.question, input: "你好", id: 1))
         _ = c.receive(ConversionResult(versions: [CandidateLine("你好是问候语。")]), isFinal: true, id: 1)
         #expect(commits(c.handleKeyDown(shiftEnterKey)) == ["你好是问候语。"])
@@ -892,6 +893,7 @@ struct ComposerTests {
     @Test func returnRunsTheAction() {
         let (c, _) = improveDraft(key: .enter)
         type("nihao", c)
+        _ = c.handleKeyDown(spaceKey)
         #expect(c.handleKeyDown(enterKey).effects.first == .startConversion(input: "你好", id: 1))
         _ = c.receive(final, isFinal: true, id: 1)
         #expect(commits(c.handleKeyDown(enterKey)) == ["Hi there."] && c.phase == .idle)
@@ -923,6 +925,7 @@ struct ComposerTests {
         type("q", q)
         _ = q.handleKeyDown(tab)
         type("nihao", q)
+        _ = q.handleKeyDown(spaceKey)
         #expect(q.handleKeyDown(enterKey).effects.first == .startCommand(.question, input: "你好", id: 1))
     }
 
@@ -1652,6 +1655,7 @@ extension ComposerTests {
         let held = KeyEvent(keyCode: VirtualKey.returnKey, characters: "\r", isRepeat: true)
         let (c, _) = improveDraft(key: .enter)
         type("nihao", c)
+        _ = c.handleKeyDown(spaceKey)
         #expect(c.handleKeyDown(enterKey).effects.first == .startConversion(input: "你好", id: 1))
         #expect(c.handleKeyDown(held) == .consumed())
         _ = c.receive(final, isFinal: true, id: 1)

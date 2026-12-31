@@ -8,6 +8,7 @@ struct DXSessionRig {
     let host: FakeHost
     let providerHost: String
     let log: DXLog
+    let service: ReportDraftService
 
     init(_ provider: Provider, replies: [DXStub.Reply], notion: DXStub.Reply? = nil) {
         var config = Config.default
@@ -48,6 +49,9 @@ struct DXSessionRig {
         services.noteDestination = { notes in
             NotionDestination(target: notes.notion, token: DXNotion.token, session: stub.session())
         }
+        let service = ReportDraftService(refusals: 1)
+        self.service = service
+        services.sendReport = { try await service.take($0) }
         let engine = FakeEngine()
         services.levelOne = { .engine(engine) }
         let composer = Composer(engine: engine, actionKey: .enter)
@@ -93,13 +97,20 @@ struct DXSessionRig {
         }
         let issue = composer.pendingIssue
         host.press(FakeHost.enter)
+        _ = host.settle {
+            if case .translating = composer.phase { return false }
+            return true
+        }
+        #expect(service.messages.count == 1, "⏎ didn't send the report once: \(service.messages.count)")
+        ReportDraftRig.chooseGitHub(host)
+        host.press(FakeHost.enter)
         let sent = stub.requests(providerHost).dropFirst(sentBefore).map { RedactionTests.body($0) }
         let pages = host.opened.filter { $0.hasPrefix(IssueReport.newIssueAddress) }
         #expect(!pages.isEmpty, "no new-issue page opened")
         #expect(issue != nil, "no report pending")
         log.end()
         return DXSurfaces(log: log.heard, trace: host.session.services.reportTrace.trace.lines(at: host.session.services.uptime()),
-                          prompt: (issue.map { [IssueDraft.prompt(for: $0)] } ?? []) + sent, url: pages)
+                          prompt: (issue.map { [IssueDraft.prompt(for: $0)] } ?? []) + sent, url: pages, sent: service.texts)
     }
 }
 

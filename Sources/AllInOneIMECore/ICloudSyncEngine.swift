@@ -8,7 +8,8 @@ public struct ICloudSyncEngine: @unchecked Sendable {
     public var environment: ICloudSync.Environment
     public var now: () -> Date
     public var machineID: () -> String?
-    public var writeConfig: (_ config: Config, _ old: Config, _ keys: Set<String>, _ url: URL) throws -> Set<String> = { config, old, keys, url in
+    public var writeConfig: (_ config: Config, _ old: Config, _ keys: Set<String>, _ url: URL) throws -> Set<String> = {
+        config, old, keys, url in
         try ICloudSync.writeConfig(config, readAs: old, keys: keys, at: url)
     }
     public var beforeQuestionsCommit: (_ commit: QuestionsCommit) -> Void = { _ in }
@@ -16,9 +17,11 @@ public struct ICloudSyncEngine: @unchecked Sendable {
     public var questionsCommitChecked: (_ commit: QuestionsCommit) -> Void = { _ in }
     public var beforeJargonCheck: (_ attempt: Int) -> Void = { _ in }
 
-    public init(folder: ICloudSyncFolder, configURL: URL = Config.defaultURL, stateURL: URL = ICloudSync.State.defaultURL,
-                questionsURL: URL = QuestionHistory.defaultURL, environment: ICloudSync.Environment = .init(),
-                now: @escaping () -> Date = Date.init, machineID: @escaping () -> String? = { nil }) {
+    public init(
+        folder: ICloudSyncFolder, configURL: URL = Config.defaultURL, stateURL: URL = ICloudSync.State.defaultURL,
+        questionsURL: URL = QuestionHistory.defaultURL, environment: ICloudSync.Environment = .init(),
+        now: @escaping () -> Date = Date.init, machineID: @escaping () -> String? = { nil }
+    ) {
         self.folder = folder
         self.machineID = machineID
         self.configURL = configURL
@@ -107,7 +110,9 @@ public struct ICloudSyncEngine: @unchecked Sendable {
                     state.pendingRemovals.remove(category)
                 } else if (try? removing(category, state: &state)) == true {
                     state.pendingRemovals.remove(category)
-                    if case let .data(data)? = try? folder.read(ICloudSync.settingsFile) { remote = try? ICloudSync.RemoteSettings.parse(data) }
+                    if case let .data(data)? = try? folder.read(ICloudSync.settingsFile) {
+                        remote = try? ICloudSync.RemoteSettings.parse(data)
+                    }
                 }
             }
         }
@@ -134,15 +139,18 @@ public struct ICloudSyncEngine: @unchecked Sendable {
         if let jargon { local[ICloudSync.jargonKey] = ICloudSync.fileValue(jargon) }
         local = ICloudSync.matchingAppKeys(local, to: Array(known.keys) + (theirs.map { Array($0.keys) } ?? []))
         let dates = (config: configChangeDate(state), jargon: Self.modificationDate(jargonURL))
-        var plan = ICloudSync.plan(local: local, known: known, remote: theirs, categories: categories, modes: modes, mac: state.macID,
-                                   now: now, changedAt: { $0 == ICloudSync.jargonKey ? dates.jargon : dates.config },
-                                   ignoringLocalAbsence: [ICloudSync.jargonKey], refused: state.rejected.mapValues(\.stamp))
-        Self.planJoinedCommands(&plan, state: state, categories: categories, local: local, known: known, remote: theirs, now: now,
-                                changedAt: dates.config)
-        let jargonSides = ICloudSync.JargonSides(value: local[ICloudSync.jargonKey], record: known[ICloudSync.jargonKey],
-                                                 theirs: theirs?[ICloudSync.jargonKey],
-                                                 versions: agreedJargon(with: known[ICloudSync.jargonKey]), mac: state.macID, now: now,
-                                                 changedAt: modes[.jargon] == .rejoining ? nil : dates.jargon)
+        var plan = ICloudSync.plan(
+            local: local, known: known, remote: theirs, categories: categories, modes: modes, mac: state.macID,
+            now: now, changedAt: { $0 == ICloudSync.jargonKey ? dates.jargon : dates.config },
+            ignoringLocalAbsence: [ICloudSync.jargonKey], refused: state.rejected.mapValues(\.stamp))
+        Self.planJoinedCommands(
+            &plan, state: state, categories: categories, local: local, known: known, remote: theirs, now: now,
+            changedAt: dates.config)
+        let jargonSides = ICloudSync.JargonSides(
+            value: local[ICloudSync.jargonKey], record: known[ICloudSync.jargonKey],
+            theirs: theirs?[ICloudSync.jargonKey],
+            versions: agreedJargon(with: known[ICloudSync.jargonKey]), mac: state.macID, now: now,
+            changedAt: modes[.jargon] == .rejoining ? nil : dates.jargon)
         var jargonRun = JargonRun(sides: jargonSides, read: jargon, link: jargonFile, url: jargonURL)
         if let mode = modes[.jargon], mode != .joining { ICloudSync.planJargon(jargonSides, online: remote != nil, into: &plan) }
         Self.keepJargonRecord(waiting.contains(.jargon), in: &plan, as: state.entries[ICloudSync.jargonKey])
@@ -169,7 +177,9 @@ public struct ICloudSyncEngine: @unchecked Sendable {
             var skipped = Set<String>()
             if !keys.isEmpty {
                 do {
-                    written = try ICloudSync.whileWriting(configURL, readFrom: configFile) { try writeConfig(result.config, config, keys, configURL) }
+                    written = try ICloudSync.whileWriting(configURL, readFrom: configFile) {
+                        try writeConfig(result.config, config, keys, configURL)
+                    }
                 } catch {
                     return fail(error)
                 }
@@ -178,8 +188,9 @@ public struct ICloudSyncEngine: @unchecked Sendable {
                 let current = file.map { ICloudSync.matchingAppKeys(ICloudSync.values(of: $0, in: categories), to: Array(after.keys)) }
                 for key in result.applied where keys.contains(Self.topKey(key)) {
                     let saved = current.map { $0[key] == after[key] } ?? written.contains(Self.topKey(key))
-                    let record = savedRecord(key, mode: ICloudSync.category(of: key).flatMap { modes[$0] } ?? .normal, plan: plan,
-                                             written: written.contains(Self.topKey(key)), state: state)
+                    let record = savedRecord(
+                        key, mode: ICloudSync.category(of: key).flatMap { modes[$0] } ?? .normal, plan: plan,
+                        written: written.contains(Self.topKey(key)), state: state)
                     if saved {
                         if !ICloudSync.itemTimedKeys.contains(key) { dropping[key] = record }
                         continue
@@ -255,10 +266,13 @@ public struct ICloudSyncEngine: @unchecked Sendable {
         return report
     }
 
-    func settingsNow(_ read: ICloudSync.RemoteSettings, plan: inout ICloudSync.Plan, records: [String: ICloudSync.Entry?], now: Date,
-                     state: inout ICloudSync.State) -> ICloudSync.RemoteSettings {
+    func settingsNow(
+        _ read: ICloudSync.RemoteSettings, plan: inout ICloudSync.Plan, records: [String: ICloudSync.Entry?], now: Date,
+        state: inout ICloudSync.State
+    ) -> ICloudSync.RemoteSettings {
         guard !plan.outgoing.isEmpty, case let .data(data)? = try? folder.read(ICloudSync.settingsFile),
-              let current = try? ICloudSync.RemoteSettings.parse(data), current != read else { return read }
+            let current = try? ICloudSync.RemoteSettings.parse(data), current != read
+        else { return read }
         var dropped: [ICloudSync.Entry] = []
         for key in plan.outgoing.keys where key != ICloudSync.questionsKey && current.entries[key] != read.entries[key] {
             let entry = plan.outgoing.removeValue(forKey: key)
@@ -278,7 +292,8 @@ public struct ICloudSyncEngine: @unchecked Sendable {
 
     public func recordQuestionsClear(at date: Date) {
         guard FileManager.default.fileExists(atPath: stateURL.path), let config = try? Config.load(from: configURL),
-              config.iCloudSync.categories.contains(.recentQuestions), config.rememberQuestions else { return }
+            config.iCloudSync.categories.contains(.recentQuestions), config.rememberQuestions
+        else { return }
         var state = ICloudSync.State.load(from: stateURL)
         state.questionsCleared = max(state.questionsCleared ?? date, date)
         try? state.write(to: stateURL)
@@ -323,7 +338,8 @@ public struct ICloudSyncEngine: @unchecked Sendable {
             if category == .recentQuestions, name.hasPrefix("questions (unreadable ") {
                 try fm.removeItem(at: file)
             } else if category == .hiddenWords, name.hasPrefix("settings (unreadable "),
-                      let data = try? Data(contentsOf: file), String(decoding: data, as: UTF8.self).contains(ICloudSync.hiddenWordsKey) {
+                let data = try? Data(contentsOf: file), String(decoding: data, as: UTF8.self).contains(ICloudSync.hiddenWordsKey)
+            {
                 try fm.removeItem(at: file)
             }
         }
@@ -331,7 +347,8 @@ public struct ICloudSyncEngine: @unchecked Sendable {
         case .placeholder: return false
         case .missing: break
         case let .data(data):
-            if let remote = try? ICloudSync.RemoteSettings.parse(data), remote.entries[key] != nil || data.range(of: Data(key.utf8)) != nil {
+            if let remote = try? ICloudSync.RemoteSettings.parse(data), remote.entries[key] != nil || data.range(of: Data(key.utf8)) != nil
+            {
                 try folder.write(ICloudSync.settingsFile, remote.removing([key]))
             }
         }
@@ -341,7 +358,9 @@ public struct ICloudSyncEngine: @unchecked Sendable {
     }
 
     static func questionHash(_ question: String) -> String {
-        if case let .object(fields) = ICloudSync.fileValue(Data(QuestionHistory.key(question).utf8)), case let .string(hash)? = fields["sha256"] {
+        if case let .object(fields) = ICloudSync.fileValue(Data(QuestionHistory.key(question).utf8)),
+            case let .string(hash)? = fields["sha256"]
+        {
             return hash
         }
         return ""

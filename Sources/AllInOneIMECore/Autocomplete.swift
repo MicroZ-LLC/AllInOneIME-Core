@@ -111,9 +111,13 @@ public enum Autocomplete {
     }
 
     public static func trimmed(_ answer: String, before: String, after: String = "", onDevice: Bool = false) -> String? {
-        guard let raw = afterThoughts(answer), let form = onDevice ? raw : pastTheNaming(raw), var text = Self.answer(in: form) else { return nil }
-        if raw.range(of: closing, options: .literal) == nil, let cut = tags.flatMap({ tag in (2..<tag.count).map { tag.prefix($0) } }).filter({ text.hasSuffix($0) && $0.first == "<" })
-            .map(\.count).max() {
+        guard let raw = afterThoughts(answer), let form = onDevice ? raw : pastTheNaming(raw), var text = Self.answer(in: form) else {
+            return nil
+        }
+        if raw.range(of: closing, options: .literal) == nil,
+            let cut = tags.flatMap({ tag in (2..<tag.count).map { tag.prefix($0) } }).filter({ text.hasSuffix($0) && $0.first == "<" })
+                .map(\.count).max()
+        {
             text.removeLast(cut)
         }
         text = behindRepeatedLines(text, before: before)
@@ -176,7 +180,10 @@ public enum Autocomplete {
                 while end < text.endIndex, "\"'”’」』）)]".contains(text[end]) { end = text.index(after: end) }
                 let ends = "。！？".contains(character) || end == text.endIndex || text[end] == " "
                 if ends, text[..<index].contains(where: { $0.isLetter || $0.isNumber }),
-                   character != "." || !goesOn(behind: text[..<index], before: text[end...]) { return end }
+                    character != "." || !goesOn(behind: text[..<index], before: text[end...])
+                {
+                    return end
+                }
             }
             index = text.index(after: index)
         }
@@ -213,7 +220,8 @@ public enum Autocomplete {
         for (index, token) in text.enumerated() { places[token, default: []].append(index) }
         var copied = Array(repeating: false, count: said.count)
         for start in said.indices {
-            let length = (places[said[start]] ?? []).map { place in zip(said[start...], text[place...]).prefix { $0 == $1 }.count }
+            let length =
+                (places[said[start]] ?? []).map { place in zip(said[start...], text[place...]).prefix { $0 == $1 }.count }
                 .max() ?? 0
             let run = start..<(start + length)
             if weight(said[run]) >= copiedRun { run.forEach { copied[$0] = true } }
@@ -378,9 +386,10 @@ public enum Autocomplete {
         public func isRejected(_ text: String, for context: Context, in app: String?) -> Bool {
             let words = Self.words(text)
             return rejected.contains { entry in
-                entry.isFor(context, in: app) && (0..<entry.text.count).contains { typed in
-                    matches(entry, typed: typed, before: context.before) && Self.words(entry.text.dropFirst(typed)) == words
-                }
+                entry.isFor(context, in: app)
+                    && (0..<entry.text.count).contains { typed in
+                        matches(entry, typed: typed, before: context.before) && Self.words(entry.text.dropFirst(typed)) == words
+                    }
             }
         }
 
@@ -558,8 +567,11 @@ public final class AutocompleteStore: @unchecked Sendable {
     @discardableResult
     public func keep(_ entry: Autocomplete.Cache.Entry, forLater: Bool = true) -> Bool {
         state.withLock { state in
-            guard !state.cache.isRejected(entry.text, for: Autocomplete.Context(before: entry.before, after: entry.after),
-                                          in: entry.app) else { return false }
+            guard
+                !state.cache.isRejected(
+                    entry.text, for: Autocomplete.Context(before: entry.before, after: entry.after),
+                    in: entry.app)
+            else { return false }
             if forLater { state.cache.add(entry) }
             return true
         }
@@ -662,7 +674,8 @@ extension Autocomplete {
     static func lowestEffort(_ effort: String?) -> String? {
         let levels = ["none", "minimal", "low", "medium", "high", "xhigh", "max"]
         guard let set = effort?.trimmingCharacters(in: .whitespaces).lowercased(), let level = levels.firstIndex(of: set),
-              level > levels.firstIndex(of: "low")! else { return effort }
+            level > levels.firstIndex(of: "low")!
+        else { return effort }
         return "low"
     }
 
@@ -691,7 +704,8 @@ extension Autocomplete {
 }
 
 extension Converter {
-    public func autocomplete(_ context: Autocomplete.Context, app: String?, asked first: Config? = nil) async throws -> Autocomplete.Answer {
+    public func autocomplete(_ context: Autocomplete.Context, app: String?, asked first: Config? = nil) async throws -> Autocomplete.Answer
+    {
         let (fast, credentials, key) = try await autocompleteReady(app: app, asked: first)
         guard !fast.slow else { throw AppleModelError.unavailable(client.apple.availability) }
         var config = fast.config
@@ -718,11 +732,16 @@ extension Converter {
             if Autocomplete.isEnough(text, inForm: route != .onDevice, before: sent.before) { break }
         }
         try Task.checkCancellation()
-        let restored = Autocomplete.suggestion(text, for: sent, typed: context.before, onDevice: route == .onDevice) { redaction?.restore($0) ?? $0 }
-        let shown = restored.flatMap { AppleModel.placeholder.firstMatch(in: $0, range: NSRange(location: 0, length: ($0 as NSString).length)) == nil ? $0 : nil }
-        return Autocomplete.Answer(text: shown, before: context.before, route: route,
-                                   inputTokens: route == .onDevice ? nil : inputTokens, outputTokens: route == .onDevice ? nil : outputTokens,
-                                   messages: sent.messages.count)
+        let restored = Autocomplete.suggestion(text, for: sent, typed: context.before, onDevice: route == .onDevice) {
+            redaction?.restore($0) ?? $0
+        }
+        let shown = restored.flatMap {
+            AppleModel.placeholder.firstMatch(in: $0, range: NSRange(location: 0, length: ($0 as NSString).length)) == nil ? $0 : nil
+        }
+        return Autocomplete.Answer(
+            text: shown, before: context.before, route: route,
+            inputTokens: route == .onDevice ? nil : inputTokens, outputTokens: route == .onDevice ? nil : outputTokens,
+            messages: sent.messages.count)
     }
 
     public var onDeviceAvailability: AppleModelAvailability { client.apple.availability }
@@ -771,7 +790,8 @@ extension AIConfig.Text {
 extension PanelModel {
     public static func autocomplete(_ text: String, language: String) -> PanelModel {
         let t = InterfaceWords(language: language)
-        return PanelModel(rows: [Row(label: "Tab", text: text, kind: .original, pickable: false)],
-                          footer: t.tr("Tab 接受 · Esc 不要", "Tab accept · Esc dismiss"))
+        return PanelModel(
+            rows: [Row(label: "Tab", text: text, kind: .original, pickable: false)],
+            footer: t.tr("Tab 接受 · Esc 不要", "Tab accept · Esc dismiss"))
     }
 }

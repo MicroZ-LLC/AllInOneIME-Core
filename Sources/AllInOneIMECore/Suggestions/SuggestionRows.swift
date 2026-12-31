@@ -150,11 +150,15 @@ enum PluginRows {
 
     static let maxTried = 100
 
-    static func rows(_ token: String, key: CompletionSourceKey, source: CompletionSource, lists: [CompletionItems],
-                     madeAt: Date?, appClass: SuggestionsAppClass, insert: SuggestionsInsert = .source, replacing: Bool = false,
-                     picked: Set<String> = [], limit: Int? = nil, in t: InterfaceWords) -> [SuggestionRow] {
-        guard let maker = RowMaker(token, key: key, source: source, madeAt: madeAt, appClass: appClass, insert: insert,
-                                   replacing: replacing, in: t)
+    static func rows(
+        _ token: String, key: CompletionSourceKey, source: CompletionSource, lists: [CompletionItems],
+        madeAt: Date?, appClass: SuggestionsAppClass, insert: SuggestionsInsert = .source, replacing: Bool = false,
+        picked: Set<String> = [], limit: Int? = nil, in t: InterfaceWords
+    ) -> [SuggestionRow] {
+        guard
+            let maker = RowMaker(
+                token, key: key, source: source, madeAt: madeAt, appClass: appClass, insert: insert,
+                replacing: replacing, in: t)
         else { return [] }
         var rows: [SuggestionRow] = []
         var places: [(list: Int, index: Int)] = []
@@ -174,8 +178,10 @@ enum PluginRows {
         for match in picked {
             let key = match.lowercased()
             guard matches(key, maker.lowered, source),
-                  let (number, index) = lists.enumerated().lazy.compactMap({ number, list in list.positions[key].map { (number, $0) } }).first,
-                  lists[number].items[index].match == match, let row = maker.row(lists[number].items[index]) else { continue }
+                let (number, index) = lists.enumerated().lazy.compactMap({ number, list in list.positions[key].map { (number, $0) } })
+                    .first,
+                lists[number].items[index].match == match, let row = maker.row(lists[number].items[index])
+            else { continue }
             rows.append(row)
             places.append((number, index))
         }
@@ -194,8 +200,10 @@ enum PluginRows {
         let title: String
         let madeAt: Date?
 
-        init?(_ token: String, key: CompletionSourceKey, source: CompletionSource, madeAt: Date?, appClass: SuggestionsAppClass,
-              insert: SuggestionsInsert = .source, replacing: Bool = false, in t: InterfaceWords) {
+        init?(
+            _ token: String, key: CompletionSourceKey, source: CompletionSource, madeAt: Date?, appClass: SuggestionsAppClass,
+            insert: SuggestionsInsert = .source, replacing: Bool = false, in t: InterfaceWords
+        ) {
             guard let templates = PluginRows.templates(source, appClass, insert: insert) else { return nil }
             (self.token, self.key, self.source, self.madeAt, self.replacing) = (token, key, source, madeAt, replacing)
             lowered = SuggestionsToken.normalized(token).lowercased()
@@ -220,10 +228,11 @@ enum PluginRows {
         func row(_ item: CompletionItem) -> SuggestionRow? {
             guard let put = insertion(item) else { return nil }
             let (text, comment) = shown(item)
-            return SuggestionRow(text: text, comment: comment, insertion: put.text, replaces: put.replaces,
-                                 plainInsertion: put.replaces ? put.plain ?? token : nil, completion: item.match, typed: token,
-                                 pick: SuggestionPick(plugin: key.plugin, source: key.source, match: item.match),
-                                 source: title, madeAt: madeAt)
+            return SuggestionRow(
+                text: text, comment: comment, insertion: put.text, replaces: put.replaces,
+                plainInsertion: put.replaces ? put.plain ?? token : nil, completion: item.match, typed: token,
+                pick: SuggestionPick(plugin: key.plugin, source: key.source, match: item.match),
+                source: title, madeAt: madeAt)
         }
 
         func each(in lists: [CompletionItems], _ visit: (Int, Int, CompletionItem) -> Bool) {
@@ -231,7 +240,8 @@ enum PluginRows {
             for (number, list) in lists.enumerated() where going {
                 list.each(answering: lowered, source) { index in
                     guard list.firsts[index],
-                          number == 0 || !lists[..<number].contains(where: { $0.positions[list.lowered[index]] != nil }) else { return true }
+                        number == 0 || !lists[..<number].contains(where: { $0.positions[list.lowered[index]] != nil })
+                    else { return true }
                     going = visit(number, index, list.items[index])
                     return going
                 }
@@ -284,9 +294,11 @@ enum CodingRows {
 
     static func expand(_ body: String, toFirstStop: Bool = true) -> (text: String, caretBack: Int) {
         let parts = snippetParts(body)
-        let first = toFirstStop ? parts.lazy.compactMap { part -> Int? in
-            if case let .stop(number, _) = part { return number } else { return nil }
-        }.first.flatMap { $0 > 0 ? $0 : nil } : nil
+        let first =
+            toFirstStop
+            ? parts.lazy.compactMap { part -> Int? in
+                if case let .stop(number, _) = part { return number } else { return nil }
+            }.first.flatMap { $0 > 0 ? $0 : nil } : nil
         var out = ""
         var (atFirst, atZero): (Int?, Int?) = (nil, nil)
         for part in parts {
@@ -401,8 +413,10 @@ enum CodingRows {
         return out
     }
 
-    static func rows(_ identifier: String, pack: CodingLanguagePack?, words: [String], indent: String = "",
-                     appClass: SuggestionsAppClass, in t: InterfaceWords) -> [SuggestionRow] {
+    static func rows(
+        _ identifier: String, pack: CodingLanguagePack?, words: [String], indent: String = "",
+        appClass: SuggestionsAppClass, in t: InterfaceWords
+    ) -> [SuggestionRow] {
         guard identifier.count >= minChars else { return [] }
         let code = appClass == .codeEditor
         var snippets: [(row: SuggestionRow, title: String?)] = []
@@ -417,10 +431,15 @@ enum CodingRows {
                 let (insertion, back, other) = code ? (snippet.trigger, 0, nil) : (text, caretBack, plain.text == text ? nil : plain.text)
                 guard byInsertion.insert(insertion + "\u{0}\(back)\u{0}" + (other ?? "")).inserted else { continue }
                 let title = snippet.title.flatMap { $0 == snippet.trigger ? nil : $0 }
-                let pick = SuggestionPick(plugin: "", source: pack.language, match: "snippet:\(snippet.trigger):\(snippet.title ?? snippet.body)")
-                snippets.append((SuggestionRow(text: snippet.trigger, comment: "", insertion: insertion, caretBack: back,
-                                               plainInsertion: other, completion: snippet.trigger, typed: identifier, pick: pick,
-                                               source: pack.title), title))
+                let pick = SuggestionPick(
+                    plugin: "", source: pack.language, match: "snippet:\(snippet.trigger):\(snippet.title ?? snippet.body)")
+                snippets.append(
+                    (
+                        SuggestionRow(
+                            text: snippet.trigger, comment: "", insertion: insertion, caretBack: back,
+                            plainInsertion: other, completion: snippet.trigger, typed: identifier, pick: pick,
+                            source: pack.title), title
+                    ))
             }
         }
         let snippetWord = t.tr("代码片段", "snippet")
@@ -435,15 +454,19 @@ enum CodingRows {
             for (list, comment) in lists {
                 for keyword in list where keyword.hasPrefix(identifier) && keyword != identifier {
                     guard keywords.insert(keyword).inserted else { continue }
-                    rows.append(SuggestionRow(text: keyword, comment: comment, insertion: keyword, completion: keyword, typed: identifier,
-                                              pick: SuggestionPick(plugin: "", source: pack.language, match: keyword), source: pack.title))
+                    rows.append(
+                        SuggestionRow(
+                            text: keyword, comment: comment, insertion: keyword, completion: keyword, typed: identifier,
+                            pick: SuggestionPick(plugin: "", source: pack.language, match: keyword), source: pack.title))
                 }
             }
         }
         let fieldWords = t.tr("这个字段里的词", "Words in this field")
         for word in words where word.hasPrefix(identifier) && word != identifier && !keywords.contains(word) {
-            rows.append(SuggestionRow(text: word, comment: "", insertion: word, completion: word, typed: identifier, pick: nil,
-                                      source: fieldWords))
+            rows.append(
+                SuggestionRow(
+                    text: word, comment: "", insertion: word, completion: word, typed: identifier, pick: nil,
+                    source: fieldWords))
         }
         return rows
     }

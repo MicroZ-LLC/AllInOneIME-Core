@@ -622,6 +622,7 @@ struct RemovedCandidatesTests {
         c.setInputMode(.english)
         _ = type("hello", c)
         c.setInputMode(.chinese)
+        _ = c.handleKeyDown(spaceKey)
         _ = c.handleKeyDown(enterKey)
         _ = c.receive(ConversionResult(versions: [CandidateLine("Hi."), CandidateLine("Hello.")]), isFinal: true, id: 1)
         #expect(c.isLevelTwo)
@@ -712,7 +713,7 @@ struct RemovedCandidatesSessionTests {
         }
     }
 
-    @Test func aRightClickOnOneAtsRowRemovesNoCandidate() async {
+    @Test func aRightClickOnACandidateAfterTheMagicKeyRemovesIt() async {
         await inEnglish {
             let settings = Settings()
             let engine = FakeEngine()
@@ -721,18 +722,14 @@ struct RemovedCandidatesSessionTests {
             host.press(FakeHost.at)
             host.type("nihao")
             #expect(host.composer.oneAt?.text == "你好" && host.composer.engineState.isComposing)
-            let (shown, line) = (rows(host), host.panel?.candidates)
-            #expect(shown.count >= 3 && host.panel?.rows[2].choice == 2 && !shown.contains("泥好"), "\(shown)")
-            #expect(line?.contains("泥好") == true, "the line: \(line ?? "none")")
+            #expect(host.panel?.shown.rows.map(\.text) == ["你好", "拟好", "泥好"], "\(host.panel?.shown.rows.map(\.text) ?? [])")
             host.send(.delete(2))
-            #expect(settings.removed.isEmpty && engine.deleted.isEmpty && host.composer.removedCandidates.isEmpty,
-                    "\(settings.removed) \(engine.deleted)")
-            #expect(candidates(host) == ["你好", "拟好", "泥好"] && host.panel?.candidates == line && rows(host) == shown,
-                    "\(host.panel?.candidates ?? "none") \(rows(host))")
+            #expect(settings.removed == ["泥好"] && engine.deleted == [2], "\(settings.removed) \(engine.deleted)")
+            #expect(host.panel?.shown.rows.map(\.text) == ["你好", "拟好"], "\(host.panel?.shown.rows.map(\.text) ?? [])")
             #expect(host.document.isEmpty && host.composer.oneAt?.text == "你好", "\(host.document)")
             #expect(host.press(DeleteKeys.controlForwardDelete))
-            #expect(settings.removed == ["你好"] && engine.deleted == [0], "\(settings.removed) \(engine.deleted)")
-            #expect(candidates(host) == ["拟好", "泥好"] && host.composer.oneAt?.text == "拟好" && host.document.isEmpty,
+            #expect(settings.removed == ["泥好", "你好"] && engine.deleted == [2, 0], "\(settings.removed) \(engine.deleted)")
+            #expect(candidates(host) == ["拟好"] && host.composer.oneAt?.text == "拟好" && host.document.isEmpty,
                     "\(candidates(host)) \(host.document)")
 
             let other = Settings()

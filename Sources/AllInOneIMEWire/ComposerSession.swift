@@ -1,48 +1,6 @@
 import AllInOneIMECore
 import Foundation
 
-public protocol WireHost: AnyObject, Sendable {
-    func perform(_ effect: Composer.Effect, in session: ComposerSession)
-    func panel(shown: Bool, in session: ComposerSession)
-    func caretMoved(in session: ComposerSession)
-    func ownsForeground(_ peer: WirePeer) -> Bool
-    func sessionClosed(_ session: ComposerSession)
-    func sessionFocused(_ session: ComposerSession)
-    func fieldChanged(in session: ComposerSession)
-}
-
-extension WireHost {
-    public func caretMoved(in session: ComposerSession) {}
-    public func ownsForeground(_ peer: WirePeer) -> Bool { true }
-    public func sessionClosed(_ session: ComposerSession) {}
-    public func sessionFocused(_ session: ComposerSession) {}
-    public func fieldChanged(in session: ComposerSession) {}
-}
-
-public struct WirePeer: Equatable, Sendable {
-    public enum Integrity: Int, Comparable, Sendable {
-        case untrusted, low, medium, high, system
-        public static func < (a: Integrity, b: Integrity) -> Bool { a.rawValue < b.rawValue }
-    }
-
-    public var pid: UInt32?
-    public var process: String?
-    public var app: String?
-    public var integrity: Integrity
-    public var appContainer: Bool
-
-    public init(pid: UInt32? = nil, process: String? = nil, app: String? = nil, integrity: Integrity = .untrusted,
-                appContainer: Bool = false) {
-        self.pid = pid
-        self.process = process
-        self.app = app
-        self.integrity = integrity
-        self.appContainer = appContainer
-    }
-
-    public var trusted: Bool { integrity >= .medium && !appContainer }
-}
-
 public final class ComposerSession: @unchecked Sendable {
     public let sid: UInt32
     public let peer: WirePeer
@@ -57,16 +15,30 @@ public final class ComposerSession: @unchecked Sendable {
     let host: WireHost
     let enqueue: @Sendable (@escaping @Sendable () -> Void) -> Void
     var pushOutputs: ([Output]) -> Void = { _ in }
+    var askField: () -> UInt32? = { nil }
     let log: @Sendable (String) -> Void
+
+    public var makeClipboardList: ((ComposerSession) -> ClipboardList?)?
+    var clipboardList: ClipboardList?
+    var clipboardNow: String?
+    var clipboardAsked: (id: Int, version: UInt32?)?
+    var clipboardVersion: UInt32?
+    var imagePaste: (number: Int, focus: UInt32) = (0, 0)
+    var pastePassesUntil: TimeInterval = 0
+
+    public var makeAutocomplete: ((ComposerSession) -> AutocompleteLine?)?
+    var suggesting = Suggesting()
 
     private var panelShown = false
     private var secureNoticeShown = false
     private var alive = true
     private var keyInForeground: Bool?
 
-    public init(sid: UInt32, field: WireField, peer: WirePeer, composer: Composer, host: WireHost, allowsForeground: Bool,
-                enqueue: @escaping @Sendable (@escaping @Sendable () -> Void) -> Void,
-                log: @escaping @Sendable (String) -> Void = { _ in }) {
+    public init(
+        sid: UInt32, field: WireField, peer: WirePeer, composer: Composer, host: WireHost, allowsForeground: Bool,
+        enqueue: @escaping @Sendable (@escaping @Sendable () -> Void) -> Void,
+        log: @escaping @Sendable (String) -> Void = { _ in }
+    ) {
         self.sid = sid
         self.peer = peer
         self.composer = composer
@@ -77,7 +49,9 @@ public final class ComposerSession: @unchecked Sendable {
         self.field = field
         composer.modifierRoles = .windows
         composer.readSelection = { [unowned self] in
-            guard !self.textStaysHere, let context = self.context, !context.selText.isEmpty else { return nil }
+            guard !self.textStaysHere, let context = self.context, !context.selText.isEmpty, self.host.usesSelection(self) else {
+                return nil
+            }
             return Composer.Selection(text: context.selText, range: context.selection)
         }
         composer.characterBeforeCaret = { [weak self] in
@@ -94,24 +68,32 @@ public final class ComposerSession: @unchecked Sendable {
         if let newField {
             let wasSecure = field.secure
             field = newField
+            if newField.keepsNothing { context = nil }
             applyIdentity()
-            if newField.secure, !wasSecure, isFocused, composer.isComposing { outputs = map(composer.passwordFieldTakesOver(), from: .async) }
+            if isFocused { outputs += autocompleteFocused() }
+            if newField.secure, !wasSecure, isFocused {
+                outputs += clipboardLeft()
+                if composer.isComposing { outputs += map(composer.passwordFieldTakesOver(), from: .async) }
+            }
             if isFocused { host.fieldChanged(in: self) }
         }
+        if serial != focusSerial { context = nil }
         focusSerial = serial
         if !isFocused {
             isFocused = true
             secureNoticeShown = false
             context = nil
             host.sessionFocused(self)
+            outputs += autocompleteFocused()
         }
         return outputs
     }
 
     func blur() -> [Output] {
         guard isFocused else { return [] }
-        let outputs = map(composer.leaveField(), from: .async) + hidePanel()
-        isFocused = false
+        let outputs = clipboardLeft() + autocompleteLeft() + map(composer.leaveField(), from: .async) + hidePanel()
+        (isFocused, context) = (false, nil)
+        host.fieldLeft(in: self)
         return outputs
     }
 
@@ -123,23 +105,27 @@ public final class ComposerSession: @unchecked Sendable {
             default: host.perform(effect, in: self)
             }
         }
+        autocompleteClosed()
         alive = false
-        isFocused = false
+        (isFocused, context) = (false, nil)
         host.sessionClosed(self)
     }
 
     func endComposition(reason: String) -> [Output] {
-        guard reason == "timeout" else { return map(composer.leaveField(), from: .async) + hidePanel() }
-        return map(composer.appTookMarkedText(), from: .async) + hidePanel()
+        let effects = reason == "timeout" ? composer.appTookMarkedText() : composer.leaveField()
+        return clipboardLeft() + autocompleteLeft() + map(effects, from: .async) + hidePanel()
     }
 
-    func applied(context: WireContext?) {
+    func applied(context: WireContext?, focus: UInt32, read: UInt32? = nil) {
+        guard isFocused, focus == focusSerial else { return }
         if let context { self.context = context }
+        if let read { autocompleteRead(context, answering: read) }
     }
 
     func caretReported(rect: [Int], hwnd: UInt64?, exact: Bool) {
         caret = (rect, hwnd, exact)
         host.caretMoved(in: self)
+        autocompleteCaretMoved()
     }
 
     func keyDown(_ frame: KeyFrame) -> (handled: Bool, outputs: [Output]) {
@@ -153,7 +139,8 @@ public final class ComposerSession: @unchecked Sendable {
         }
         var gate: [Output] = []
         if field.secure {
-            if composer.isComposing { gate = map(composer.passwordFieldTakesOver(), from: .key) }
+            gate = clipboardLeft()
+            if composer.isComposing { gate += map(composer.passwordFieldTakesOver(), from: .key) }
             if !secureNoticeShown, !key.text.isEmpty {
                 secureNoticeShown = true
                 host.perform(.notice(Self.secureNotice), in: self)
@@ -166,8 +153,15 @@ public final class ComposerSession: @unchecked Sendable {
             gate += map(composer.selectionMoved(), from: .key)
         }
         let event = key.event(modifiers: key.modifiers.subtracting(.sides))
+        let list = clipboardKey(event)
+        gate += list.outputs
+        if let handled = list.handled { return (handled, gate + autocompleteLeft()) }
+        let suggestion = autocompleteBeforeKey(event)
+        gate += suggestion.outputs
+        if suggestion.handled { return (true, gate) }
         let response = composer.handleKeyDown(event)
-        return (response.handled, gate + map(response.effects, from: .key))
+        gate += map(response.effects, from: .key)
+        return (response.handled, gate + autocompleteAfterKey(event, response))
     }
 
     func keyUp(_ frame: KeyFrame) -> (handled: Bool, outputs: [Output]) {
@@ -178,7 +172,9 @@ public final class ComposerSession: @unchecked Sendable {
 
     private func flagsChanged(_ key: ReadKey, t: UInt64) -> [Output] {
         guard !field.secure else { return [] }
-        return map(composer.handleFlagsChanged(key: key.key, modifiers: key.modifiers, timestamp: Double(t) / 1000), from: .key)
+        let change = ModifierChange(key: key.key, modifiers: key.modifiers, timestamp: Double(t) / 1000)
+        if let outputs = clipboardModifiers(change) { return outputs }
+        return map(composer.handleFlagsChanged(key: change.key, modifiers: change.modifiers, timestamp: change.timestamp), from: .key)
     }
 
     public enum Origin: Sendable { case key, click, async }
@@ -188,6 +184,10 @@ public final class ComposerSession: @unchecked Sendable {
             guard alive else { return }
             run(from: origin, body)
         }
+    }
+
+    public func look(_ body: @escaping @Sendable (Composer?) -> Void) {
+        enqueue { [self] in body(alive ? composer : nil) }
     }
 
     func run(from origin: Origin, _ body: (Composer) -> [Composer.Effect]) {
@@ -201,7 +201,10 @@ public final class ComposerSession: @unchecked Sendable {
     }
 
     public func choose(row: Int) {
-        feed(from: .click) { $0.pickClicked(row) }
+        enqueue { [self] in
+            guard alive else { return }
+            if !clipboardPicked(row) { run(from: .click) { $0.pickClicked(row) } }
+        }
     }
 
     func map(_ effects: [Composer.Effect], from origin: Origin) -> [Output] {
@@ -209,17 +212,15 @@ public final class ComposerSession: @unchecked Sendable {
         for effect in effects {
             switch effect {
             case .updateMarkedText:
-                if !effects.contains(.showPanel), !effects.contains(.hidePanel) { outputs += panel(shown: composer.wantsPanel || composing) }
-            case let .commit(text), let .replaceSelection(text, _):
-                outputs.append(.commit(text: text))
+                if !effects.contains(.showPanel), !effects.contains(.hidePanel) { outputs += panelNow() }
+            case let .commit(text), let .replaceSelection(text, _), let .typeOut(text):
+                outputs.append(.commit(text: intoField(text)))
             case let .commitAfterKey(text):
-                outputs.append(.commit(text: text, afterKey: true))
-            case let .typeOut(text):
-                outputs.append(.commit(text: text))
+                outputs.append(.commit(text: intoField(text), afterKey: true))
             case .showPanel:
                 outputs += panel(shown: true)
             case .hidePanel:
-                outputs += panel(shown: composing)
+                outputs += panel(shown: composing || clipboardShown)
             default:
                 if let refusal = refusal(of: effect, from: origin) {
                     outputs += refuse(effect, refusal, from: origin)
@@ -234,6 +235,19 @@ public final class ComposerSession: @unchecked Sendable {
         return outputs
     }
 
+    func panelNow() -> [Output] { panel(shown: composer.wantsPanel || composing || clipboardShown) }
+
+    func send(_ outputs: [Output]) {
+        guard !outputs.isEmpty, isFocused else { return }
+        pushOutputs(outputs)
+    }
+
+    func whenAlive(_ body: @escaping @Sendable () -> Void) {
+        enqueue { [self] in
+            if alive { body() }
+        }
+    }
+
     private func hidePanel() -> [Output] {
         guard panelShown else { return [] }
         panelShown = false
@@ -244,6 +258,11 @@ public final class ComposerSession: @unchecked Sendable {
 
     private func panel(shown: Bool) -> [Output] {
         host.panel(shown: shown, in: self)
+        waitForOneAtList()
+        return tellPanel(shown || suggesting.up)
+    }
+
+    func tellPanel(_ shown: Bool) -> [Output] {
         guard shown != panelShown else { return [] }
         panelShown = shown
         if !shown { caret = nil }
@@ -269,8 +288,8 @@ public final class ComposerSession: @unchecked Sendable {
         host.perform(.notice(notice), in: self)
         switch effect {
         case let .startCommand(_, _, id), let .search(_, id), let .listAgents(id), let .previewReminder(_, id),
-             let .startRun(_, _, id), let .startScript(_, _, _, id, _), let .reask(_, _, id), let .startPlan(_, _, id),
-             let .startRefine(_, id):
+            let .startRun(_, _, id), let .startScript(_, _, _, id, _), let .reask(_, _, id), let .startPlan(_, _, id),
+            let .startRefine(_, id):
             return map(composer.fail(notice, id: id), from: origin)
         case let .readClipboard(id):
             return map(composer.pasted(nil, id: id), from: origin)
@@ -280,6 +299,8 @@ public final class ComposerSession: @unchecked Sendable {
             return map(composer.recognitionFailed(notice, id: id), from: origin)
         case let .startVoice(id, _):
             return map(composer.voiceFailed(notice, id: id), from: origin)
+        case let .report(.send(report, id)):
+            return map(composer.reportRefused(report, id: id), from: origin)
         default:
             return []
         }
@@ -290,14 +311,14 @@ public final class ComposerSession: @unchecked Sendable {
         case let .startRefine(refinement, _):
             return isConversationRound(refinement)
         case .startCommand, .search, .open, .openLink, .runInTerminal, .continueInClaudeCode, .continueInAgent, .continueInCodex,
-             .continueClaudeSession, .launchInTerminal, .startBackgroundAgent, .listAgents, .openSettings, .openSettingsAt, .saveNote,
-             .previewReminder, .addReminder, .startRun, .startScript, .startBackgroundScript, .sendMessage,
-             .rememberQuestion, .reask, .startPlan, .copy, .copyWeekStatsImage, .readClipboard, .readFrontContext,
-             .recognizeText, .startVoice, .armVoice, .report:
+            .continueClaudeSession, .launchInTerminal, .startBackgroundAgent, .listAgents, .openSettings, .openSettingsAt, .saveNote,
+            .previewReminder, .addReminder, .startRun, .startScript, .startBackgroundScript, .sendMessage,
+            .rememberQuestion, .reask, .startPlan, .copy, .copyWeekStatsImage, .readClipboard, .readFrontContext,
+            .recognizeText, .startVoice, .armVoice, .report:
             return true
         case .updateMarkedText, .commit, .commitAfterKey, .replaceSelection, .typeOut, .startConversion,
-             .detachScript, .refreshList, .commandUsed, .candidateRemoved, .frontPause, .cancelConversion, .showPanel,
-             .hidePanel, .notice, .inputLanguageChanged, .stopVoice, .cancelVoice, .startTranslateMode, .moveCaret:
+            .detachScript, .refreshList, .commandUsed, .candidateRemoved, .frontPause, .cancelConversion, .showPanel,
+            .hidePanel, .notice, .inputLanguageChanged, .stopVoice, .cancelVoice, .startTranslateMode, .moveCaret:
             return false
         }
     }
@@ -312,7 +333,7 @@ public final class ComposerSession: @unchecked Sendable {
     static func takesForeground(_ effect: Composer.Effect) -> Bool {
         switch effect {
         case .open, .openLink, .runInTerminal, .continueInClaudeCode, .continueInAgent, .continueInCodex, .continueClaudeSession,
-             .launchInTerminal, .openSettings, .openSettingsAt:
+            .launchInTerminal, .openSettings, .openSettingsAt:
             return true
         default:
             return false
@@ -358,8 +379,9 @@ public final class ComposerSession: @unchecked Sendable {
         var isDeadKey: Bool
 
         func event(modifiers: Modifiers) -> KeyEvent {
-            var event = KeyEvent(key: key, usage: usage, characters: text, charactersIgnoringModifiers: textIgnoringModifiers,
-                                 modifiers: modifiers, isRepeat: isRepeat)
+            var event = KeyEvent(
+                key: key, usage: usage, characters: text, charactersIgnoringModifiers: textIgnoringModifiers,
+                modifiers: modifiers, isRepeat: isRepeat)
             event.isDeadKey = isDeadKey
             return event
         }
@@ -378,7 +400,8 @@ public final class ComposerSession: @unchecked Sendable {
             usage = wire.usage ?? 0
             key = wire.key ?? .other
         }
-        return ReadKey(key: key, usage: usage, text: wire.text, textIgnoringModifiers: wire.textIgnoringModifiers ?? wire.text,
-                       modifiers: modifiers, isRepeat: wire.isRepeat, isDeadKey: wire.isDeadKey)
+        return ReadKey(
+            key: key, usage: usage, text: wire.text, textIgnoringModifiers: wire.textIgnoringModifiers ?? wire.text,
+            modifiers: modifiers, isRepeat: wire.isRepeat, isDeadKey: wire.isDeadKey)
     }
 }

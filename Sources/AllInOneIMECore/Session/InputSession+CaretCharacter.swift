@@ -3,15 +3,17 @@ import Foundation
 extension InputSession {
     func digitPunctuationWants(for key: KeyEvent, context: FieldContext) -> FieldContext.Parts {
         guard composer.input == .language(.chinese), !composer.isComposing,
-              [".", ",", ":"].contains(key.printableText ?? ""), !(context.field ?? field).secure else { return [] }
+            [".", ",", ":"].contains(key.printableText ?? ""), !(context.field ?? field).secure
+        else { return [] }
         return (context.field ?? field).textStaysHere ? [.selectedRange] : [.selectedRange, .beforeCaret]
     }
 
     func lastTypedBeforeKey(_ context: FieldContext) {
         lastTyped.keyCame()
         dropStaleRead()
-        lastTyped.endRun(moved: { services.buttonUsedWithin?($0) ?? caretMayHaveMoved(within: $0) },
-                         now: ProcessInfo.processInfo.systemUptime, staleHost: services.staleAfterBackspace(currentField.app))
+        lastTyped.endRun(
+            moved: { services.buttonUsedWithin?($0) ?? caretMayHaveMoved(within: $0) },
+            now: ProcessInfo.processInfo.systemUptime, staleHost: services.staleAfterBackspace(currentField.app))
         if context.selectedRange?.isEmpty == false { lastTyped.forget() }
     }
 
@@ -29,12 +31,13 @@ extension InputSession {
     func rowPicked(_ row: Int) -> Bool {
         dropStaleRead()
         let was = lastTyped
-        guard clipboardPick(row) || suggestionsPick(row) || oneAtSaidWhy(row) else { return false }
+        guard clipboardPick(row) || suggestionsPick(row) || agentResultPick(row) || oneAtSaidWhy(row) else { return false }
         if lastTyped == was { lastTyped.forget() }
         return true
     }
 
     func clipboardTakesKey(_ event: KeyEvent, _ context: FieldContext) -> Bool? {
+        if let taken = agentResultTakesKey(event) { return taken }
         let (was, shown, reading) = (lastTyped, clipboard.shown, clipboard.reading != nil)
         guard let taken = clipboardBeforeKey(event, context) else { return nil }
         if !shown, !reading, clipboard.reading != nil {
@@ -81,8 +84,9 @@ extension InputSession {
         let put = response.effects.compactMap { if case let .commit(text) = $0 { intoField(text) } else { nil } }
         let inserted = put.isEmpty ? nil : put.joined()
         let typedBefore = lastTyped.runEnd ?? lastTyped.insertedCharacter
-        lastTyped.answered(key, passedOn: !response.handled, inserted: inserted, at: ProcessInfo.processInfo.systemUptime,
-                           told: told, staleHost: services.staleAfterBackspace(currentField.app))
+        lastTyped.answered(
+            key, passedOn: !response.handled, inserted: inserted, at: ProcessInfo.processInfo.systemUptime,
+            told: told, staleHost: services.staleAfterBackspace(currentField.app))
         if response.effects.contains(where: { if case .moveCaret = $0 { true } else { false } }) { lastTyped.forget() }
         if response.handled, !response.effects.contains(where: \.changesField) { lastTyped.caretOffsetRead.keyLeftFieldAlone() }
         if composer.magicChord?.matches(key, roles: composer.modifierRoles) != true {
@@ -100,7 +104,9 @@ extension InputSession {
     }
 
     func askBeforeRun(composing: Bool = false) {
-        guard !fieldTextStaysHere, fieldToldNone, let id = lastTyped.awaitBeforeRun(composing: composing, at: ProcessInfo.processInfo.systemUptime) else { return }
+        guard !fieldTextStaysHere, fieldToldNone,
+            let id = lastTyped.awaitBeforeRun(composing: composing, at: ProcessInfo.processInfo.systemUptime)
+        else { return }
         emit(.readBeforeRun(id: id, focus: fieldSession))
     }
 
@@ -114,7 +120,8 @@ extension InputSession {
 
     private func toldBeforeCaret(_ context: FieldContext) -> FieldContext.BeforeCaret {
         guard context.read.contains(.beforeCaret), !(context.field ?? field).textStaysHere,
-              context.selectedRange?.isEmpty != false else { return .unknown }
+            context.selectedRange?.isEmpty != false
+        else { return .unknown }
         return context.beforeCaret
     }
 
@@ -162,9 +169,15 @@ extension InputSession {
             if tellsSentText(before.last, in: context) { return nil }
             let believed = believed(before.last, unknown: nil)
             if let last = before.last, believed == last, !Composer.opensList(after: last),
-               !putInBySession(last), !pasteJustSeen, emptyByAccessibility() { return nil }
+                !putInBySession(last), !pasteJustSeen, emptyByAccessibility()
+            {
+                return nil
+            }
             if let believed, believed != before.last, !Composer.opensList(after: believed), !pasteJustSeen, beforeRunDecides(believed),
-               emptyByAccessibility() { return nil }
+                emptyByAccessibility()
+            {
+                return nil
+            }
             logClickedBack(told: before.last, believed: believed)
             return believed
         }
@@ -178,7 +191,8 @@ extension InputSession {
 
     private func beforeRunDecides(_ believed: Character) -> Bool {
         guard services.staleAfterBackspace(currentField.app), lastTyped.runEnd == nil, !lastTyped.beforeRunIsSessionText,
-              case let .some(before)? = lastTyped.beforeRun else { return false }
+            case let .some(before)? = lastTyped.beforeRun
+        else { return false }
         return before == believed
     }
 
@@ -187,7 +201,9 @@ extension InputSession {
     private func logClickedBack(told: Character?, believed: Character?) {
         guard lastTyped.keptByClick, services.staleAfterBackspace(currentField.app) else { return }
         let tookOut = told.map { lastTyped.deleted.contains($0) } ?? false
-        log.notice("magic key after a click: told a character taken out \(tookOut), mouse used since \(caretMovedSinceTyped), memory decided \(believed != told) (\(lastTyped.deleted.count) taken out)")
+        log.notice(
+            "magic key after a click: told a character taken out \(tookOut), mouse used since \(caretMovedSinceTyped), memory decided \(believed != told) (\(lastTyped.deleted.count) taken out)"
+        )
     }
 
     private func rememberedBeforeTrigger() -> Character? {

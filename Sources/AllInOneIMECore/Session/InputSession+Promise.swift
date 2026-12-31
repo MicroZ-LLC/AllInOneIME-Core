@@ -76,9 +76,11 @@ extension InputSession {
 
     private func promiseFound(in text: FieldText) -> PromiseReminder.Found? {
         guard !services.autocomplete.learning.promisesStopped(in: app),
-              let found = PromiseReminder.found(before: text.before, after: text.after, now: Platform.current.clock.now,
-                                                calendar: ReminderParser.localCalendar, parse: services.parseReminder),
-              !promiseIsSettled(found) else { return nil }
+            let found = PromiseReminder.found(
+                before: text.before, after: text.after, now: Platform.current.clock.now,
+                calendar: ReminderParser.localCalendar, parse: services.parseReminder),
+            !promiseIsSettled(found)
+        else { return nil }
         return found
     }
 
@@ -88,6 +90,7 @@ extension InputSession {
         autocomplete.suggestion = AutocompleteField.Suggestion(text: label, shownAt: services.uptime(), promise: found)
         log.notice("autocomplete: a reminder offered for a promise")
         emit(.offer(SessionOffer(kind: .reminder, text: label)))
+        autocompleteWatchKeys()
     }
 
     func promiseTaken(_ promise: PromiseReminder.Found) -> Bool {
@@ -104,13 +107,16 @@ extension InputSession {
         services.autocomplete.learn { $0.setPromisesNotTaken(taken ? 0 : before + 1, in: app) }
         autocomplete.promise.notTaken = taken ? nil : .init(line: promise.line, start: promise.start, before: before)
         if services.autocomplete.learning.promisesStopped(in: app) {
-            log.notice("autocomplete: reminders for promises stopped in an app: none of the last \(Autocomplete.Learning.promisesInARow) was taken")
+            log.notice(
+                "autocomplete: reminders for promises stopped in an app: none of the last \(Autocomplete.Learning.promisesInARow) was taken"
+            )
         }
     }
 
     private func promiseGoesOn(_ found: PromiseReminder.Found) {
         guard let app, let last = autocomplete.promise.notTaken, last.start == found.start, found.line.count > last.line.count,
-              found.line.hasPrefix(last.line) else { return }
+            found.line.hasPrefix(last.line)
+        else { return }
         services.autocomplete.learn { $0.setPromisesNotTaken(last.before, in: app) }
     }
 

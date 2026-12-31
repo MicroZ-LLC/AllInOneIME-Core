@@ -7,9 +7,11 @@ public struct LanguagePackShell: Sendable {
     public var reload: @Sendable () async -> Void
     public var freeBytes: @Sendable (URL) -> Int64?
 
-    public init(config: @escaping @Sendable () async -> Config?, untilQuiet: @escaping @Sendable () async throws -> Bool,
-                types: (@Sendable () async -> Bool)? = nil, reload: @escaping @Sendable () async -> Void = {},
-                freeBytes: @escaping @Sendable (URL) -> Int64? = { _ in nil }) {
+    public init(
+        config: @escaping @Sendable () async -> Config?, untilQuiet: @escaping @Sendable () async throws -> Bool,
+        types: (@Sendable () async -> Bool)? = nil, reload: @escaping @Sendable () async -> Void = {},
+        freeBytes: @escaping @Sendable (URL) -> Int64? = { _ in nil }
+    ) {
         self.config = config
         self.untilQuiet = untilQuiet
         self.types = types

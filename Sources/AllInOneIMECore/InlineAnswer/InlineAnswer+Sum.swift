@@ -20,7 +20,8 @@ extension InlineAnswer {
         while start < before.endIndex, before[start].isWhitespace { start += 1 }
         let expression = before[start...]
         guard let first = expression.first, startsSum(first, after: before[..<start], startsLine: line.startsLine),
-              !hasTwoNumbersInARow(expression), let value = Arithmetic.value(of: String(expression)) else { return nil }
+            !hasTwoNumbersInARow(expression), let value = Arithmetic.value(of: String(expression))
+        else { return nil }
         let text = (isSpaced ? " " : "") + Arithmetic.format(value)
         return Match(length: typed.characters.count - start) { _ in text }
     }

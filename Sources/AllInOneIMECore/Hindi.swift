@@ -12,7 +12,11 @@ public struct HindiTables: Codable, Equatable, Sendable {
     public static let fileName = "hindi.json"
 
     public static func load(from folder: URL) throws -> HindiTables {
-        try JSONDecoder().decode(HindiTables.self, from: Data(contentsOf: folder.appendingPathComponent(fileName)))
+        let tables = try JSONDecoder().decode(HindiTables.self, from: Data(contentsOf: folder.appendingPathComponent(fileName)))
+        guard tables.vowels.values.allSatisfy({ $0.count >= 2 }) else {
+            throw DecodingError.dataCorrupted(.init(codingPath: [CodingKeys.vowels], debugDescription: "a vowel without its two forms"))
+        }
+        return tables
     }
 }
 

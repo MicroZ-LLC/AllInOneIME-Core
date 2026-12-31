@@ -4,16 +4,20 @@ import FoundationNetworking
 #endif
 
 public enum HTTPStream {
-    public static func bytes(for request: URLRequest, session: URLSession,
-                             redirect: (@Sendable (URLRequest) -> URLRequest?)? = nil,
-                             refusesAuthentication: Bool = false) async throws -> (Body, URLResponse) {
+    public static func bytes(
+        for request: URLRequest, session: URLSession,
+        redirect: (@Sendable (URLRequest) -> URLRequest?)? = nil,
+        refusesAuthentication: Bool = false
+    ) async throws -> (Body, URLResponse) {
         let prepared = prepare(request, session: session, redirect: redirect, refusesAuthentication: refusesAuthentication)
         prepared.start()
         return try await prepared.response()
     }
 
-    static func data(for request: URLRequest, session: URLSession,
-                     redirect: (@Sendable (URLRequest) -> URLRequest?)? = nil) async throws -> (Data, URLResponse) {
+    static func data(
+        for request: URLRequest, session: URLSession,
+        redirect: (@Sendable (URLRequest) -> URLRequest?)? = nil
+    ) async throws -> (Data, URLResponse) {
         #if canImport(Darwin)
         return try await session.data(for: request, delegate: redirect.map(Redirects.init))
         #else
@@ -32,25 +36,41 @@ public enum HTTPStream {
             self.redirect = redirect
         }
 
-        func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
-                        newRequest request: URLRequest) async -> URLRequest? {
+        func urlSession(
+            _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+            newRequest request: URLRequest
+        ) async -> URLRequest? {
             redirect(request)
         }
     }
     #endif
 
-    static func prepare(_ request: URLRequest, session: URLSession, redirect: (@Sendable (URLRequest) -> URLRequest?)? = nil,
-                        refusesAuthentication: Bool = false) -> Prepared {
+    static func prepare(
+        _ request: URLRequest, session: URLSession, redirect: (@Sendable (URLRequest) -> URLRequest?)? = nil,
+        refusesAuthentication: Bool = false
+    ) -> Prepared {
         let receiver = Receiver(redirect: redirect, refusesAuthentication: refusesAuthentication)
         #if canImport(Darwin)
         let task = session.dataTask(with: request)
         task.delegate = receiver
         return Prepared(receiver: receiver, task: task)
         #else
-        let own = URLSession(configuration: session.configuration, delegate: receiver, delegateQueue: nil)
+        let own = URLSession(configuration: configuration(of: session, for: request), delegate: receiver, delegateQueue: nil)
         return Prepared(receiver: receiver, task: own.dataTask(with: request), own: own)
         #endif
     }
+
+    #if !canImport(Darwin)
+    static let unsetTimeout: TimeInterval = 60
+
+    static func configuration(of session: URLSession, for request: URLRequest) -> URLSessionConfiguration {
+        guard request.timeoutInterval > 0, request.timeoutInterval != unsetTimeout,
+            let own = session.configuration.copy() as? URLSessionConfiguration
+        else { return session.configuration }
+        own.timeoutIntervalForRequest = request.timeoutInterval.rounded(.up)
+        return own
+    }
+    #endif
 
     final class Prepared: @unchecked Sendable {
         private let receiver: Receiver
@@ -319,8 +339,10 @@ public enum HTTPStream {
             waiting?.resume()
         }
 
-        func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
-                        completionHandler: @escaping @Sendable (URLSession.ResponseDisposition) -> Void) {
+        func urlSession(
+            _ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
+            completionHandler: @escaping @Sendable (URLSession.ResponseDisposition) -> Void
+        ) {
             hear(on: session) { $0.response = response }
             completionHandler(.allow)
         }
@@ -345,14 +367,18 @@ public enum HTTPStream {
             }
         }
 
-        func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
-                        newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
+        func urlSession(
+            _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+            newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void
+        ) {
             completionHandler(redirect.map { $0(request) } ?? request)
         }
 
         #if canImport(Darwin)
-        func urlSession(_ session: URLSession, task: URLSessionTask, didReceive challenge: URLAuthenticationChallenge,
-                        completionHandler: @escaping @Sendable (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
+        func urlSession(
+            _ session: URLSession, task: URLSessionTask, didReceive challenge: URLAuthenticationChallenge,
+            completionHandler: @escaping @Sendable (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
+        ) {
             let serverTrust = challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust
             completionHandler(refusesAuthentication && !serverTrust ? .cancelAuthenticationChallenge : .performDefaultHandling, nil)
         }

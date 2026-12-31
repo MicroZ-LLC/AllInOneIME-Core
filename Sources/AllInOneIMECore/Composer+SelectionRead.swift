@@ -1,6 +1,16 @@
 import Foundation
 
 extension Composer {
+    public struct Selection: Equatable, Sendable {
+        public var text: String
+        public var range: Range<Int>?
+
+        public init(text: String, range: Range<Int>? = nil) {
+            self.text = text
+            self.range = range
+        }
+    }
+
     enum ParkedForSelection: Equatable {
         case key(KeyEvent)
         case actionKeyTap
@@ -22,6 +32,7 @@ extension Composer {
             guard case let .key(event) = parked, event.key == .escape else { return }
         }
         parkedForSelection = parked
+        oneAtList.parkedRuns = oneAtList.runsNow
         if case let .row(row) = parked {
             (parkedOnRow, parkedRowChosen) = (row, true)
         } else {
@@ -44,7 +55,7 @@ extension Composer {
 
     private func readKind(of event: KeyEvent) -> SelectionReadKey {
         let modifiers = event.modifiers.subtracting(.capsLock), lone = draft == commandTrigger && !engineState.isComposing
-        if placesPick(event) { return .edits }
+        if placesPick(event) || oneAtLeavesToTyping(event) { return .edits }
         let listsKey: Bool
         switch event.key {
         case .enter, .keypadEnter: listsKey = modifiers.isEmpty || modifiers == [.shift]
@@ -68,7 +79,7 @@ extension Composer {
 
     private func commandReadKind(of event: KeyEvent) -> SelectionReadKey {
         guard commandTakesSelection else { return .settles }
-        if placesPick(event) && questionRowsByPlace > 0 || worksInSecondList(event) { return .edits }
+        if placesPick(event) && questionRowsByPlace > 0 || worksInSecondList(event) || putsLetters(event) { return .edits }
         if isActionKey(event) || spaceStarts(event) { return typedTextIsEnough ? .settles : .parks }
         let bare = event.modifiers.subtracting(.capsLock).isEmpty
         switch event.key {
@@ -100,7 +111,7 @@ extension Composer {
             return true
         }
         guard let kind = draftCommand?.kind, [.note, .link, .run].contains(kind) else { return false }
-        return !sentText.isEmpty || engineState.isComposing
+        return !sentText.isEmpty || !composedText.isEmpty
     }
 
     private func spaceStarts(_ event: KeyEvent) -> Bool {
@@ -156,7 +167,7 @@ extension Composer {
         }
         switch parkedOnRow {
         case .command?, .write?, .edit?, .askFront?, .lastResult?: return true
-        case .value?, .open?, .reminder?, .insert?, nil: return false
+        case .chinese?, .value?, .open?, .reminder?, .insert?, nil: return false
         }
     }
 
@@ -217,7 +228,10 @@ extension Composer {
         let effects = forField([.updateMarkedText, .showPanel])
         switch parked {
         case let .key(event)?:
-            return effects + doParked(on: row, chosen: chosen, doesRow: parkedKeyDoesRow(event), run: event.key != .tab) { handleKeyDown(event).effects }
+            return effects
+                + doParked(on: row, chosen: chosen, doesRow: parkedKeyDoesRow(event), run: event.key != .tab) {
+                    replayParked(event, runs: oneAtList.parkedRuns)
+                }
         case .actionKeyTap?:
             return effects + doParked(on: row, chosen: chosen, doesRow: true) { forField(actionKeyPressed() ?? []) }
         case let .row(action)?:

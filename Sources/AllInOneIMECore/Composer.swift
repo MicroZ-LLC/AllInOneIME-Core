@@ -95,7 +95,7 @@ public final class Composer {
             case send
             case shown
             case item(ScriptItem)
-            case issue(URL)
+            case issue(URL), sendReport, copyReport
 
             public var isRewrite: Bool {
                 if case .rewrite = self { return true }
@@ -185,21 +185,33 @@ public final class Composer {
                 typeAfterCommand: t.tr("在命令后面写上内容", "Type something after the command"),
                 nothingFound: t.tr("没有找到", "Nothing found"),
                 copied: t.tr("已复制", "Copied"),
-                openedTerminal: app ? t.tr("已在终端打开 Claude Code", "Opened Claude Code in Terminal")
+                openedTerminal: app
+                    ? t.tr("已在终端打开 Claude Code", "Opened Claude Code in Terminal")
                     : t.tr("已在终端打开 Claude Code", "Opened Claude Code in a terminal"),
-                secureInputTerminal: t.tr("系统安全输入已开启（密码框或锁屏），没有打开 Claude Code", "Secure input is on (a password field or the lock screen): Claude Code was not opened"),
+                secureInputTerminal: t.tr(
+                    "系统安全输入已开启（密码框或锁屏），没有打开 Claude Code",
+                    "Secure input is on (a password field or the lock screen): Claude Code was not opened"),
                 ranInTerminal: app ? t.tr("已在终端运行", "Running in Terminal") : t.tr("已在终端运行", "Running in a terminal"),
-                startedInBackground: t.tr("已在后台开始，做完会通知你；@tasks 查看", "Started in the background; you'll be notified when it's done (@tasks)"),
-                secureInputCommand: t.tr("系统安全输入已开启（密码框或锁屏），没有运行命令", "Secure input is on (a password field or the lock screen): the command was not run"),
-                pasteTooLong: t.tr("剪贴板里的文字太长：最多 \(Composer.maxPasteLength) 字", "The clipboard text is too long: \(Composer.maxPasteLength) characters at most"),
+                startedInBackground: t.tr(
+                    "已在后台开始，做完会通知你；@tasks 查看", "Started in the background; you'll be notified when it's done (@tasks)"),
+                secureInputCommand: t.tr(
+                    "系统安全输入已开启（密码框或锁屏），没有运行命令", "Secure input is on (a password field or the lock screen): the command was not run"),
+                pasteTooLong: t.tr(
+                    "剪贴板里的文字太长：最多 \(Composer.maxPasteLength) 字",
+                    "The clipboard text is too long: \(Composer.maxPasteLength) characters at most"),
                 nothingToPaste: t.tr("剪贴板里没有能用的文字", "No text on the clipboard to use"),
                 reminderWithoutTitle: t.tr("写上要提醒的事，比如「明天下午3点给张三打电话」", "Write what to be reminded of, e.g. “call Bob tomorrow at 3pm”"),
-                noteTooLong: t.tr("剪贴板里的文字太长：最多 \(Composer.maxNoteLength) 字", "The clipboard text is too long: \(Composer.maxNoteLength) characters at most"),
-                linkTooLong: t.tr("文字太长，放不进链接：最多 \(LinkTemplate.maxInputLength) 字", "Too long for a link: \(LinkTemplate.maxInputLength) characters at most"),
+                noteTooLong: t.tr(
+                    "剪贴板里的文字太长：最多 \(Composer.maxNoteLength) 字",
+                    "The clipboard text is too long: \(Composer.maxNoteLength) characters at most"),
+                linkTooLong: t.tr(
+                    "文字太长，放不进链接：最多 \(LinkTemplate.maxInputLength) 字",
+                    "Too long for a link: \(LinkTemplate.maxInputLength) characters at most"),
                 noOutput: t.tr("代码没有输出：最后写一个表达式，或者把结果打印出来", "The code printed nothing: end it with an expression, or print the result"),
                 noteNotSaved: t.tr("笔记还没存，原文已复制到剪贴板", "The note wasn't saved; its text is on the clipboard"),
-                pickRecipient: t.tr("先选收件人：↑↓ 选择，\(terms.enter) / Tab 确定（也可以直接输入手机号或邮箱）",
-                                    "Pick a recipient first: ↑↓ choose, \(terms.enter) / Tab confirm (or type a phone number or email)"),
+                pickRecipient: t.tr(
+                    "先选收件人：↑↓ 选择，\(terms.enter) / Tab 确定（也可以直接输入手机号或邮箱）",
+                    "Pick a recipient first: ↑↓ choose, \(terms.enter) / Tab confirm (or type a phone number or email)"),
                 codeNotRun: Features.voiceInput
                     ? t.tr("粘贴或语音来的文字里的 @py、@js 等没有运行，当作文字", "@py, @js and the like in pasted or dictated text weren't run: kept as text")
                     : t.tr("粘贴来的文字里的 @py、@js 等没有运行，当作文字", "@py, @js and the like in pasted text weren't run: kept as text"),
@@ -213,13 +225,18 @@ public final class Composer {
                 scriptRan: t.tr("已运行：", "Ran "),
                 scriptStarted: t.tr("在后台运行，完成后通知你：", "Running in the background, you'll be notified: "),
                 cantOpen: t.tr("打不开：", "Can't open: "),
-                openedAgent: app ? t.tr("已在终端打开 {agent}", "Opened {agent} in Terminal")
+                openedAgent: app
+                    ? t.tr("已在终端打开 {agent}", "Opened {agent} in Terminal")
                     : t.tr("已在终端打开 {agent}", "Opened {agent} in a terminal"),
                 secureInputNote: t.tr("系统安全输入已开启，没有存到 Notion", "Secure input is on: not saved to Notion"),
                 secureInputPaused: t.tr("安全输入中：输入法暂停，按键直接输入", "Secure input: the input method is paused, keys go straight in"),
                 reply: .make(language: language, terms: terms),
-                snippetTooLong: t.tr("要插入的文字太长：最多 \(Composer.maxNoteLength) 字", "The text to insert is too long: \(Composer.maxNoteLength) characters at most"),
-                snippetSelectionTooLong: t.tr("选中的文字太长：最多 \(Composer.maxSelectionLength) 字", "The selected text is too long: \(Composer.maxSelectionLength) characters at most"),
+                snippetTooLong: t.tr(
+                    "要插入的文字太长：最多 \(Composer.maxNoteLength) 字",
+                    "The text to insert is too long: \(Composer.maxNoteLength) characters at most"),
+                snippetSelectionTooLong: t.tr(
+                    "选中的文字太长：最多 \(Composer.maxSelectionLength) 字",
+                    "The selected text is too long: \(Composer.maxSelectionLength) characters at most"),
                 language: language)
         }
 
@@ -262,7 +279,7 @@ public final class Composer {
     public var refineIsComposing: Bool { typesRefine && engineState.isComposing }
 
     public var refineLine: String? {
-        guard typesRefine, !refineText.isEmpty || engineState.isComposing else { return nil }
+        guard typesRefine, !refineText.isEmpty || engineState.isComposing || !hangul.isEmpty else { return nil }
         return refineLineShown.text
     }
 
@@ -283,8 +300,11 @@ public final class Composer {
     }
     private var commandsByName = Composer.byName(Command.builtins)
     var commandsGeneration = 0, secondNames = SecondNames()
-    private var paletteCache: (generation: Int, usage: CommandUsage, app: String?,
-                               matches: [String: (positions: [Int], commands: [Command])]) = (-1, CommandUsage(), nil, [:])
+    private var paletteCache:
+        (
+            generation: Int, usage: CommandUsage, app: String?,
+            matches: [String: (positions: [Int], commands: [Command])]
+        ) = (-1, CommandUsage(), nil, [:])
 
     private static func byName(_ commands: [Command]) -> [String: Command] {
         Dictionary(commands.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
@@ -295,7 +315,9 @@ public final class Composer {
     }
 
     func commandAtStart(of text: String) -> (command: Command, content: String.Index)? {
-        guard commandTriggerOn || draftOpenedByChord, text.hasPrefix(commandTrigger), let space = text.firstIndex(of: " ") else { return nil }
+        guard commandTriggerOn || draftOpenedByChord, text.hasPrefix(commandTrigger), let space = text.firstIndex(of: " ") else {
+            return nil
+        }
         guard let command = commandsByName[text[text.index(after: text.startIndex)..<space].lowercased()] else { return nil }
         return (command, text.index(after: space))
     }
@@ -315,8 +337,9 @@ public final class Composer {
     public internal(set) var pendingIssue: IssueReport?
     public var report = ReportHooks()
     public var issueDiagnostics: () -> IssueReport.Diagnostics = {
-        IssueReport.Diagnostics(appVersion: AppVersion.string, macOS: "-", architecture: "-", interfaceLanguage: "-", inputLanguages: [],
-                                languagePacks: [], provider: "-", model: nil, actionKey: "-", customCommands: 0, plugins: 0, extensions: 0)
+        IssueReport.Diagnostics(
+            appVersion: AppVersion.string, macOS: "-", architecture: "-", interfaceLanguage: "-", inputLanguages: [],
+            languagePacks: [], provider: "-", model: nil, actionKey: "-", customCommands: 0, plugins: 0, extensions: 0)
     }
     public internal(set) var searchResults: [SearchResult] = []
     var live = LiveRows<SearchResult>(limit: Composer.recentLiveLimit, shown: Composer.liveRowLimit, id: \.path)
@@ -328,7 +351,7 @@ public final class Composer {
     public static let liveRowLimit = 8
     public var instantResults: (String) -> [SearchResult] = { _ in [] }
     var oneAtHighlight = 0
-    var oneAtTop = 0
+    var oneAtList = OneAtList()
     var oneAtHighlightMoved = false
     var oneAtHighlightedID: String?
     var oneAtCache: (key: OneAtKey, rows: [OneAt.Action])?
@@ -341,7 +364,8 @@ public final class Composer {
     public var selectionFollows: () -> Bool = { false }
     public var selectionRangeTold: () -> Bool? = { false }, selectionToldIsTheFirstCharacter: () -> Bool = { false }
     var parkedForSelection: ParkedForSelection?
-    var parkedOnRow: OneAt.Action?, parkedRowChosen = false, selectionTold: Bool? = false, selectionEnded = false, selectionMayBeBlank = false
+    var parkedOnRow: OneAt.Action?, parkedRowChosen = false, selectionTold: Bool? = false, selectionEnded = false,
+        selectionMayBeBlank = false
     public private(set) var messageRecipient: Recipient?
     var recipients = LiveRows<Recipient>(limit: Composer.recentLiveLimit, id: \.handle)
     public var recipientResults: [Recipient] { recipients.rows }
@@ -354,7 +378,7 @@ public final class Composer {
     var paletteHighlight = 0 {
         didSet { if paletteHighlight == 0 { paletteTop = 0 } }
     }
-    private var paletteTop = 0
+    var paletteTop = 0
     public static let paletteRows = 5
     private var pendingPaste: Int?
     private var pasteCounter = 0
@@ -365,17 +389,8 @@ public final class Composer {
     public var launchesChecked: ((_ command: CustomCommand, _ input: String) -> Void)?
     public var noteLeavesDevice = false
     public var aiRefusal: () -> String? = { nil }
-    public struct Selection: Equatable, Sendable {
-        public var text: String
-        public var range: Range<Int>?
-
-        public init(text: String, range: Range<Int>? = nil) {
-            self.text = text
-            self.range = range
-        }
-    }
-
     public internal(set) var selection: Selection?
+    public var selectionChinese = SelectionChinese()
     public var readSelection: () -> Selection? = { nil }
     public var characterBeforeCaret: () -> Character? = { nil }
     public var tellsBeforeCaret: () -> Bool = { true }
@@ -475,6 +490,7 @@ public final class Composer {
     public var pointerUsedWithin: (_ seconds: TimeInterval) -> Bool = { _ in false }
     public var pointerMovedWithin: (_ seconds: TimeInterval) -> Bool = { _ in false }
     public var keyPressedWithin: (_ seconds: TimeInterval) -> Bool = { _ in false }
+    var selectionNeedsPermission: () -> Bool = { false }
     public var fnKeyAction: () -> FnKeyAction? = { nil }
     public var modifierRoles = ModifierRoles.mac
     var optionTap = OptionTap()
@@ -482,12 +498,12 @@ public final class Composer {
     private var draftEndsWithVoice = false
 
     public private(set) var pendingAccent: String?
-    public private(set) var hangul = HangulComposer(tables: .none)
+    public internal(set) var hangul = HangulComposer(tables: .none)
+    var hangulWord: HangulWord?
     public var hangulTables: HangulTables? {
         didSet {
             guard hangulTables != oldValue else { return }
-            let typed = hangul.flush()
-            if !typed.isEmpty, !draft.isEmpty { insertIntoDraft(typed) }
+            keepTypedHangul()
             hangul = HangulComposer(tables: hangulTables ?? .none)
             if hangulTables == nil, inputLanguage == .korean { enter(fallbackLanguage(for: .korean)) }
             if !isLevelTwo { setLevelOnePhase() }
@@ -538,7 +554,7 @@ public final class Composer {
     }
 
     public var markedCursor: Int {
-        let before = shownDraft.count - Self.shownLength(tail) + (pendingAccent?.count ?? 0) + hangul.preedit.count
+        let before = shownDraft.count - Self.shownLength(tail) + (pendingAccent?.count ?? 0) + (isLevelTwo ? 0 : hangul.preedit.count)
         if voice != .off { return before + appendix(voice.text).count }
         guard !isLevelTwo, engineState.isComposing else { return before }
         return before + pinyinLine.caret
@@ -548,7 +564,8 @@ public final class Composer {
 
     var tail: String {
         guard !cursorTail.isEmpty, !isLevelTwo, draft.hasSuffix(cursorTail),
-              draft.count - cursorTail.count >= textStart else { return "" }
+            draft.count - cursorTail.count >= textStart
+        else { return "" }
         return cursorTail
     }
 
@@ -581,7 +598,8 @@ public final class Composer {
         let after = tail, start = textStart
         let position = draft.count - after.count
         let chars = Array(draft)
-        let toEdge = modifierRoles.lineEdge.map { event.modifiers.contains(Modifiers.kind($0)) } == true
+        let toEdge =
+            modifierRoles.lineEdge.map { event.modifiers.contains(Modifiers.kind($0)) } == true
             || event.key == .home || event.key == .end
         let wordwise = event.modifiers.contains(Modifiers.kind(modifierRoles.word))
         let left = event.key == .arrow(.left) || event.key == .home
@@ -610,9 +628,10 @@ public final class Composer {
         let trigger = triggerCharacter
         if let (text, letters) = oneAt, draft.count > 1 || engineState.isComposing {
             if letters == text, !text.isEmpty, !paletteMatches.isEmpty { return String(draft.dropFirst(commandTrigger.count)) }
-            return (draftOpenedByChord ? "" : hiddenTrigger) + draft.dropFirst(commandTrigger.count).map {
-                $0 == trigger ? hiddenTrigger : $0.isNewline ? Self.lineBreak : String($0)
-            }.joined()
+            return (draftOpenedByChord ? "" : hiddenTrigger)
+                + (hangulWordShown ?? String(draft.dropFirst(commandTrigger.count))).map {
+                    $0 == trigger ? hiddenTrigger : $0.isNewline ? Self.lineBreak : String($0)
+                }.joined()
         }
         guard draft.contains(trigger) else { return draft }
         let chars = Array(draft)
@@ -633,7 +652,9 @@ public final class Composer {
             while j < chars.count, chars[j].isASCII, chars[j].isLetter || j > i + 1 && chars[j].isNumber { j += 1 }
             let name = String(chars[(i + 1)..<j]).lowercased()
             let afterWord = i > 0 && chars[i - 1].isASCII && (chars[i - 1].isLetter || chars[i - 1].isNumber)
-            if !afterWord, i == 0 ? startsByKey : namesInText, names[name] != nil, j < chars.count, chars[j] == " " || "「“\"".contains(chars[j]) {
+            if !afterWord, i == 0 ? startsByKey : namesInText, names[name] != nil, j < chars.count,
+                chars[j] == " " || "「“\"".contains(chars[j])
+            {
                 out += String(chars[(i + 1)..<j]) + " › "
                 i = chars[j] == " " ? j + 1 : j
             } else if i == paletteAt, pickingCommand {
@@ -658,8 +679,9 @@ public final class Composer {
         switch activeCommand?.kind {
         case .search?, .agents?:
             return searchResults.prefix(9).enumerated().map {
-                Choice(label: String($0.offset + 1), kind: .file(path: $0.element.path), text: $0.element.name,
-                       isComplete: true)
+                Choice(
+                    label: String($0.offset + 1), kind: .file(path: $0.element.path), text: $0.element.name,
+                    isComplete: true)
             }
         case .reminder?:
             return pendingReminder.map { [Choice(label: "1", kind: .reminder($0), text: $0.title, isComplete: true)] } ?? []
@@ -714,13 +736,18 @@ public final class Composer {
             } ?? 0
         }
         if activeCommand?.kind == .search || activeCommand?.kind == .agents || activeCommand?.kind == .reminder
-            || activeCommand?.kind == .message || activeCommand?.kind == .report { return 0 }
+            || activeCommand?.kind == .message || activeCommand?.kind == .report
+        {
+            return 0
+        }
         if let first = replyHighlight(all) { return first }
         if case .translating = phase { return 1 }
         if let i = all.firstIndex(where: {
             if case .translation = $0.kind { return true }
             return $0.kind == .version || $0.kind == .answer
-        }) { return i }
+        }) {
+            return i
+        }
         if let i = all.firstIndex(where: { $0.kind.isRewrite }) { return i }
         return 0
     }
@@ -772,7 +799,6 @@ public final class Composer {
             || command.kind == .report || command.kind == .snippet || command.runsCode
     }
 
-
     public var paletteMatches: [Command] {
         if let secondName { return matches(for: secondName) }
         guard let query = paletteQuery else { return [] }
@@ -782,7 +808,8 @@ public final class Composer {
     func matches(for query: String) -> [Command] {
         let query = query.lowercased(), app = appInUse()
         if paletteCache.generation != commandsGeneration || paletteCache.usage != commandUsage || paletteCache.app != app
-            || paletteCache.matches.count > 64 {
+            || paletteCache.matches.count > 64
+        {
             paletteCache = (commandsGeneration, commandUsage, app, [:])
         }
         if let known = paletteCache.matches[query] { return known.commands }
@@ -809,13 +836,6 @@ public final class Composer {
     public var paletteVisible: ArraySlice<Command> {
         let all = paletteMatches, first = paletteFirstVisible
         return all[first..<min(first + Self.paletteRows, all.count)]
-    }
-
-    func movePaletteHighlight(by steps: Int) {
-        let count = paletteMatches.count
-        guard count > 0 else { return }
-        paletteHighlight = (paletteHighlighted + steps % count + count) % count
-        paletteTop = paletteFirstVisible
     }
 
     public var recipientQuery: String? {
@@ -878,7 +898,8 @@ public final class Composer {
             break
         }
         if let text = event.printableText, text.count == 1, let n = text.first?.wholeNumberValue, n >= 1, found.indices.contains(n - 1),
-           !query.isEmpty, !query.contains(where: { $0.isNumber }), !RecipientSearch.looksLikePhone(query + text) {
+            !query.isEmpty, !query.contains(where: { $0.isNumber }), !RecipientSearch.looksLikePhone(query + text)
+        {
             return .consumed(pickRecipient(at: n - 1))
         }
         return nil
@@ -910,7 +931,7 @@ public final class Composer {
     }
 
     public func handleKeyDown(_ event: KeyEvent) -> Response {
-        var response = keyDown(returnForCommandDraft(event))
+        var response = keyDown(returnThatRuns(event))
         response.effects = forField(response.effects)
         return response
     }
@@ -935,49 +956,11 @@ public final class Composer {
 
     private func typedKeyDown(_ event: KeyEvent) -> Response {
         if let response = handleHangulKey(event) { return response }
-        let finished = finishHangul()
+        if hangulGoesToTheLine(event) { return handleOtherKeyDown(event) }
+        if let response = handleHangulWordKey(event) { return response }
+        let finished = finishSyllable()
         let response = handleOtherKeyDown(event)
         return finished.isEmpty ? response : Response(effects: finished + response.effects, handled: response.handled)
-    }
-
-    private var typesHangul: Bool {
-        inputLanguage == .korean && !isLevelTwo && voice == .off && engine != nil && secondName == nil
-            && draftCommand?.typesLatin != true && nestedLatinFrom == nil && !(draftStartsWithTrigger && draftCommand == nil)
-    }
-
-    private func handleHangulKey(_ event: KeyEvent) -> Response? {
-        guard typesHangul else { return nil }
-        let modifiers = event.modifiers.subtracting(.capsLock)
-        let back = event.key == .backspace && modifiers.isEmpty && !hangul.isEmpty
-        let jamo = modifiers.isSubset(of: .shift) ? hangul.tables.jamo(usage: event.usage, shift: modifiers.contains(.shift)) : nil
-        guard back || jamo != nil else { return nil }
-        shiftPressedAt = nil
-        optionPressed = nil
-        voiceKeys.keyPressed()
-        var effects: [Effect] = []
-        if back {
-            _ = hangul.backspace()
-        } else if let jamo {
-            let done = hangul.feed(jamo)
-            if !done.isEmpty { effects += typeFinished(done) }
-        }
-        setLevelOnePhase()
-        return .consumed(effects + [.updateMarkedText] + (draft.isEmpty ? [] : [.showPanel]))
-    }
-
-    private func finishHangul() -> [Effect] {
-        guard !hangul.isEmpty else { return [] }
-        let text = hangul.flush()
-        let effects = typeFinished(text)
-        setLevelOnePhase()
-        return effects + [.updateMarkedText]
-    }
-
-    private func typeFinished(_ text: String) -> [Effect] {
-        guard !draft.isEmpty || modeCollects(text) else { return asTyped([.commit(text)]) }
-        appendTyped(text)
-        setLevelOnePhase()
-        return []
     }
 
     func handleOtherKeyDown(_ event: KeyEvent) -> Response {
@@ -986,8 +969,9 @@ public final class Composer {
         voiceKeys.keyPressed()
         if let response = handleCodeWordKey(event) ?? handleMagicChord(event) ?? leaveToTheSystem(event) { return response }
         if event.isRepeat, isLevelTwo || !draft.isEmpty,
-           [.enter, .keypadEnter, .space, .tab].contains(event.key)
-            || isLevelTwo && event.printableText?.first?.isNumber == true {
+            [.enter, .keypadEnter, .space, .tab].contains(event.key)
+                || isLevelTwo && event.printableText?.first?.isNumber == true
+        {
             return .consumed()
         }
         if let response = handleChatEditingKey(event) { return response }
@@ -1000,7 +984,7 @@ public final class Composer {
         var prefix: [Effect] = []
         switch voice {
         case let .listening(id, text) where listensHandsFree && event.key != .escape,
-             let .finishing(id, text) where event.key != .escape:
+            let .finishing(id, text) where event.key != .escape:
             prefix = heardSoFar(id: id, text: text, because: .anotherKey)
         case let .listening(id, _), let .finishing(id, _):
             prefix = cancelVoice(id, because: event.key == .escape ? .esc : .anotherKey)
@@ -1008,7 +992,8 @@ public final class Composer {
         case .off:
             break
         }
-        let response = handleNumberedPick(event)
+        let response =
+            handleNumberedPick(event)
             ?? afterPutting(prefix) { dispatchKey(event, afterVoice: afterVoice || !prefix.isEmpty && draftEndsWithVoice) }
         return Response(effects: prefix + response.effects, handled: response.handled)
     }
@@ -1036,7 +1021,9 @@ public final class Composer {
             pendingAccent = nil
             setLevelOnePhase()
             if let text = event.composed {
-                guard !draft.isEmpty || modeCollects(text) || startsCodeWord(text) else { return .done(.consumed(asTyped([.commit(text)]))) }
+                guard !draft.isEmpty || modeCollects(text) || startsCodeWord(text) else {
+                    return .done(.consumed(asTyped([.commit(text)])))
+                }
                 appendTyped(text)
                 setLevelOnePhase()
                 return .done(.consumed([.updateMarkedText] + (codeWord == nil ? [.showPanel] : [])))
@@ -1047,7 +1034,7 @@ public final class Composer {
             return .then([.updateMarkedText])
         }
         guard event.isDeadKey, !isLevelTwo, voice == .off, let engine, !engine.snapshot().isComposing,
-              !draft.isEmpty || engine.snapshot().isAsciiMode, !event.characters.isEmpty
+            !draft.isEmpty || engine.snapshot().isAsciiMode, !event.characters.isEmpty
         else { return .then([]) }
         pendingAccent = event.characters
         setLevelOnePhase()
@@ -1064,21 +1051,26 @@ public final class Composer {
         if modifiers == primary, event.charactersIgnoringModifiers.lowercased() == "c", oneAtStatsHighlighted {
             return .consumed(copyWeekStats())
         }
-        if modifiers == primary, event.charactersIgnoringModifiers.lowercased() == "v", let response = pasteIntoDraft(evenWhereTheAppPastes: pastesIntoCommand) {
+        if modifiers == primary, event.charactersIgnoringModifiers.lowercased() == "v",
+            let response = pasteIntoDraft(evenWhereTheAppPastes: pastesIntoCommand)
+        {
             return response
         }
         if let paste = roles.pasteAnywhere, modifiers == Modifiers.kind(paste), event.charactersIgnoringModifiers.lowercased() == "v",
-           let response = pasteIntoDraft(evenWhereTheAppPastes: true) {
+            let response = pasteIntoDraft(evenWhereTheAppPastes: true)
+        {
             return response
         }
         if let edge = roles.lineEdge, modifiers == Modifiers.kind(edge), leftOrRight, !draft.isEmpty, !isLevelTwo,
-           !engineState.isComposing || dropsCommandDraft, voice == .off, palette == nil, !(oneAt != nil && draft == commandTrigger) {
+            !engineState.isComposing || dropsCommandDraft, voice == .off, palette == nil, !(oneAt != nil && draft == commandTrigger)
+        {
             return .consumed(convertBeforeCursorMove() + moveCursor(event))
         }
         if let response = handleHandoffKey(event) ?? handleReplyKey(event) ?? pinyinLineEdge(event) { return response }
         let byWord = leftOrRight && modifiers.subtracting(.shift) == Modifiers.kind(roles.word)
         if modifiers.contains(primary), !byWord {
-            return dropsCommandDraft || isLatinDraft && !isLevelTwo && !draftIsNoteWithLines ? Response(effects: commitAll(), handled: false) : .passThrough
+            return dropsCommandDraft || isLatinDraft && !isLevelTwo && !draftIsNoteWithLines
+                ? Response(effects: commitAll(), handled: false) : .passThrough
         }
         if event.key == .space, modifiers == [.shift] {
             var space = event
@@ -1125,7 +1117,8 @@ public final class Composer {
             return []
         }
         let held = shiftPressedAt.map { timestamp - $0 }
-        let toggle = isShift && !modifiers.contains(.shift)
+        let toggle =
+            isShift && !modifiers.contains(.shift)
             && held.map { $0 <= Self.shiftTapWindow && !pointerUsedWithin(max($0, 0)) } == true
         shiftPressedAt = nil
         return toggle && shiftTapSwitches ? shiftTap() : []
@@ -1143,7 +1136,9 @@ public final class Composer {
     static let shiftTapWindow: TimeInterval = 0.5
     static let optionTapWindow: TimeInterval = 0.5
 
-    public func choose(index: Int) -> [Effect] { forField(oneAt == nil && palette == nil && !engineState.isComposing ? chooseEndingTheRead(index) : chooseRow(index)) }
+    public func choose(index: Int) -> [Effect] {
+        forField(oneAt == nil && palette == nil && !engineState.isComposing ? chooseEndingTheRead(index) : chooseRow(index))
+    }
 
     public func pickClicked(_ choice: Int) -> [Effect] {
         guard refineIsComposing else { return choose(index: standOnRow(of: choice)) }
@@ -1155,7 +1150,7 @@ public final class Composer {
     }
 
     public func deleteCandidate(index: Int) -> [Effect] {
-        guard oneAt == nil else { return [] }
+        guard oneAt == nil || oneAtTypesWords else { return [] }
         return forField(deleteRow(index))
     }
 
@@ -1175,7 +1170,7 @@ public final class Composer {
         }
         if isLevelTwo { return isQuestionChat ? commitChatPick(index) : commitChoice(at: index) }
         guard voice == .off else { return [] }
-        if oneAt != nil { return chooseOneAt(index) }
+        if oneAt != nil, !oneAtTypesWords { return chooseOneAt(index) }
         if engineState.isComposing {
             guard let engine, engine.selectCandidate(onPage: index) else { return [] }
             return afterEngineChange(engine, effects: [])
@@ -1380,7 +1375,7 @@ public final class Composer {
         if !isLevelTwo, convertingComposition, let engine, engine.snapshot().isComposing {
             insertIntoDraft(engine.commitComposition() ?? "")
         }
-        var text = draft
+        var text = convertingComposition ? draft : draftLeftAsTyped
         text += spoken.isEmpty ? "" : separator(before: spoken, after: text) + spoken
         return effects + finishAsTyped(text, typed: spoken.isEmpty)
     }
@@ -1394,11 +1389,15 @@ public final class Composer {
     }
 
     public var textAsTyped: String {
-        let composed = isLevelTwo ? nil : engine.flatMap { $0.snapshot().isComposing ? apartInDraft($0.rawInput) : nil }
-        return beforeCursor + hangul.preedit + (pendingAccent ?? "") + (composed ?? "") + tail
+        guard !isLevelTwo else { return beforeCursor + (pendingAccent ?? "") + tail }
+        let composed = engine.flatMap { $0.snapshot().isComposing ? apartInDraft($0.rawInput) : nil } ?? ""
+        let written = hangulWordShown.map { commandTrigger + $0 } ?? String(beforeCursor)
+        return written + hangul.preedit + (pendingAccent ?? "") + composed + tail
     }
 
     func typePendingAccent() {
+        settleHangulWord()
+        if isLevelTwo { _ = finishSyllable() }
         if !hangul.isEmpty { insertIntoDraft(hangul.flush()) }
         guard let accent = pendingAccent else { return }
         pendingAccent = nil
@@ -1424,7 +1423,8 @@ public final class Composer {
             return finish(committing: text, leaving: true, selection: .kept, typed: typed ? text : nil)
         }
         let note = content.trimmingCharacters(in: .whitespacesAndNewlines)
-        return finish(committing: "", leaving: true, selection: .kept) + (note.isEmpty ? [] : [.copy(note), .notice(messages.noteNotSaved)])
+        return finish(committing: "", leaving: true, selection: .kept)
+            + (note.isEmpty ? [] : [.copy(note), .notice(messages.noteNotSaved)])
     }
 
     public func refreshEngineState() {
@@ -1444,10 +1444,13 @@ public final class Composer {
             return .consumed(deleteRow(engineState.highlighted))
         }
         if composing, let response = endForSuggestionPrefix(event, engine) { return response }
-        if let response = handleDigitPunctuation(event, composing: composing) ?? handleOneAtKey(event, composing: composing) { return response }
+        if let response = handleDigitPunctuation(event, composing: composing) ?? handleOneAtKey(event, composing: composing) {
+            return response
+        }
         if !composing, let response = handlePaletteKey(event) { return response }
         if event.key == .enter || event.key == .keypadEnter, modifiers.isEmpty,
-           draftCommand != nil, let effects = actionKeyPressed() {
+            draftCommand != nil, !returnPutsLetters, let effects = actionKeyPressed()
+        {
             return .consumed(effects)
         }
         if !composing {
@@ -1465,7 +1468,7 @@ public final class Composer {
         if composing { rimeEvent.modifiers.remove(.capsLock) }
         if event.key == .enter || event.key == .keypadEnter { rimeEvent.modifiers.remove(.shift) }
         if composing, !engineState.candidates.isEmpty, modifiers.isEmpty {
-            switch candidateKey(event.key, engine, inARow: horizontalCandidates || oneAt != nil) {
+            switch candidateKey(event.key, engine, inARow: horizontalCandidates || oneAt != nil && !oneAtTypesWords) {
             case let .send(key)?: rimeEvent = rimeEvent.replacingKey(key)
             case let .done(effects)?: return .consumed(effects)
             case nil: break
@@ -1501,9 +1504,10 @@ public final class Composer {
 
     private func endForSuggestionPrefix(_ event: KeyEvent, _ engine: PinyinEngine) -> Response? {
         guard draft.isEmpty, !isLevelTwo, voice == .off, engine.language == .chinese, engineState.pageNumber == 0, !typesZhuyin,
-              event.modifiers.subtracting([.capsLock, .shift]).subtracting(.sides).isEmpty,
-              let text = event.printableText, ["-", "_", "."].contains(text),
-              finishesSuggestionPrefix(engine.rawInput + text) else { return nil }
+            event.modifiers.subtracting([.capsLock, .shift]).subtracting(.sides).isEmpty,
+            let text = event.printableText, ["-", "_", "."].contains(text),
+            finishesSuggestionPrefix(engine.rawInput + text)
+        else { return nil }
         return .consumed(finishAsTyped(engine.rawInput + text) + [.updateMarkedText])
     }
 
@@ -1511,7 +1515,7 @@ public final class Composer {
 
     private func pasteIntoDraft(evenWhereTheAppPastes: Bool = false) -> Response? {
         guard pastesIntoDraft || evenWhereTheAppPastes, takesPasteAnywhere else { return nil }
-        var effects: [Effect] = []
+        var effects = finishHangul()
         if paletteQuery != nil, oneAt == nil { _ = complete(paletteMatches) }
         if let engine, engine.snapshot().isComposing { effects += convertComposition(engine) }
         setLevelOnePhase()
@@ -1540,7 +1544,9 @@ public final class Composer {
 
     public func pasted(_ content: ClipboardContent, id: Int) -> [Effect] { forField(paste(content, id: id)) }
 
-    public func pasted(_ clipboard: String?, id: Int) -> [Effect] { pasted(clipboard.map(ClipboardContent.text) ?? ClipboardContent.none, id: id) }
+    public func pasted(_ clipboard: String?, id: Int) -> [Effect] {
+        pasted(clipboard.map(ClipboardContent.text) ?? ClipboardContent.none, id: id)
+    }
 
     private func paste(_ content: ClipboardContent, id: Int) -> [Effect] {
         guard pendingPaste == id else { return [] }
@@ -1579,9 +1585,12 @@ public final class Composer {
     static func shownLength(_ text: String) -> Int { text.reduce(0) { $0 + ($1.isNewline ? lineBreak.count : 1) } }
 
     static func noteText(_ text: String) -> String {
-        let kept = String(String.UnicodeScalarView(text.unicodeScalars.filter { scalar in
-            scalar.properties.generalCategory != .control || scalar == "\t" || scalar == "\n" || scalar == "\r" || scalar == "\u{85}"
-        }))
+        let kept = String(
+            String.UnicodeScalarView(
+                text.unicodeScalars.filter { scalar in
+                    scalar.properties.generalCategory != .control || scalar == "\t" || scalar == "\n" || scalar == "\r"
+                        || scalar == "\u{85}"
+                }))
         return kept.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
@@ -1628,6 +1637,9 @@ public final class Composer {
         case .arrow(.up), .arrow(.down):
             movePaletteHighlight(by: event.key == .arrow(.up) ? -1 : 1)
             return .consumed([.showPanel])
+        case .pageUp where plain, .pageDown where plain:
+            movePaletteHighlight(by: event.key == .pageUp ? -Self.paletteRows : Self.paletteRows, wraps: false)
+            return .consumed([.showPanel])
         default:
             break
         }
@@ -1638,12 +1650,15 @@ public final class Composer {
                 paletteHighlight = 0
                 return .consumed([.updateMarkedText, .showPanel])
             }
-            if c.isNumber, !query.isEmpty, case let name = query.lowercased() + text, commands.contains(where: { $0.name.hasPrefix(name) }) {
+            if c.isNumber, !query.isEmpty, case let name = query.lowercased() + text, commands.contains(where: { $0.name.hasPrefix(name) })
+            {
                 draft += text
                 paletteHighlight = 0
                 return .consumed([.updateMarkedText, .showPanel])
             }
-            if let n = c.wholeNumberValue, n >= 1, n <= Self.paletteRows, case let row = paletteFirstVisible + n - 1, matches.indices.contains(row) {
+            if let n = c.wholeNumberValue, n >= 1, n <= Self.paletteRows, case let row = paletteFirstVisible + n - 1,
+                matches.indices.contains(row)
+            {
                 return .consumed(complete(matches, at: row))
             }
         }
@@ -1652,8 +1667,7 @@ public final class Composer {
 
     func complete(_ matches: [Command], at index: Int? = nil, run: Bool = false) -> [Effect] {
         let command = matches[index ?? paletteHighlighted]
-        let palette = self.palette
-        let nested = palette != nil
+        let palette = self.palette, nested = palette != nil
         if command.kind == .settings, !nested {
             return finish(committing: "") + [command == .stats ? .openSettingsAt(.weekStats) : .openSettings, used(command)]
         }
@@ -1664,7 +1678,7 @@ public final class Composer {
             let effects = startAction().effects
             return phase == .idle ? effects : [.updateMarkedText, .showPanel] + effects
         }
-        if run, command.script?.input == ScriptCommand.Input.none || command.kind == .report, !nested {
+        if run, !nested, command.script?.input == ScriptCommand.Input.none || [.report, .agents].contains(command.kind) {
             draft = "\(commandTrigger)\(command.name) "
             paletteHighlight = 0
             setLevelOnePhase()
@@ -1680,7 +1694,7 @@ public final class Composer {
             nestedLatinFrom = draft.count
         }
         setLevelOnePhase()
-        return [.updateMarkedText, .showPanel]
+        return [.updateMarkedText, .showPanel] + unreadableSelectionTold(for: command)
     }
 
     static func abbreviatingHome(_ path: String) -> String {
@@ -1692,10 +1706,13 @@ public final class Composer {
     }
 
     func commitPalette(then event: KeyEvent) -> Response {
+        settleHangulWord()
         let typed = typedByUser(draft)
         let effects = finish(committing: typed, typed: typed)
         let next = handleLevelOne(event)
-        guard !next.handled, !appTakesKeysAfterInsert, !typed.isEmpty else { return Response(effects: effects + next.effects, handled: next.handled) }
+        guard !next.handled, !appTakesKeysAfterInsert, !typed.isEmpty else {
+            return Response(effects: effects + next.effects, handled: next.handled)
+        }
         let text = event.printableText
         if let text, effects.contains(where: { if case .commit = $0 { true } else { false } }) { typedIntoField(text) }
         let afterKey = effects.flatMap { effect -> [Effect] in
@@ -1705,7 +1722,7 @@ public final class Composer {
         return .consumed(afterKey + next.effects)
     }
 
-    private func appendTyped(_ text: String, afterVoice: Bool = false) {
+    func appendTyped(_ text: String, afterVoice: Bool = false) {
         insertIntoDraft(afterVoice ? appendix(text) : text)
         if let from = nestedLatinFrom, text == " ", draft.count > from + 1 {
             nestedLatinFrom = nil
@@ -1864,8 +1881,10 @@ public final class Composer {
             restoreChineseAfterOpen = false
         }
         enter(next)
-        return effects + [.updateMarkedText, .inputLanguageChanged(inputLanguage),
-                          .notice(next == .code ? messages.codeMode : messages.mode(inputLanguage))]
+        return effects + [
+            .updateMarkedText, .inputLanguageChanged(inputLanguage),
+            .notice(next == .code ? messages.codeMode : messages.mode(inputLanguage)),
+        ]
     }
 
     private func toggleLatin() -> [Effect] {
@@ -1880,7 +1899,7 @@ public final class Composer {
         }
         if engine.snapshot().isAsciiMode == latin {
             if !latin, engine.snapshot().isComposing {
-                let rest = apartInDraft(engine.rawInput)
+                let rest = lettersPutIn(engine)
                 engine.clearComposition()
                 if !rest.isEmpty { effects += accept(rest) }
             }
@@ -1933,11 +1952,14 @@ public final class Composer {
             if case .failed = phase {
                 if let place = failureFixedIn { return .consumed(openFailureFix(place)) }
                 if activeCommand?.kind == .message { return .consumed(startAction().effects) }
-                return .consumed(activeCommand?.kind == .reminder ? backToDraft()
-                                 : finishWithTheWords())
+                return .consumed(
+                    activeCommand?.kind == .reminder
+                        ? backToDraft()
+                        : finishWithTheWords())
             }
             if event.modifiers.subtracting(.capsLock) == .shift, phase == .choosing,
-               refineRequest != nil || activeCommand?.kind == .convert {
+                refineRequest != nil || activeCommand?.kind == .convert
+            {
                 return .consumed(finishAsTyped(draft))
             }
             return .consumed(commitChoice(at: highlighted))
@@ -1973,6 +1995,7 @@ public final class Composer {
     }
 
     func runRefine(fresh: Bool = false) -> [Effect] {
+        _ = finishSyllable()
         if let engine, engine.snapshot().isComposing {
             _ = convertComposition(engine)
             engineState = engine.snapshot()
@@ -2005,14 +2028,10 @@ public final class Composer {
         guard let last = popRound() else { return backToDraft() }
         var effects: [Effect] = []
         if case .translating = phase { effects.append(.cancelConversion) }
-        if let engine, engine.snapshot().isComposing {
-            engine.clearComposition()
-            engineState = engine.snapshot()
-        }
+        dropNextQuestion()
         result = last.answer
         refineID = nil
         refineError = nil
-        (refineText, replyState.linePasted) = ("", false)
         highlightOverride = nil
         phase = .choosing
         return effects + [.showPanel]
@@ -2022,7 +2041,9 @@ public final class Composer {
         guard let last = popRound(failed: true) else { return [.showPanel] }
         result = last.answer
         refineID = nil
-        if refineText.isEmpty, !engineState.isComposing { (refineText, replyState.linePasted) = (last.instruction, replyState.sentLinePasted) }
+        if refineText.isEmpty, !composesLine {
+            (refineText, replyState.linePasted) = (last.instruction, replyState.sentLinePasted)
+        }
         refineError = message
         highlightOverride = nil
         phase = .choosing
@@ -2030,11 +2051,10 @@ public final class Composer {
     }
 
     private func resetRefine() {
-        if isLevelTwo, let engine, engine.snapshot().isComposing {
-            engine.clearComposition()
-            engineState = engine.snapshot()
-        }
-        (refineText, replyState.followUp, replyState.followUpImage, replyState.followUpRecognition, replyState.kept.reopened) = ("", nil, nil, nil, nil)
+        if isLevelTwo { dropNextQuestion() }
+        (refineText, replyState.followUp, replyState.followUpImage, replyState.followUpRecognition, replyState.kept.reopened) = (
+            "", nil, nil, nil, nil
+        )
         (refinements, replyState.pastedSites, replyState.linePasted, replyState.sentLinePasted) = ([], [], false, false)
         refineRequest = nil
         refineID = nil
@@ -2074,7 +2094,9 @@ public final class Composer {
         }
         if let script = command.script { return startScript(command, script, input: input) }
         if command.kind == .report { return startReport(command, sentence: input) }
-        guard !input.isEmpty, command.preset == nil || selected != nil || !sentWords.isEmpty else { return .consumed([.notice(messages.typeAfterCommand)]) }
+        guard !input.isEmpty, command.preset == nil || selected != nil || !sentWords.isEmpty else {
+            return .consumed([.notice(nothingToWorkOn(for: command))])
+        }
         if command.usesAI, let refusal = aiRefusal() { return .consumed([.updateMarkedText, .notice(refusal)]) }
         if command.kind == .terminal { return startInTerminal(command, input: input) }
         if command.kind == .note {
@@ -2109,8 +2131,11 @@ public final class Composer {
         }
         refineRequest = refinable(start, command: command, input: input)
         let untrusted = selected != nil || screenshot != nil || plan?.isEmpty == false
-        let web = saved || (command.isAICommand || untrusted) && draftHasOutsideText ? SessionWeb.only([]) : SessionWeb(untrusted: untrusted, typed: typed)
-        questionConversation = command == .question || command.isAICommand
+        let web =
+            saved || (command.isAICommand || untrusted) && draftHasOutsideText
+            ? SessionWeb.only([]) : SessionWeb(untrusted: untrusted, typed: typed)
+        questionConversation =
+            command == .question || command.isAICommand
             ? QuestionConversation(web: web, attachments: questionAttachments(command)) : nil
         return requestStarted(start, commands: [command] + (inner?.snippets ?? []) + (plan?.inner.map(\.command) ?? []), codeLeft: codeLeft)
     }
@@ -2152,7 +2177,9 @@ public final class Composer {
         guard rendered.text.count <= Self.maxNoteLength else { return [.notice(messages.snippetTooLong)] }
         let text = rendered.text
         let usage = used(command)
-        var effects = typesResults && !text.isEmpty ? finish(committing: "", selection: .replaced) + [.typeOut(text)]
+        var effects =
+            typesResults && !text.isEmpty
+            ? finish(committing: "", selection: .replaced) + [.typeOut(text)]
             : finish(committing: text, selection: .replaced)
         if let back = rendered.caretBack, !text.isEmpty { effects.append(.moveCaret(back: back)) }
         return effects + [usage]
@@ -2167,8 +2194,9 @@ public final class Composer {
     }
 
     private func snippetValues(typed: String, fields: [String], clipboard: String = "") -> SnippetValues {
-        SnippetValues(input: typed, fields: fields, clipboard: clipboard, selection: selectionInUse ?? "", now: now(),
-                      timeZone: timeZone, locale: messages.locale)
+        SnippetValues(
+            input: typed, fields: fields, clipboard: clipboard, selection: selectionInUse ?? "", now: now(),
+            timeZone: timeZone, locale: messages.locale)
     }
 
     public var snippetPreview: String? {
@@ -2184,7 +2212,8 @@ public final class Composer {
         let (mode, rest) = WritingMode.parse(command, typed, trigger: triggerWhileOn, offered: Command.preset(other, in: commands)?.name)
         if rest.isEmpty {
             let namesACommand = words(of: selection, for: command) != selection
-            return .startConversion(input: (typed.isEmpty ? namesACommand ? WritingMode.namesAreText : "" : typed + " ") + selection, id: id)
+            return .startConversion(
+                input: (typed.isEmpty ? namesACommand ? WritingMode.namesAreText : "" : typed + " ") + selection, id: id)
         }
         let task = mode == .improve ? "improve" : mode == .translate ? "translate" : "translate, and improve it"
         return .startCommand(.edit, input: Prompt.editRequest(instruction: task + ": " + rest, text: selection), id: id)
@@ -2202,8 +2231,11 @@ public final class Composer {
             return .consumed([.notice(messages.confirm(script))])
         }
         if script.background {
-            return .consumed(finish(committing: "") + [.startBackgroundScript(command, arguments: arguments, query: input),
-                                                       .notice(messages.scriptStarted + script.title), used(command)])
+            return .consumed(
+                finish(committing: "") + [
+                    .startBackgroundScript(command, arguments: arguments, query: input),
+                    .notice(messages.scriptStarted + script.title), used(command),
+                ])
         }
         return .consumed(runScript(command, arguments: arguments, query: input, action: false) + [used(command)])
     }
@@ -2218,7 +2250,9 @@ public final class Composer {
         pendingReminder = nil
         highlightOverride = nil
         activeCommand = command
-        return [.startScript(command, arguments: arguments, query: query, id: requestCounter, action: action), .updateMarkedText, .showPanel]
+        return [
+            .startScript(command, arguments: arguments, query: query, id: requestCounter, action: action), .updateMarkedText, .showPanel,
+        ]
     }
 
     public func receiveScript(_ output: ScriptOutput, isFinal: Bool, id: Int) -> [Effect] {
@@ -2248,7 +2282,9 @@ public final class Composer {
             let lines = output.lines
             if shows { return lines.suffix(Self.shownLines).map { Choice(label: "", kind: .shown, text: $0, isComplete: true) } }
             let each = lines.count > 1 ? lines.prefix(8).map { $0 } : []
-            return ([text] + each).enumerated().map { Choice(label: String($0.offset + 1), kind: .answer, text: $0.element, isComplete: true) }
+            return ([text] + each).enumerated().map {
+                Choice(label: String($0.offset + 1), kind: .answer, text: $0.element, isComplete: true)
+            }
         }
     }
 
@@ -2314,7 +2350,8 @@ public final class Composer {
 
     public var listItem: ScriptItem? {
         guard let key = listKey, listAnswered == key, let items = currentList?.items, items.indices.contains(listHighlight),
-              items[listHighlight].valid else { return nil }
+            items[listHighlight].valid
+        else { return nil }
         return items[listHighlight]
     }
 
@@ -2345,7 +2382,11 @@ public final class Composer {
         let usage = used(command)
         switch item.action {
         case .insert:
-            return (typesResults ? finish(committing: "", selection: .replaced) + [.typeOut(item.insertText)] : finish(committing: item.insertText)) + [usage]
+            return
+                (typesResults
+                ? finish(committing: "", selection: .replaced) + [.typeOut(item.insertText)] : finish(committing: item.insertText)) + [
+                    usage
+                ]
         case .open:
             guard let url = item.openURL else { return [.notice(messages.cantOpen + (item.arg ?? item.title))] }
             return finish(committing: "") + [.openLink(url), usage]
@@ -2395,8 +2436,11 @@ public final class Composer {
 
     func innerPlan(_ input: String) -> (plan: CommandPlan, snippets: [Command], codeLeft: Bool) {
         let usable = draftHasOutsideText ? commands.filter { !$0.runsCode } : commands
-        let filled = CommandPlan.make(input, commands: usable, trigger: triggerWhileOn?.first).fillingSnippets(snippetValues(typed: "", fields: []))
-        let codeLeft = draftHasOutsideText && CommandPlan.make(input, commands: commands, trigger: triggerWhileOn?.first).inner.contains { $0.command.runsCode }
+        let filled = CommandPlan.make(input, commands: usable, trigger: triggerWhileOn?.first).fillingSnippets(
+            snippetValues(typed: "", fields: []))
+        let codeLeft =
+            draftHasOutsideText
+            && CommandPlan.make(input, commands: commands, trigger: triggerWhileOn?.first).inner.contains { $0.command.runsCode }
         return (filled.plan, filled.used, codeLeft)
     }
 
@@ -2406,7 +2450,7 @@ public final class Composer {
         draft = ""
         draftOpenedByChord = false
         pendingAccent = nil
-        _ = hangul.flush()
+        clearHangul()
         messageRecipient = nil
         engine?.clearComposition()
         engineState = engine?.snapshot() ?? .empty
@@ -2433,7 +2477,7 @@ public final class Composer {
             let listening: Bool
             if case .listening = voice { listening = true } else { listening = false }
             return (event.key == .enter || event.key == .keypadEnter)
-                && (modifiers.isEmpty || listening && modifiers == voiceKeyWithKeys)
+                && (modifiers.isEmpty && !returnPutsLetters || listening && modifiers == voiceKeyWithKeys)
         case .optionSpace:
             return event.key == .space && modifiers == Modifiers.kind(modifierRoles.actionTap)
         case let .shortcut(key):
@@ -2486,7 +2530,7 @@ public final class Composer {
     }
 
     private func acceptInLevelTwo() -> [Effect] {
-        if typesRefine, actionKey != .enter, !refineText.isEmpty || engineState.isComposing { return runRefine() }
+        if typesRefine, actionKey != .enter, refineLine != nil { return runRefine() }
         if case .failed = phase {
             if let place = failureFixedIn { return openFailureFix(place) }
             return activeCommand?.kind == .reminder ? backToDraft() : startAction().effects
@@ -2514,7 +2558,7 @@ public final class Composer {
     public static func picks(_ choice: Choice) -> Bool {
         guard choice.isComplete else { return false }
         switch choice.kind {
-        case .issue: return true
+        case .issue, .sendReport, .copyReport: return true
         case .shown: return false
         case let .item(item): return item.valid
         default: return !choice.text.isEmpty
@@ -2524,7 +2568,7 @@ public final class Composer {
     func commitChoice(at index: Int) -> [Effect] {
         let all = choices
         guard all.indices.contains(index), all[index].isComplete else { return [] }
-        if case let .issue(url) = all[index].kind, let command = activeCommand { return openReport(url, command) }
+        if let command = activeCommand, command.kind == .report { return commitReport(all[index], command) }
         guard !all[index].text.isEmpty else { return [] }
         if all[index].kind == .original, selection != nil, !showsReopenedResult { return finish(committing: "", selection: .kept) }
         if case let .file(path) = all[index].kind { return finish(committing: "") + [opening(path)] }
@@ -2547,8 +2591,10 @@ public final class Composer {
         case kept
     }
 
-    func finish(committing text: String, leaving: Bool = false, selection end: SelectionEnd? = nil,
-                typed: String? = nil) -> [Effect] {
+    func finish(
+        committing text: String, leaving: Bool = false, selection end: SelectionEnd? = nil,
+        typed: String? = nil
+    ) -> [Effect] {
         let typed = draftHasOutsideText ? nil : typed
         let (selected, inTheWay) = (selection, end == .kept && selectionInTheWay)
         (selection, selectionPending, selectionEnded) = (nil, false, false)
@@ -2563,7 +2609,7 @@ public final class Composer {
         engineState = engine?.snapshot() ?? .empty
         (draft, draftOpenedByChord) = ("", false)
         pendingAccent = nil
-        _ = hangul.flush()
+        clearHangul()
         messageRecipient = nil
         clearRecipientResults()
         draftEndsWithVoice = false

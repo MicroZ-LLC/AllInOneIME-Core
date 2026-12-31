@@ -7,7 +7,9 @@ extension Config {
         var wrote = false, perApp = 0
         try AIConfig.patchingFile(at: url) { file in
             if case let .object(apps)? = file["appProfiles"] {
-                perApp = apps.values.filter { if case let .object(fields) = $0 { return fields["rewriteStyles"] != nil } else { return false } }.count
+                perApp =
+                    apps.values.filter { if case let .object(fields) = $0 { return fields["rewriteStyles"] != nil } else { return false } }
+                    .count
             }
             guard let styles = file["rewriteStyles"] else { return }
             var legacy = Config.default
@@ -17,7 +19,11 @@ extension Config {
             var improve: [String: AIConfig.JSONValue] = [:]
             if case let .object(fields)? = presets[PresetCommand.improve.rawValue] { improve = fields }
             let ownPrompt: Bool
-            if case let .string(text)? = improve["prompt"] { ownPrompt = !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } else { ownPrompt = false }
+            if case let .string(text)? = improve["prompt"] {
+                ownPrompt = !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            } else {
+                ownPrompt = false
+            }
             if !ownPrompt, let prompt = legacy.migratedImprovePrompt(language: language) {
                 improve["prompt"] = .string(prompt)
                 presets[PresetCommand.improve.rawValue] = .object(improve)

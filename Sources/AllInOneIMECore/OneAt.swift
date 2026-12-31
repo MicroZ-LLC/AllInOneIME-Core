@@ -11,6 +11,7 @@ public enum OneAt {
         case askFront
         case insert(OneAtInsert)
         case lastResult(KeptResult.Summary)
+        case chinese(String)
 
         public var id: String {
             switch self {
@@ -23,13 +24,14 @@ public enum OneAt {
             case .askFront: return "askFront"
             case let .insert(insert): return "insert:" + insert.text
             case .lastResult: return "lastResult"
+            case .chinese: return "chinese"
             }
         }
 
         public var command: Command? {
             switch self {
             case let .command(command), let .write(command): return command
-            case .value, .insert, .lastResult: return nil
+            case .value, .insert, .lastResult, .chinese: return nil
             case .open: return .open
             case .reminder: return .reminder
             case .edit: return .improve
@@ -74,11 +76,13 @@ public enum OneAt {
         public var language = "en"
         public var inserts: [OneAtInsert] = []
 
-        public init(text: String, letters: String? = nil, selection: String? = nil, commands: [Command], named: [Command] = [],
-                    usage: CommandUsage = CommandUsage(), app: String? = nil, chat: Bool = false, noAI: Bool = false,
-                    mainLanguage: Language = .chinese, instant: @escaping (String) -> [SearchResult] = { _ in [] },
-                    files: [SearchResult] = [], reminder: @escaping (String) -> ReminderDraft? = { _ in nil },
-                    words: @escaping (Command) -> [String] = { _ in [] }) {
+        public init(
+            text: String, letters: String? = nil, selection: String? = nil, commands: [Command], named: [Command] = [],
+            usage: CommandUsage = CommandUsage(), app: String? = nil, chat: Bool = false, noAI: Bool = false,
+            mainLanguage: Language = .chinese, instant: @escaping (String) -> [SearchResult] = { _ in [] },
+            files: [SearchResult] = [], reminder: @escaping (String) -> ReminderDraft? = { _ in nil },
+            words: @escaping (Command) -> [String] = { _ in [] }
+        ) {
             self.text = text
             self.letters = letters
             self.selection = selection
@@ -129,7 +133,8 @@ public enum OneAt {
         }
 
         guard !text.isEmpty || input.letters?.isEmpty == false else {
-            let all = input.named.isEmpty ? Command.palette("", in: input.commands, usage: input.usage, app: input.app, limit: .max) : input.named
+            let all =
+                input.named.isEmpty ? Command.palette("", in: input.commands, usage: input.usage, app: input.app, limit: .max) : input.named
             return openingSystemSettings(all.filter { ai || !$0.usesAI }.map(Action.command), language: input.language)
         }
 
@@ -172,7 +177,9 @@ public enum OneAt {
     }
 
     static func unlisted(_ results: [SearchResult], after listed: [SearchResult]) -> [SearchResult] {
-        func same(_ a: SearchResult, _ b: SearchResult) -> Bool { a.path == b.path || a.bundleID != nil && a.bundleID == b.bundleID && a.name == b.name }
+        func same(_ a: SearchResult, _ b: SearchResult) -> Bool {
+            a.path == b.path || a.bundleID != nil && a.bundleID == b.bundleID && a.name == b.name
+        }
         var kept: [SearchResult] = []
         for result in results where !(listed + kept).contains(where: { same($0, result) }) { kept.append(result) }
         return kept
@@ -215,11 +222,14 @@ public enum OneAt {
         guard !keywords.isEmpty, text.count <= 60 else { return [] }
         let named = Set(input.named.map(\.name))
         return input.commands.filter { command in
-            guard command.custom != nil || command.plugin != nil || command.script != nil, !named.contains(command.name) else { return false }
-            let words = input.words(command)
-            return !words.isEmpty && keywords.allSatisfy { keyword in
-                keyword.containsHan ? words.contains { $0.contains(keyword) } : words.contains { $0.hasPrefix(keyword) }
+            guard command.custom != nil || command.plugin != nil || command.script != nil, !named.contains(command.name) else {
+                return false
             }
+            let words = input.words(command)
+            return !words.isEmpty
+                && keywords.allSatisfy { keyword in
+                    keyword.containsHan ? words.contains { $0.contains(keyword) } : words.contains { $0.hasPrefix(keyword) }
+                }
         }
     }
 
@@ -229,15 +239,19 @@ public enum OneAt {
     }
 
     static let chineseQuestionWords = ["吗", "呢", "什么", "怎么", "为什么", "哪", "几", "多少"]
-    static let chineseNonQuestions = ["几乎", "好几", "这几", "那几", "前几", "后几", "十几", "几十", "几百", "几千", "几万",
-                                      "没什么", "没有什么", "不算什么", "什么都", "什么也", "不怎么", "怎么都", "怎么也",
-                                      "哪怕", "哪里哪里", "哪儿都", "哪里都", "哪都", "多少有", "或多或少"]
+    static let chineseNonQuestions = [
+        "几乎", "好几", "这几", "那几", "前几", "后几", "十几", "几十", "几百", "几千", "几万",
+        "没什么", "没有什么", "不算什么", "什么都", "什么也", "不怎么", "怎么都", "怎么也",
+        "哪怕", "哪里哪里", "哪儿都", "哪里都", "哪都", "多少有", "或多或少",
+    ]
     static let inAFewTimes = try? NSRegularExpression(
         pattern: "(^|[\\s\\p{P}\\p{N}没不又刚已都还才再等就要会也只先经便我你他她它们咱这那])过几(个?(小时|星期|月)|[天日分秒周年])")
 
-    static let englishQuestionWords: Set<String> = ["how", "what", "why", "when", "where", "who", "whose", "whom", "which",
-                                                     "can", "could", "should", "would", "will", "is", "are", "was", "were",
-                                                     "do", "does", "did"]
+    static let englishQuestionWords: Set<String> = [
+        "how", "what", "why", "when", "where", "who", "whose", "whom", "which",
+        "can", "could", "should", "would", "will", "is", "are", "was", "were",
+        "do", "does", "did",
+    ]
 
     public static func isQuestion(_ text: String) -> Bool {
         let text = text.trimmingCharacters(in: .whitespaces)
@@ -296,7 +310,8 @@ public enum Arithmetic {
         guard normalized.count <= 200, normalized.contains(where: \.isNumber) else { return nil }
         var parser = Parser(characters: normalized.filter { !$0.isWhitespace })
         guard let value = parser.sum(), parser.atEnd, parser.operators > 0, value.isFinite,
-              !isDateOrPhoneNumber(String(normalized)) else { return nil }
+            !isDateOrPhoneNumber(String(normalized))
+        else { return nil }
         return value
     }
 

@@ -9,7 +9,8 @@ import Testing
 private final class RaceStub: URLProtocol, @unchecked Sendable {
     static let body = "0123456789"
 
-    private let isStopped = Locked(initialState: false)
+    private let lock = NSRecursiveLock()
+    private var isStopped = false
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -42,20 +43,23 @@ private final class RaceStub: URLProtocol, @unchecked Sendable {
     private func play(_ url: URL, fails: Bool) {
         let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1",
                                        headerFields: ["Content-Length": "\(Self.body.utf8.count)"])!
-        if isStopped.withLock({ $0 }) { return }
-        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        if isStopped.withLock({ $0 }) { return }
-        client?.urlProtocol(self, didLoad: Data(Self.body.utf8))
-        if isStopped.withLock({ $0 }) { return }
-        if fails {
-            client?.urlProtocol(self, didFailWithError: URLError(.networkConnectionLost))
-        } else {
-            client?.urlProtocolDidFinishLoading(self)
+        unlessStopped { client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed) }
+        unlessStopped { client?.urlProtocol(self, didLoad: Data(Self.body.utf8)) }
+        unlessStopped {
+            if fails {
+                client?.urlProtocol(self, didFailWithError: URLError(.networkConnectionLost))
+            } else {
+                client?.urlProtocolDidFinishLoading(self)
+            }
         }
     }
 
+    private func unlessStopped(_ tell: () -> Void) {
+        lock.withLock { if !isStopped { tell() } }
+    }
+
     override func stopLoading() {
-        isStopped.withLock { $0 = true }
+        lock.withLock { isStopped = true }
     }
 }
 

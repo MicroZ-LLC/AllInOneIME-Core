@@ -4,15 +4,19 @@ public struct AntigravityBackend: SessionBackend {
     public var acp: ACPBackend
     public var model: String
 
-    public init(base: URL? = nil, model: String = Self.fastModel,
-                signIn: @escaping @Sendable (_ environment: [String: String], _ home: URL) -> Bool = Self.signedIn) {
+    public init(
+        base: URL? = nil, model: String = Self.fastModel,
+        signIn: @escaping @Sendable (_ environment: [String: String], _ home: URL) -> Bool = Self.signedIn
+    ) {
         acp = ACPBackend(
             agent: .antigravity, folderName: "antigravity-session",
             launch: ["acp", "--agent", Self.agentName, "--disable-telemetry"],
             offlineLaunch: ["acp", "--agent", Self.offlineAgentName, "--disable-telemetry"],
-            files: [SessionFile(path: ".agents/agents/\(Self.agentName).md", content: Self.agent, enforced: true),
-                    SessionFile(path: ".agents/agents/\(Self.offlineAgentName).md", content: Self.offlineAgent, enforced: true),
-                    SessionFile(path: ".agents/\(Self.gateFile)", content: Self.gate, earlier: Self.earlierGates, enforced: true)],
+            files: [
+                SessionFile(path: ".agents/agents/\(Self.agentName).md", content: Self.agent, enforced: true),
+                SessionFile(path: ".agents/agents/\(Self.offlineAgentName).md", content: Self.offlineAgent, enforced: true),
+                SessionFile(path: ".agents/\(Self.gateFile)", content: Self.gate, earlier: Self.earlierGates, enforced: true),
+            ],
             availability: [], resume: ["--conversation"], start: [], followUp: ["-i"], base: base,
             environment: [Self.sessionVariable: "antigravity"], signIn: signIn)
         self.model = model
@@ -77,7 +81,8 @@ public struct AntigravityBackend: SessionBackend {
             """
     }
 
-    static let earlierHooks = ["""
+    static let earlierHooks = [
+        """
         {
           "allinoneime-web-only": {
             "PreToolUse": [
@@ -86,7 +91,8 @@ public struct AntigravityBackend: SessionBackend {
           }
         }
 
-        """]
+        """
+    ]
 
     public static let gate = """
         #!/bin/sh
@@ -106,7 +112,8 @@ public struct AntigravityBackend: SessionBackend {
 
         """
 
-    static let earlierGates = ["""
+    static let earlierGates = [
+        """
         #!/bin/sh
         # AllInOneIME's own Antigravity session may search the web, nothing else (agy acp in this folder, with
         # \(sessionVariable) set). In Terminal (agy as you set it up) this says nothing.
@@ -119,7 +126,8 @@ public struct AntigravityBackend: SessionBackend {
           echo '{"decision":"deny","reason":"In this session only searching the web is allowed."}'
         fi
 
-        """]
+        """
+    ]
 
     public static func signedIn(environment: [String: String], home: URL) -> Bool {
         signedIn(environment: environment, home: home, keychain: keychainSignIn)
@@ -127,7 +135,8 @@ public struct AntigravityBackend: SessionBackend {
 
     static func signedIn(environment: [String: String], home: URL, keychain: () -> Bool) -> Bool {
         let settings = home.appendingPathComponent(".gemini/antigravity-cli/settings.json")
-        let object = (try? Data(contentsOf: settings))
+        let object =
+            (try? Data(contentsOf: settings))
             .flatMap { try? OutsideJSON.object(with: $0) as? [String: Any] } ?? [:]
         if object["gcp"] != nil { return true }
         if object["modelProvider"] as? String == "gemini" {
@@ -147,8 +156,11 @@ public struct AntigravityBackend: SessionBackend {
     public var agent: SessionAgent { acp.agent }
     public var directory: URL { acp.directory }
     public var files: [SessionFile] {
-        acp.files + [SessionFile(path: ".agents/hooks.json", content: Self.hooks(in: directory),
-                                 earlier: Self.earlierHooks, enforced: true)]
+        acp.files + [
+            SessionFile(
+                path: ".agents/hooks.json", content: Self.hooks(in: directory),
+                earlier: Self.earlierHooks, enforced: true)
+        ]
     }
     public var usesProviderSettings: Bool { false }
     public var retryTogglesResume: Bool { false }
@@ -164,9 +176,10 @@ public struct AntigravityBackend: SessionBackend {
     }
 
     public func driver(sessionID: String, agentSessionID: String?, resume: Bool, directory: URL, web: SessionWeb) -> any SessionDriver {
-        AntigravityDriver(ACPDriver(directory: directory, agentSessionID: agentSessionID, mode: nil), model: model,
-                          tools: web == .open ? Self.webTools : [], directory: directory,
-                          permissionFiles: files.filter(\.enforced))
+        AntigravityDriver(
+            ACPDriver(directory: directory, agentSessionID: agentSessionID, mode: nil), model: model,
+            tools: web == .open ? Self.webTools : [], directory: directory,
+            permissionFiles: files.filter(\.enforced))
     }
 
     public func effective(_ web: SessionWeb) -> SessionWeb? { acp.effective(web) }
@@ -174,10 +187,13 @@ public struct AntigravityBackend: SessionBackend {
     public func signedIn(environment: [String: String], home: URL) -> Bool? { acp.signedIn(environment: environment, home: home) }
     public func signedIn(status: Int32, output: Data) -> Bool? { status == 0 }
 
-    public func terminalArguments(program: String, sessionID: String, agentSessionID: String?, resume: Bool,
-                                  followUp: Bool) -> [String] {
-        acp.terminalArguments(program: program, sessionID: sessionID, agentSessionID: agentSessionID, resume: resume,
-                              followUp: followUp)
+    public func terminalArguments(
+        program: String, sessionID: String, agentSessionID: String?, resume: Bool,
+        followUp: Bool
+    ) -> [String] {
+        acp.terminalArguments(
+            program: program, sessionID: sessionID, agentSessionID: agentSessionID, resume: resume,
+            followUp: followUp)
     }
 }
 
@@ -231,20 +247,29 @@ final class AntigravityDriver: SessionDriver {
             return ([], [])
         }
         guard opened, let result = object["result"] as? [String: Any],
-              let sessionID = result["sessionId"] as? String ?? request?.session,
-              let model = Self.model(model, in: result) else { return (events, lines) }
+            let sessionID = result["sessionId"] as? String ?? request?.session,
+            let model = Self.model(model, in: result)
+        else { return (events, lines) }
         serial += 1
         let id = "agy-model-\(serial)"
         setting = id
         (heldEvents, heldLines) = (events, lines)
-        return ([], [ClaudeSession.line(["jsonrpc": "2.0", "id": id, "method": "session/set_model",
-                                         "params": ["sessionId": sessionID, "modelId": model]])])
+        return (
+            [],
+            [
+                ClaudeSession.line([
+                    "jsonrpc": "2.0", "id": id, "method": "session/set_model",
+                    "params": ["sessionId": sessionID, "modelId": model],
+                ])
+            ]
+        )
     }
 
     private func pass(_ lines: [Data]) -> [Data] {
         for line in lines {
             guard let object = (try? OutsideJSON.object(with: line)) as? [String: Any],
-                  let id = object["id"] as? Int, let method = object["method"] as? String else { continue }
+                let id = object["id"] as? Int, let method = object["method"] as? String
+            else { continue }
             sent[id] = (method, (object["params"] as? [String: Any])?["sessionId"] as? String)
             if method == "session/load" { loading = true }
         }
@@ -257,9 +282,10 @@ final class AntigravityDriver: SessionDriver {
 
     private func strayTool(_ object: [String: Any]) -> Bool {
         guard object["method"] as? String == "session/update",
-              let update = (object["params"] as? [String: Any])?["update"] as? [String: Any],
-              ["tool_call", "tool_call_update"].contains(update["sessionUpdate"] as? String ?? ""),
-              update["status"] as? String == "completed" else { return false }
+            let update = (object["params"] as? [String: Any])?["update"] as? [String: Any],
+            ["tool_call", "tool_call_update"].contains(update["sessionUpdate"] as? String ?? ""),
+            update["status"] as? String == "completed"
+        else { return false }
         return !tools.contains(update["name"] as? String ?? update["title"] as? String ?? "")
     }
 
@@ -278,8 +304,9 @@ extension Config {
     public static func migrateGeminiCLISession(at url: URL = defaultURL, antigravityInstalled: () -> Bool) throws -> Bool {
         AIConfig.fileLock.lock(); defer { AIConfig.fileLock.unlock() }
         guard let data = try? Data(contentsOf: url),
-              let file = (try? OutsideJSON.object(with: data)) as? [String: Any],
-              file["questionBackend"] as? String == QuestionBackend.geminiCLISession else { return false }
+            let file = (try? OutsideJSON.object(with: data)) as? [String: Any],
+            file["questionBackend"] as? String == QuestionBackend.geminiCLISession
+        else { return false }
         let old = try load(from: url)
         var new = old
         new.questionBackend = antigravityInstalled() ? .antigravitySession : nil

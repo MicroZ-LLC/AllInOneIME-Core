@@ -48,7 +48,8 @@ extension ICloudSync {
         } else if theirs.stamp.isJoining, sides.record != nil {
             return
         } else if sides.hasSeen(theirs.stamp) {
-            let mine = sides.record.flatMap { sides.isUnchangedHere && !$0.stamp.isJoining && $0.stamp > theirs.stamp ? $0 : nil }
+            let mine =
+                sides.record.flatMap { sides.isUnchangedHere && !$0.stamp.isJoining && $0.stamp > theirs.stamp ? $0 : nil }
                 ?? sides.ownChange
             plan.setJargon(record: mine, outgoing: mine)
         } else if let record = sides.record, sides.isUnchangedHere, theirs.contains(record.asUploaded) {
@@ -60,8 +61,10 @@ extension ICloudSync {
 }
 
 extension ICloudSync.Plan {
-    mutating func setJargon(record: ICloudSync.Entry? = nil, incoming: ICloudSync.Entry? = nil, outgoing: ICloudSync.Entry? = nil,
-                            merges: ICloudSync.Entry? = nil, kept: ICloudSync.Entry? = nil) {
+    mutating func setJargon(
+        record: ICloudSync.Entry? = nil, incoming: ICloudSync.Entry? = nil, outgoing: ICloudSync.Entry? = nil,
+        merges: ICloudSync.Entry? = nil, kept: ICloudSync.Entry? = nil
+    ) {
         let key = ICloudSync.jargonKey
         (entries[key], self.incoming[key], self.outgoing[key]) = (record, incoming, outgoing)
         (self.merges[key], self.kept[key]) = (merges, kept)

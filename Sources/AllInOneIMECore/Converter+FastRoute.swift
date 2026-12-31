@@ -29,8 +29,9 @@ extension Converter {
 
     public func fastConfig(_ config: Config, readingKeys: Bool = true, asksOnDevice: Bool = true) -> Config? {
         guard case .cli = config.ai else { return config }
-        return config.fastConfig(ready: { readingKeys ? isReady($0, config: config) : hasKey($0, config: config) },
-                                 apple: asksOnDevice ? client.apple.availability : client.apple.presumedAvailability)
+        return config.fastConfig(
+            ready: { readingKeys ? isReady($0, config: config) : hasKey($0, config: config) },
+            apple: asksOnDevice ? client.apple.availability : client.apple.presumedAvailability)
     }
 
     func hasKey(_ provider: Provider, config: Config) -> Bool {
@@ -51,7 +52,8 @@ extension Converter {
             return hasAWSProfile(config.awsProfile)
         case .anthropic, .gemini, .openai, .hosted:
             guard let host = HTTPProviders.host(of: config.settings(for: provider)),
-                  let key = (try? loadKey(provider, host)) ?? nil else { return false }
+                let key = (try? loadKey(provider, host)) ?? nil
+            else { return false }
             return !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }
     }
@@ -72,8 +74,10 @@ extension Converter {
         return Self.sessionStream(request, session: session, drafts: drafts)
     }
 
-    static func sessionStream(_ request: ConverseRequest, session: ClaudeSessionManager,
-                              drafts: Bool = false) -> AsyncThrowingStream<BedrockStreamEvent, Error> {
+    static func sessionStream(
+        _ request: ConverseRequest, session: ClaudeSessionManager,
+        drafts: Bool = false
+    ) -> AsyncThrowingStream<BedrockStreamEvent, Error> {
         taskStream { continuation in
             do {
                 var text = "", sent = ""

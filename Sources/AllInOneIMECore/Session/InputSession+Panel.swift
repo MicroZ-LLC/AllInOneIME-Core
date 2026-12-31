@@ -4,11 +4,12 @@ extension InputSession {
     public func panelPresenter() -> PanelPresenter {
         let config = services.loadSettings()
         let jargon = services.jargon
-        return PanelPresenter(config: config, language: UIText.language, app: field.app, notice: notice, elapsed: lastElapsed,
-                              fromCache: lastFromCache, hidden: lastHidden, shortened: lastShortened, note: lastNote,
-                              answer: lastAnswer, agent: agent,
-                              agentCommand: agentCommand, jargon: { jargon(config) }, scriptStatus: services.scriptStatus,
-                              chip: services.translateChip, weekStats: { [weekStats = services.weekStats] in weekStats.snapshot(for: .current) })
+        return PanelPresenter(
+            config: config, language: UIText.language, app: field.app, notice: notice, elapsed: lastElapsed,
+            fromCache: lastFromCache, hidden: lastHidden, shortened: lastShortened, note: lastNote,
+            answer: lastAnswer, agent: agent,
+            agentCommand: agentCommand, jargon: { jargon(config) }, scriptStatus: services.scriptStatus,
+            chip: services.translateChip, weekStats: { [weekStats = services.weekStats] in weekStats.snapshot(for: .current) })
     }
 
     func textSelected(_ selected: ChatTextSelection?) {

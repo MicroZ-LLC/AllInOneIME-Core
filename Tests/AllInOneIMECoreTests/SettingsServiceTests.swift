@@ -22,11 +22,15 @@ struct SettingsServiceTests {
     func ids(_ document: SettingsDocument) -> Set<String> { Set(document.sections.flatMap { $0.fields.map(\.id) }) }
 
     @Test func macOnlyFieldsStayOnTheMac() throws {
-        let windows = try service(#"{"provider": "anthropic"}"#).0.document()
+        let engine = try service(#"{"provider": "anthropic"}"#).0
+        let windows = engine.document()
         let mac = try service(#"{"provider": "anthropic"}"#, platform: .mac).0.document()
-        let macOnly: Set = ["iCloudSync", "menuBarIcon", "agentPageContext", "checkForUpdates"]
-        #expect(ids(windows).isDisjoint(with: macOnly))
-        #expect(macOnly.isSubset(of: ids(mac)))
+        let macOnly: Set = ["iCloudSync", "menuBarIcon", "notifiesUpdates"], updates: Set = ["checkForUpdates", "installsUpdates"]
+        #expect(ids(windows).isDisjoint(with: macOnly.union(updates)))
+        #expect(macOnly.union(updates).isSubset(of: ids(mac)))
+        #expect(ids(windows).contains("agentPageContext") && ids(mac).contains("agentPageContext"))
+        engine.updates = UpdateSettings(version: "0.7.9", state: { .unknown }, perform: { _ in nil })
+        #expect(updates.isSubset(of: ids(engine.document())) && ids(engine.document()).isDisjoint(with: macOnly))
         try Features.$voiceInputInTests.withValue(true) {
             let windows = try service(#"{"provider": "anthropic"}"#).0.document()
             let mac = try service(#"{"provider": "anthropic"}"#, platform: .mac).0.document()

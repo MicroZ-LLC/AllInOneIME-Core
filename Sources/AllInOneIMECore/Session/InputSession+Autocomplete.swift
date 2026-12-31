@@ -30,6 +30,7 @@ struct AutocompleteField {
     var typed = Autocomplete.Typed()
     var typedAt: TimeInterval = 0
     var keyAt: TimeInterval = 0
+    var keyWatch = 0
     var taken: Taken?
     var told: FieldText?
     var readsForAnswer = false
@@ -64,8 +65,9 @@ extension InputSession {
         guard Autocomplete.isOn(in: app, config: config, stopped: services.autocomplete.stopped(in: app))
         else { return false }
         let info = FieldInfo(app: app, terminal: terminal, secure: field.secure)
-        return Autocomplete.blocker(in: info, secureInput: fieldIsPrivate(unknown: false), config: config, composing: composer.isComposing,
-                                    translating: composer.translateMode != nil) == nil
+        return Autocomplete.blocker(
+            in: info, secureInput: fieldIsPrivate(unknown: false), config: config, composing: composer.isComposing,
+            translating: composer.translateMode != nil) == nil
     }
 
     func autocompleteFocused() {
@@ -80,7 +82,8 @@ extension InputSession {
 
     func autocompleteTakeSettings(_ config: Config) {
         let info = FieldInfo(app: app, terminal: terminal, secure: field.secure)
-        autocomplete.active = Autocomplete.isOn(in: app, config: config, stopped: false)
+        autocomplete.active =
+            Autocomplete.isOn(in: app, config: config, stopped: false)
             && Autocomplete.blocker(in: info, secureInput: false, config: config, composing: false, translating: false) == nil
         if !autocomplete.active { autocomplete.known = nil }
         autocompleteLookUpRoute(config)
@@ -165,7 +168,11 @@ extension InputSession {
             autocomplete.typedAt = now
         } else if !handled {
             let plain = key.modifiers.subtracting(.capsLock).subtracting(.sides).isDisjoint(with: [.command, .control, .option])
-            if key.key == .backspace, plain { autocompleteBackspace() } else if key.key.modifierKind == nil { autocompleteForgetTyped(by: key) }
+            if key.key == .backspace, plain {
+                autocompleteBackspace()
+            } else if key.key.modifierKind == nil {
+                autocompleteForgetTyped(by: key)
+            }
         }
         if composer.isComposing { return autocompleteHeldBack(.dismissed) }
         if inlineAnswerAfterKey(inserted) || promiseAfterKey(inserted) { return }
@@ -276,7 +283,8 @@ extension InputSession {
         }
         if selection?.isEmpty != false, let line, inlineAnswerRead(line) || promiseRead(line) { return }
         guard !readsForAnswer, autocompleteMayRun(),
-              let request = Autocomplete.context(text, selection: selection, typed: typed) else { return }
+            let request = Autocomplete.context(text, selection: selection, typed: typed)
+        else { return }
         if text == nil { log.notice("autocomplete \(id): the field told no text; what was typed since the focus stands in") }
         if let kept = autocompleteKept(for: request) {
             autocompleteShow(kept.rest, kept: kept.entry, fromCache: true)
@@ -300,8 +308,8 @@ extension InputSession {
         case let .success(answer):
             if answer.inputTokens != nil || answer.outputTokens != nil {
                 services.autocomplete.count {
-                    $0.cloudInputTokens += answer.inputTokens ?? 0
-                    $0.cloudOutputTokens += answer.outputTokens ?? 0
+                    $0.cloudInputTokens = $0.cloudInputTokens.saturatingAdding(answer.inputTokens ?? 0)
+                    $0.cloudOutputTokens = $0.cloudOutputTokens.saturatingAdding(answer.outputTokens ?? 0)
                 }
             }
             guard let text = answer.text else {
@@ -334,6 +342,7 @@ extension InputSession {
         let waited = now - autocomplete.pauseStarted
         services.autocomplete.count { $0.shown(text, after: waited, fromCache: fromCache) }
         emit(.ghost(text))
+        autocompleteWatchKeys()
     }
 
     func autocompleteNotShown(_ text: String) {
@@ -366,7 +375,9 @@ extension InputSession {
         }
         guard let app else { return }
         let mayStop = autocompleteMayStop(in: app)
-        guard services.autocomplete.learn({ $0.record(end == .accepted || end == .typedThrough, in: app, mayStop: mayStop) }) else { return }
+        guard services.autocomplete.learn({ $0.record(end == .accepted || end == .typedThrough, in: app, mayStop: mayStop) }) else {
+            return
+        }
         autocompleteStopped(in: app)
     }
 

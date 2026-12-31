@@ -38,7 +38,9 @@ extension LanguagePackStore {
                 }
                 continue
             }
-            guard values.isRegularFile == true else { throw LanguagePackError.invalidContent("it has a special file (\(luaFolder)/…/\(name))") }
+            guard values.isRegularFile == true else {
+                throw LanguagePackError.invalidContent("it has a special file (\(luaFolder)/…/\(name))")
+            }
             let script = url.pathExtension == "lua" && !isCompiledLua(url)
             guard script || ((name == luaLicense || isLuaData(url)) && isTop(url, of: lua)) else {
                 throw LanguagePackError.invalidContent("\(luaFolder)/ holds only Lua scripts and data files (\(name))")

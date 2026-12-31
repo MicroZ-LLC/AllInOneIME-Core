@@ -9,7 +9,9 @@ extension EnglishWordsEngine {
         public init(_ words: [String]) {
             var seen = Set<String>()
             self.words = words
-            index = words.map { (EnglishWords.key($0), $0) }.filter { !$0.0.isEmpty && seen.insert($0.0).inserted }.sorted { $0.key < $1.key }
+            index = words.map { (EnglishWords.key($0), $0) }.filter { !$0.0.isEmpty && seen.insert($0.0).inserted }.sorted {
+                $0.key < $1.key
+            }
             keys = Set(index.map(\.key))
         }
 

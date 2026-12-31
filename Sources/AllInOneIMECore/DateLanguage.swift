@@ -42,8 +42,10 @@ struct DateLanguage: Sendable {
     }
 
     static let chinese = DateLanguage(
-        days: ["今天": 0, "今日": 0, "明天": 1, "明日": 1, "后天": 2, "後天": 2, "大后天": 3, "大後天": 3, "昨天": -1, "昨日": -1,
-               "前天": -2],
+        days: [
+            "今天": 0, "今日": 0, "明天": 1, "明日": 1, "后天": 2, "後天": 2, "大后天": 3, "大後天": 3, "昨天": -1, "昨日": -1,
+            "前天": -2,
+        ],
         weekdays: named(["一", "二", "三", "四", "五", "六", "日"], after: ["周", "週", "星期", "礼拜", "禮拜"])
             .merging(named(["天"], after: ["周", "週", "星期", "礼拜", "禮拜"], from: 6)) { first, _ in first },
         weeks: ["这": 0, "這": 0, "这个": 0, "這個": 0, "本": 0, "下": 1, "下个": 1, "下個": 1, "上": -1, "上个": -1, "上個": -1],
@@ -56,21 +58,29 @@ struct DateLanguage: Sendable {
         },
         forms: { day in
             let weekday = ["日", "一", "二", "三", "四", "五", "六"][day.weekday - 1]
-            return ["\(day.year)年\(day.month)月\(day.day)日", "\(day.month)月\(day.day)日星期\(weekday)",
-                    "\(day.year)/\(day.month2)/\(day.day2)"]
+            return [
+                "\(day.year)年\(day.month)月\(day.day)日", "\(day.month)月\(day.day)日星期\(weekday)",
+                "\(day.year)/\(day.month2)/\(day.day2)",
+            ]
         })
 
     static let english = DateLanguage(
         days: ["today": 0, "tomorrow": 1, "yesterday": -1],
-        weekdays: ["monday": 0, "tuesday": 1, "wednesday": 2, "thursday": 3, "friday": 4, "saturday": 5, "sunday": 6,
-                   "mon": 0, "tue": 1, "tues": 1, "wed": 2, "thu": 3, "thur": 3, "thurs": 3, "fri": 4, "sat": 5, "sun": 6],
+        weekdays: [
+            "monday": 0, "tuesday": 1, "wednesday": 2, "thursday": 3, "friday": 4, "saturday": 5, "sunday": 6,
+            "mon": 0, "tue": 1, "tues": 1, "wed": 2, "thu": 3, "thur": 3, "thurs": 3, "fri": 4, "sat": 5, "sun": 6,
+        ],
         weeks: ["this ": 0, "next ": 1, "last ": -1],
         onlyWithAWeek: ["mon", "wed", "sat", "sun"],
         forms: { day in
-            let month = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
-                         "November", "December"][day.month - 1]
+            let month = [
+                "January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
+                "November", "December",
+            ][day.month - 1]
             let weekday = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][day.weekday - 1]
-            return ["\(month) \(day.day), \(day.year)", "\(weekday), \(month) \(day.day), \(day.year)",
-                    "\(month.prefix(3)) \(day.day), \(day.year)"]
+            return [
+                "\(month) \(day.day), \(day.year)", "\(weekday), \(month) \(day.day), \(day.year)",
+                "\(month.prefix(3)) \(day.day), \(day.year)",
+            ]
         })
 }

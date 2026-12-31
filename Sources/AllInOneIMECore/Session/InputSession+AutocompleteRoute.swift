@@ -8,7 +8,8 @@ public enum AutocompleteUpdate: Sendable {
 extension InputSession {
     func autocompleteRoute(_ config: Config) -> Autocomplete.Route? {
         guard config.cloudAutocompleteAllowed, let route = autocomplete.fastRoute ?? nil,
-              services.autocomplete.cloudIsOpen(uptime: services.uptime()) else { return nil }
+            services.autocomplete.cloudIsOpen(uptime: services.uptime())
+        else { return nil }
         return route
     }
 
@@ -16,14 +17,16 @@ extension InputSession {
 
     func autocompleteMessagesReader() -> Autocomplete.MessagesReader? {
         guard autocompleteMayRun(), passwordField == .no, !fieldTextStaysHere, !secureInputActive(),
-              !caretMayHaveMoved(within: max(AutocompleteField.stillBeforeRead, services.uptime() - autocomplete.keyAt)) else { return nil }
+            !caretMayHaveMoved(within: max(AutocompleteField.stillBeforeRead, services.uptime() - autocomplete.keyAt))
+        else { return nil }
         return autocompleteMessagesSource()
     }
 
     private func autocompleteMessagesSource() -> Autocomplete.MessagesReader? {
         let config = services.loadSettings()
         guard config.autocomplete, config.agentPageContext, Features.frontContext, case .cloud = autocompleteRoute(config),
-              AppClass(app: app) == .chat, !currentField.tellsNoField, passwordField != .unknown else { return nil }
+            AppClass(app: app) == .chat, !currentField.tellsNoField, passwordField != .unknown
+        else { return nil }
         return services.recentMessages(app)
     }
 

@@ -44,7 +44,8 @@ enum ConversationSpan {
         guard messages.count > leastMessages else { return part.startIndex }
         for index in 1...(messages.count - leastMessages) {
             guard let earlier = messages[index - 1].time, let later = messages[index].time,
-                  let pause = earlier.pause(until: later), pause >= longPause else { continue }
+                let pause = earlier.pause(until: later), pause >= longPause
+            else { continue }
             return messages[index].start
         }
         return part.startIndex

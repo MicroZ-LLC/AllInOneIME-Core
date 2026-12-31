@@ -226,6 +226,12 @@ struct AtRecognisesOrderAcceptanceTests {
             h.type(trigger + typed)
             expectTheDateThenThePlugin(h)
             #expect(h.panel?.highlighted == 0)
+            if typed == "jintian" {
+                h.press(FakeHost.space)
+                #expect(h.composer.draft == trigger + "今天", "\(h.composer.draft)")
+                expectTheDateThenThePlugin(h)
+                #expect(h.panel?.highlighted == 0)
+            }
             h.press(FakeHost.enter)
             #expect(h.document == Self.thisDay(), "\(h.document)")
         }

@@ -37,7 +37,8 @@ extension Composer {
         if modifiers == primary, letter == "x" { return .consumed() }
         let isReturn = event.key == .enter || event.key == .keypadEnter
         if shortcut, !isReturn, !["a", "c", "v", "x", "z", "r"].contains(letter),
-           ![.arrow(.left), .arrow(.right), .backspace].contains(event.key) {
+            ![.arrow(.left), .arrow(.right), .backspace].contains(event.key)
+        {
             return nil
         }
         chatTextSelection = nil

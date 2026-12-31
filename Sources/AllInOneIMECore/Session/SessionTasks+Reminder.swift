@@ -23,8 +23,10 @@ enum ReminderSource: Equatable {
 }
 
 extension SessionTasks {
-    func addReminder(_ reminder: ReminderDraft, from source: ReminderSource, progress: String, fieldSession: Int,
-                     with services: SessionServices, errorKind: @escaping @Sendable (Error) -> String) {
+    func addReminder(
+        _ reminder: ReminderDraft, from source: ReminderSource, progress: String, fieldSession: Int,
+        with services: SessionServices, errorKind: @escaping @Sendable (Error) -> String
+    ) {
         let (add, needsTheUser) = (services.addReminder, services.needsTheUser)
         start(nil) { post in
             let result: SaveOutcome.Result
@@ -36,8 +38,11 @@ extension SessionTasks {
                 Self.log.error("\(source.name): not added: \(errorKind(error))")
                 result = source.failed(UIText.describe(error), needsTheUser: needsTheUser(error))
             }
-            post(.saved(SaveOutcome(result: result, progress: progress, fieldSession: fieldSession,
-                                    noticeLasts: source == .promise ? ReminderSource.promiseNoticeLasts : nil)))
+            post(
+                .saved(
+                    SaveOutcome(
+                        result: result, progress: progress, fieldSession: fieldSession,
+                        noticeLasts: source == .promise ? ReminderSource.promiseNoticeLasts : nil)))
         }
     }
 }

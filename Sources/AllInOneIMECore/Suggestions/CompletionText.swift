@@ -92,7 +92,8 @@ enum SuggestionsToken {
 
     private static func isLetterOrDigit(_ ascii: UInt8) -> Bool {
         switch ascii {
-        case UInt8(ascii: "0")...UInt8(ascii: "9"), UInt8(ascii: "A")...UInt8(ascii: "Z"), UInt8(ascii: "a")...UInt8(ascii: "z"): return true
+        case UInt8(ascii: "0")...UInt8(ascii: "9"), UInt8(ascii: "A")...UInt8(ascii: "Z"), UInt8(ascii: "a")...UInt8(ascii: "z"):
+            return true
         default: return false
         }
     }
@@ -134,14 +135,16 @@ public enum CompletionOutput {
     public static func read(_ data: Data, digitsOnly: Bool = false) -> Result<CompletionList, Failure> {
         guard data.count <= CompletionList.maxBytes else { return .failure(.tooLarge(bytes: data.count)) }
         guard let object = (try? OutsideJSON.object(with: data, options: [.fragmentsAllowed])) as? [String: Any],
-              let entries = object["items"] as? [Any] else { return .failure(.notAList) }
+            let entries = object["items"] as? [Any]
+        else { return .failure(.notAList) }
         guard entries.count <= CompletionList.maxItems else { return .failure(.tooManyItems(entries.count)) }
         var items: [CompletionItem] = []
         var seen = Set<String>()
         items.reserveCapacity(entries.count)
         for entry in entries {
             guard let item = item(entry), !digitsOnly || item.match.allSatisfy({ $0.isASCII && $0.isNumber }),
-                  seen.insert(item.match.lowercased()).inserted else { continue }
+                seen.insert(item.match.lowercased()).inserted
+            else { continue }
             items.append(item)
         }
         let fetchedAt = (object["fetchedAt"] as? NSNumber).flatMap { number -> Double? in
@@ -200,15 +203,18 @@ public enum CompletionOutput {
             }
             variables = kept.isEmpty ? nil : kept
         }
-        return CompletionItem(match: match, title: text("title"), subtitle: text("subtitle"), arg: text("arg", limit: 2000),
-                              variables: variables)
+        return CompletionItem(
+            match: match, title: text("title"), subtitle: text("subtitle"), arg: text("arg", limit: 2000),
+            variables: variables)
     }
 
     static func isMatch(_ text: String) -> Bool {
-        (1...64).contains(text.count) && text.allSatisfy { character in
-            "._-@#".contains(character) || character.unicodeScalars.count == 1 && (character.isLetter || character.isNumber)
-                && !(character.unicodeScalars.first?.properties.isEmojiPresentation ?? false)
-        }
+        (1...64).contains(text.count)
+            && text.allSatisfy { character in
+                "._-@#".contains(character)
+                    || character.unicodeScalars.count == 1 && (character.isLetter || character.isNumber)
+                        && !(character.unicodeScalars.first?.properties.isEmojiPresentation ?? false)
+            }
     }
 
     static func clean(_ text: String) -> String {

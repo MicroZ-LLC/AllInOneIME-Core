@@ -9,9 +9,11 @@ public final class PanelPointer<ChipPart> {
         public var text: ((ChatTextSelection?) -> Void)?
         public var settings: (() -> Void)?
 
-        public init(select: ((Int) -> Void)?, delete: ((Int) -> Void)?, scroll: ((Int) -> Void)?, chip: ((ChipPart) -> Void)?,
-                    handoff: ((Int) -> Void)?, caret: ((Int) -> Void)? = nil, text: ((ChatTextSelection?) -> Void)? = nil,
-                    settings: (() -> Void)? = nil) {
+        public init(
+            select: ((Int) -> Void)?, delete: ((Int) -> Void)?, scroll: ((Int) -> Void)?, chip: ((ChipPart) -> Void)?,
+            handoff: ((Int) -> Void)?, caret: ((Int) -> Void)? = nil, text: ((ChatTextSelection?) -> Void)? = nil,
+            settings: (() -> Void)? = nil
+        ) {
             self.select = select
             self.delete = delete
             self.scroll = scroll
@@ -24,12 +26,15 @@ public final class PanelPointer<ChipPart> {
 
         public static var none: Handlers { Handlers(select: nil, delete: nil, scroll: nil, chip: nil, handoff: nil, caret: nil) }
 
-        public static func session(_ send: @escaping (SessionEvent) -> Void, rows: Bool = false,
-                                   chip: ((ChipPart) -> Void)? = nil) -> Handlers {
-            Handlers(select: rows ? { send(.pick($0)) } : nil, delete: rows ? { send(.delete($0)) } : nil,
-                     scroll: { send(.scroll($0)) }, chip: chip, handoff: rows ? { send(.handoff($0)) } : nil,
-                     caret: rows ? { send(.placeCaret($0)) } : nil, text: rows ? { send(.selectText($0)) } : nil,
-                     settings: rows ? { send(.openSettings) } : nil)
+        public static func session(
+            _ send: @escaping (SessionEvent) -> Void, rows: Bool = false,
+            chip: ((ChipPart) -> Void)? = nil
+        ) -> Handlers {
+            Handlers(
+                select: rows ? { send(.pick($0)) } : nil, delete: rows ? { send(.delete($0)) } : nil,
+                scroll: { send(.scroll($0)) }, chip: chip, handoff: rows ? { send(.handoff($0)) } : nil,
+                caret: rows ? { send(.placeCaret($0)) } : nil, text: rows ? { send(.selectText($0)) } : nil,
+                settings: rows ? { send(.openSettings) } : nil)
         }
     }
 

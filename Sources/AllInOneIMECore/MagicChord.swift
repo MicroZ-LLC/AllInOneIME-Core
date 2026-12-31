@@ -29,16 +29,16 @@ public enum MagicChord {
         return isActionKey(chord, actionKey) ? .actionKey : nil
     }
 
-    public static func keys(_ chord: KeyShortcut, language: String) -> [String] {
-        parts(chord, language: language, spoken: false)
+    public static func keys(_ chord: KeyShortcut, language: String, terms: PlatformTerms = Platform.current.terms) -> [String] {
+        parts(chord, language: language, spoken: false, terms: terms)
     }
 
-    public static func name(_ chord: KeyShortcut, language: String) -> String {
-        keys(chord, language: language).joined()
+    public static func name(_ chord: KeyShortcut, language: String, terms: PlatformTerms = Platform.current.terms) -> String {
+        keys(chord, language: language, terms: terms).joined()
     }
 
-    public static func spokenName(_ chord: KeyShortcut, language: String) -> String {
-        parts(chord, language: language, spoken: true).joined()
+    public static func spokenName(_ chord: KeyShortcut, language: String, terms: PlatformTerms = Platform.current.terms) -> String {
+        parts(chord, language: language, spoken: true, terms: terms).joined()
     }
 
     public static func isRecommended(_ chord: KeyShortcut?) -> Bool {
@@ -46,7 +46,9 @@ public enum MagicChord {
         return chord.usage == recommended.usage && chord.modifiers.intersection(KeyShortcut.kinds) == .option
     }
 
-    public static func suggestion(actionKey: ActionKey?, takers: [MagicChordTaker], current: KeyShortcut?, shown: KeyShortcut?) -> KeyShortcut? {
+    public static func suggestion(actionKey: ActionKey?, takers: [MagicChordTaker], current: KeyShortcut?, shown: KeyShortcut?)
+        -> KeyShortcut?
+    {
         guard !isRecommended(current), !isRecommended(shown) else { return nil }
         return check(recommended, actionKey: actionKey, takers: takers) == .free ? recommended : nil
     }
@@ -56,7 +58,16 @@ public enum MagicChord {
         return takers.isEmpty ? .free : .taken(takers)
     }
 
-    private static func parts(_ chord: KeyShortcut, language: String, spoken: Bool) -> [String] {
+    private static func parts(_ chord: KeyShortcut, language: String, spoken: Bool, terms: PlatformTerms) -> [String] {
+        guard terms.keyStyle == .symbols else {
+            let kinds = terms.roles.swappingPrimary(chord.modifiers.intersection(KeyShortcut.kinds))
+            let held = [Key.ModifierKind.control, .option, .shift, .command].filter { kinds.contains(Modifiers.kind($0)) }
+            let named =
+                key(of: chord) == .character
+                ? label(chord, language: language, spoken: true)
+                : terms.key(of: chord, space: InterfaceWords(language: language).tr("空格", "Space"))
+            return held.map { terms.name($0) + "+" } + [named]
+        }
         let symbols = symbols(chord.modifiers.intersection(KeyShortcut.kinds))
         return [symbols, label(chord, language: language, spoken: spoken)].filter { !$0.isEmpty }
     }
@@ -127,7 +138,8 @@ public enum MagicChord {
 
     private static func printable(_ text: String) -> String? {
         guard let first = text.unicodeScalars.first, text.count == 1,
-              !CharacterSet.controlCharacters.union(.whitespacesAndNewlines).contains(first), first.value != 0xA0 else { return nil }
+            !CharacterSet.controlCharacters.union(.whitespacesAndNewlines).contains(first), first.value != 0xA0
+        else { return nil }
         return text
     }
 

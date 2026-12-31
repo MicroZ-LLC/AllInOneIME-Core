@@ -32,8 +32,10 @@ public enum OneAtInserts {
         rows += named(typed, query, glyphs: glyphs)
         var seen = Set<String>()
         let ranked = rows.filter { $0.text != typed && seen.insert($0.text).inserted }.enumerated().map { offset, row in
-            (row: row, here: query.usage.score(row.usageName, in: query.app, now: query.now),
-             all: query.usage.score(row.usageName, now: query.now), offset: offset)
+            (
+                row: row, here: query.usage.score(row.usageName, in: query.app, now: query.now),
+                all: query.usage.score(row.usageName, now: query.now), offset: offset
+            )
         }
         return ranked.sorted { a, b in
             if a.row.strong != b.row.strong { return a.row.strong }
@@ -50,8 +52,9 @@ public enum OneAtInserts {
     }
 
     private static func capitals(_ cents: Int64, _ query: Query) -> OneAtInsert {
-        OneAtInsert(text: AmountText.capitals(cents, traditional: query.traditional), kind: .capitals, strong: true,
-                    usageName: "insert:capitals")
+        OneAtInsert(
+            text: AmountText.capitals(cents, traditional: query.traditional), kind: .capitals, strong: true,
+            usageName: "insert:capitals")
     }
 
     private static func grouped(_ cents: Int64) -> OneAtInsert {
@@ -59,8 +62,10 @@ public enum OneAtInserts {
     }
 
     private static func dates(_ typed: String, _ query: Query) -> [OneAtInsert] {
-        guard let day = DateText.day(typed, now: query.now, calendar: query.calendar)
-            ?? DateText.weekday(typed, now: query.now, calendar: query.calendar) else { return [] }
+        guard
+            let day = DateText.day(typed, now: query.now, calendar: query.calendar)
+                ?? DateText.weekday(typed, now: query.now, calendar: query.calendar)
+        else { return [] }
         let language = DateText.language(of: typed) ?? (query.chineseFirst ? .chinese : .english)
         return DateText.forms(day, in: language, calendar: query.calendar).enumerated().map { index, form in
             OneAtInsert(text: form, kind: .date, strong: true, usageName: "insert:date.\(index)")

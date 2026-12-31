@@ -14,8 +14,10 @@ public struct WireField: Codable, Equatable, Sendable {
     public var scopes: [Int]
     public var layout: String
 
-    public init(app: String = "", process: String = "", secure: Bool = false, readOnly: Bool = false,
-                scopes: [Int] = [], layout: String = "") {
+    public init(
+        app: String = "", process: String = "", secure: Bool = false, readOnly: Bool = false,
+        scopes: [Int] = [], layout: String = ""
+    ) {
         self.app = app
         self.process = process
         self.secure = secure
@@ -56,47 +58,6 @@ extension WireField {
     }
 }
 
-public struct WireContext: Codable, Equatable, Sendable {
-    public var sel: [Int]?
-    public var before: String
-    public var selText: String
-    public var selTruncated: Bool
-    public var comp: Int?
-
-    public init(sel: [Int]? = nil, before: String = "", selText: String = "", selTruncated: Bool = false, comp: Int? = nil) {
-        self.sel = sel
-        self.before = before
-        self.selText = selText
-        self.selTruncated = selTruncated
-        self.comp = comp
-    }
-
-    public var selection: Range<Int>? {
-        guard let sel, sel.count == 2, sel[0] >= 0, sel[1] >= sel[0] else { return nil }
-        return sel[0]..<sel[1]
-    }
-
-    enum CodingKeys: String, CodingKey { case sel, before, selText, selTruncated, comp }
-
-    public init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        sel = try c.decodeIfPresent([Int].self, forKey: .sel)
-        before = try c.decodeIfPresent(String.self, forKey: .before) ?? ""
-        selText = try c.decodeIfPresent(String.self, forKey: .selText) ?? ""
-        selTruncated = try c.decodeIfPresent(Bool.self, forKey: .selTruncated) ?? false
-        comp = try c.decodeIfPresent(Int.self, forKey: .comp)
-    }
-
-    public func encode(to encoder: Encoder) throws {
-        var c = encoder.container(keyedBy: CodingKeys.self)
-        try c.encodeIfPresent(sel, forKey: .sel)
-        try c.encodeUnlessDefault(before, forKey: .before)
-        try c.encodeUnlessDefault(selText, forKey: .selText)
-        try c.encodeUnlessDefault(selTruncated, forKey: .selTruncated)
-        if let comp, comp != 0 { try c.encode(comp, forKey: .comp) }
-    }
-}
-
 public struct WireKey: Codable, Equatable, Sendable {
     public var vk: UInt16?
     public var scan: UInt16?
@@ -109,9 +70,11 @@ public struct WireKey: Codable, Equatable, Sendable {
     public var key: Key?
     public var usage: UInt16?
 
-    public init(vk: UInt16? = nil, scan: UInt16? = nil, extended: Bool = false, text: String = "",
-                textIgnoringModifiers: String? = nil, isDeadKey: Bool = false, isRepeat: Bool = false,
-                modifiers: Modifiers = [], key: Key? = nil, usage: UInt16? = nil) {
+    public init(
+        vk: UInt16? = nil, scan: UInt16? = nil, extended: Bool = false, text: String = "",
+        textIgnoringModifiers: String? = nil, isDeadKey: Bool = false, isRepeat: Bool = false,
+        modifiers: Modifiers = [], key: Key? = nil, usage: UInt16? = nil
+    ) {
         self.vk = vk
         self.scan = scan
         self.extended = extended
@@ -208,15 +171,17 @@ extension Output: Codable {
         let op = try c.decode(String.self, forKey: .op)
         switch op {
         case "commit":
-            self = .commit(text: try c.decode(String.self, forKey: .text),
-                           deleteBefore: try c.decodeIfPresent(Int.self, forKey: .deleteBefore) ?? 0,
-                           deleteAfter: try c.decodeIfPresent(Int.self, forKey: .deleteAfter) ?? 0,
-                           afterKey: try c.decodeIfPresent(Bool.self, forKey: .afterKey) ?? false)
+            self = .commit(
+                text: try c.decode(String.self, forKey: .text),
+                deleteBefore: try c.decodeIfPresent(Int.self, forKey: .deleteBefore) ?? 0,
+                deleteAfter: try c.decodeIfPresent(Int.self, forKey: .deleteAfter) ?? 0,
+                afterKey: try c.decodeIfPresent(Bool.self, forKey: .afterKey) ?? false)
         case "composition":
-            self = .composition(text: try c.decodeIfPresent(String.self, forKey: .text) ?? "",
-                                caret: try c.decodeIfPresent(Int.self, forKey: .caret) ?? 0,
-                                segments: try c.decodeIfPresent([Segment].self, forKey: .segments) ?? [],
-                                typed: try c.decodeIfPresent(String.self, forKey: .typed))
+            self = .composition(
+                text: try c.decodeIfPresent(String.self, forKey: .text) ?? "",
+                caret: try c.decodeIfPresent(Int.self, forKey: .caret) ?? 0,
+                segments: try c.decodeIfPresent([Segment].self, forKey: .segments) ?? [],
+                typed: try c.decodeIfPresent(String.self, forKey: .typed))
         case "panel":
             self = .panel(shown: try c.decodeIfPresent(Bool.self, forKey: .shown) ?? false)
         case "allowForeground":
@@ -276,8 +241,10 @@ public struct Hello: Codable, Equatable, Sendable {
     public var tid: UInt32?
     public var capabilities: [String]
 
-    public init(versions: [Int] = WireVersion.supported, client: String, platform: String = "win", arch: String = "x64",
-                pid: UInt32? = nil, tid: UInt32? = nil, capabilities: [String] = []) {
+    public init(
+        versions: [Int] = WireVersion.supported, client: String, platform: String = "win", arch: String = "x64",
+        pid: UInt32? = nil, tid: UInt32? = nil, capabilities: [String] = []
+    ) {
         self.versions = versions
         self.client = client
         self.platform = platform
@@ -358,7 +325,7 @@ public enum ClientMessage: Equatable, Sendable {
     public var sid: UInt32? {
         switch self {
         case let .open(sid, _), let .focus(sid, _, _), let .blur(sid), let .close(sid), let .endComposition(sid, _),
-             let .caret(sid, _, _, _):
+            let .caret(sid, _, _, _):
             return sid
         case let .keyDown(frame), let .keyUp(frame):
             return frame.sid
@@ -411,29 +378,33 @@ extension ClientFrame: Codable {
         case "open":
             message = .open(sid: try sid(), field: try c.decodeIfPresent(WireField.self, forKey: .field) ?? WireField())
         case "focus":
-            message = .focus(sid: try sid(), focus: try c.decodeIfPresent(UInt32.self, forKey: .focus) ?? 0,
-                             field: try c.decodeIfPresent(WireField.self, forKey: .field))
+            message = .focus(
+                sid: try sid(), focus: try c.decodeIfPresent(UInt32.self, forKey: .focus) ?? 0,
+                field: try c.decodeIfPresent(WireField.self, forKey: .field))
         case "blur":
             message = .blur(sid: try sid())
         case "close":
             message = .close(sid: try sid())
         case "keyDown", "keyUp":
-            let frame = KeyFrame(sid: try sid(), t: try c.decodeIfPresent(UInt64.self, forKey: .t) ?? 0,
-                                 key: try c.decode(WireKey.self, forKey: .key),
-                                 ctx: try c.decodeIfPresent(WireContext.self, forKey: .ctx))
+            let frame = KeyFrame(
+                sid: try sid(), t: try c.decodeIfPresent(UInt64.self, forKey: .t) ?? 0,
+                key: try c.decode(WireKey.self, forKey: .key),
+                ctx: try c.decodeIfPresent(WireContext.self, forKey: .ctx))
             message = type == "keyDown" ? .keyDown(frame) : .keyUp(frame)
         case "endComposition":
             message = .endComposition(sid: try sid(), reason: try c.decodeIfPresent(String.self, forKey: .reason) ?? "")
         case "ping":
             message = .ping
         case "caret":
-            message = .caret(sid: try sid(), rect: try c.decode([Int].self, forKey: .rect),
-                             hwnd: try c.decodeIfPresent(UInt64.self, forKey: .hwnd),
-                             exact: try c.decodeIfPresent(Bool.self, forKey: .exact) ?? true)
+            message = .caret(
+                sid: try sid(), rect: try c.decode([Int].self, forKey: .rect),
+                hwnd: try c.decodeIfPresent(UInt64.self, forKey: .hwnd),
+                exact: try c.decodeIfPresent(Bool.self, forKey: .exact) ?? true)
         case "applied":
-            message = .applied(re: try c.decode(UInt32.self, forKey: .re), ok: try c.decode(Bool.self, forKey: .ok),
-                               reason: try c.decodeIfPresent(String.self, forKey: .reason),
-                               ctx: try c.decodeIfPresent(WireContext.self, forKey: .ctx))
+            message = .applied(
+                re: try c.decode(UInt32.self, forKey: .re), ok: try c.decode(Bool.self, forKey: .ok),
+                reason: try c.decodeIfPresent(String.self, forKey: .reason),
+                ctx: try c.decodeIfPresent(WireContext.self, forKey: .ctx))
         case "settingsGet":
             message = .settingsGet
         case "settingsSet":
@@ -441,15 +412,17 @@ extension ClientFrame: Codable {
                 throw DecodingError.keyNotFound(CodingKeys.value, .init(codingPath: c.codingPath, debugDescription: "no value"))
             }
             let value = try c.decodeNil(forKey: .value) ? AIConfig.JSONValue.null : try c.decode(AIConfig.JSONValue.self, forKey: .value)
-            message = .settingsSet(field: try c.decode(String.self, forKey: .field), value: value,
-                                   revision: try c.decodeIfPresent(UInt64.self, forKey: .revision),
-                                   shown: try c.decodeIfPresent(AIConfig.JSONValue.self, forKey: .shown))
+            message = .settingsSet(
+                field: try c.decode(String.self, forKey: .field), value: value,
+                revision: try c.decodeIfPresent(UInt64.self, forKey: .revision),
+                shown: try c.decodeIfPresent(AIConfig.JSONValue.self, forKey: .shown))
         case "settingsAction":
-            message = .settingsAction(SettingsAction(
-                field: try c.decode(String.self, forKey: .field), name: try c.decode(String.self, forKey: .action),
-                item: try c.decodeIfPresent(String.self, forKey: .item),
-                value: try c.decodeIfPresent(AIConfig.JSONValue.self, forKey: .value),
-                key: try c.decodeIfPresent(String.self, forKey: .key)))
+            message = .settingsAction(
+                SettingsAction(
+                    field: try c.decode(String.self, forKey: .field), name: try c.decode(String.self, forKey: .action),
+                    item: try c.decodeIfPresent(String.self, forKey: .item),
+                    value: try c.decodeIfPresent(AIConfig.JSONValue.self, forKey: .value),
+                    key: try c.decodeIfPresent(String.self, forKey: .key)))
         default:
             message = .unknown(type: type)
         }
@@ -501,16 +474,6 @@ extension ClientFrame: Codable {
     }
 }
 
-public struct WireLimits: Codable, Equatable, Sendable {
-    public var contextBefore: Int
-    public var selection: Int
-
-    public init(contextBefore: Int = 32, selection: Int = 10002) {
-        self.contextBefore = contextBefore
-        self.selection = selection
-    }
-}
-
 public struct Welcome: Codable, Equatable, Sendable {
     public var version: Int
     public var engine: String
@@ -518,8 +481,10 @@ public struct Welcome: Codable, Equatable, Sendable {
     public var capabilities: [String]
     public var limits: WireLimits
 
-    public init(version: Int = WireVersion.current, engine: String, enginePid: UInt32, capabilities: [String] = [],
-                limits: WireLimits = WireLimits()) {
+    public init(
+        version: Int = WireVersion.current, engine: String, enginePid: UInt32, capabilities: [String] = [],
+        limits: WireLimits = WireLimits()
+    ) {
         self.version = version
         self.engine = engine
         self.enginePid = enginePid
@@ -591,26 +556,32 @@ extension EngineFrame: Codable {
         case "welcome":
             message = .welcome(re: try re(), try Welcome(from: decoder))
         case "result":
-            message = .result(re: try re(), handled: try c.decodeIfPresent(Bool.self, forKey: .handled) ?? false,
-                              outputs: try c.decodeIfPresent([Output].self, forKey: .outputs) ?? [])
+            message = .result(
+                re: try re(), handled: try c.decodeIfPresent(Bool.self, forKey: .handled) ?? false,
+                outputs: try c.decodeIfPresent([Output].self, forKey: .outputs) ?? [])
         case "error":
-            message = .error(re: try c.decodeIfPresent(UInt32.self, forKey: .re), code: try c.decode(WireErrorCode.self, forKey: .code),
-                             message: try c.decodeIfPresent(String.self, forKey: .message) ?? "",
-                             versions: try c.decodeIfPresent([Int].self, forKey: .versions))
+            message = .error(
+                re: try c.decodeIfPresent(UInt32.self, forKey: .re), code: try c.decode(WireErrorCode.self, forKey: .code),
+                message: try c.decodeIfPresent(String.self, forKey: .message) ?? "",
+                versions: try c.decodeIfPresent([Int].self, forKey: .versions))
         case "pong":
             message = .pong(re: try re())
         case "apply":
-            message = .apply(sid: try c.decode(UInt32.self, forKey: .sid), focus: try c.decodeIfPresent(UInt32.self, forKey: .focus) ?? 0,
-                             outputs: try c.decodeIfPresent([Output].self, forKey: .outputs) ?? [])
+            message = .apply(
+                sid: try c.decode(UInt32.self, forKey: .sid), focus: try c.decodeIfPresent(UInt32.self, forKey: .focus) ?? 0,
+                outputs: try c.decodeIfPresent([Output].self, forKey: .outputs) ?? [])
         case "bye":
-            message = .bye(reason: try c.decodeIfPresent(String.self, forKey: .reason) ?? "",
-                           retryMs: try c.decodeIfPresent(Int.self, forKey: .retryMs) ?? 0)
+            message = .bye(
+                reason: try c.decodeIfPresent(String.self, forKey: .reason) ?? "",
+                retryMs: try c.decodeIfPresent(Int.self, forKey: .retryMs) ?? 0)
         case "settings":
-            message = .settings(re: try re(), SettingsAnswer(
-                revision: try c.decodeIfPresent(UInt64.self, forKey: .revision) ?? 0,
-                document: try c.decodeIfPresent(SettingsDocument.self, forKey: .document),
-                problem: try c.decodeIfPresent(SettingsProblem.self, forKey: .problem),
-                message: try c.decodeIfPresent(String.self, forKey: .message)))
+            message = .settings(
+                re: try re(),
+                SettingsAnswer(
+                    revision: try c.decodeIfPresent(UInt64.self, forKey: .revision) ?? 0,
+                    document: try c.decodeIfPresent(SettingsDocument.self, forKey: .document),
+                    problem: try c.decodeIfPresent(SettingsProblem.self, forKey: .problem),
+                    message: try c.decodeIfPresent(String.self, forKey: .message)))
         case "settingsChanged":
             message = .settingsChanged(revision: try c.decodeIfPresent(UInt64.self, forKey: .revision) ?? 0)
         default:

@@ -47,7 +47,8 @@ private struct ClockReading {
 
     static func take(from text: inout String) -> ClockReading? {
         guard let found = TextMatch(shape, in: text),
-              let hour = found.number(1), let minute = found.number(2), hour < 24, minute < 60 else { return nil }
+            let hour = found.number(1), let minute = found.number(2), hour < 24, minute < 60
+        else { return nil }
         text.replaceSubrange(found.range, with: " ")
         return ClockReading(hour: hour, minute: minute)
     }
@@ -116,8 +117,10 @@ extension MessageTime.Day {
     private static let relativeDays = ["前天": -2, "一昨日": -2, "昨天": -1, "昨日": -1, "yesterday": -1, "今天": 0, "今日": 0, "today": 0]
 
     private static let weekdays: [String: Int] = {
-        let names = [["monday", "mon"], ["tuesday", "tue", "tues"], ["wednesday", "wed"], ["thursday", "thu", "thur", "thurs"],
-                     ["friday", "fri"], ["saturday", "sat"], ["sunday", "sun"]]
+        let names = [
+            ["monday", "mon"], ["tuesday", "tue", "tues"], ["wednesday", "wed"], ["thursday", "thu", "thur", "thurs"],
+            ["friday", "fri"], ["saturday", "sat"], ["sunday", "sun"],
+        ]
         var days: [String: Int] = ["周天": 6, "週天": 6, "星期天": 6]
         for (day, forms) in names.enumerated() { for form in forms { days[form] = day } }
         for (day, numeral) in ["一", "二", "三", "四", "五", "六", "日"].enumerated() {
@@ -138,7 +141,8 @@ extension MessageTime.Day {
         words.filter { weekdays[String($0)] == nil }.joined(separator: " ")
     }
 
-    private static let monthName = "(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|"
+    private static let monthName =
+        "(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|"
         + "sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?"
     private static let dayNumber = "(\\d{1,2})(?:st|nd|rd|th)?"
     private static let yearFirst = LinePattern(#"^(\d{4})(?:[-/.]|年 ?)(\d{1,2})(?:[-/.]|月 ?)(\d{1,2})[日号]?$"#)

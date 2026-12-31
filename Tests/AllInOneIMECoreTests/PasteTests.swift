@@ -94,6 +94,7 @@ extension ComposerTests {
         #expect(!pinyin.handleKeyDown(pasteKey).handled)
         let (results, _) = improveDraft(key: .enter)
         type("nihao", results)
+        _ = results.handleKeyDown(spaceKey)
         _ = results.handleKeyDown(enterKey)
         #expect(results.isLevelTwo && results.handleKeyDown(pasteKey).effects.contains { if case .readClipboard = $0 { true } else { false } })
         let (s, _) = improveDraft(key: .enter)
@@ -164,6 +165,7 @@ extension ComposerTests {
         #expect(m.draft == "@hello world")
         let (l, _) = improveDraft(key: .enter)
         type("nihao", l)
+        _ = l.handleKeyDown(spaceKey)
         _ = l.handleKeyDown(enterKey)
         #expect(l.isAIChat && l.handleKeyDown(controlV).effects.last == .readClipboard(id: 1))
         #expect(l.pasted(.text("more formal"), id: 1) == [.showPanel] && l.refineText == "more formal" && l.sentText == "你好")
@@ -184,6 +186,7 @@ extension ComposerTests {
         #expect(tapOption(t) == [.notice(t.messages.typeAfterCommand)] && t.draft == "@improve ")
         let (d, _) = improveDraft(key: .enter)
         type("nihao", d)
+        _ = d.handleKeyDown(spaceKey)
         #expect(d.handleKeyDown(enterKey).effects.first == .startConversion(input: "你好", id: 1))
     }
 

@@ -50,7 +50,8 @@ extension Config {
 }
 
 extension UIText {
-    public static func fromAnotherMac(_ command: CustomCommand, in t: InterfaceWords = InterfaceWords(language: UIText.language)) -> String {
+    public static func fromAnotherMac(_ command: CustomCommand, in t: InterfaceWords = InterfaceWords(language: UIText.language)) -> String
+    {
         let program = CustomCommand.commandLine(command.argv ?? [])
         return t.tr("来自另一台 Mac：运行 \(program)", "From another Mac: runs \(program)")
     }

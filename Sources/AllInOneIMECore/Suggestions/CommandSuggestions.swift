@@ -9,8 +9,10 @@ extension CustomCommand {
         }
         typealias JSON = AIConfig.JSONValue
         let summary = (self.summary ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        var fields: [String: JSON] = ["name": .string(name), "title": .string(summary.isEmpty ? name : summary),
-                                      "prefix": .string(prefix), "list": .bool(true)]
+        var fields: [String: JSON] = [
+            "name": .string(name), "title": .string(summary.isEmpty ? name : summary),
+            "prefix": .string(prefix), "list": .bool(true),
+        ]
         if let minChars { fields["minChars"] = .number(Double(minChars)) }
         if let compare { fields["compare"] = .string(compare) }
         if let refresh { fields["refresh"] = .string(refresh) }
@@ -55,8 +57,10 @@ extension CustomCommand {
             case .match: return nil
             case .title: return .object(["default": titled])
             case .titleAndLink:
-                return .object(["default": titled,
-                                "chat": .array([.string("{arg} {title} {url}"), .string("{arg} {title}"), .string("{arg}")])])
+                return .object([
+                    "default": titled,
+                    "chat": .array([.string("{arg} {title} {url}"), .string("{arg} {title}"), .string("{arg}")]),
+                ])
             }
         }
 
@@ -92,8 +96,9 @@ public struct CommandCompletionRunner: CommandCompletionRuntime {
 
     private func run(_ argv: [String], timeout: Double) async throws -> Data {
         guard !argv.isEmpty else { throw CommandRunner.RunError.notFound("") }
-        let output = try await CommandRunner.output(argv, stdin: nil, timeout: timeout, maxOutput: Self.maxOutput,
-                                                    environment: environment)
+        let output = try await CommandRunner.output(
+            argv, stdin: nil, timeout: timeout, maxOutput: Self.maxOutput,
+            environment: environment)
         return Data(output.utf8)
     }
 }

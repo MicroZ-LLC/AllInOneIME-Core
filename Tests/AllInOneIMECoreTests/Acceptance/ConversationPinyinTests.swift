@@ -73,7 +73,7 @@ struct ConversationPinyinTests {
             #expect(composing.input?.prompt.contains("/") == false, "\(String(describing: composing.input?.prompt))")
             #expect(composing.candidates == "1 你好   2 拟好")
             #expect(composing.candidatesHint == PanelModel.Hint("Space", "picks a word"))
-            #expect(composing.footer.contains("ask") && composing.footer.contains("insert"))
+            #expect(composing.footer == "Space picks · ⏎ letters as typed · ⇧⏎ insert · Esc clear", "\(composing.footer)")
 
             host.press(FakeHost.space)
             let picked = try #require(host.panel)

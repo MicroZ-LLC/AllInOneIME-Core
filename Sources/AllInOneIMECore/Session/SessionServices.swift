@@ -55,15 +55,21 @@ public struct SessionServices {
     public var instantResults: (_ query: String, _ history: OpenHistory) -> [SearchResult] = { _, _ in [] }
     public var searchFileNames: @Sendable (_ query: String, _ history: OpenHistory) async -> [SearchResult] = { _, _ in [] }
     public var runInTerminal: (_ arguments: [String], _ prompt: String) throws -> Void = { _, _ in throw SessionServicesError.unsupported }
-    public var continueInAgent: (_ arguments: [String], _ prompt: String) throws -> Void = { _, _ in throw SessionServicesError.unsupported }
+    public var continueInAgent: (_ arguments: [String], _ prompt: String) throws -> Void = { _, _ in throw SessionServicesError.unsupported
+    }
     public var continueClaudeSession: (_ followUp: String) async throws -> Void = { _ in throw SessionServicesError.unsupported }
     public var agentInstalled: (AgentKind, _ custom: [String]) -> Bool = { _, _ in false }
     public var appInstalled: (_ bundleID: String) -> Bool = { _ in false }
     public var launchInTerminal: ([String]) throws -> Void = { _ in throw SessionServicesError.unsupported }
     public var programInstalled: @Sendable (String) -> Bool = { _ in false }
     public var startAgent: @Sendable (String) async throws -> String = { _ in throw SessionServicesError.unsupported }
+    public var keepAgentPlace: (AgentPlace) -> (@Sendable (_ id: String) -> Void)? = { _ in nil }
+    public var showInAgentReply: @Sendable (_ id: String, _ hidden: Redaction) -> Void = { _, _ in }
     public var listAgents: @Sendable () async throws -> [(session: AgentSession, reply: String?)] = { [] }
     public var lastAgents: () -> [(session: AgentSession, reply: String?)]? = { nil }
+    public var agentReturns: () -> [String: AgentTaskReturn] = { [:] }
+    public var markAgentSpot: () -> @Sendable (_ id: String) -> Void = { { _ in } }
+    public var agentSpots: () -> Set<String> = { [] }
     public var runProgram: @Sendable (CustomCommand, String) -> AsyncThrowingStream<ConversionUpdate, Error> = { command, input in
         CommandRunner.run(command, input: input)
     }
@@ -72,24 +78,34 @@ public struct SessionServices {
     }
     public var loadExtensions: (Config, _ rescan: Bool) -> ExtensionIndex = { _, _ in .empty }
     public var extensionPreferences: @Sendable (ExtensionBundle, Config) -> [String: String] = { _, _ in [:] }
-    public var startScript: (ScriptCommand, _ arguments: [String], _ environment: [String: String],
-                             _ event: @escaping @Sendable (ScriptRunEvent) -> Void) -> Int? = { _, _, _, _ in nil }
+    public var startScript:
+        (
+            ScriptCommand, _ arguments: [String], _ environment: [String: String],
+            _ event: @escaping @Sendable (ScriptRunEvent) -> Void
+        ) -> Int? = { _, _, _, _ in nil }
     public var cancelScript: (Int) -> Void = { _ in }
     public var detachScript: (Int) -> Void = { _ in }
-    public var startScriptInBackground: (ScriptCommand, _ arguments: [String],
-                                         _ prepare: @escaping @Sendable () async -> Result<[String: String], DescribedError>,
-                                         _ say: @escaping (String) -> Void) -> Void = { _, _, _, say in
-        say(UIText.describe(SessionServicesError.unsupported))
-    }
+    public var startScriptInBackground:
+        (
+            ScriptCommand, _ arguments: [String],
+            _ prepare: @escaping @Sendable () async -> Result<[String: String], DescribedError>,
+            _ say: @escaping (String) -> Void
+        ) -> Void = { _, _, _, say in
+            say(UIText.describe(SessionServicesError.unsupported))
+        }
     public var plugins: (_ rescan: Bool) -> [InstalledPlugin] = { _ in [] }
     public var rescanPlugins: ((_ scanned: @escaping @Sendable () -> Void) -> Void)?
     public var scriptStatus: (ScriptCommand) -> String? = { _ in nil }
-    public var refreshStatuses: (_ shown: [ScriptCommand], _ environment: @escaping @Sendable (ScriptCommand) async -> [String: String]?,
-                                 _ ended: @escaping @Sendable () -> Void) -> Void = { _, _, _ in }
+    public var refreshStatuses:
+        (
+            _ shown: [ScriptCommand], _ environment: @escaping @Sendable (ScriptCommand) async -> [String: String]?,
+            _ ended: @escaping @Sendable () -> Void
+        ) -> Void = { _, _, _ in }
     public var jargon: (Config) -> [JargonEntry] = { _ in [] }
     public var issueDiagnostics: (Config, _ plugins: Int, _ extensions: Int) -> IssueReport.Diagnostics = { config, plugins, extensions in
-        IssueReport.Diagnostics(config: config, macOS: "-", architecture: "-", interfaceLanguage: config.uiLanguage ?? UIText.language,
-                                languagePacks: [], plugins: plugins, extensions: extensions)
+        IssueReport.Diagnostics(
+            config: config, macOS: "-", architecture: "-", interfaceLanguage: config.uiLanguage ?? UIText.language,
+            languagePacks: [], plugins: plugins, extensions: extensions)
     }
     public var translateChip: () -> TranslateMode.Chip? = { nil }
     public var autocomplete = AutocompleteStore()
@@ -116,6 +132,7 @@ public struct SessionServices {
     public var reportTrace = ReportTraceRecorder()
     public var recentProblems: () -> [String] = { [] }
     public var reportScreenshot: (_ typed: Bool) -> ReportScreenshot = { _ in .none }
+    public var sendReport: ReportDelivery.Send = { _ in throw SessionServicesError.unsupported }
 
     public init(converter: Converter = Converter(), loadSettings: @escaping () -> Config = { .default }) {
         self.converter = converter

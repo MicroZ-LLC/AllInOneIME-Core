@@ -11,6 +11,11 @@
 # that file's number (so a new file can't take the line of one deleted or gone under the limit); no more files or
 # lines listed in all; and no SwiftLint violation in the SwiftLint baseline (--lint-baseline, default
 # .swiftlint.baseline.json) that REF's lacks (a moved file is fine).
+# Laying the code out anew makes files and functions longer. A commit since REF that does only that, with the baselines
+# recorded anew in it, says so in its message, on a line "Layout-only: yes"; when Scripts/layout-only.sh finds that it is
+# true, the baselines are compared with that commit's instead of REF's, and its parent's with those where it left REF;
+# its own list must have the exact sizes of the code it laid out, or a later commit could grow a file up to them. So
+# a release branch with such a commit in it still passes against a mainline without it.
 # Every path is relative to the current directory, the root of the repository it checks: this repository's
 # `make ratchet` (part of `make lint`; `make lint LINT_BASE=REF` passes --base) runs it here, and the macOS shell runs
 # this same copy (from its checkout of this package) in its own root, with its own folders and list.
@@ -24,6 +29,7 @@
 #                                                               health report)
 # OPTIONS: --list FILE (default Scripts/oversized-files.txt), --lint-baseline FILE (default .swiftlint.baseline.json).
 set -eu
+scripts=$(cd "$(dirname "$0")" && pwd)
 LIMIT=400
 list=Scripts/oversized-files.txt
 lint_baseline=.swiftlint.baseline.json
@@ -120,6 +126,26 @@ if [ "$mode" = --base ]; then
         echo "check-ratchet: no commit $base to compare the baselines with" >&2
         exit 2
     fi
+    layout=$(git log -1 --no-merges --format=%H --grep='^Layout-only: yes$' "$base..HEAD")
+    if [ -n "$layout" ] && "$scripts/layout-only.sh" "$layout" "$lint_baseline" "$@"; then
+        fork=$(git merge-base "$base" "$layout^")
+        git worktree add --quiet --detach "$tmp/before" "$layout^"
+        (cd "$tmp/before" && "$scripts/check-ratchet.sh" --list "$list" --lint-baseline "$lint_baseline" --base "$fork" "$@") ||
+            status=1
+        git worktree remove --force "$tmp/before"
+        [ "$status" -eq 0 ] || echo "check-ratchet: the above is about $layout^, before the code was laid out anew" >&2
+        git worktree add --quiet --detach "$tmp/laid-out" "$layout"
+        (cd "$tmp/laid-out" && "$scripts/check-ratchet.sh" --list "$list" --lint-baseline "$lint_baseline" "$@") || {
+            echo "check-ratchet: the above is about $layout: its $list must have the sizes of the code it laid out" >&2
+            status=1
+        }
+        git worktree remove --force "$tmp/laid-out"
+        echo "check-ratchet: $layout only lays the code out anew: the baselines are compared with its own, not $base's"
+        base=$layout
+    fi
+fi
+
+if [ "$mode" = --base ]; then
     # A base from before the ratchet has no baselines: nothing to compare.
     git show "$base:./$list" >"$tmp/was.txt" 2>/dev/null || cp "$list" "$tmp/was.txt"
     entries "$tmp/was.txt" >"$tmp/was"

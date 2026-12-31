@@ -5,27 +5,36 @@ extension PersonalDictionaryStore {
     static func compiledSources(_ userDirectory: URL) -> [(source: URL, compiled: URL, marker: String)] {
         let build = userDirectory.appendingPathComponent("build", isDirectory: true)
         let schemas = [PinyinScheme.fullSchema] + PinyinScheme.others.map(\.schema)
-        return [(userDirectory.appendingPathComponent("default.custom.yaml"), build.appendingPathComponent("default.yaml"),
-                 PinyinScheme.schemaListMarker)]
-            + schemas.map { (userDirectory.appendingPathComponent("\($0).custom.yaml"), build.appendingPathComponent("\($0).schema.yaml"),
-                             FuzzyPinyin.marker) }
+        return [
+            (
+                userDirectory.appendingPathComponent("default.custom.yaml"), build.appendingPathComponent("default.yaml"),
+                PinyinScheme.schemaListMarker
+            )
+        ]
+            + schemas.map {
+                (
+                    userDirectory.appendingPathComponent("\($0).custom.yaml"), build.appendingPathComponent("\($0).schema.yaml"),
+                    FuzzyPinyin.marker
+                )
+            }
     }
 
     public static func datePatches(userDirectory: URL, since: Date?, all: Bool = false) throws {
         let fm = FileManager.default
         for (source, compiled, marker) in compiledSources(userDirectory) {
             guard let attributes = try? fm.attributesOfItem(atPath: source.path),
-                  attributes[.type] as? FileAttributeType == .typeRegular, let written = attributes[.modificationDate] as? Date,
-                  let built = try? fm.attributesOfItem(atPath: compiled.path),
-                  built[.type] as? FileAttributeType == .typeRegular, let builtAt = built[.modificationDate] as? Date,
-                  let recorded = recordedTime(of: source.deletingPathExtension().lastPathComponent, in: compiled),
-                  let handle = try? FileHandle(forReadingFrom: source) else { continue }
+                attributes[.type] as? FileAttributeType == .typeRegular, let written = attributes[.modificationDate] as? Date,
+                let built = try? fm.attributesOfItem(atPath: compiled.path),
+                built[.type] as? FileAttributeType == .typeRegular, let builtAt = built[.modificationDate] as? Date,
+                let recorded = recordedTime(of: source.deletingPathExtension().lastPathComponent, in: compiled),
+                let handle = try? FileHandle(forReadingFrom: source)
+            else { continue }
             let head = (try? handle.read(upToCount: marker.utf8.count + 1)) ?? Data()
             try? handle.close()
             guard head == Data((marker + "\n").utf8) else { continue }
             let second = written.timeIntervalSince1970.rounded(.down)
             guard second == Double(recorded), all || written > min(builtAt, since ?? builtAt) else { continue }
-            try fm.setAttributes([.modificationDate: Date(timeIntervalSince1970: second + 1)], ofItemAtPath: source.path)
+            try fm.setAttributes([.modificationDate: Date(timeIntervalSince1970: second + 1.5)], ofItemAtPath: source.path)
         }
     }
 
@@ -34,7 +43,7 @@ extension PersonalDictionaryStore {
         defer { try? handle.close() }
         let head = String(decoding: (try? handle.read(upToCount: 16 * 1024)) ?? Data(), as: UTF8.self)
         var section = ""
-        for line in head.split(separator: "\n") {
+        for line in head.split(whereSeparator: \.isNewline) {
             let indent = line.prefix(while: { $0 == " " }).count
             let content = line.trimmingCharacters(in: .whitespaces)
             switch indent {
@@ -51,7 +60,9 @@ extension PersonalDictionaryStore {
 
     static func isName(_ name: String) -> Bool {
         !name.isEmpty && name.utf8.count <= 128 && name != "." && name != ".."
-            && name.utf8.allSatisfy { (65...90).contains($0) || (97...122).contains($0) || (48...57).contains($0) || [45, 46, 95].contains($0) }
+            && name.utf8.allSatisfy {
+                (65...90).contains($0) || (97...122).contains($0) || (48...57).contains($0) || [45, 46, 95].contains($0)
+            }
     }
 
     static func isToken(_ value: String) -> Bool {

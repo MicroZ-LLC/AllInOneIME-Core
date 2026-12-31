@@ -23,8 +23,9 @@ public enum QuestionChat {
 
         public init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
-            self.init(question: try c.decode(String.self, forKey: .question), answer: try c.decode(String.self, forKey: .answer),
-                      versions: try c.decodeIfPresent([String].self, forKey: .versions) ?? [])
+            self.init(
+                question: try c.decode(String.self, forKey: .question), answer: try c.decode(String.self, forKey: .answer),
+                versions: try c.decodeIfPresent([String].self, forKey: .versions) ?? [])
         }
 
         public func encode(to encoder: Encoder) throws {

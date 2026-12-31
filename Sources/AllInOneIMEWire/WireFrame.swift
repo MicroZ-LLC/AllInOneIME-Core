@@ -130,6 +130,7 @@ public enum WireFrame {
 public enum FieldLimits {
     public static let keyText = 64
     public static let before = 256
+    public static let after = 200
     public static let app = 256
     public static let scopes = 32
     public static let maxContextBefore = 256

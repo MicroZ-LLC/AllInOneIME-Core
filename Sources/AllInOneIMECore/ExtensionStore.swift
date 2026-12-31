@@ -15,8 +15,10 @@ public struct ExtensionBundle: Hashable, Sendable {
         public var defaultValue: String?
         public var choices: [ScriptCommand.Argument.Choice]
 
-        public init(name: String, kind: Kind = .textfield, title: String? = nil, description: String? = nil,
-                    required: Bool = false, defaultValue: String? = nil, choices: [ScriptCommand.Argument.Choice] = []) {
+        public init(
+            name: String, kind: Kind = .textfield, title: String? = nil, description: String? = nil,
+            required: Bool = false, defaultValue: String? = nil, choices: [ScriptCommand.Argument.Choice] = []
+        ) {
             self.name = name
             self.kind = kind
             self.title = title ?? name
@@ -41,8 +43,10 @@ public struct ExtensionBundle: Hashable, Sendable {
     public var description: String?
     public var preferences: [Preference]
 
-    public init(folder: URL, name: String, title: String? = nil, version: String? = nil, author: String? = nil,
-                description: String? = nil, preferences: [Preference] = []) {
+    public init(
+        folder: URL, name: String, title: String? = nil, version: String? = nil, author: String? = nil,
+        description: String? = nil, preferences: [Preference] = []
+    ) {
         self.folder = folder
         self.name = name
         self.title = title ?? name
@@ -71,8 +75,13 @@ public struct ExtensionBundle: Hashable, Sendable {
     }
 
     static func read(_ data: Data, folder: URL)
-        -> Result<(bundle: ExtensionBundle, commands: [[String: String]], snippets: [[String: String]],
-                   problems: [ScriptCommand.Problem]), ScriptCommand.Problem> {
+        -> Result<
+            (
+                bundle: ExtensionBundle, commands: [[String: String]], snippets: [[String: String]],
+                problems: [ScriptCommand.Problem]
+            ), ScriptCommand.Problem
+        >
+    {
         guard data.count <= maxManifestBytes else { return .failure(.badBundle(.tooLarge)) }
         guard let json = ((try? OutsideJSON.object(with: data)) as? [String: Any]).map(withoutNulls) else {
             return .failure(.badBundle(.notJSON))
@@ -80,7 +89,8 @@ public struct ExtensionBundle: Hashable, Sendable {
         guard let version = json["schemaVersion"] as? Int else { return .failure(.missing("schemaVersion")) }
         guard version <= ScriptCommand.protocolVersion else { return .failure(.newerProtocol(version)) }
         guard let name = json["name"] as? String, !name.isEmpty,
-              name.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") }) else {
+            name.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") })
+        else {
             return .failure(.badBundle(.badName))
         }
         var problems: [ScriptCommand.Problem] = []
@@ -96,10 +106,12 @@ public struct ExtensionBundle: Hashable, Sendable {
         var preferences: [Preference] = []
         for item in (json["preferences"] as? [[String: Any]] ?? []).map(Self.withoutNulls) {
             guard let name = item["name"] as? String, !name.isEmpty,
-                  let kind = Preference.Kind(rawValue: item["type"] as? String ?? "textfield") else {
+                let kind = Preference.Kind(rawValue: item["type"] as? String ?? "textfield")
+            else {
                 return .failure(.badBundle(.badPreference))
             }
-            let choices = (item["data"] as? [[String: Any]] ?? []).map(Self.withoutNulls).compactMap { choice -> ScriptCommand.Argument.Choice? in
+            let choices = (item["data"] as? [[String: Any]] ?? []).map(Self.withoutNulls).compactMap {
+                choice -> ScriptCommand.Argument.Choice? in
                 guard let value = choice["value"].map({ "\($0)" }) else { return nil }
                 return .init(title: choice["title"].map { "\($0)" } ?? value, value: value)
             }
@@ -107,13 +119,16 @@ public struct ExtensionBundle: Hashable, Sendable {
                 if let flag = value as? Bool { return flag ? "true" : "false" }
                 return "\(value)"
             }
-            preferences.append(Preference(name: name, kind: kind, title: item["title"] as? String,
-                                          description: item["description"] as? String, required: item["required"] as? Bool ?? false,
-                                          defaultValue: fallback, choices: choices))
+            preferences.append(
+                Preference(
+                    name: name, kind: kind, title: item["title"] as? String,
+                    description: item["description"] as? String, required: item["required"] as? Bool ?? false,
+                    defaultValue: fallback, choices: choices))
         }
-        let bundle = ExtensionBundle(folder: folder, name: name, title: json["title"] as? String, version: json["version"].map { "\($0)" },
-                                     author: json["author"] as? String, description: json["description"] as? String,
-                                     preferences: preferences)
+        let bundle = ExtensionBundle(
+            folder: folder, name: name, title: json["title"] as? String, version: json["version"].map { "\($0)" },
+            author: json["author"] as? String, description: json["description"] as? String,
+            preferences: preferences)
         func strings(_ entry: [String: Any], _ start: [String: String]) -> [String: String] {
             var keys = start
             for (key, value) in entry {
@@ -167,8 +182,10 @@ public struct BundleSnippet: Hashable, Sendable {
     public var icon: String?
     public var color: String?
 
-    public init(bundle: String, name: String, alias: String? = nil, text: String, summary: String? = nil,
-                icon: String? = nil, color: String? = nil) {
+    public init(
+        bundle: String, name: String, alias: String? = nil, text: String, summary: String? = nil,
+        icon: String? = nil, color: String? = nil
+    ) {
         self.bundle = bundle
         self.name = name
         self.alias = alias
@@ -198,8 +215,10 @@ public struct BundleSnippet: Hashable, Sendable {
             return .failure(.badValue(key: "text", value: ExtensionBundle.shown(text)))
         }
         func optional(_ key: String) -> String? { keys[key].flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0 } }
-        return .success(BundleSnippet(bundle: bundle, name: name, alias: alias, text: text, summary: optional("summary"),
-                                      icon: optional("icon"), color: optional("color")))
+        return .success(
+            BundleSnippet(
+                bundle: bundle, name: name, alias: alias, text: text, summary: optional("summary"),
+                icon: optional("icon"), color: optional("color")))
     }
 }
 
@@ -216,8 +235,10 @@ public struct ExtensionIndex: Equatable, Sendable {
             && a.identical == b.identical
     }
 
-    public init(commands: [ScriptCommand] = [], bundles: [ExtensionBundle] = [], snippets: [BundleSnippet] = [],
-                skipped: [ExtensionStore.Skipped] = [], identical: [URL] = []) {
+    public init(
+        commands: [ScriptCommand] = [], bundles: [ExtensionBundle] = [], snippets: [BundleSnippet] = [],
+        skipped: [ExtensionStore.Skipped] = [], identical: [URL] = []
+    ) {
         self.commands = commands
         self.bundles = bundles
         self.snippets = snippets
@@ -289,11 +310,12 @@ public enum ExtensionStore {
         guard config.findRaycastScripts else { return added }
         let addedPaths = Set(added.map(\.url.standardizedFileURL.path))
         let hidden = Set(config.hiddenExtensionFolders.map { Folder(path: $0, found: true).url.standardizedFileURL.path })
-        return added + found.compactMap { path in
-            let key = Folder(path: path, found: true).url.standardizedFileURL.path
-            guard !addedPaths.contains(key) else { return nil }
-            return Folder(path: path, found: true, hidden: hidden.contains(key))
-        }
+        return added
+            + found.compactMap { path in
+                let key = Folder(path: path, found: true).url.standardizedFileURL.path
+                guard !addedPaths.contains(key) else { return nil }
+                return Folder(path: path, found: true, hidden: hidden.contains(key))
+            }
     }
 
     public static func load(_ folders: [Folder], cache: ExtensionCache = ExtensionCache()) -> ExtensionIndex {
@@ -320,9 +342,12 @@ public enum ExtensionStore {
                 skipped.append(Skipped(file: manifest, problem: .missing(ExtensionBundle.manifestName)))
                 continue
             }
-            let isBundle = !folder.found && (folder.bundleOnly || read(manifest)?.json.map {
-                if case .success = ExtensionBundle.read($0, folder: folder.url) { return true } else { return false }
-            } == true)
+            let isBundle =
+                !folder.found
+                && (folder.bundleOnly
+                    || read(manifest)?.json.map {
+                        if case .success = ExtensionBundle.read($0, folder: folder.url) { return true } else { return false }
+                    } == true)
             for item in isBundle ? [(url: folder.url, kind: ItemKind.folder)] : items(in: folder.url) {
                 switch item.kind {
                 case .brokenLink:
@@ -360,8 +385,10 @@ public enum ExtensionStore {
                     }
                 case .file:
                     guard let file = read(item.url), !folder.found || file.metadata?.front == .raycast,
-                          var read = ScriptCommand.read(file.metadata, firstLine: file.firstLine, file: item.url,
-                                                        executable: file.executable) else { continue }
+                        var read = ScriptCommand.read(
+                            file.metadata, firstLine: file.firstLine, file: item.url,
+                            executable: file.executable)
+                    else { continue }
                     if folder.found, case .success = read, let problem = foundProblem(file, at: item.url) { read = .failure(problem) }
                     switch read {
                     case var .success(command):
@@ -379,8 +406,9 @@ public enum ExtensionStore {
         }
         cache.keep(only: seen)
         let ordered = bundles.flatMap(\.commands) + scripts.filter { $0.source == .script } + scripts.filter { $0.source == .raycast }
-        return ExtensionIndex(commands: ordered, bundles: bundles.map(\.bundle), snippets: bundles.flatMap(\.snippets), skipped: skipped,
-                              identical: identical)
+        return ExtensionIndex(
+            commands: ordered, bundles: bundles.map(\.bundle), snippets: bundles.flatMap(\.snippets), skipped: skipped,
+            identical: identical)
     }
 
     static func foundProblem(_ file: ExtensionCache.File, at url: URL) -> ScriptCommand.Problem? {
@@ -390,7 +418,8 @@ public enum ExtensionStore {
     }
 
     static func loadBundle(_ data: Data, folder: URL, read: (URL) -> ExtensionCache.File?)
-        -> Result<(ExtensionBundle, [ScriptCommand], [BundleSnippet], [Skipped]), ScriptCommand.Problem> {
+        -> Result<(ExtensionBundle, [ScriptCommand], [BundleSnippet], [Skipped]), ScriptCommand.Problem>
+    {
         let bundle: ExtensionBundle, entries: [[String: String]], snippetEntries: [[String: String]], problems: [ScriptCommand.Problem]
         switch ExtensionBundle.read(data, folder: folder) {
         case let .success(read): (bundle, entries, snippetEntries, problems) = read
@@ -401,13 +430,17 @@ public enum ExtensionStore {
         var skipped = problems.map { Skipped(file: manifest, problem: $0) }
         for entry in entries {
             guard let script = entry["script"], let file = CorePaths.file(script, in: folder) else {
-                skipped.append(Skipped(file: folder.appendingPathComponent(ExtensionBundle.manifestName),
-                                       problem: .badValue(key: "script", value: entry["script"] ?? "")))
+                skipped.append(
+                    Skipped(
+                        file: folder.appendingPathComponent(ExtensionBundle.manifestName),
+                        problem: .badValue(key: "script", value: entry["script"] ?? "")))
                 continue
             }
             guard let found = read(file),
-                  let launch = ScriptCommand.launch(for: file, firstLine: found.firstLine, executable: found.executable,
-                                                    binary: found.binary) else {
+                let launch = ScriptCommand.launch(
+                    for: file, firstLine: found.firstLine, executable: found.executable,
+                    binary: found.binary)
+            else {
                 skipped.append(Skipped(file: file, problem: .notRunnable))
                 continue
             }
@@ -471,14 +504,17 @@ public enum ExtensionStore {
             #endif
         }
     }
-    public static func folders(fromSpotlight output: String, home: String = NSHomeDirectory(),
-                               isScript: (URL) -> Bool = ExtensionStore.isScript) -> [String] {
+    public static func folders(
+        fromSpotlight output: String, home: String = NSHomeDirectory(),
+        isScript: (URL) -> Bool = ExtensionStore.isScript
+    ) -> [String] {
         var folders = Set<String>()
         for line in output.split(separator: "\n") {
             let file = URL(fileURLWithPath: String(line))
             let parts = file.pathComponents
             guard !ScriptCommand.isTemplate(file), !parts.dropLast().contains(where: { $0.hasPrefix(".") }),
-                  !file.path.hasPrefix(home + "/Library/"), !parts.contains("node_modules") else { continue }
+                !file.path.hasPrefix(home + "/Library/"), !parts.contains("node_modules")
+            else { continue }
             let folder = abbreviated(file.deletingLastPathComponent().path, home: home)
             guard !folders.contains(folder), isScript(file) else { continue }
             folders.insert(folder)
@@ -488,8 +524,8 @@ public enum ExtensionStore {
 
     @usableFromInline static func isScript(_ file: URL) -> Bool {
         guard let read = ExtensionCache().read(file), read.metadata?.front == .raycast,
-              case .success? = ScriptCommand.read(read.metadata, firstLine: read.firstLine, file: file, executable: read.executable),
-              foundProblem(read, at: file) == nil
+            case .success? = ScriptCommand.read(read.metadata, firstLine: read.firstLine, file: file, executable: read.executable),
+            foundProblem(read, at: file) == nil
         else { return false }
         return true
     }
@@ -499,7 +535,9 @@ public enum ExtensionStore {
     }
 
     public static func isSameFolder(_ a: String, _ b: String) -> Bool {
-        let (x, y) = (Folder(path: a, found: false).url.standardizedFileURL.path, Folder(path: b, found: false).url.standardizedFileURL.path)
+        let (x, y) = (
+            Folder(path: a, found: false).url.standardizedFileURL.path, Folder(path: b, found: false).url.standardizedFileURL.path
+        )
         #if os(Windows)
         return x.caseInsensitiveCompare(y) == .orderedSame
         #else
@@ -549,7 +587,8 @@ public final class ExtensionCache: @unchecked Sendable {
     public func read(_ url: URL) -> File? {
         #if os(Windows)
         guard let info = try? FileManager.default.attributesOfItem(atPath: url.resolvingSymlinksInPath().path),
-              info[.type] as? FileAttributeType == .typeRegular else { return nil }
+            info[.type] as? FileAttributeType == .typeRegular
+        else { return nil }
         let size = (info[.size] as? NSNumber)?.int64Value ?? 0, mode = UInt16((info[.posixPermissions] as? NSNumber)?.intValue ?? 0)
         #else
         var info = stat()
@@ -574,10 +613,11 @@ public final class ExtensionCache: @unchecked Sendable {
         }
         let binary = data.contains(0)
         let text = binary ? "" : String(decoding: data, as: UTF8.self)
-        let file = File(date: date, size: size, mode: mode, metadata: binary ? nil : ScriptCommand.metadata(in: text),
-                        firstLine: ScriptCommand.firstLine(of: text),
-                        json: json,
-                        executable: Self.isExecutable(url), binary: binary, digest: Data(hasher.finalize()))
+        let file = File(
+            date: date, size: size, mode: mode, metadata: binary ? nil : ScriptCommand.metadata(in: text),
+            firstLine: ScriptCommand.firstLine(of: text),
+            json: json,
+            executable: Self.isExecutable(url), binary: binary, digest: Data(hasher.finalize()))
         lock.withLock { files[url.path] = file }
         return file
     }

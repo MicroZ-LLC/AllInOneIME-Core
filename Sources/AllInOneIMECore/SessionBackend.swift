@@ -19,8 +19,10 @@ public protocol SessionBackend: Sendable {
     func terminalArguments(program: String, sessionID: String, agentSessionID: String?, resume: Bool, followUp: Bool) -> [String]
     func mcpFiles(_ mcp: SessionMCP) -> [SessionFile]
     func arguments(sessionID: String, resume: Bool, settings: URL?, web: SessionWeb, mcp: SessionMCP, directory: URL) -> [String]
-    func driver(sessionID: String, agentSessionID: String?, resume: Bool, directory: URL, web: SessionWeb,
-                mcp: SessionMCP) -> any SessionDriver
+    func driver(
+        sessionID: String, agentSessionID: String?, resume: Bool, directory: URL, web: SessionWeb,
+        mcp: SessionMCP
+    ) -> any SessionDriver
 }
 
 extension SessionBackend {
@@ -33,13 +35,17 @@ extension SessionBackend {
     public func environment(for web: SessionWeb) -> [String: String] { environment }
     public func mcpFiles(_ mcp: SessionMCP) -> [SessionFile] { [] }
 
-    public func arguments(sessionID: String, resume: Bool, settings: URL?, web: SessionWeb, mcp: SessionMCP,
-                          directory: URL) -> [String] {
+    public func arguments(
+        sessionID: String, resume: Bool, settings: URL?, web: SessionWeb, mcp: SessionMCP,
+        directory: URL
+    ) -> [String] {
         arguments(sessionID: sessionID, resume: resume, settings: settings, web: web)
     }
 
-    public func driver(sessionID: String, agentSessionID: String?, resume: Bool, directory: URL, web: SessionWeb,
-                       mcp: SessionMCP) -> any SessionDriver {
+    public func driver(
+        sessionID: String, agentSessionID: String?, resume: Bool, directory: URL, web: SessionWeb,
+        mcp: SessionMCP
+    ) -> any SessionDriver {
         driver(sessionID: sessionID, agentSessionID: agentSessionID, resume: resume, directory: directory, web: web)
     }
 
@@ -112,10 +118,13 @@ public struct ClaudeCodeBackend: SessionBackend {
         [SessionFile(path: ClaudeSession.mcpFile, content: mcp.isEmpty ? "" : mcp.claudeConfig)]
     }
 
-    public func arguments(sessionID: String, resume: Bool, settings: URL?, web: SessionWeb, mcp: SessionMCP,
-                          directory: URL) -> [String] {
-        ClaudeSession.arguments(sessionID: sessionID, resume: resume, settings: settings, web: web, mcp: mcp,
-                                mcpConfig: directory.appendingPathComponent(ClaudeSession.mcpFile))
+    public func arguments(
+        sessionID: String, resume: Bool, settings: URL?, web: SessionWeb, mcp: SessionMCP,
+        directory: URL
+    ) -> [String] {
+        ClaudeSession.arguments(
+            sessionID: sessionID, resume: resume, settings: settings, web: web, mcp: mcp,
+            mcpConfig: directory.appendingPathComponent(ClaudeSession.mcpFile))
     }
 
     public func driver(sessionID: String, agentSessionID: String?, resume: Bool, directory: URL, web: SessionWeb) -> any SessionDriver {
@@ -128,8 +137,10 @@ public struct ClaudeCodeBackend: SessionBackend {
 
     public func signedIn(status: Int32, output: Data) -> Bool? { ClaudeSession.signedIn(authStatus: output) }
 
-    public func terminalArguments(program: String, sessionID: String, agentSessionID: String?, resume: Bool,
-                                  followUp: Bool) -> [String] {
+    public func terminalArguments(
+        program: String, sessionID: String, agentSessionID: String?, resume: Bool,
+        followUp: Bool
+    ) -> [String] {
         ClaudeSession.terminalArguments(claude: program, sessionID: sessionID, resume: resume) + (followUp ? ["--"] : [])
     }
 }

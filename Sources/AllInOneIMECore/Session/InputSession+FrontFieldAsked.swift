@@ -3,7 +3,8 @@ import Foundation
 extension InputSession {
     func askFrontFieldAgain(id: Int) -> Bool {
         guard passwordField == .unknown, !secureInputActive(), agentPageContext, !fieldTextStaysHere,
-              services.frontContextAllowed() else { return false }
+            services.frontContextAllowed()
+        else { return false }
         frontAwaitsField = (id, fieldSession, composer.awaitsFrontContext(id: id))
         emit(.readPasswordField(focus: fieldSession))
         return true

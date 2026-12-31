@@ -21,6 +21,7 @@ public enum SessionEvent: Sendable {
     case passwordField(Bool?, focus: Int)
     case beforeRun(String?, id: Int, focus: Int)
     case caretOffset(Int?, id: Int, focus: Int)
+    case textPutInWithoutKey
     case conversation(ConversationRead, focus: Int)
     case selection(Composer.Selection?, id: Int)
     case task(TaskID, TaskUpdate)
@@ -93,8 +94,10 @@ public struct ReplacementCheck: Equatable, Sendable {
     }
 
     @discardableResult
-    public func apply(_ text: String, range: Range<Int>, read: (Range<Int>) -> String?, replace: (String, Range<Int>) -> Void,
-                      insert: (String) -> Void) -> Bool {
+    public func apply(
+        _ text: String, range: Range<Int>, read: (Range<Int>) -> String?, replace: (String, Range<Int>) -> Void,
+        insert: (String) -> Void
+    ) -> Bool {
         guard read(range) == expected else {
             if !otherwise.isEmpty { insert(otherwise) }
             return false
@@ -132,9 +135,12 @@ public enum TimerID: Hashable, Sendable {
     case voiceSilence(Int)
     case voiceLimit(Int)
     case autocomplete(Int)
+    case autocompleteKeys(Int)
     case suggestions(SuggestionsTimer)
     case autoLanguage(Int)
     case reportDraft(Int)
+    case switchHint(Int)
+    case oneAtPause(Int)
 }
 
 public enum SuggestionsTimer: Hashable, Sendable {
@@ -211,9 +217,11 @@ public struct FieldContext: Equatable, Sendable {
     public var selectionFollows: Bool
     public var passwordFieldFollows = false
 
-    public init(read: Parts = [], field: FieldInfo? = nil, secure: Bool = false,
-                selectedRange: Range<Int>? = nil, selection: Composer.Selection? = nil, beforeCaret: BeforeCaret = .unknown,
-                text: FieldText? = nil, passwordFieldUnknown: Bool = false) {
+    public init(
+        read: Parts = [], field: FieldInfo? = nil, secure: Bool = false,
+        selectedRange: Range<Int>? = nil, selection: Composer.Selection? = nil, beforeCaret: BeforeCaret = .unknown,
+        text: FieldText? = nil, passwordFieldUnknown: Bool = false
+    ) {
         self.read = read
         self.field = field
         self.secure = secure

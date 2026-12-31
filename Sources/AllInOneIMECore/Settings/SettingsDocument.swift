@@ -13,8 +13,10 @@ public struct SettingsDocument: Codable, Equatable, Sendable {
     public var sections: [Section]
     public var strings: [String: String]?
 
-    public init(language: String, platform: SettingsPlatform, loadError: String? = nil, saveError: String? = nil,
-                sections: [Section], strings: [String: String]? = nil) {
+    public init(
+        language: String, platform: SettingsPlatform, loadError: String? = nil, saveError: String? = nil,
+        sections: [Section], strings: [String: String]? = nil
+    ) {
         self.language = language
         self.platform = platform
         self.loadError = loadError
@@ -138,8 +140,10 @@ public struct SettingsDocument: Codable, Equatable, Sendable {
         public var running: Bool?
         public var fields: [Field]?
 
-        public init(id: String, title: String, detail: String? = nil, value: AIConfig.JSONValue? = nil, actions: [String]? = nil,
-                    fields: [Field]? = nil) {
+        public init(
+            id: String, title: String, detail: String? = nil, value: AIConfig.JSONValue? = nil, actions: [String]? = nil,
+            fields: [Field]? = nil
+        ) {
             self.id = id
             self.title = title
             self.detail = detail
@@ -193,6 +197,8 @@ public struct SettingsAction: Equatable, Sendable {
     public static let test = "test"
     public static let browse = "browse"
     public static let install = "install"
+    public static let check = "check"
+    public static let update = "update"
     public static let remove = "remove"
     public static let save = "save"
     public static let delete = "delete"

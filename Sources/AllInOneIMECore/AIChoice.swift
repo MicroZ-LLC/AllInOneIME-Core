@@ -26,11 +26,14 @@ public enum AIChoice: Hashable, Sendable {
         }
     }
 
-    public static let all: [AIChoice] = QuestionBackend.sessionAgents.map(AIChoice.cli)
+    public static let all: [AIChoice] =
+        QuestionBackend.sessionAgents.map(AIChoice.cli)
         + [Provider.anthropic, .openai, .gemini, .bedrock, .hosted, .apple].map(AIChoice.provider)
 
-    public static func groups(hosted: Bool = HostedService.isConfigured, apple: AppleModelAvailability,
-                              keeping current: AIChoice? = nil) -> [(group: Group, choices: [AIChoice])] {
+    public static func groups(
+        hosted: Bool = HostedService.isConfigured, apple: AppleModelAvailability,
+        keeping current: AIChoice? = nil
+    ) -> [(group: Group, choices: [AIChoice])] {
         let offered = all.filter { choice in
             if choice == current { return true }
             switch choice {
@@ -150,9 +153,11 @@ public struct AIFacts: Equatable, Sendable {
     public var awsProfiles: [AWSProfileSummary]?
     public var apple: AppleModelAvailability
 
-    public init(sessions: [SessionAgent: ClaudeSession.Availability] = [:], keys: [Provider: KeyState] = [:],
-                hostedSignedIn: Bool = false, awsProfiles: [AWSProfileSummary]? = nil,
-                apple: AppleModelAvailability = .unsupportedSystem) {
+    public init(
+        sessions: [SessionAgent: ClaudeSession.Availability] = [:], keys: [Provider: KeyState] = [:],
+        hostedSignedIn: Bool = false, awsProfiles: [AWSProfileSummary]? = nil,
+        apple: AppleModelAvailability = .unsupportedSystem
+    ) {
         self.sessions = sessions
         self.keys = keys
         self.hostedSignedIn = hostedSignedIn
@@ -231,9 +236,10 @@ extension Config {
 
 extension AIChoice {
     public static func fallbackNote(_ fast: Provider?) -> String {
-        UIText.triggered(fast.map { provider in
-            let name = AIChoice.provider(provider).name
-            return tr("改写、翻译这些要快的，自动用「\(name)」。", "What has to be fast (rewriting, translating) uses \(name).")
-        } ?? tr("没有更快的 AI：改写、翻译走 CLI，会慢一些。", "With no faster AI, rewriting and translating go to the CLI, more slowly."))
+        UIText.triggered(
+            fast.map { provider in
+                let name = AIChoice.provider(provider).name
+                return tr("改写、翻译这些要快的，自动用「\(name)」。", "What has to be fast (rewriting, translating) uses \(name).")
+            } ?? tr("没有更快的 AI：改写、翻译走 CLI，会慢一些。", "With no faster AI, rewriting and translating go to the CLI, more slowly."))
     }
 }

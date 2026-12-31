@@ -20,7 +20,8 @@ public struct MixedSpacingTracker: Equatable, Sendable {
         if refusedHere {
             (refusedHere, sinceOurSpace) = (false, nil)
             if picked, text.first != " ",
-               MixedSpacing.isEdge(before: before, afterEnglishPick: ourSpaceAfterEnglish, picked: text) {
+                MixedSpacing.isEdge(before: before, afterEnglishPick: ourSpaceAfterEnglish, picked: text)
+            {
                 seen = .refused
             }
         } else if picked, !spaceAdded {

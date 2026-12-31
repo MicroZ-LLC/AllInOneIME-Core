@@ -26,7 +26,7 @@ public enum IssueDraft {
 
     public static func written(_ answer: String, onto report: IssueReport) -> IssueReport? {
         let parsed = parse(answer)
-        guard !parsed.body.isEmpty else { return nil }
+        guard !parsed.body.isEmpty, !report.sentence.isEmpty else { return nil }
         var written = report
         written.title = String(IssueReport.oneLine(parsed.title.isEmpty ? report.title : parsed.title).prefix(maxTitleLength))
         written.written = parsed.body
@@ -100,7 +100,8 @@ public enum IssueDraft {
 
     private static func removeClosing(_ lines: inout [String]) {
         guard lines.filter(isFence).count % 2 == 1,
-              let closing = lines.lastIndex(where: { QuestionChat.Drafts.fence($0)?.info.isEmpty == true }) else { return }
+            let closing = lines.lastIndex(where: { QuestionChat.Drafts.fence($0)?.info.isEmpty == true })
+        else { return }
         lines.remove(at: closing)
     }
 
@@ -109,7 +110,7 @@ public enum IssueDraft {
     }
 
     public static let system = """
-        You write a bug report for AllInOneIME, a macOS input method, from what its user wrote (one sentence in any \
+        You write a bug report for AllInOneIME, an input method, from what its user wrote (one sentence in any \
         language, or nothing) and the facts the input method collected. Reply in English, in exactly this form and \
         nothing else:
         Title: <what went wrong, one line, at most 80 characters>
@@ -135,8 +136,9 @@ public enum IssueDraft {
     public static func prompt(for report: IssueReport) -> String {
         var parts = ["The user's words: " + (report.sentence.isEmpty ? "(none)" : report.sentence)]
         parts.append("Facts:\n" + report.facts.map { "- " + $0 }.joined(separator: "\n"))
-        parts.append("Event trace (oldest first, seconds before the report):\n"
-                     + (report.trace.isEmpty ? "- (nothing recorded)" : report.trace.map { "- " + $0 }.joined(separator: "\n")))
+        parts.append(
+            "Event trace (oldest first, seconds before the report):\n"
+                + (report.trace.isEmpty ? "- (nothing recorded)" : report.trace.map { "- " + $0 }.joined(separator: "\n")))
         parts.append("Diagnostics:\n" + report.lines.map { "- " + $0 }.joined(separator: "\n"))
         return parts.joined(separator: "\n\n")
     }
@@ -144,6 +146,10 @@ public enum IssueDraft {
     public static func preview(_ answer: String, lines limit: Int = 3) -> (title: String, lines: [String]) {
         let parsed = parse(answer)
         return (IssueReport.oneLine(parsed.title), firstLines(of: parsed.body, limit: limit))
+    }
+
+    public static func preview(_ answer: String, onto report: IssueReport) -> (title: String, lines: [String]) {
+        report.sentence.isEmpty ? ("", []) : preview(answer)
     }
 
     public static func firstLines(of body: String, limit: Int = 3) -> [String] {

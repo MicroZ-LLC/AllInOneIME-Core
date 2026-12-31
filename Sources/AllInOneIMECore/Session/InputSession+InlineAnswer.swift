@@ -8,16 +8,18 @@ struct InlineAnswerTaken: Equatable {
 extension InputSession {
     func inlineAnswerWants(for key: KeyEvent, given context: FieldContext, mayRead: Bool) -> FieldContext.Parts {
         guard mayRead, autocomplete.active, !composer.isComposing, !(context.field ?? field).textStaysHere,
-              key.modifiers.isDisjoint(with: [.command, .control]), let typed = key.printableText,
-              typed == "=" || typed == "＝" || promiseMayClose(with: typed)
+            key.modifiers.isDisjoint(with: [.command, .control]), let typed = key.printableText,
+            typed == "=" || typed == "＝" || promiseMayClose(with: typed)
                 || inlineAnswerFound(before: autocomplete.typed.text + typed) != nil,
-              autocompleteMayShow() else { return [] }
+            autocompleteMayShow()
+        else { return [] }
         return [.selectedRange, .text]
     }
 
     func autocompleteTextTold() -> FieldText? {
         guard let context = keyContext, context.read.contains(.text), !composer.isComposing, !currentField.textStaysHere,
-              !fieldMayNotBeRead() else { return nil }
+            !fieldMayNotBeRead()
+        else { return nil }
         return context.text
     }
 
@@ -78,17 +80,20 @@ extension InputSession {
 
     private func inlineAnswerFound(before: String, after: String = "") -> InlineAnswer.Found? {
         let place = services.inlineAnswerPlace()
-        let setting = InlineAnswer.Setting(now: Platform.current.clock.now, timeZone: place.timeZone, region: place.region,
-                                           interfaceLanguage: UIText.language,
-                                           writesChinese: services.loadSettings().inputLanguages.contains(.chinese))
+        let setting = InlineAnswer.Setting(
+            now: Platform.current.clock.now, timeZone: place.timeZone, region: place.region,
+            interfaceLanguage: UIText.language,
+            writesChinese: services.loadSettings().inputLanguages.contains(.chinese))
         guard let found = InlineAnswer.found(before: before, after: after, in: setting),
-              !services.autocomplete.learning.answersStopped(found.answer.kind, in: app),
-              !services.autocomplete.isRejected(inlineAnswerEntry(found, FieldText(before: before, after: after))) else { return nil }
+            !services.autocomplete.learning.answersStopped(found.answer.kind, in: app),
+            !services.autocomplete.isRejected(inlineAnswerEntry(found, FieldText(before: before, after: after)))
+        else { return nil }
         return found
     }
 
     private func inlineAnswerEntry(_ found: InlineAnswer.Found, _ text: FieldText) -> Autocomplete.Cache.Entry {
-        let context = Autocomplete.Context(before: String(text.before.suffix(Autocomplete.beforeLimit)), after: Autocomplete.following(text.after))
+        let context = Autocomplete.Context(
+            before: String(text.before.suffix(Autocomplete.beforeLimit)), after: Autocomplete.following(text.after))
         return Autocomplete.Cache.Entry(found.answer.text, for: context, in: app)
     }
 
@@ -100,6 +105,7 @@ extension InputSession {
             mayBeUnfinished: found.mayBeUnfinished)
         log.notice("autocomplete: an inline answer up (\(found.answer.kind.rawValue))")
         emit(.ghost(found.answer.text))
+        autocompleteWatchKeys()
         return true
     }
 
@@ -112,7 +118,9 @@ extension InputSession {
         guard let app else { return }
         services.autocomplete.learn { $0.setAnswersNotTaken(taken ? 0 : $0.answersNotTaken(kind, in: app) + 1, kind, in: app) }
         if services.autocomplete.learning.answersStopped(kind, in: app) {
-            log.notice("autocomplete: inline answers (\(kind.rawValue)) stopped in an app: none of the last \(Autocomplete.Learning.answersInARow) was taken")
+            log.notice(
+                "autocomplete: inline answers (\(kind.rawValue)) stopped in an app: none of the last \(Autocomplete.Learning.answersInARow) was taken"
+            )
         }
     }
 

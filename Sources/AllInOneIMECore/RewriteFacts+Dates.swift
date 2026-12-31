@@ -2,22 +2,26 @@ import Foundation
 
 enum RewriteDates {
     private static let chineseCount = "[0-9]{1,2}|[一二三四五六七八九十]{1,3}"
-    private static let month = "(?:January|February|March|April|May|June|July|August|September|October|November|December"
+    private static let month =
+        "(?:January|February|March|April|May|June|July|August|September|October|November|December"
         + "|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept|Sep|Oct|Nov|Dec)\\b\\.?"
     private static let iso = rewritePattern("(?<![0-9])([0-9]{4})-([0-9]{1,2})-([0-9]{1,2})(?![0-9])")
     private static let chinese = rewritePattern("(?:([0-9]{4})\\s*年\\s*)?(?<![0-9])(\(chineseCount))\\s*月\\s*(\(chineseCount))\\s*[日号號]")
     private static let slash = rewritePattern("(?<![0-9/.])([0-9]{1,2})/([0-9]{1,2})(?![0-9/])")
     private static let monthDay = rewritePattern("\\b(\(month))\\s*([0-9]{1,2})(?:st|nd|rd|th)?\\b(?:,?\\s*([0-9]{4})\\b)?")
     private static let dayMonth = rewritePattern("\\b([0-9]{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?(\(month))")
-    private static let monthAlone = rewritePattern("\\b(?:in|by|since|until|next|last|this|of|In|By|Since|Until|Next|Last|This)\\s+(\(month))")
+    private static let monthAlone = rewritePattern(
+        "\\b(?:in|by|since|until|next|last|this|of|In|By|Since|Until|Next|Last|This)\\s+(\(month))")
     private static let ordinal = rewritePattern("\\b(?:the)\\s+([0-9]{1,2})(?:st|nd|rd|th)\\b")
     private static let year = rewritePattern("(?<![0-9])((?:19|20)[0-9]{2})\\s*年")
     private static let chineseMonth = rewritePattern("(?<![0-9])(\(chineseCount))\\s*月(?![0-9一二三四五六七八九十])")
     private static let chineseDay = rewritePattern("(?<![0-9第])([0-9]{1,2}|[二三四五六七八九十]{1,3})\\s*[号號日](?![线線楼樓房码碼院门門桌机機厅版车車馆子])")
-    private static let chineseWeekday = rewritePattern("(?!(?<=[每一两兩])(?:周|星期|礼拜|週|禮拜)[一二三四五六日天][次天节節课課个個回遍场場])"
-        + "(下下|下|上上|上|这|這|本)?个?(?:周|星期|礼拜|週|禮拜)([一二三四五六日天]|[1-6](?![0-9:：.]|\\s?\(RewriteUnits.han)))(?!次)")
-    private static let englishWeekday = rewritePattern("\\b(?:((?i:next|last|this))\\s+)?((?i:monday|tuesday|wednesday|thursday|friday|saturday|sunday)"
-        + "|(?:Mon|Tues|Tue|Wed|Thurs|Thur|Thu|Fri)\\b\\.?)(?![A-Za-z])")
+    private static let chineseWeekday = rewritePattern(
+        "(?!(?<=[每一两兩])(?:周|星期|礼拜|週|禮拜)[一二三四五六日天][次天节節课課个個回遍场場])"
+            + "(下下|下|上上|上|这|這|本)?个?(?:周|星期|礼拜|週|禮拜)([一二三四五六日天]|[1-6](?![0-9:：.]|\\s?\(RewriteUnits.han)))(?!次)")
+    private static let englishWeekday = rewritePattern(
+        "\\b(?:((?i:next|last|this))\\s+)?((?i:monday|tuesday|wednesday|thursday|friday|saturday|sunday)"
+            + "|(?:Mon|Tues|Tue|Wed|Thurs|Thur|Thu|Fri)\\b\\.?)(?![A-Za-z])")
 
     private typealias Read = (RewriteText.Match) -> RewriteValue.Meaning?
 

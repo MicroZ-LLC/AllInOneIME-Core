@@ -12,12 +12,13 @@ extension PanelPresenter {
         model.rows = rows
         model.highlighted = composer.chatHighlight.flatMap { rowOf[$0] }
         let inserts = composer.chatSelected == nil ? composer.chatInsertChoice.flatMap { rowOf[$0] } : nil
-        model.chat = PanelModel.Chat(title: chatTitle(composer), current: current,
-                                     earlier: rounds.count > 1 ? "↑ " + roundName(rounds.count - 1) : nil,
-                                     inserts: inserts, insertKey: terms.shiftEnter,
-                                     placeholder: composer.isAIChat ? t.tr("接着说…", "Follow up…") : t.tr("接着问…", "Ask a follow-up…"),
-                                     selection: composer.chatSelected.flatMap { Self.stillSelected($0, in: rows) },
-                                     continueButton: composer.showsHandoff ? nil : composer.continueTarget.map { continueButton($0, composer) })
+        model.chat = PanelModel.Chat(
+            title: chatTitle(composer), current: current,
+            earlier: rounds.count > 1 ? "↑ " + roundName(rounds.count - 1) : nil,
+            inserts: inserts, insertKey: terms.shiftEnter,
+            placeholder: composer.isAIChat ? t.tr("接着说…", "Follow up…") : t.tr("接着问…", "Ask a follow-up…"),
+            selection: composer.chatSelected.flatMap { Self.stillSelected($0, in: rows) },
+            continueButton: composer.showsHandoff ? nil : composer.continueTarget.map { continueButton($0, composer) })
         if hidden > 0 {
             let original = rounds.first?.question ?? ""
             for (index, choice) in picks.enumerated() where choice.isComplete && Redaction.isAltered(choice.text, original: original) {
@@ -25,16 +26,23 @@ extension PanelPresenter {
             }
         }
         if composer.showsHandoff {
-            model.handoff = PanelModel.Handoff(title: t.tr("在别的 AI 里接着聊", "Continue in another AI"),
-                                               choices: numbered(composer.handoffShown.map {
-                PanelModel.Handoff.Choice(shortcut: "", name: SessionText.shortName($0, picked: agent, custom: agentCommand,
-                                                                      session: composer.questionSessionAgent, language: language))
-            }))
+            model.handoff = PanelModel.Handoff(
+                title: t.tr("在别的 AI 里接着聊", "Continue in another AI"),
+                choices: numbered(
+                    composer.handoffShown.map {
+                        PanelModel.Handoff.Choice(
+                            shortcut: "",
+                            name: SessionText.shortName(
+                                $0, picked: agent, custom: agentCommand,
+                                session: composer.questionSessionAgent, language: language))
+                    }))
             model.input = composer.refineLine.map { _ in Self.lineInput(composer) }
         } else if composer.typesRefine {
             model.input = Self.lineInput(composer)
         }
-        model.header = [SessionText.selectionHeader(composer, language: language)].compactMap { $0 } + SessionText.followUpHeader(composer, language: language)
+        model.header =
+            [SessionText.selectionHeader(composer, language: language)].compactMap { $0 }
+            + SessionText.followUpHeader(composer, language: language)
         if let error = composer.refineError { model.status = .error(error) }
         let waiting = composer.isAIChat ? aiLoading(composer) : t.tr("AI 回答中…", "Answering…")
         if answering, rounds.last?.answer.isEmpty ?? true, rounds.last?.versions.isEmpty ?? true || !composer.isAIChat {
@@ -77,8 +85,10 @@ extension PanelPresenter {
 
     func withRound(_ header: String, _ round: Int) -> String { round > 1 ? header + " · " + roundName(round) : header }
 
-    func chatRows(_ rounds: [QuestionChat.Round], picks: [Composer.Choice],
-                  ai aiCommand: AIRows? = nil) -> (rows: [PanelModel.Row], rowOf: [Int: Int], current: Int) {
+    func chatRows(
+        _ rounds: [QuestionChat.Round], picks: [Composer.Choice],
+        ai aiCommand: AIRows? = nil
+    ) -> (rows: [PanelModel.Row], rowOf: [Int: Int], current: Int) {
         func line(_ text: String) -> String { text.split(whereSeparator: \.isNewline).joined(separator: " ↵ ") }
         let you = t.tr("你", "You"), ai = "AI", asked = t.tr("问：", "Q: "), said = t.tr("答：", "A: ")
         var rows: [PanelModel.Row] = [], rowOf: [Int: Int] = [:], current = 0
@@ -86,8 +96,10 @@ extension PanelPresenter {
         func add(_ row: PanelModel.Row) {
             var row = row
             let choice = picks.indices.contains(index) ? picks[index] : nil
-            (row.label, row.isComplete, row.pickable, row.choice) = (choice?.label ?? "", choice?.isComplete ?? true,
-                                                                     choice.map(Composer.picks) ?? false, index)
+            (row.label, row.isComplete, row.pickable, row.choice) = (
+                choice?.label ?? "", choice?.isComplete ?? true,
+                choice.map(Composer.picks) ?? false, index
+            )
             rowOf[index] = rows.count
             rows.append(row)
             index += 1
@@ -96,10 +108,13 @@ extension PanelPresenter {
             let latest = place == rounds.count - 1, kind: PanelModel.Row.Kind = latest ? .translation : .original
             if latest { current = rows.count }
             let name = rounds.count > 1 ? roundName(place + 1) : nil
-            rows.append(PanelModel.Row(label: "", text: asked + SessionText.preview(round.question, limit: Self.latestLimit), kind: kind,
-                                       pickable: false, chatLine: .question(badge: you, prefix: asked, round: name)))
-            let answer = PanelModel.Row(label: "", text: said + SessionText.preview(round.answer, limit: Self.latestLimit), kind: kind,
-                                        chatLine: .answer(badge: ai, prefix: said))
+            rows.append(
+                PanelModel.Row(
+                    label: "", text: asked + SessionText.preview(round.question, limit: Self.latestLimit), kind: kind,
+                    pickable: false, chatLine: .question(badge: you, prefix: asked, round: name)))
+            let answer = PanelModel.Row(
+                label: "", text: said + SessionText.preview(round.answer, limit: Self.latestLimit), kind: kind,
+                chatLine: .answer(badge: ai, prefix: said))
             guard !round.versions.isEmpty || aiCommand != nil else {
                 add(answer)
                 continue
@@ -112,14 +127,20 @@ extension PanelPresenter {
             }
             for (number, version) in round.versions.enumerated() {
                 let shown = aiCommand == nil ? version : AICommand.labelled(version).text
-                add(PanelModel.Row(label: "", text: latest ? SessionText.preview(shown, limit: Self.latestLimit)
-                                       : SessionText.preview(line(shown), limit: Self.earlierLimit),
-                                   comment: aiCommand?.label(round: place, version: number, of: version) ?? "",
-                                   kind: kind, chatLine: .version, compact: !latest))
+                add(
+                    PanelModel.Row(
+                        label: "",
+                        text: latest
+                            ? SessionText.preview(shown, limit: Self.latestLimit)
+                            : SessionText.preview(line(shown), limit: Self.earlierLimit),
+                        comment: aiCommand?.label(round: place, version: number, of: version) ?? "",
+                        kind: kind, chatLine: .version, compact: !latest))
             }
             if latest, let original = aiCommand?.original {
-                add(PanelModel.Row(label: "", text: SessionText.preview(original, limit: Self.latestLimit), comment: t.tr("原文", "Original"),
-                                   kind: kind, chatLine: .version))
+                add(
+                    PanelModel.Row(
+                        label: "", text: SessionText.preview(original, limit: Self.latestLimit), comment: t.tr("原文", "Original"),
+                        kind: kind, chatLine: .version))
             }
         }
         return (rows, rowOf, current)
@@ -136,22 +157,26 @@ extension PanelPresenter {
         let pick = composer.isAIChat ? aiPickDigits(composer.chatPicks) : chatPickDigits(composer.chatRounds)
         let footers = chatFooters(savedAnswer: composer.showsSavedAnswer, pick: pick)
         let composing = composer.refineIsComposing && !composer.showsHandoff
-        if composing {
-            model.footer = footers.composing
+        if composing, composer.wordsToPick {
+            model.footer = followUpFooter(composer, footers.composing)
         } else if let selected = chatSelectionFooter(composer) {
             model.footer = selected
         } else if let waiting {
             model.footer = waiting + t.tr(" · 可以接着打下一个问题 · Esc 关闭", " · type the next question meanwhile · Esc close")
         } else if composer.showsHandoff {
-            model.footer = pickByNumber + " " + t.tr("接着聊", "continue")
+            model.footer =
+                pickByNumber + " " + t.tr("接着聊", "continue")
                 + (composer.refineLine == nil ? "" : t.tr("，打的字一起带过去", ", with what you typed"))
                 + footers.handoff
         } else if composer.showsSavedAnswer, composer.refineLine == nil {
-            model.footer = composer.refinements.isEmpty && composer.chatRounds.last?.versions.isEmpty != false
-                ? t.tr("\(enter) 追问 · \(shiftEnter) 上屏 · \(again) 重新问 · \(copy) 复制 · Esc 返回",
-                       "\(enter) ask · \(shiftEnter) insert · \(again) re-ask · \(copy) copy · Esc back")
-                : t.tr("\(enter) 追问 · \(shiftEnter) 上屏 · \(pick) 选 · \(again) 重新问 · \(copy) 复制 · Esc 返回",
-                       "\(enter) ask · \(shiftEnter) insert · \(pick) pick · \(again) re-ask · \(copy) copy · Esc back")
+            model.footer =
+                composer.refinements.isEmpty && composer.chatRounds.last?.versions.isEmpty != false
+                ? t.tr(
+                    "\(enter) 追问 · \(shiftEnter) 上屏 · \(again) 重新问 · \(copy) 复制 · Esc 返回",
+                    "\(enter) ask · \(shiftEnter) insert · \(again) re-ask · \(copy) copy · Esc back")
+                : t.tr(
+                    "\(enter) 追问 · \(shiftEnter) 上屏 · \(pick) 选 · \(again) 重新问 · \(copy) 复制 · Esc 返回",
+                    "\(enter) ask · \(shiftEnter) insert · \(pick) pick · \(again) re-ask · \(copy) copy · Esc back")
         } else {
             model.footer = footers.idle
         }

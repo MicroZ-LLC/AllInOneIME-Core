@@ -66,6 +66,7 @@ struct AtRecognisesSessionAcceptanceTests {
             tabbed.press(FakeHost.tab)
             #expect(tabbed.document == "壹佰元整", "\(tabbed.document)")
             let clicked = typed("100", in: host())
+            AskRowsRig.waitForTheList(clicked)
             clicked.send(.pick(1))
             #expect(clicked.document == "100.00", "\(clicked.document)")
         }
@@ -101,6 +102,8 @@ struct AtRecognisesSessionAcceptanceTests {
         NamedGlyphs.load()
         await withInterfaceLanguage("en") {
             let h = typed("hello", in: host(app: Self.bankApp))
+            h.press(FakeHost.enter)
+            #expect(h.composer.draft == "@hello" && h.document.isEmpty, "\(h.composer.draft) | \(h.document)")
             h.press(FakeHost.enter)
             #expect(h.document == "@hello", "\(h.document)")
         }

@@ -52,7 +52,9 @@ extension Composer {
         let sided = !modifiers.isDisjoint(with: sides)
         if case let .listening(id, text) = voice, !voiceKeys.handsFree {
             let released = voiceKeys.sided ? !modifiers.contains(held) : !modifiers.contains(either)
-            if released { return shortcutCause(releasedAt: timestamp).map { cancelVoice(id, because: $0) } ?? releaseVoice(id: id, text: text) }
+            if released {
+                return shortcutCause(releasedAt: timestamp).map { cancelVoice(id, because: $0) } ?? releaseVoice(id: id, text: text)
+            }
             return key == voiceKey ? [] : nil
         }
         guard key == voiceKey else {
@@ -96,8 +98,10 @@ extension Composer {
         return keyPressedWithin(heldFor) ? .anotherKey : pointerUsedWithin(heldFor) ? .pointer : nil
     }
 
-    public func voiceHoldElapsed(stillHeld: Bool = true, now: TimeInterval? = nil,
-                                 pointerMoved: (TimeInterval) -> Bool = { _ in false }) -> [Effect] {
+    public func voiceHoldElapsed(
+        stillHeld: Bool = true, now: TimeInterval? = nil,
+        pointerMoved: (TimeInterval) -> Bool = { _ in false }
+    ) -> [Effect] {
         let heldFor = now.map { max($0 - voiceKeys.pressedAt, 0) } ?? 0
         return forField(voiceHeld(stillHeld: stillHeld && heldAlone(for: heldFor) && !pointerMoved(heldFor)))
     }

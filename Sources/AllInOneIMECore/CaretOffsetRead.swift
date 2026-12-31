@@ -27,8 +27,10 @@ public struct CaretOffsetRead: Equatable, Sendable {
 
     public mutating func keyLeftFieldAlone() { keys -= 1 }
 
-    public mutating func ask(focus: Int, at time: TimeInterval, click: Bool = false, atFocus: Bool = false,
-                             atPaste: Bool = false) -> Int {
+    public mutating func ask(
+        focus: Int, at time: TimeInterval, click: Bool = false, atFocus: Bool = false,
+        atPaste: Bool = false
+    ) -> Int {
         reads += 1
         (id, told, self.focus, keysAtAsk, askedAt) = (reads, nil, focus, keys, time)
         letGo = click || atFocus ? LastTyped.clickLetGo : 0
@@ -44,10 +46,14 @@ public struct CaretOffsetRead: Equatable, Sendable {
 
     public mutating func textPutIn() { (told, asksOn, sentText) = (nil, false, nil) }
 
-    public func current(focus: Int, now: TimeInterval, keyCounted: Bool = true, sinceAnswer: Bool = false,
-                        moved: (TimeInterval) -> Bool) -> Int? {
+    public func current(
+        focus: Int, now: TimeInterval, keyCounted: Bool = true, sinceAnswer: Bool = false,
+        moved: (TimeInterval) -> Bool
+    ) -> Int? {
         let since = now - (sinceAnswer ? answeredAt : askedAt + letGo)
-        guard let told, !atPaste, focus == self.focus, keys <= keysAtAsk + (keyCounted ? 1 : 0), !(since > 0 && moved(since)) else { return nil }
+        guard let told, !atPaste, focus == self.focus, keys <= keysAtAsk + (keyCounted ? 1 : 0), !(since > 0 && moved(since)) else {
+            return nil
+        }
         return told
     }
 }

@@ -3,8 +3,10 @@ import Foundation
 extension ICloudSync {
     public static func knownFields(of key: String) -> Set<String>? {
         if key.hasPrefix(appPrefix) {
-            return ["inputLanguage", "rewriteStyles", "typeOut", "noAI", "translateAlways", "autocomplete", "suggestions",
-                    "suggestionsInsert"]
+            return [
+                "inputLanguage", "rewriteStyles", "typeOut", "noAI", "translateAlways", "autocomplete", "suggestions",
+                "suggestionsInsert",
+            ]
         }
         switch key {
         case "redaction": return ["enabled", "emails", "phones", "cards", "keys", "ips", "customWords"]
@@ -34,7 +36,9 @@ extension ICloudSync {
         return fields.isEmpty ? nil : .object(fields)
     }
 
-    public static func carryingUnknownFields(of theirs: AIConfig.JSONValue?, into mine: AIConfig.JSONValue?, key: String) -> AIConfig.JSONValue? {
+    public static func carryingUnknownFields(of theirs: AIConfig.JSONValue?, into mine: AIConfig.JSONValue?, key: String) -> AIConfig
+        .JSONValue?
+    {
         guard let known = knownFields(of: key) else { return nil }
         let mine = key == presetsKey ? mine ?? .object([:]) : mine
         let carried = carrying(of: theirs, into: mine, known: known)
@@ -48,7 +52,8 @@ extension ICloudSync {
         return changed ? .object(presets) : nil
     }
 
-    private static func carrying(of theirs: AIConfig.JSONValue?, into mine: AIConfig.JSONValue?, known: Set<String>) -> AIConfig.JSONValue? {
+    private static func carrying(of theirs: AIConfig.JSONValue?, into mine: AIConfig.JSONValue?, known: Set<String>) -> AIConfig.JSONValue?
+    {
         guard case let .object(icloud)? = theirs, case var .object(fields)? = mine else { return nil }
         let unknown = icloud.filter { !known.contains($0.key) && fields[$0.key] == nil }
         guard !unknown.isEmpty else { return nil }
@@ -66,7 +71,9 @@ extension ICloudSync {
         return remote.filter { !$0.key.hasPrefix(appPrefix) || newest[$0.key.lowercased()] == $0.key }
     }
 
-    public static func matchingAppKeys(_ local: [String: AIConfig.JSONValue], to known: some Sequence<String>) -> [String: AIConfig.JSONValue] {
+    public static func matchingAppKeys(_ local: [String: AIConfig.JSONValue], to known: some Sequence<String>) -> [String: AIConfig
+        .JSONValue]
+    {
         var spelled: [String: String] = [:]
         for key in known.sorted() where key.hasPrefix(appPrefix) { spelled[key.lowercased()] = spelled[key.lowercased()] ?? key }
         var out: [String: AIConfig.JSONValue] = [:]
@@ -82,7 +89,8 @@ extension ICloudSync {
 
     static func appProblem(_ key: String, _ value: AIConfig.JSONValue) -> Problem? {
         guard AppProfile.isBundleID(String(key.dropFirst(appPrefix.count))), case let .object(fields) = value,
-              decodes(AppProfile.self, value) != nil else { return .wrongType }
+            decodes(AppProfile.self, value) != nil
+        else { return .wrongType }
         if let language = fields["inputLanguage"], language != .null {
             guard case let .string(code) = language else { return .wrongType }
             if Input(rawValue: code) == nil { return .unknownValue }

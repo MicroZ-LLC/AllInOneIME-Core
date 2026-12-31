@@ -139,8 +139,10 @@ struct IssueReportTests {
         #expect(!shown.effects.contains { if case .openLink = $0 { return true } else { return false } })
         let issue = try #require(c.pendingIssue)
         #expect(c.phase == .choosing && issue.title == "Crash @py on start" && issue.lines == IssueReport(title: "", diagnostics: diagnostics).lines)
-        #expect(c.choices == [Composer.Choice(label: "⏎", kind: .issue(issue.url), text: "Crash @py on start", isComplete: true)])
+        #expect(c.choices == [Composer.Choice(label: "⏎", kind: .sendReport, text: "Crash @py on start", isComplete: true),
+                              Composer.Choice(label: "", kind: .issue(issue.url), text: "", isComplete: true)])
         #expect(c.handleKeyDown(spaceKey).effects.isEmpty && c.handleKeyDown(k("1")).effects.isEmpty && c.phase == .choosing)
+        _ = c.handleKeyDown(downKey)
         let opened = c.handleKeyDown(enterKey).effects
         #expect(opened.contains(.openLink(issue.url)) && opened.contains(.commandUsed("reportissue")) && commits(opened).isEmpty)
         #expect(c.phase == .idle && c.draft.isEmpty && c.pendingIssue == nil)
@@ -156,12 +158,17 @@ struct IssueReportTests {
         #expect(c.phase == .drafting && c.draft == "@reportissue " && c.pendingIssue == nil)
         _ = c.handleKeyDown(enterKey)
         let url = c.pendingIssue?.url
+        _ = c.handleKeyDown(downKey)
         let opened = c.handleKeyDown(enterKey).effects
         #expect(url != nil && opened.contains(.openLink(url!)) && c.phase == .idle && commits(opened).isEmpty)
     }
 
     func opens(_ effects: [Composer.Effect]) -> Bool {
         effects.contains { if case .openLink = $0 { return true } else { return false } }
+    }
+
+    func sends(_ effects: [Composer.Effect]) -> Bool {
+        effects.contains { if case .report(.send) = $0 { return true } else { return false } }
     }
 
     func act(_ c: Composer) -> [Composer.Effect] {
@@ -175,7 +182,7 @@ struct IssueReportTests {
     }
 
     @Test(arguments: [ActionKey.enter, .optionTap, .space])
-    func withoutATitleEveryActionKeyOpensIt(_ key: ActionKey) {
+    func withoutATitleEveryActionKeySendsIt(_ key: ActionKey) {
         let c = composer(key)
         type("@reporti", c)
         _ = c.handleKeyDown(tab)
@@ -183,7 +190,10 @@ struct IssueReportTests {
         let shown = act(c)
         #expect(!opens(shown) && c.phase == .choosing && c.pendingIssue?.title == "", "\(key)")
         let opened = act(c)
-        #expect(opens(opened) && opened.contains(.commandUsed("reportissue")) && c.phase == .idle && commits(opened).isEmpty, "\(key)")
+        #expect(sends(opened) && !opens(opened) && commits(opened).isEmpty, "\(key)")
+        guard case let .translating(id) = c.phase else { Issue.record("not sending, \(key)"); return }
+        let sent = c.reportSent(id: id)
+        #expect(sent.contains(.commandUsed("reportissue")) && c.phase == .idle && commits(sent).isEmpty, "\(key)")
     }
 
     @Test(arguments: [ActionKey.enter, .optionTap])
@@ -204,12 +214,12 @@ struct IssueReportTests {
         _ = c.handleKeyDown(tab)
         _ = c.handleKeyDown(enterKey)
         let url = c.pendingIssue?.url
-        #expect(url != nil && c.choose(index: 0).contains(.openLink(url!)) && c.phase == .idle)
+        #expect(url != nil && c.choose(index: 1).contains(.openLink(url!)) && c.phase == .idle)
         type("@reporti", c)
         _ = c.handleKeyDown(tab)
         type("Typo", c)
         _ = c.handleKeyDown(enterKey)
-        #expect(opens(c.choose(index: 0)))
+        #expect(sends(c.choose(index: 0)))
     }
 
     @Test func notDuringSecureInput() {

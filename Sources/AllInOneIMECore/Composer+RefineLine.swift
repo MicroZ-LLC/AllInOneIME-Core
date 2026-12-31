@@ -11,6 +11,7 @@ extension Composer {
         let isReturn = event.key == .enter || event.key == .keypadEnter
         if isReturn, modifiers != .shift { return nil }
         if isRefining, event.key == .escape { return nil }
+        if let typed = typeHangulIntoRefine(event) { return .consumed(typed) }
         if let engine, engine.snapshot().isComposing {
             if isReturn { return .consumed(runRefine()) }
             if event.key == .escape {
@@ -23,8 +24,9 @@ extension Composer {
         }
         if refineText.isEmpty {
             guard let text = event.printableText, text.count == 1, let c = text.first,
-                  c.isLetter || typesZhuyin && PinyinScheme.zhuyinInitials.contains(c) || chatIsAnswering && c.isNumber
-                    || isQuestionChat && (c.isPunctuation || c.isSymbol) && String(c) != triggerWhileOn else { return nil }
+                c.isLetter || typesZhuyin && PinyinScheme.zhuyinInitials.contains(c) || chatIsAnswering && c.isNumber
+                    || isQuestionChat && (c.isPunctuation || c.isSymbol) && String(c) != triggerWhileOn
+            else { return nil }
             return .consumed(typeIntoRefine(event))
         }
         switch event.key {
@@ -49,11 +51,18 @@ extension Composer {
         }
     }
 
+    func putLettersIntoRefine(_ event: KeyEvent) -> [Effect] {
+        var plain = event
+        plain.modifiers.remove(.capsLock)
+        return typeIntoRefine(plain)
+    }
+
     func typeIntoRefine(_ event: KeyEvent) -> [Effect] {
         if isQuestionChat { highlightOverride = nil }
         var event = event
         if let engine, engineState.isComposing, !engineState.candidates.isEmpty, event.modifiers.subtracting(.capsLock).isEmpty,
-           case let .send(key)? = candidateKey(event.key, engine, inARow: true) {
+            case let .send(key)? = candidateKey(event.key, engine, inARow: true)
+        {
             event = event.replacingKey(key)
         }
         guard let engine, let key = RimeKey.map(event) else {

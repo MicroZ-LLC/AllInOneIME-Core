@@ -2,14 +2,17 @@ import Foundation
 
 extension PageContext {
     static let headerAtMost = 100
-    static let wholeBlockRoles: Set = ["AXGroup", "AXParagraph", "AXHeading", "AXList", "AXListItem", "AXRow", "AXCell",
-                                       "AXTable", "AXArticle", "AXBlockquote"]
+    static let wholeBlockRoles: Set = [
+        "AXGroup", "AXParagraph", "AXHeading", "AXList", "AXListItem", "AXRow", "AXCell",
+        "AXTable", "AXArticle", "AXBlockquote",
+    ]
 
     static func isPinned(_ node: PageNode) -> Bool { node.frame.map { $0.height <= 1 } ?? false }
 
     static func takesWhole(_ scope: Scope, viewport: CGRect?) -> Bool {
         guard scope.thread, scope.main == nil, scope.node.role != "AXWebArea",
-              !dialogSubroles.contains(scope.node.subrole ?? "") else { return false }
+            !dialogSubroles.contains(scope.node.subrole ?? "")
+        else { return false }
         var away = false
         func walk(_ node: PageNode) -> Bool {
             if node.focused && node.isField { return true }
@@ -22,7 +25,8 @@ extension PageContext {
 
     static func wholeRead(_ whole: PageNode, as scope: Scope) -> (way: [Int], read: (lines: [String], box: Range<Int>?), start: Int?)? {
         guard whole.role == scope.node.role, let way = indexPath(to: { $0.focused && $0.isField }, in: whole),
-              way.count == scope.way.count else { return nil }
+            way.count == scope.way.count
+        else { return nil }
         let read = reading(whole, viewport: nil, limit: .max, field: way, buttons: false)
         return (way, read, messageStart(in: whole, way: way, read: read))
     }
@@ -48,8 +52,9 @@ extension PageContext {
                 first -= 1
             }
             trimmed.children.removeFirst(first)
-            let inner = reading(trimmed, viewport: nil, limit: .max, field: [way[level] - first] + way[(level + 1)...],
-                                buttons: false)
+            let inner = reading(
+                trimmed, viewport: nil, limit: .max, field: [way[level] - first] + way[(level + 1)...],
+                buttons: false)
             return inner.box.map { max(0, box.lowerBound - $0.lowerBound) }
         }
         return nil
@@ -58,13 +63,15 @@ extension PageContext {
     static func latest(in node: PageNode, before: Int? = nil, count: (PageNode) -> Int) -> Int? {
         let counts = node.children.prefix(before ?? node.children.count).map(count)
         guard let index = counts.lastIndex(where: { $0 >= threadBefore }),
-              counts[(index + 1)...].reduce(0, +) <= labelsAtMost else { return nil }
+            counts[(index + 1)...].reduce(0, +) <= labelsAtMost
+        else { return nil }
         return index
     }
 
     static func latestOnly(_ node: PageNode, runs: Bool = false) -> PageNode? {
         let counts = node.children.map { visibleCount($0, nil) }.filter { $0 > 0 }
-        let list = listRoles.contains(node.role)
+        let list =
+            listRoles.contains(node.role)
             || (runs && counts.count >= listItemsAtLeast && counts.filter { $0 < threadBefore }.count * 2 > counts.count)
         guard list || counts.count == 1 else { return node }
         guard let index = latest(in: node, count: { visibleCount($0, nil) }) else { return list ? nil : node }
@@ -79,8 +86,10 @@ extension PageContext {
         read.lines[..<(read.box?.lowerBound ?? read.lines.count)].reduce(0) { $0 + $1.count }
     }
 
-    static func headAndEnd(_ lines: [String], box: Range<Int>, limit: Int, start: Int?,
-                           near: (lines: [String], box: Range<Int>)) -> (lines: [String], box: Range<Int>)? {
+    static func headAndEnd(
+        _ lines: [String], box: Range<Int>, limit: Int, start: Int?,
+        near: (lines: [String], box: Range<Int>)
+    ) -> (lines: [String], box: Range<Int>)? {
         guard let start, start < box.lowerBound else { return nil }
         let message = box.lowerBound - start
         if near.box.lowerBound > message || (near.box.lowerBound == message && near.lines.first == lines[start]) { return nil }

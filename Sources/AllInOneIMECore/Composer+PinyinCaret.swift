@@ -8,7 +8,7 @@ extension Composer {
 
     var hasPinyinCaret: Bool {
         guard let engine, engine.language == .chinese else { return false }
-        return engineState.isComposing && !isLevelTwo && oneAt == nil && voice == .off
+        return engineState.isComposing && !isLevelTwo && (oneAt == nil || oneAtTypesWords) && voice == .off
     }
 
     var browsesCandidates: Bool { engineState.highlighted != 0 || engineState.pageNumber != 0 }
@@ -17,7 +17,8 @@ extension Composer {
 
     func rememberWholePinyin() {
         guard engineState.isComposing, engineState.cursor <= 0 || engineState.cursor >= engineState.preedit.count,
-              !browsesCandidates, let engine, engine.language == .chinese, !writesEnglishWord(engine) else { return }
+            !browsesCandidates, let engine, engine.language == .chinese, !writesEnglishWord(engine)
+        else { return }
         wholePinyinSeen = (engine.rawInput, engineState.preedit)
     }
 
@@ -38,13 +39,15 @@ extension Composer {
         } else if let seen = wholePinyinSeen, seen.raw == raw {
             whole = PinyinLine.Whole(seen.preedit)
         } else if !atAnEnd, !browsesCandidates, pinyinScheme == .full, !preedit.containsHan, all == raw.count,
-                  let split = PinyinLine.split(raw) {
+            let split = PinyinLine.split(raw)
+        {
             whole = PinyinLine.Whole(syllables: split.enumerated().map { PinyinLine.Syllable($1, before: $0 == 0 ? "" : " ") })
         } else {
             return nil
         }
         guard PinyinLine.Whole(preedit).picked == whole.picked, PinyinCaret.letters(before: cursor, in: preedit) <= whole.letters,
-              pinyinScheme != .full || all == whole.letters else { return nil }
+            pinyinScheme != .full || all == whole.letters
+        else { return nil }
         return whole
     }
 
@@ -52,6 +55,16 @@ extension Composer {
         let line = pinyinLetters
         let text = apartInDraft(line.text)
         return (text, line.caret + text.count - line.text.count)
+    }
+
+    func lettersPutIn(_ engine: PinyinEngine) -> String {
+        let raw = engine.rawInput
+        if let words = (engine as? TextReplacementsEngine)?.base,
+            EnglishWords.isAbbreviation(raw, fuzzy: words.fuzzyPinyin, scheme: words.scheme)
+        {
+            words.rawCommitted?(raw)
+        }
+        return apartInDraft(raw)
     }
 
     func apartInDraft(_ letters: String) -> String {
@@ -106,7 +119,8 @@ extension Composer {
 
     func pinyinLineEdge(_ event: KeyEvent) -> Response? {
         guard let edge = modifierRoles.lineEdge, event.modifiers.subtracting(.capsLock) == Modifiers.kind(edge),
-              event.key == .arrow(.left) || event.key == .arrow(.right), hasPinyinCaret, let engine else { return nil }
+            event.key == .arrow(.left) || event.key == .arrow(.right), hasPinyinCaret, let engine
+        else { return nil }
         var key = event.replacingKey(event.key == .arrow(.left) ? .home : .end)
         key.modifiers = []
         if browsesCandidates { _ = engine.processKey(event.key == .arrow(.left) ? RimeKey.home : RimeKey.end, mask: 0) }

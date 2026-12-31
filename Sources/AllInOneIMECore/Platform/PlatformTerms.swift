@@ -21,10 +21,12 @@ public struct PlatformTerms: Hashable, Sendable {
         self.appExtensions = appExtensions
     }
 
-    public static let mac = PlatformTerms(keyStyle: .symbols, roles: .mac, device: .mac, terminal: .terminalApp,
-                                          appExtensions: ["app"])
-    public static let windows = PlatformTerms(keyStyle: .names, roles: .windows, device: .pc, terminal: .window,
-                                              appExtensions: ["lnk", "exe"])
+    public static let mac = PlatformTerms(
+        keyStyle: .symbols, roles: .mac, device: .mac, terminal: .terminalApp,
+        appExtensions: ["app"])
+    public static let windows = PlatformTerms(
+        keyStyle: .names, roles: .windows, device: .pc, terminal: .window,
+        appExtensions: ["lnk", "exe"])
 
     public func name(_ modifier: Key.ModifierKind) -> String {
         switch (keyStyle, modifier) {
@@ -45,6 +47,10 @@ public struct PlatformTerms: Hashable, Sendable {
 
     public func command(_ key: String) -> String { shortcut(roles.primary, key) }
 
+    public var systemName: String { device == .mac ? "macOS" : "Windows" }
+
+    var computer: String { device == .mac ? "Mac" : "Windows PC" }
+
     public var copy: String { command("C") }
 
     public var paste: String { shortcut(roles.pasteAnywhere ?? roles.primary, "V") }
@@ -64,7 +70,7 @@ public struct PlatformTerms: Hashable, Sendable {
         return (modifiers.map(name) + [key(of: shortcut, space: space)]).joined(separator: "+")
     }
 
-    private func key(of shortcut: KeyShortcut, space: String) -> String {
+    func key(of shortcut: KeyShortcut, space: String) -> String {
         let code = shortcut.usage != 0 ? MacKeyCodes.code(usage: shortcut.usage) : shortcut.keyCode
         switch code.map(MacKeyCodes.key) ?? .other {
         case .enter, .keypadEnter: return enter

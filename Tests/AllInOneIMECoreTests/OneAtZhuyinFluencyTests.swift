@@ -118,6 +118,7 @@ struct OneAtZhuyinFluencyTests {
         let c = Composer(engine: engine, actionKey: .enter)
         c.commands = Command.builtins
         c.pinyinScheme = .zhuyin
+        c.horizontalCandidates = true
         return (c, engine)
     }
 
@@ -148,7 +149,7 @@ struct OneAtZhuyinFluencyTests {
         type("@su3cl", c)
         #expect(c.oneAt?.text == "你好", "\(String(describing: c.oneAt))")
         _ = c.handleKeyDown(enterKey)
-        #expect(c.draft.hasSuffix(" 你好") && !engine.snapshot().isComposing, "\(c.draft)")
+        #expect(c.draft == "@你好" && !engine.snapshot().isComposing, "\(c.draft)")
         #expect(engine.spaces == 0, "\(engine.spaces) Spaces")
 
         let (moved, other) = composer()
@@ -156,7 +157,7 @@ struct OneAtZhuyinFluencyTests {
         _ = moved.handleKeyDown(FakeHost.right)
         #expect(moved.oneAt?.text == "妳好", "\(String(describing: moved.oneAt))")
         _ = moved.handleKeyDown(enterKey)
-        #expect(moved.draft.hasSuffix(" 妳好"), "\(moved.draft)")
+        #expect(moved.draft == "@妳好", "\(moved.draft)")
         #expect(other.spaces == 0, "\(other.spaces) Spaces")
     }
 
@@ -170,7 +171,7 @@ struct OneAtZhuyinFluencyTests {
         type("g4r,4", c)
         #expect(engine.rawInput == "su3cl3g4r,4" && c.oneAt?.text == "妳好世界", "\(String(describing: c.oneAt))")
         _ = c.handleKeyDown(enterKey)
-        #expect(c.draft.hasSuffix(" 妳好世界"), "\(c.draft)")
+        #expect(c.draft == "@妳好世界", "\(c.draft)")
     }
 
     @Test func noCandidatesLineOnceAllIsPicked() throws {
@@ -183,6 +184,26 @@ struct OneAtZhuyinFluencyTests {
         #expect(host.panel?.candidates == nil, "\(String(describing: host.panel?.candidates))")
         #expect(host.panel?.candidatesHint == nil)
         #expect(try #require(host.panel).rows.isEmpty == false)
+    }
+
+    @Test func theFooterSaysReturnAsksOnceAFollowUpIsAllPicked() throws {
+        let (c, engine) = composer()
+        c.setInputMode(.english)
+        type("@question", c)
+        _ = c.handleKeyDown(KeyEvent(keyCode: VirtualKey.tab, characters: "\t"))
+        type("rust", c)
+        _ = c.handleKeyDown(enterKey)
+        _ = c.receive(ConversionResult(versions: [CandidateLine("A language.")]), isFinal: true, id: 1)
+        try #require(c.isQuestionChat && c.canRefine)
+        c.setInputMode(.chinese)
+        type("su3cl3", c)
+        let en = PanelPresenter(config: .default, language: "en")
+        #expect(en.model(for: c).footer.hasPrefix("Space picks · ⏎ puts it in · "), "\(en.model(for: c).footer)")
+        _ = c.handleKeyDown(spaceKey)
+        #expect(engine.rawInput == "su3cl3" && c.refineIsComposing && !c.wordsToPick)
+        #expect(en.model(for: c).footer.hasPrefix("⏎ ask · "), "\(en.model(for: c).footer)")
+        _ = c.handleKeyDown(enterKey)
+        #expect(c.refinements.last?.instruction == "你好")
     }
 
     @Test func zhuyinKeysThatArentLettersNameNoCommand() {

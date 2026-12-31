@@ -26,9 +26,10 @@ public final class ScriptedProvider: @unchecked Sendable {
         }
 
         public var result: ConversionResult {
-            ConversionResult(versions: versions.enumerated().map {
-                CandidateLine($0.element, isComplete: final || $0.offset < versions.count - 1)
-            })
+            ConversionResult(
+                versions: versions.enumerated().map {
+                    CandidateLine($0.element, isComplete: final || $0.offset < versions.count - 1)
+                })
         }
     }
 
@@ -64,7 +65,7 @@ public final class ScriptedProvider: @unchecked Sendable {
         let request: (id: Int, input: String)
         switch effect {
         case let .startConversion(input, id), let .startCommand(_, input, id), let .reask(_, input, id),
-             let .startRun(_, input, id), let .startTranslateMode(input, _, id):
+            let .startRun(_, input, id), let .startTranslateMode(input, _, id):
             request = (id, input)
         case let .startRefine(_, id), let .startPlan(_, _, id):
             request = (id, "")
@@ -77,12 +78,13 @@ public final class ScriptedProvider: @unchecked Sendable {
         var scheduled: [WireTimer] = []
         for step in fixture.steps {
             delay += step.after
-            scheduled.append(clock.after(Double(delay) / 1000) {
-                session.feed { composer in
-                    if let error = step.error { return composer.fail(error, id: request.id) }
-                    return composer.receive(step.result, isFinal: step.final, id: request.id)
-                }
-            })
+            scheduled.append(
+                clock.after(Double(delay) / 1000) {
+                    session.feed { composer in
+                        if let error = step.error { return composer.fail(error, id: request.id) }
+                        return composer.receive(step.result, isFinal: step.final, id: request.id)
+                    }
+                })
         }
         lock.guarded { timers[ObjectIdentifier(session)] = scheduled }
         return true

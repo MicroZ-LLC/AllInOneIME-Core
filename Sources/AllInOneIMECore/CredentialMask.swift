@@ -54,8 +54,10 @@ struct CredentialMask: Sendable {
         }
     }
 
-    private static let escapes: [Character: Character] = ["/": "/", "\"": "\"", "n": "\n", "t": "\t", "r": "\r",
-                                                          "b": "\u{8}", "f": "\u{C}"]
+    private static let escapes: [Character: Character] = [
+        "/": "/", "\"": "\"", "n": "\n", "t": "\t", "r": "\r",
+        "b": "\u{8}", "f": "\u{C}",
+    ]
     private static let jsonEscapes = escapes.merging(["\\": "\\"]) { $1 }
 
     private static func readings(_ written: Reading) -> [Reading] {
@@ -89,7 +91,8 @@ struct CredentialMask: Sendable {
         guard characters[index] == "\\", index + 1 < characters.count else { return nil }
         let hex = characters[(index + 2)..<min(index + 6, characters.count)]
         if characters[index + 1] == "u", hex.count == 4, hex.allSatisfy(\.isHexDigit),
-           let scalar = UInt32(String(hex), radix: 16).flatMap(Unicode.Scalar.init) {
+            let scalar = UInt32(String(hex), radix: 16).flatMap(Unicode.Scalar.init)
+        {
             return (Character(scalar), 6)
         }
         return escapes[characters[index + 1]].map { ($0, 2) }
@@ -97,8 +100,9 @@ struct CredentialMask: Sendable {
 
     private static func percentDecoded(_ characters: [Character], at index: Int) -> (Character, Int)? {
         guard characters[index] == "%", index + 2 < characters.count,
-              characters[index + 1].isHexDigit, characters[index + 2].isHexDigit,
-              let byte = UInt8(String(characters[(index + 1)...(index + 2)]), radix: 16), byte < 0x80 else { return nil }
+            characters[index + 1].isHexDigit, characters[index + 2].isHexDigit,
+            let byte = UInt8(String(characters[(index + 1)...(index + 2)]), radix: 16), byte < 0x80
+        else { return nil }
         return (Character(Unicode.Scalar(byte)), 3)
     }
 

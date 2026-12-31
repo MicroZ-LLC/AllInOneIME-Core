@@ -18,8 +18,10 @@ public struct CodingPackIndex: Decodable, Equatable, Sendable {
         public var sha256: String
         public var size: Int64
 
-        public init(language: String, title: String, version: String, minAppVersion: String? = nil, url: String, sha256: String,
-                    size: Int64) {
+        public init(
+            language: String, title: String, version: String, minAppVersion: String? = nil, url: String, sha256: String,
+            size: Int64
+        ) {
             self.language = language
             self.title = title
             self.version = version
@@ -58,8 +60,11 @@ extension CodingLanguagePack {
             else { return "keywords and built-ins must be words of 1–64 characters (\(Self.maxKeywords) of each at most)" }
         }
         guard snippets.count <= Self.maxSnippets,
-              snippets.allSatisfy({ (1...64).contains($0.trigger.count) && $0.trigger.allSatisfy(SuggestionsToken.isIdentifierCharacter)
-                                      && !$0.body.isEmpty && $0.body.count <= 4000 }) else {
+            snippets.allSatisfy({
+                (1...64).contains($0.trigger.count) && $0.trigger.allSatisfy(SuggestionsToken.isIdentifierCharacter)
+                    && !$0.body.isEmpty && $0.body.count <= 4000
+            })
+        else {
             return "snippets need a trigger of letters, digits or _ and a body of 4,000 characters at most"
         }
         return nil
@@ -104,13 +109,15 @@ public final class CodingPackStore: @unchecked Sendable {
             .filter { $0.pathExtension == "json" && !$0.lastPathComponent.hasPrefix(".") }
         var stamp: [String: Date] = [:]
         for file in files {
-            stamp[file.lastPathComponent] = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast
+            stamp[file.lastPathComponent] =
+                (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast
         }
         if let kept = cache.withLock({ $0 }), kept.stamp == stamp { return kept.packs }
         let packs = files.compactMap { file -> CodingLanguagePack? in
             guard let data = try? Data(contentsOf: file), data.count <= CodingLanguagePack.maxBytes,
-                  let pack = try? JSONDecoder().decode(CodingLanguagePack.self, from: data), pack.problem == nil,
-                  file.deletingPathExtension().lastPathComponent == pack.language else { return nil }
+                let pack = try? JSONDecoder().decode(CodingLanguagePack.self, from: data), pack.problem == nil,
+                file.deletingPathExtension().lastPathComponent == pack.language
+            else { return nil }
             return pack
         }.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
         cache.withLock { $0 = (stamp, packs) }
@@ -150,9 +157,11 @@ public struct CodingPackLibrary: Sendable {
     public var store: CodingPackStore
     public var allowsLocalHTTP: Bool
 
-    public init(baseURL: URL = LanguagePackLibrary.defaultBaseURL, publicKey: Data = LanguagePackLibrary.publicKey,
-                configuration: URLSessionConfiguration? = nil, appVersion: String = AppVersion.string,
-                store: CodingPackStore = CodingPackStore(), allowsLocalHTTP: Bool = false) {
+    public init(
+        baseURL: URL = LanguagePackLibrary.defaultBaseURL, publicKey: Data = LanguagePackLibrary.publicKey,
+        configuration: URLSessionConfiguration? = nil, appVersion: String = AppVersion.string,
+        store: CodingPackStore = CodingPackStore(), allowsLocalHTTP: Bool = false
+    ) {
         self.baseURL = baseURL.absoluteString.hasSuffix("/") ? baseURL : URL(string: baseURL.absoluteString + "/")!
         self.publicKey = publicKey
         self.configuration = configuration ?? LanguagePackLibrary.makeConfiguration()
@@ -162,8 +171,9 @@ public struct CodingPackLibrary: Sendable {
     }
 
     var signedIndex: SignedIndex<CodingPackIndex> {
-        SignedIndex(name: Self.indexName, schema: Self.schema, baseURL: baseURL, configuration: configuration,
-                    allowsLocalHTTP: allowsLocalHTTP)
+        SignedIndex(
+            name: Self.indexName, schema: Self.schema, baseURL: baseURL, configuration: configuration,
+            allowsLocalHTTP: allowsLocalHTTP)
     }
 
     public func fetchIndex() async throws -> CodingPackIndex {
@@ -185,14 +195,16 @@ public struct CodingPackLibrary: Sendable {
 
     @discardableResult
     public func install(_ entry: CodingPackIndex.Entry, progress: @escaping @Sendable (Double) -> Void = { _ in }) async throws
-        -> CodingLanguagePack {
+        -> CodingLanguagePack
+    {
         guard CodingLanguagePack.isLanguage(entry.language) else { throw LanguagePackError.invalidEntry(entry.language) }
         let url = try signedIndex.fileURL(of: entry, maxSize: Int64(CodingLanguagePack.maxBytes))
         let work = FileManager.default.temporaryDirectory.appendingPathComponent("coding-pack-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: work) }
-        let hash = try await Download.run(url, to: work, expectedSize: entry.size, configuration: configuration,
-                                          allowsLocalHTTP: allowsLocalHTTP, progress: progress)
-        guard hash == entry.sha256.lowercased() else { throw LanguagePackError.hashMismatch }
+        try await DownloadSources(listed: url).download(
+            to: work, expectedSize: entry.size, configuration: configuration, allowsLocalHTTP: allowsLocalHTTP,
+            check: { guard $0 == entry.sha256.lowercased() else { throw LanguagePackError.hashMismatch } },
+            progress: progress)
         return try store.keep(Data(contentsOf: work), language: entry.language, version: entry.version)
     }
 

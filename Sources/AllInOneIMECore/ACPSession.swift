@@ -16,11 +16,13 @@ public struct ACPBackend: SessionBackend {
     public var environment: [String: String]
     public var signIn: (@Sendable (_ environment: [String: String], _ home: URL) -> Bool)?
 
-    public init(agent: SessionAgent, folderName: String, launch: [String], mode: String? = nil, offlineMode: String? = nil,
-                offlineLaunch: [String]? = nil, files: [SessionFile] = [],
-                availability: [String], resume: [String], start: [String], followUp: [String] = ["--"], base: URL? = nil,
-                environment: [String: String] = [:],
-                signIn: (@Sendable (_ environment: [String: String], _ home: URL) -> Bool)? = nil) {
+    public init(
+        agent: SessionAgent, folderName: String, launch: [String], mode: String? = nil, offlineMode: String? = nil,
+        offlineLaunch: [String]? = nil, files: [SessionFile] = [],
+        availability: [String], resume: [String], start: [String], followUp: [String] = ["--"], base: URL? = nil,
+        environment: [String: String] = [:],
+        signIn: (@Sendable (_ environment: [String: String], _ home: URL) -> Bool)? = nil
+    ) {
         self.agent = agent
         self.folderName = folderName
         self.launch = launch
@@ -82,9 +84,11 @@ public struct ACPBackend: SessionBackend {
 
     public static let kiro = ACPBackend(
         agent: .kiro, folderName: "kiro-session", launch: ["acp"], mode: kiroMode, offlineMode: kiroOfflineMode,
-        files: [SessionFile(path: ".kiro/steering/allinoneime.md", content: ClaudeSession.instructions),
-                SessionFile(path: ".kiro/agents/allinoneime.json", content: kiroAgent, enforced: true),
-                SessionFile(path: ".kiro/agents/allinoneime-offline.json", content: kiroOfflineAgent, enforced: true)],
+        files: [
+            SessionFile(path: ".kiro/steering/allinoneime.md", content: ClaudeSession.instructions),
+            SessionFile(path: ".kiro/agents/allinoneime.json", content: kiroAgent, enforced: true),
+            SessionFile(path: ".kiro/agents/allinoneime-offline.json", content: kiroOfflineAgent, enforced: true),
+        ],
         availability: ["whoami", "-f", "json"], resume: ["chat", "--resume-id"], start: ["chat"], followUp: [])
 
     public var directory: URL { (base ?? CorePaths.dataDir).appendingPathComponent(folderName, isDirectory: true) }
@@ -97,8 +101,9 @@ public struct ACPBackend: SessionBackend {
     }
 
     public func driver(sessionID: String, agentSessionID: String?, resume: Bool, directory: URL, web: SessionWeb) -> any SessionDriver {
-        ACPDriver(directory: directory, agentSessionID: agentSessionID, mode: web == .open ? mode : offlineMode ?? mode,
-                  permissionFiles: files.filter(\.enforced))
+        ACPDriver(
+            directory: directory, agentSessionID: agentSessionID, mode: web == .open ? mode : offlineMode ?? mode,
+            permissionFiles: files.filter(\.enforced))
     }
 
     public func mcpFiles(_ mcp: SessionMCP) -> [SessionFile] {
@@ -106,14 +111,17 @@ public struct ACPBackend: SessionBackend {
         return [SessionFile(path: ".kiro/agents/\(Self.kiroMCPMode).json", content: mcp.isEmpty ? "" : Self.kiroMCPAgent(mcp))]
     }
 
-    public func driver(sessionID: String, agentSessionID: String?, resume: Bool, directory: URL, web: SessionWeb,
-                       mcp: SessionMCP) -> any SessionDriver {
+    public func driver(
+        sessionID: String, agentSessionID: String?, resume: Bool, directory: URL, web: SessionWeb,
+        mcp: SessionMCP
+    ) -> any SessionDriver {
         let files = mcpFiles(mcp).filter { !$0.content.isEmpty }
         guard web == .open, !files.isEmpty else {
             return driver(sessionID: sessionID, agentSessionID: agentSessionID, resume: resume, directory: directory, web: web)
         }
-        return ACPDriver(directory: directory, agentSessionID: agentSessionID, mode: Self.kiroMCPMode,
-                         permissionFiles: self.files.filter(\.enforced) + files)
+        return ACPDriver(
+            directory: directory, agentSessionID: agentSessionID, mode: Self.kiroMCPMode,
+            permissionFiles: self.files.filter(\.enforced) + files)
     }
 
     public static let kiroMCPMode = "allinoneime-mcp"
@@ -122,7 +130,8 @@ public struct ACPBackend: SessionBackend {
         let tools = ["web_search", "web_fetch"] + mcp.kiroTools
         return SessionMCP.json([
             "name": kiroMCPMode,
-            "description": "The input method's own session: answers questions, may read the web and the MCP servers checked in its settings.",
+            "description":
+                "The input method's own session: answers questions, may read the web and the MCP servers checked in its settings.",
             "prompt": Prompt.sessionDraftsRule,
             "tools": tools, "allowedTools": tools, "resources": ["file://.kiro/steering/**/*.md"],
             "mcpServers": mcp.kiroServers, "includeMcpJson": false,
@@ -141,8 +150,10 @@ public struct ACPBackend: SessionBackend {
 
     public func signedIn(status: Int32, output: Data) -> Bool? { status == 0 }
 
-    public func terminalArguments(program: String, sessionID: String, agentSessionID: String?, resume: Bool,
-                                  followUp: Bool) -> [String] {
+    public func terminalArguments(
+        program: String, sessionID: String, agentSessionID: String?, resume: Bool,
+        followUp: Bool
+    ) -> [String] {
         [program] + (agentSessionID.map { self.resume + [$0] } ?? start) + (followUp ? self.followUp : [])
     }
 }
@@ -175,8 +186,14 @@ final class ACPDriver: SessionDriver {
     func refusal() -> ClaudeSessionError? { permissionFiles.kept(in: directory) ? nil : .notWebOnly }
 
     func opening() -> [Data] {
-        [request(.initialize, "initialize", ["protocolVersion": 1,
-                                             "clientCapabilities": ["fs": ["readTextFile": false, "writeTextFile": false]]])]
+        [
+            request(
+                .initialize, "initialize",
+                [
+                    "protocolVersion": 1,
+                    "clientCapabilities": ["fs": ["readTextFile": false, "writeTextFile": false]],
+                ])
+        ]
     }
 
     func message(_ text: String, images: [PromptImage]) -> [Data] {
@@ -205,15 +222,17 @@ final class ACPDriver: SessionDriver {
         guard let object = try? OutsideJSON.object(with: line) as? [String: Any] else { return ([], []) }
         let method = object["method"] as? String
         if let method, let id = object["id"] {
-            let answer: [String: Any] = method == "session/request_permission"
+            let answer: [String: Any] =
+                method == "session/request_permission"
                 ? ["result": ["outcome": ["outcome": "cancelled"]]]
                 : ["error": ["code": -32601, "message": "Not supported by the input method"]]
             return ([.permissionRequest(id: "\(id)")], [ClaudeSession.line(["jsonrpc": "2.0", "id": id].merging(answer) { $1 })])
         }
         if let method {
             guard method == "session/update", prompting, let params = object["params"] as? [String: Any],
-                  params["sessionId"] as? String == agentSessionID,
-                  let update = params["update"] as? [String: Any] else { return ([], []) }
+                params["sessionId"] as? String == agentSessionID,
+                let update = params["update"] as? [String: Any]
+            else { return ([], []) }
             return ([Self.event(update)], [])
         }
         guard let id = object["id"] as? Int, let request = requests.removeValue(forKey: id) else { return ([], []) }
@@ -226,7 +245,8 @@ final class ACPDriver: SessionDriver {
         switch update["sessionUpdate"] as? String {
         case "agent_message_chunk":
             guard let content = update["content"] as? [String: Any], content["type"] as? String == "text",
-                  let text = content["text"] as? String else { return .working }
+                let text = content["text"] as? String
+            else { return .working }
             return .text(text)
         case "tool_call":
             return .messageStarted
@@ -237,8 +257,10 @@ final class ACPDriver: SessionDriver {
         }
     }
 
-    private func response(_ kind: Request, result: [String: Any]?,
-                          error: [String: Any]?) -> (events: [ClaudeSession.Event], replies: [Data]) {
+    private func response(
+        _ kind: Request, result: [String: Any]?,
+        error: [String: Any]?
+    ) -> (events: [ClaudeSession.Event], replies: [Data]) {
         let failure = error.map(Self.error)
         switch kind {
         case .initialize:
@@ -301,7 +323,8 @@ final class ACPDriver: SessionDriver {
     private func prompt(_ text: String, images: [PromptImage]) -> Data {
         prompting = true
         let blocks: [[String: Any]] = takesImages ? images.map { ["type": "image", "mimeType": $0.mediaType, "data": $0.base64] } : []
-        return request(.prompt, "session/prompt", ["sessionId": agentSessionID ?? "", "prompt": blocks + [["type": "text", "text": text]]])
+        return request(
+            .prompt, "session/prompt", ["sessionId": agentSessionID ?? "", "prompt": blocks + [["type": "text", "text": text]]])
     }
 
     private func request(_ kind: Request, _ method: String, _ params: [String: Any]) -> Data {

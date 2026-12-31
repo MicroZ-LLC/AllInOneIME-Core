@@ -60,9 +60,10 @@ enum RewriteUnits {
         ("点 點 号 號", Unit()),
     ]
 
-    private static let table: [String: Unit] = Dictionary(groups.flatMap { words, unit in
-        words.split(separator: " ").map { (String($0), unit) }
-    }, uniquingKeysWith: { first, _ in first })
+    private static let table: [String: Unit] = Dictionary(
+        groups.flatMap { words, unit in
+            words.split(separator: " ").map { (String($0), unit) }
+        }, uniquingKeysWith: { first, _ in first })
 
     static let han = alternation(table.keys.filter { !isLatin($0) })
     static let latin: String = {

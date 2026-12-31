@@ -82,15 +82,19 @@ public enum InterfaceText {
         }
     }
 
-    public static func text(_ chinese: UIString, _ english: UIString, key: String? = nil, language: String,
-                            lookup: Lookup) -> String {
+    public static func text(
+        _ chinese: UIString, _ english: UIString, key: String? = nil, language: String,
+        lookup: Lookup
+    ) -> String {
         chosen(chinese, english, language: language) {
             lookup(key ?? english.format, language).flatMap { fill($0, english.arguments) }
         }
     }
 
-    public static func text(_ chinese: UIString, _ english: UIString, key: String? = nil, language: String,
-                            app: Bundle) -> String {
+    public static func text(
+        _ chinese: UIString, _ english: UIString, key: String? = nil, language: String,
+        app: Bundle
+    ) -> String {
         chosen(chinese, english, language: language) {
             bundle(language, app: app).flatMap { translate(english, key: key ?? english.format, in: $0) }
         }
@@ -196,6 +200,12 @@ public final class Locked<State>: @unchecked Sendable {
 
     public func withLock<R>(_ body: (inout State) throws -> R) rethrows -> R {
         lock.lock()
+        defer { lock.unlock() }
+        return try body(&state)
+    }
+
+    public func withLockIfFree<R>(_ body: (inout State) throws -> R) rethrows -> R? {
+        guard lock.try() else { return nil }
         defer { lock.unlock() }
         return try body(&state)
     }

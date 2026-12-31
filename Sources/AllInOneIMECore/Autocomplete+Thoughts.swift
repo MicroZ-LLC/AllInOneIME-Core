@@ -17,8 +17,11 @@ extension Autocomplete {
             return afterThoughts(String(raw[..<last]))
         }
         if !opens(rest), let mark = raw.range(of: opening, options: [.literal, .backwards])?.lowerBound,
-           let done = ends.last(where: { $0.upperBound <= mark })?.upperBound,
-           !begins.contains(where: { (done..<mark).contains($0.lowerBound) }) { return String(raw[done...]) }
+            let done = ends.last(where: { $0.upperBound <= mark })?.upperBound,
+            !begins.contains(where: { (done..<mark).contains($0.lowerBound) })
+        {
+            return String(raw[done...])
+        }
         return opens(rest) || !opens(front ?? raw) ? afterThoughts(rest) : raw
     }
 
@@ -28,7 +31,8 @@ extension Autocomplete {
         let front = String(text[..<first.lowerBound])
         if isBlank(front) { return afterThoughts(text) }
         guard let last = places(of: thoughtsEnd, in: text).last, first.upperBound < last.lowerBound,
-              isBlank(String(text[last.upperBound...].prefix { $0 != "<" })), !text[last.upperBound...].contains(">") else { return text }
+            isBlank(String(text[last.upperBound...].prefix { $0 != "<" })), !text[last.upperBound...].contains(">")
+        else { return text }
         return onlyJoins(String(text[first.upperBound..<last.lowerBound].drop { $0 != ">" }.dropFirst())) ? text : front
     }
 

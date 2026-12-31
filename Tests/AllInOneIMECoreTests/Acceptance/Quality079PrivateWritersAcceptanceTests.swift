@@ -11,6 +11,7 @@ struct Quality079PrivateWritersAcceptanceTests {
     enum Writer: String, CaseIterable, Sendable, CustomTestStringConvertible {
         case config, configPatch, syncState, jargon, providerSettings, claudeMCP, kiroMCP
         case learned, questions, codingPack, suggestions, warmOrigins, statuses
+        case clipboard, clipboardImage, clipboardThumbnail
         var testDescription: String { rawValue }
 
         var source: String {
@@ -27,6 +28,7 @@ struct Quality079PrivateWritersAcceptanceTests {
             case .suggestions: "AllInOneIMECore/Suggestions/SuggestionsStore.swift"
             case .warmOrigins: "AllInOneIMECore/ConnectionWarmth.swift"
             case .statuses: "AllInOneIMECore/ScriptScheduling.swift"
+            case .clipboard, .clipboardImage, .clipboardThumbnail: "AllInOneIMECore/Session/ClipboardStore.swift"
             }
         }
 
@@ -48,6 +50,9 @@ struct Quality079PrivateWritersAcceptanceTests {
             case .suggestions: folder.appendingPathComponent(Writer.suggestionsKey.fileName)
             case .warmOrigins: folder.appendingPathComponent("warm-origins.json")
             case .statuses: folder.appendingPathComponent("script-statuses.json")
+            case .clipboard: folder.appendingPathComponent("clipboard-history.json")
+            case .clipboardImage: folder.appendingPathComponent("clipboard-history-images/\(Writer.copiedImageID).png")
+            case .clipboardThumbnail: folder.appendingPathComponent("clipboard-history-images/\(Writer.copiedImageID)-small.png")
             }
         }
 
@@ -63,6 +68,8 @@ struct Quality079PrivateWritersAcceptanceTests {
             case .suggestions: Data(#"{"items":[],"loadedAt":0}"#.utf8)
             case .warmOrigins: Data("{}".utf8)
             case .statuses: Data("{}".utf8)
+            case .clipboard: Data(#"{"items":[{"text":"q079 earlier","copiedAt":0}]}"#.utf8)
+            case .clipboardImage, .clipboardThumbnail: Data("an earlier image".utf8)
             }
         }
 
@@ -119,8 +126,20 @@ struct Quality079PrivateWritersAcceptanceTests {
                 WarmOrigins(file: url).remember("https://q079.example.com")
             case .statuses:
                 StatusFile(url: url).write(["mail": StatusSchedule.Kept(text: "3 unread", at: Date(timeIntervalSince1970: 1_800_000_000))])
+            case .clipboard, .clipboardImage, .clipboardThumbnail:
+                try copy(into: ClipboardStore(url: Writer.clipboard.url(in: folder)))
             }
         }
+    }
+
+    @Test func theClipboardWritersRunTheStoresOwnFiles() throws {
+        let place = try Self.place("clipboard")
+        try Writer.clipboard.run(in: place.folder, scratch: place.scratch)
+        try Writer.clipboardImage.run(in: place.folder, scratch: place.scratch)
+        let images = Writer.clipboardImage.url(in: place.folder).deletingLastPathComponent()
+        let made = Set(try [place.folder, images].flatMap { try fm.contentsOfDirectory(atPath: $0.path) })
+        let named = [Writer.clipboard, .clipboardImage, .clipboardThumbnail].map { $0.url(in: place.folder).lastPathComponent }
+        #expect(made == Set(named + [images.lastPathComponent]), "the store's files aren't the ones the table checks: \(made.sorted())")
     }
 
     static func mode(_ url: URL) -> Int? { (try? fm.attributesOfItem(atPath: url.path))?[.posixPermissions] as? Int }
@@ -293,6 +312,25 @@ struct Quality079PrivateWritersAcceptanceTests {
             writes of a file that bypass the private write and aren't known to be safe (through `writePrivate`, or onto \
             `allowed` with why): \(unknown.map { "\($0.path):\($0.number): \($0.text)" }.joined(separator: "\n"))
             """)
+    }
+}
+
+extension Quality079PrivateWritersAcceptanceTests.Writer {
+    static let copiedImage = Data("q079 copied image".utf8)
+    static let copiedImageID = "bc525dce8c6d52c425f64fc92d4834745bda91c0af73619a554383df843b34c3"
+
+    func copy(into store: ClipboardStore) throws {
+        let date = Date(timeIntervalSince1970: 1_800_000_000)
+        store.load(limit: 20)
+        let recorded: Bool
+        if self == .clipboard {
+            recorded = store.record("q079 copied", at: date, limit: 20)
+        } else {
+            let image = ClipboardStore.CopiedImage(png: Self.copiedImage, thumbnail: Data("q079 thumbnail".utf8), width: 4, height: 3)
+            recorded = store.record(image, at: date, limit: 20, generation: store.generation)
+        }
+        store.waitForWrites()
+        guard recorded else { throw CocoaError(.fileWriteUnknown) }
     }
 }
 #endif

@@ -1,52 +1,69 @@
 import Foundation
 
 extension UIText {
-    public static func actionKeyNote(_ key: ActionKey, terms: PlatformTerms = Platform.current.terms,
-                                     chord: KeyShortcut? = UIText.magicChord) -> String {
-        triggered(terms.keyStyle == .names ? windowsActionKeyNote(key, terms: terms) : macActionKeyNote(key), trigger: commandTrigger, chord: chord)
+    public static func actionKeyNote(
+        _ key: ActionKey, terms: PlatformTerms = Platform.current.terms,
+        chord: KeyShortcut? = UIText.magicChord
+    ) -> String {
+        triggered(
+            terms.keyStyle == .names ? windowsActionKeyNote(key, terms: terms) : macActionKeyNote(key), trigger: commandTrigger,
+            chord: chord,
+            terms: terms)
     }
 
     private static func macActionKeyNote(_ key: ActionKey) -> String {
         switch key {
         case .enter:
-            return tr("@ 命令写完按 ⏎ 执行，拼音没选完也能直接按。没有 @ 时 ⏎ 就是普通回车。",
-                      "Return runs a command typed with @, also on pinyin not yet picked. Without @, Return is a normal Return.")
+            return tr(
+                "@ 命令写完按 ⏎ 执行。拼音没选完时，⏎ 把字母原样放进去，和平时打字一样。没有 @ 时 ⏎ 就是普通回车。",
+                "Return runs a command typed with @; while pinyin isn't picked yet, it puts in the letters as typed. "
+                    + "Without @, Return is a normal Return.")
         case .optionTap:
-            return tr("按一下 ⌥ 马上松开，左右都行。@ 命令按 ⏎ 也执行。",
-                      "Press either ⌥ and let go right away. @ commands also run on Return.")
+            return tr(
+                "按一下 ⌥ 马上松开，左右都行。@ 命令按 ⏎ 也执行。",
+                "Press either ⌥ and let go right away. @ commands also run on Return.")
         case .optionSpace:
-            return tr("拼音没选完也可以直接按 ⌥空格。⌥空格被 Alfred、Raycast 等占用时，改用「单按 ⌥」。@ 命令按 ⏎ 也执行。",
-                      "⌥Space also works before the pinyin is picked. If Alfred, Raycast or another app uses ⌥Space, "
-                          + "choose Tap ⌥. @ commands also run on Return.")
+            return tr(
+                "拼音没选完也可以直接按 ⌥空格。⌥空格被 Alfred、Raycast 等占用时，改用「单按 ⌥」。@ 命令按 ⏎ 也执行。",
+                "⌥Space also works before the pinyin is picked. If Alfred, Raycast or another app uses ⌥Space, "
+                    + "choose Tap ⌥. @ commands also run on Return.")
         case .space:
-            return tr("空格先选词，没有要选的了再按一次空格执行；英文模式下连按两次空格。@ 命令按 ⏎ 也执行。",
-                      "Space picks words; once nothing is left to pick, Space again runs it. In English mode, press Space twice. "
-                          + "@ commands also run on Return.")
+            return tr(
+                "空格先选词，没有要选的了再按一次空格执行；英文模式下连按两次空格。@ 命令按 ⏎ 也执行。",
+                "Space picks words; once nothing is left to pick, Space again runs it. In English mode, press Space twice. "
+                    + "@ commands also run on Return.")
         case let .shortcut(key):
-            return tr("@ 命令写完按 \(key.name) 执行；⏎ 也执行，没有 @ 时 ⏎ 是普通回车。",
-                      "\(key.name) runs a command typed with @; Return does too, and without @ Return is a normal Return.")
+            return tr(
+                "@ 命令写完按 \(key.name) 执行；⏎ 也执行，没有 @ 时 ⏎ 是普通回车。",
+                "\(key.name) runs a command typed with @; Return does too, and without @ Return is a normal Return.")
         }
     }
 
     private static func windowsActionKeyNote(_ key: ActionKey, terms: PlatformTerms) -> String {
         switch key {
         case .enter:
-            return tr("@ 命令写完按 Enter 执行，拼音没选完也能直接按。没有 @ 时 Enter 就是普通的换行。",
-                      "Enter runs a command typed with @, also on pinyin not yet picked. Without @, Enter is a normal Enter.")
+            return tr(
+                "@ 命令写完按 Enter 执行。拼音没选完时，Enter 把字母原样放进去，和平时打字一样。没有 @ 时 Enter 就是普通的换行。",
+                "Enter runs a command typed with @; while pinyin isn't picked yet, it puts in the letters as typed. "
+                    + "Without @, Enter is a normal Enter.")
         case .optionTap:
-            return tr("按一下 Ctrl 马上松开，左右都行。@ 命令按 Enter 也执行。",
-                      "Press either Ctrl and let go right away. @ commands also run on Enter.")
+            return tr(
+                "按一下 Ctrl 马上松开，左右都行。@ 命令按 Enter 也执行。",
+                "Press either Ctrl and let go right away. @ commands also run on Enter.")
         case .optionSpace:
-            return tr("拼音没选完也可以直接按 Ctrl+空格。@ 命令按 Enter 也执行。",
-                      "Ctrl+Space also works before the pinyin is picked. @ commands also run on Enter.")
+            return tr(
+                "拼音没选完也可以直接按 Ctrl+空格。@ 命令按 Enter 也执行。",
+                "Ctrl+Space also works before the pinyin is picked. @ commands also run on Enter.")
         case .space:
-            return tr("空格先选词，没有要选的了再按一次空格执行；英文模式下连按两次空格。@ 命令按 Enter 也执行。",
-                      "Space picks words; once nothing is left to pick, Space again runs it. In English mode, press Space twice. "
-                          + "@ commands also run on Enter.")
+            return tr(
+                "空格先选词，没有要选的了再按一次空格执行；英文模式下连按两次空格。@ 命令按 Enter 也执行。",
+                "Space picks words; once nothing is left to pick, Space again runs it. In English mode, press Space twice. "
+                    + "@ commands also run on Enter.")
         case let .shortcut(key):
             let name = terms.name(key, space: tr("空格", "Space"))
-            return tr("@ 命令写完按 \(name) 执行；Enter 也执行，没有 @ 时 Enter 是普通的换行。",
-                      "\(name) runs a command typed with @; Enter does too, and without @ Enter is a normal Enter.")
+            return tr(
+                "@ 命令写完按 \(name) 执行；Enter 也执行，没有 @ 时 Enter 是普通的换行。",
+                "\(name) runs a command typed with @; Enter does too, and without @ Enter is a normal Enter.")
         }
     }
 
@@ -58,6 +75,8 @@ extension UIText {
             "action.test": tr("测试", "Test"),
             "action.browse": tr("打开插件库", "Open the Library"),
             "action.install": tr("安装", "Install"),
+            "action.check": tr("检查更新", "Check for updates"),
+            "action.update": tr("更新", "Update"),
             "action.remove": tr("移除", "Remove"),
             "action.save": tr("新建…", "New…"),
             "action.save.item": tr("编辑…", "Edit…"),
@@ -66,6 +85,11 @@ extension UIText {
             "action.hide": tr("隐藏", "Hide"),
             "action.show": tr("显示", "Show"),
             "action.cancel": tr("取消", "Cancel"),
+            "action.signIn": tr("登录", "Sign In"),
+            "action.signOut": tr("退出", "Sign Out"),
+            "action.refresh": tr("刷新", "Refresh"),
+            "action.subscribe": tr("订阅：$3/月 3000 次", "Subscribe: $3/month for 3000"),
+            "action.manageSubscription": tr("管理订阅", "Manage Subscription"),
             "confirm.removeKey": tr("移除「{name}」？", "Remove “{name}”?"),
             "confirm.delete": tr("移除「{name}」？", "Remove “{name}”?"),
             "confirm.removeItem": tr("移除「{name}」？", "Remove “{name}”?", key: "confirm.removeItem"),
@@ -97,11 +121,15 @@ extension UIText {
         case .emptyText: return tr("写上要插入的文字", "Write the text to insert")
         case .twoCursors: return tr("{cursor} 只能有一个", "{cursor} can appear only once")
         case .badPrefix:
-            return tr("前缀要写 1 到 16 个英文字母、数字或 . _ - #，不能以 @ 开头，比如 JIRA-",
-                      "The prefix must be 1 to 16 letters, digits or . _ - #, not starting with @, like JIRA-")
+            return tr(
+                "前缀要写 1 到 16 个英文字母、数字或 . _ - #，不能以 @ 开头，比如 JIRA-",
+                "The prefix must be 1 to 16 letters, digits or . _ - #, not starting with @, like JIRA-")
         case let .prefixIsMagicKey(trigger):
-            return tr("前缀不能以魔法键 \(trigger) 开头：打 \(trigger) 会打开命令列表", "The prefix can't start with the magic key \(trigger): typing it opens the command list")
-        case .badTemplate: return tr("插入模板写得不对：每个 { 都要有 }，比如 {arg} {title}", "An insert template isn't valid: close each { with }, like {arg} {title}")
+            return tr(
+                "前缀不能以魔法键 \(trigger) 开头：打 \(trigger) 会打开命令列表",
+                "The prefix can't start with the magic key \(trigger): typing it opens the command list")
+        case .badTemplate:
+            return tr("插入模板写得不对：每个 { 都要有 }，比如 {arg} {title}", "An insert template isn't valid: close each { with }, like {arg} {title}")
         case .timeoutTooLong: return tr("建议来源最多运行 20 秒", "A suggestion source can run 20 seconds at most")
         case let .suggestions(reason): return tr("不能作为建议来源：", "Can't be a suggestion source: ") + reason
         }
@@ -109,46 +137,75 @@ extension UIText {
 
     public static func suggestionsProgramRuns(on device: PlatformTerms.Device) -> String {
         device == .mac
-            ? tr("这个程序会在你的 Mac 上运行：有输入框获得焦点时拿列表（可能是密码框，但输入框里的内容一概不给它），之后按刷新间隔再拿；边打边查时把前缀后面打的字作为一个参数给它，密码框里从不查。只加你自己写的、信得过的程序。",
-                 "The program runs on your Mac: for its list when a text field gets the focus (it may be a password field: nothing of the field is given to it), then at the refresh interval; with Look up as you type, with what you type after the prefix as one argument, never in a password field. Add only programs you wrote and trust.")
-            : tr("这个程序会在这台电脑上运行：有输入框获得焦点时拿列表（可能是密码框，但输入框里的内容一概不给它），之后按刷新间隔再拿；边打边查时把前缀后面打的字作为一个参数给它，密码框里从不查。只加你自己写的、信得过的程序。",
-                 "The program runs on this PC: for its list when a text field gets the focus (it may be a password field: nothing of the field is given to it), then at the refresh interval; with Look up as you type, with what you type after the prefix as one argument, never in a password field. Add only programs you wrote and trust.")
+            ? tr(
+                "这个程序会在你的 Mac 上运行：有输入框获得焦点时拿列表（可能是密码框，但输入框里的内容一概不给它），之后按刷新间隔再拿；边打边查时把前缀后面打的字作为一个参数给它，密码框里从不查。只加你自己写的、信得过的程序。",
+                "The program runs on your Mac: for its list when a text field gets the focus (it may be a password field: nothing of the field is given to it), then at the refresh interval; with Look up as you type, with what you type after the prefix as one argument, never in a password field. Add only programs you wrote and trust."
+            )
+            : tr(
+                "这个程序会在这台电脑上运行：有输入框获得焦点时拿列表（可能是密码框，但输入框里的内容一概不给它），之后按刷新间隔再拿；边打边查时把前缀后面打的字作为一个参数给它，密码框里从不查。只加你自己写的、信得过的程序。",
+                "The program runs on this PC: for its list when a text field gets the focus (it may be a password field: nothing of the field is given to it), then at the refresh interval; with Look up as you type, with what you type after the prefix as one argument, never in a password field. Add only programs you wrote and trust."
+            )
     }
 
-    public static func showInCommandList(trigger: String = UIText.commandTrigger, chord: KeyShortcut? = UIText.magicChord) -> String {
-        triggered(tr("在 @ 列表里显示", "Show in the @ list"), trigger: trigger, chord: chord)
+    public static func showInCommandList(
+        trigger: String = UIText.commandTrigger, chord: KeyShortcut? = UIText.magicChord,
+        terms: PlatformTerms = Platform.current.terms
+    ) -> String {
+        triggered(tr("在 @ 列表里显示", "Show in the @ list"), trigger: trigger, chord: chord, terms: terms)
     }
 
-    public static func showInCommandListHelp(trigger: String = UIText.commandTrigger, chord: KeyShortcut? = UIText.magicChord) -> String {
-        triggered(tr("关掉后，它不在 @ 命令列表里，打 @ 加它的名字也只是普通文字；它的建议照常出现。",
-                     "Off: it isn't in the @ command list, and @ with its name is just text; its suggestions still show."), trigger: trigger, chord: chord)
+    public static func showInCommandListHelp(
+        trigger: String = UIText.commandTrigger, chord: KeyShortcut? = UIText.magicChord,
+        terms: PlatformTerms = Platform.current.terms
+    ) -> String {
+        triggered(
+            tr(
+                "关掉后，它不在 @ 命令列表里，打 @ 加它的名字也只是普通文字；它的建议照常出现。",
+                "Off: it isn't in the @ command list, and @ with its name is just text; its suggestions still show."), trigger: trigger,
+            chord: chord, terms: terms)
     }
 
     public static func clipboardHistoryHelp(terms: PlatformTerms = Platform.current.terms) -> String {
-        tr("按 \(terms.paste) 列出最近复制的文字和图片，选一条放进去；不记密码管理器隐藏的内容。",
-           "\(terms.paste) lists the text and images you copied lately to put one back in; never what a password manager hides.")
+        if terms.device == .pc { return clipboardHistoryHelpOnPC }
+        return tr(
+            "按 \(terms.paste) 列出最近复制的文字和图片，选一条放进去；不记密码管理器隐藏的内容。",
+            "\(terms.paste) lists the text and images you copied lately to put one back in; never what a password manager hides.")
+    }
+
+    private static var clipboardHistoryHelpOnPC: String {
+        tr(
+            "按 Ctrl+V 列出最近复制的文字和图片，选一条放进去；连按两次 Ctrl+V 就是平常的粘贴。只存在这台电脑上，不记密码管理器隐藏的内容；关掉就清空。",
+            "Ctrl+V lists the text and images you copied lately to put one back in; press it twice to paste as usual. Kept on this PC only, never what a password manager hides; turning it off deletes it."
+        )
     }
 
     public static var clipboardHistoryLimitLabel: String { tr("保留最近几条", "Keep the last") }
 
     public static func keyHintsHelp(terms: PlatformTerms = Platform.current.terms) -> String {
-        tr("候选框底部的按键说明（\(terms.enter) 上屏、Esc 取消……）。熟悉以后可以关掉，候选框更小。",
-           "The keys explained at the bottom of the candidate box (\(terms.enter) inserts, Esc cancels…). Turn them off once you know them for a smaller box.")
+        tr(
+            "候选框底部的按键说明（\(terms.enter) 上屏、Esc 取消……）。熟悉以后可以关掉，候选框更小。",
+            "The keys explained at the bottom of the candidate box (\(terms.enter) inserts, Esc cancels…). Turn them off once you know them for a smaller box."
+        )
     }
 
     public static var voiceInputLabel: String { tr("按住 fn 说话，松开结束", "Hold fn to talk, release to stop") }
     public static var voiceInputHelp: String {
-        [tr("或者一起按 fn 和 ⌃ 再松开，不用按住；再按一次结束。", "Or press fn and ⌃ together and let go to talk hands-free; again to stop."),
-         tr("在这台 Mac 上识别，不上传。需要 macOS 收得到的 fn 键（有些外接键盘不把它发给 Mac）。",
-            "Recognized on this Mac, never uploaded. Needs an fn key that macOS sees (some external keyboards don't send it)."),
-         tr("微信等 App 也在听 fn 时会一起录音：在那个 App 里关掉它的快捷键。",
-            "If another app also listens for fn (WeChat does by default), both record: turn its shortcut off.")].joined(separator: "\n")
+        [
+            tr("或者一起按 fn 和 ⌃ 再松开，不用按住；再按一次结束。", "Or press fn and ⌃ together and let go to talk hands-free; again to stop."),
+            tr(
+                "在这台 Mac 上识别，不上传。需要 macOS 收得到的 fn 键（有些外接键盘不把它发给 Mac）。",
+                "Recognized on this Mac, never uploaded. Needs an fn key that macOS sees (some external keyboards don't send it)."),
+            tr(
+                "微信等 App 也在听 fn 时会一起录音：在那个 App 里关掉它的快捷键。",
+                "If another app also listens for fn (WeChat does by default), both record: turn its shortcut off."),
+        ].joined(separator: "\n")
     }
 
     public static var voiceLimitLabel: String { tr("不按键说话最长", "Hands-free talking stops after") }
     public static var voiceLimitHelp: String {
-        tr("旁边一直有人说话或开着电视也会到时结束；听到的内容照常上屏。",
-           "Even if others keep talking or a TV is on. What was heard goes in.")
+        tr(
+            "旁边一直有人说话或开着电视也会到时结束；听到的内容照常上屏。",
+            "Even if others keep talking or a TV is on. What was heard goes in.")
     }
     public static func voiceLimitChoice(_ minutes: Int) -> String {
         minutes == 1 ? tr("1 分钟", "1 minute") : tr("\(minutes) 分钟", "\(minutes) minutes")
@@ -156,8 +213,9 @@ extension UIText {
 
     public static var chineseCharactersLabel: String { tr("字形", "Characters") }
     public static var chineseCharactersHelp: String {
-        tr("拼音和 AI 的回复用简体字还是繁体字；台湾的还会换成台湾的用词（软件 → 軟體）。",
-           "Simplified or Traditional characters, for pinyin and the AI's replies; Taiwan's also uses Taiwan's words (软件 → 軟體).")
+        tr(
+            "拼音和 AI 的回复用简体字还是繁体字；台湾的还会换成台湾的用词（软件 → 軟體）。",
+            "Simplified or Traditional characters, for pinyin and the AI's replies; Taiwan's also uses Taiwan's words (软件 → 軟體).")
     }
 
     public static var switchKeyLabel: String { tr("切换输入语言", "Switch input language") }
@@ -169,6 +227,20 @@ extension UIText {
     }
     public static func switchKeyHelp(_ key: SwitchKey) -> String? {
         key == .capsLock ? tr("大写锁定键不再锁大写，打大写用 Shift。", "Caps Lock no longer locks capitals; type them with Shift.") : nil
+    }
+
+    public static func inputLanguagesHelp(_ config: Config) -> String {
+        let help = inputLanguagesHelp(config.switchKey, switches: config.inputs.count > 1)
+        let isFull = config.inputLanguages.count >= Config.maxInputLanguages && config.codingLanguage != nil
+        return config.readsKanjiAsJapanese || isFull ? help + "\n" + japaneseInputNote : help
+    }
+
+    public static var japaneseInputNote: String {
+        triggered(
+            tr(
+                "还不能打日语。先用 macOS 自带的输入法打，再选中文字用 @improve 或 @translate。",
+                "Japanese can't be typed yet. Type it with macOS's own input, then select it and use @improve or @translate."
+            ))
     }
 
     public static func inputLanguagesHelp(_ key: SwitchKey, switches: Bool) -> String {
@@ -183,14 +255,16 @@ extension UIText {
 
     public static var pinyinSchemeLabel: String { tr("输入方式", "Typing") }
     public static var pinyinSchemeHelp: String {
-        tr("全拼（nihao）· 双拼（小鹤：nihc）· 注音，大千键位（ㄋㄧˇ：su3）· 五笔 86（王：gggg）· 速成（你：of）",
-           "Full pinyin (nihao) · Shuangpin (Xiaohe: nihc) · Zhuyin, Daqian keys (ㄋㄧˇ: su3) · Wubi 86 (王: gggg) · Quick (你: of)")
+        tr(
+            "全拼（nihao）· 双拼（小鹤：nihc）· 注音，大千键位（ㄋㄧˇ：su3）· 五笔 86（王：gggg）· 速成（你：of）",
+            "Full pinyin (nihao) · Shuangpin (Xiaohe: nihc) · Zhuyin, Daqian keys (ㄋㄧˇ: su3) · Wubi 86 (王: gggg) · Quick (你: of)")
     }
 
     public static var shapeCodeLabel: String { tr("辅助码", "Shape codes") }
     public static var shapeCodeHelp: String {
-        tr("拼音后按 ` 或单击右 ⌥，再打形码，筛出想要的字",
-           "After the pinyin, press ` or tap right ⌥, then type the shape code to narrow the candidates")
+        tr(
+            "拼音后按 ` 或单击右 ⌥，再打形码，筛出想要的字",
+            "After the pinyin, press ` or tap right ⌥, then type the shape code to narrow the candidates")
     }
     public static var shapeCodeOff: String { tr("关闭", "Off", key: "shapeCode.off") }
 
@@ -198,13 +272,14 @@ extension UIText {
         let reason: String
         switch refused.reason {
         case let .wrongKind(field, kind):
-            let kind = switch kind {
-            case .text: tr("文字", "text")
-            case .number: tr("数字", "a number")
-            case .wholeNumber: tr("整数", "a whole number")
-            case .trueOrFalse: tr("true 或 false", "true or false")
-            case .list: tr("列表 [ … ]", "a list, [ … ]")
-            }
+            let kind =
+                switch kind {
+                case .text: tr("文字", "text")
+                case .number: tr("数字", "a number")
+                case .wholeNumber: tr("整数", "a whole number")
+                case .trueOrFalse: tr("true 或 false", "true or false")
+                case .list: tr("列表 [ … ]", "a list, [ … ]")
+                }
             reason = tr("「\(field)」应该是\(kind)", "“\(field)” should be \(kind)")
         case let .missing(field): reason = tr("缺少「\(field)」", "“\(field)” is missing")
         case .unreadable: reason = tr("读不出一个命令", "it can't be read as a command")

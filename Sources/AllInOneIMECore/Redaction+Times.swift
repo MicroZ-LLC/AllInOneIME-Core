@@ -61,8 +61,10 @@ extension Redaction {
             var end = min(start + reach, units.count)
             if end < units.count, UTF16.isLeadSurrogate(units[end - 1]) { end += 1 }
             var match: NSTextCheckingResult?, mayGoOn = true
-            regex.enumerateMatches(in: String(decoding: units[from..<end], as: UTF16.self), options: [.withTransparentBounds, .withoutAnchoringBounds],
-                                   range: NSRange(location: start - from, length: end - start)) { found, flags, stop in
+            regex.enumerateMatches(
+                in: String(decoding: units[from..<end], as: UTF16.self), options: [.withTransparentBounds, .withoutAnchoringBounds],
+                range: NSRange(location: start - from, length: end - start)
+            ) { found, flags, stop in
                 (match, mayGoOn) = (found?.adjustingRanges(offset: from), flags.contains(.hitEnd))
                 stop.pointee = true
             }
@@ -85,7 +87,9 @@ extension Redaction {
     }
 
     static func wordItems(in text: String, words: [String]) -> [Found] {
-        merged(wordMatches(in: text, words: words).map { Found(kind: .item, range: $0.range) }.sorted { $0.range.location < $1.range.location })
+        merged(
+            wordMatches(in: text, words: words).map { Found(kind: .item, range: $0.range) }.sorted { $0.range.location < $1.range.location }
+        )
     }
 
     struct Marks {
@@ -100,8 +104,9 @@ extension Redaction {
         func outside(_ marks: [NSRange]) -> [NSRange] {
             marks.filter { mark in !found.contains { NSIntersectionRange($0.range, mark).length > 0 && !$0.marks.contains(mark) } }
         }
-        return Marks(labels: outside(whole?.labels ?? labels(in: text).filter { $0.location > 0 }),
-                     times: outside(whole?.times ?? ChatTranscript.times(in: text)))
+        return Marks(
+            labels: outside(whole?.labels ?? labels(in: text).filter { $0.location > 0 }),
+            times: outside(whole?.times ?? ChatTranscript.times(in: text)))
     }
 
     private static func originalMatches(in text: String, words: [String]) -> [WordMatch] {

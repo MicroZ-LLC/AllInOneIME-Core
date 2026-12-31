@@ -19,12 +19,14 @@ extension UIText {
         if let error = error as? MessageSendError {
             switch error {
             case .notPermitted:
-                return tr("没有控制「信息」的权限：系统设置 → 隐私与安全性 → 自动化 → AllInOneIME → 打开「信息」",
-                          "Not allowed to control Messages: System Settings → Privacy & Security → Automation → AllInOneIME → turn on Messages")
+                return tr(
+                    "没有控制「信息」的权限：系统设置 → 隐私与安全性 → 自动化 → AllInOneIME → 打开「信息」",
+                    "Not allowed to control Messages: System Settings → Privacy & Security → Automation → AllInOneIME → turn on Messages")
             case .appMissing: return tr("这台 Mac 上没有「信息」App", "The Messages app isn't on this Mac")
             case let .failed(code):
-                return tr("「信息」没有发出去（错误 \(code)）：看看「信息」里是否登录了 iMessage，号码 / 邮箱是否正确",
-                          "Messages didn't send it (error \(code)): check that iMessage is signed in and the number or email is right")
+                return tr(
+                    "「信息」没有发出去（错误 \(code)）：看看「信息」里是否登录了 iMessage，号码 / 邮箱是否正确",
+                    "Messages didn't send it (error \(code)): check that iMessage is signed in and the number or email is right")
             }
         }
         if let error = error as? CommandRunner.RunError {
@@ -40,48 +42,56 @@ extension UIText {
         }
         if let error = error as? ProviderError {
             switch error {
-            case let .missingKey(p): return tr("\(nameInErrors(p)) 还没有 API key：在设置里添上", "No API key for the \(nameInErrors(p)): add one in the settings")
+            case let .missingKey(p):
+                return tr("\(nameInErrors(p)) 还没有 API key：在设置里添上", "No API key for the \(nameInErrors(p)): add one in the settings")
             case let .missingModel(p): return tr("\(nameInErrors(p)) 还没有设置模型", "No model set for the \(nameInErrors(p))")
             case let .invalidBaseURL(url): return tr("Base URL 无效：\(url)", "Invalid base URL: \(url)")
             case let .insecureBaseURL(url):
-                return tr("不通过 http:// 发到互联网（只允许本机或局域网）：\(url)",
-                          "Not sent over http:// to the internet (only to this Mac or the local network): \(url)")
+                return Platform.current.terms.device == .mac
+                    ? tr(
+                        "不通过 http:// 发到互联网（只允许本机或局域网）：\(url)",
+                        "Not sent over http:// to the internet (only to this Mac or the local network): \(url)")
+                    : tr(
+                        "不通过 http:// 发到互联网（只允许本机或局域网）：\(url)",
+                        "Not sent over http:// to the internet (only to this PC or the local network): \(url)")
             case let .keyForAnotherHost(p, saved):
-                return tr("\(nameInErrors(p)) 的 API key 是为 \(saved) 保存的，不会发给现在的 Base URL：请为它重新保存 key",
-                          "The \(nameInErrors(p)) API key was saved for \(saved), not this base URL: save the key again for it")
+                return tr(
+                    "\(nameInErrors(p)) 的 API key 是为 \(saved) 保存的，不会发给现在的 Base URL：请为它重新保存 key",
+                    "The \(nameInErrors(p)) API key was saved for \(saved), not this base URL: save the key again for it")
             case let .shellKeyForAnotherHost(p, variable):
-                return tr("$\(variable) 只发给 \(p.ownHost)，不会发给现在的 Base URL：请在设置里为这个服务保存 key",
-                          "$\(variable) is sent only to \(p.ownHost), not this base URL: save a key for this service in the settings")
+                return tr(
+                    "$\(variable) 只发给 \(p.ownHost)，不会发给现在的 Base URL：请在设置里为这个服务保存 key",
+                    "$\(variable) is sent only to \(p.ownHost), not this base URL: save a key for this service in the settings")
             case let .http(p, status, type, message): return "\(nameInErrors(p)) \(type ?? "HTTP \(status)")" + tr("：", ": ") + message
             case let .stream(p, type, message): return "\(nameInErrors(p)) \(type)" + tr("：", ": ") + message
             case .refused(.apple): return tr("Apple Intelligence 拒绝了这个请求", "Apple Intelligence declined this request")
             case .refused(.hosted): return tr("AI 拒绝了这个请求", "The AI declined this request")
             case let .refused(p): return tr("\(nameInErrors(p)) 拒绝了这个请求", "The \(nameInErrors(p)) declined this request")
-            case let .invalidResponse(p, detail): return tr("\(nameInErrors(p)) 的响应无法解析：\(detail)", "Couldn't read the \(nameInErrors(p)) response: \(detail)")
+            case let .invalidResponse(p, detail):
+                return tr("\(nameInErrors(p)) 的响应无法解析：\(detail)", "Couldn't read the \(nameInErrors(p)) response: \(detail)")
             case .signedOut:
                 return AppleModel.system.availability == .available
-                    ? tr("请先在设置里登录 AllInOneIME 云，或者在设置 → AI 里改用 Apple 智能",
-                         "Sign in to AllInOneIME Cloud in the settings, or switch to Apple Intelligence in Settings → AI")
+                    ? tr(
+                        "请先在设置里登录 AllInOneIME 云，或者在设置 → AI 里改用 Apple 智能",
+                        "Sign in to AllInOneIME Cloud in the settings, or switch to Apple Intelligence in Settings → AI")
                     : tr("请先在设置里登录 AllInOneIME 云，或者填自己的 API key", "Sign in to AllInOneIME Cloud in the settings, or add your own API key")
             case .quotaExhausted:
                 return AppleModel.system.availability == .available
-                    ? tr("今天的免费次数用完了：可以在设置里订阅、填自己的 API key，或者在设置 → AI 里改用 Apple 智能",
-                         "No requests left today: subscribe or add your own API key in the settings, or switch to Apple Intelligence in Settings → AI")
-                    : tr("今天的免费次数用完了：可以在设置里订阅，或者填自己的 API key",
-                         "No requests left today: subscribe, or add your own API key in the settings")
+                    ? tr(
+                        "今天的免费次数用完了：可以在设置里订阅、填自己的 API key，或者在设置 → AI 里改用 Apple 智能",
+                        "No requests left today: subscribe or add your own API key in the settings, or switch to Apple Intelligence in Settings → AI"
+                    )
+                    : tr(
+                        "今天的免费次数用完了：可以在设置里订阅，或者填自己的 API key",
+                        "No requests left today: subscribe, or add your own API key in the settings")
             }
         }
         if let error = error as? AppleModelError { return describe(error) }
+        if let error = error as? URLError, let words = describe(error) { return words }
         if chinese, let error = error as? PluginLibraryError { return chineseOnly(describeInChinese(error)) }
         guard !chinese else { return chineseOnly(chineseDescription(error)) }
         switch error {
-        case let error as URLError:
-            switch error.code {
-            case .timedOut: return "The request timed out"
-            case .notConnectedToInternet, .networkConnectionLost: return "No network connection"
-            case .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed: return "Can't reach the AI service"
-            default: return error.localizedDescription
-            }
+        case let error as URLError: return error.localizedDescription
         case let AWSConfigError.profileNotFound(profile):
             return "AWS profile '\(profile)' not found (~/.aws/credentials, ~/.aws/config)"
         case let AWSConfigError.unsupportedProfile(profile, kind):
@@ -95,6 +105,22 @@ extension UIText {
         case let ConfigError.malformed(path, detail): return "The config file is malformed (\(path)): \(detail)"
         default:
             return (error as? LocalizedError)?.errorDescription ?? "\(error)"
+        }
+    }
+
+    private static func describe(_ error: URLError) -> String? {
+        switch error.code {
+        case .timedOut: return tr("请求超时", "The request timed out")
+        case .notConnectedToInternet: return tr("网络连接失败", "No network connection")
+        case .networkConnectionLost:
+            return tr("连接中断，结果没有收完：请再试一次", "The connection was lost before the answer finished: try again")
+        case .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed: return tr("无法连接 AI 服务", "Can't reach the AI service")
+        #if canImport(FoundationNetworking)
+        case .unknown, .badServerResponse:
+            let detail = error.localizedDescription
+            return tr("网络连接失败：\(detail)", "Network error: \(detail)")
+        #endif
+        default: return nil
         }
     }
 
@@ -122,8 +148,9 @@ extension UIText {
 
     public static func describe(_ error: AppleModelError) -> String {
         if error == .contextExceeded {
-            return tr("内容太长，本机的 Apple Intelligence 处理不了（它的上下文很小）：缩短一些，或换一个 AI 服务",
-                      "Too long for Apple Intelligence on this Mac (its context is small): shorten the text or use another provider")
+            return tr(
+                "内容太长，本机的 Apple Intelligence 处理不了（它的上下文很小）：缩短一些，或换一个 AI 服务",
+                "Too long for Apple Intelligence on this Mac (its context is small): shorten the text or use another provider")
         }
         guard chinese else { return error.errorDescription ?? "\(error)" }
         return chineseOnly(describeInChinese(error))
@@ -148,13 +175,8 @@ extension UIText {
     }
 
     public static func chineseDescription(_ error: Error) -> String {
-        if let urlError = error as? URLError {
-            switch urlError.code {
-            case .timedOut: return "请求超时"
-            case .notConnectedToInternet, .networkConnectionLost: return "网络连接失败"
-            case .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed: return "无法连接 AI 服务"
-            default: return urlError.localizedDescription
-            }
+        if let error = error as? URLError {
+            return $scopedLanguage.withValue("zh-Hans") { describe(error) } ?? error.localizedDescription
         }
         return (error as? LocalizedError)?.errorDescription ?? String(describing: error)
     }

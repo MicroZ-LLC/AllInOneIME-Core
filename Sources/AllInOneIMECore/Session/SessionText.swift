@@ -7,7 +7,9 @@ public enum SessionText {
         let line = text.split(omittingEmptySubsequences: true, whereSeparator: \.isNewline).joined(separator: " ↵ ")
             .trimmingCharacters(in: .whitespaces)
         var taken = 0
-        let shown = line.prefix(limit).prefix { taken += $0.columns; return taken <= room }
+        let shown = line.prefix(limit).prefix {
+            taken += $0.columns; return taken <= room
+        }
         return shown.endIndex < line.endIndex ? String(shown) + "…" : line
     }
 
@@ -15,17 +17,23 @@ public enum SessionText {
         text.count > limit ? String(text.prefix(limit)) + "…" : text
     }
 
-    public static func openRow(_ result: SearchResult, language: String,
-                               terms: PlatformTerms = Platform.current.terms) -> (text: String, comment: String) {
+    public static func openRow(
+        _ result: SearchResult, language: String,
+        terms: PlatformTerms = Platform.current.terms
+    ) -> (text: String, comment: String) {
         let t = InterfaceWords(language: language)
         func shown(_ text: String) -> String { CandidateParser.stripControls(text, removing: true) }
         if result.webURL != nil { return (shown(result.name), t.tr("在浏览器中打开", "open in the browser", key: "openRow.inBrowser")) }
         let folder = abbreviatingHome((result.path as NSString).deletingLastPathComponent)
-        var place = terms.isApp(result.path) ? t.tr("应用", "app")
+        var place =
+            terms.isApp(result.path) || result.path == OneAt.windowsSettingsPath
+            ? t.tr("应用", "app")
             : result.isFolder && !folder.hasSuffix("/") ? folder + "/" : folder
         if result.reveals { place += " · " + revealWord(t, terms: terms) }
-        return (shown(InterfaceLanguage.isSimplifiedChinese(language) ? result.chineseName ?? result.name : result.name),
-                shown(result.matchedContent ? t.tr("内容", "content") + " · " + place : place))
+        return (
+            shown(InterfaceLanguage.isSimplifiedChinese(language) ? result.chineseName ?? result.name : result.name),
+            shown(result.matchedContent ? t.tr("内容", "content") + " · " + place : place)
+        )
     }
 
     public static func openAction(_ result: SearchResult, _ t: InterfaceWords, terms: PlatformTerms) -> String {
@@ -55,16 +63,20 @@ public enum SessionText {
 
     public static func afterSelection(_ text: String, _ selection: Composer.Selection) -> (text: String, at: Int)? {
         guard let range = selection.range, !selection.text.isEmpty, text.hasPrefix(selection.text),
-              text.utf16.starts(with: selection.text.utf16) else { return nil }
+            text.utf16.starts(with: selection.text.utf16)
+        else { return nil }
         let rest = (text as NSString).substring(from: (selection.text as NSString).length)
         guard !rest.isEmpty else { return nil }
         return (rest, range.upperBound)
     }
 
-    public static func selectionNotReplaced(_ selection: Composer.Selection, by result: String,
-                                            read: (Range<Int>) -> String?) -> Bool? {
+    public static func selectionNotReplaced(
+        _ selection: Composer.Selection, by result: String,
+        read: (Range<Int>) -> String?
+    ) -> Bool? {
         guard let range = selection.range, range.lowerBound >= 0, !selection.text.isEmpty,
-              !(result.hasPrefix(selection.text) && result.utf16.starts(with: selection.text.utf16)) else { return nil }
+            !(result.hasPrefix(selection.text) && result.utf16.starts(with: selection.text.utf16))
+        else { return nil }
         let start = range.lowerBound
         func readFromStart(_ count: Int) -> String? { count <= Int.max - start ? read(start..<start + count) : nil }
         guard let there = readFromStart(selection.text.utf16.count) else { return nil }
@@ -82,12 +94,22 @@ public enum SessionText {
         return config.outputLanguages.contains { !$0.isSame(as: own) }
     }
 
-    public static func draftHint(_ composer: Composer, config: Config, language: String,
-                                 terms: PlatformTerms = Platform.current.terms) -> String {
+    public static func noTranslationTarget(_ terms: PlatformTerms) -> String {
+        let (enter, page) = (terms.enter, terms.device == .mac ? tr("AI 命令", "AI commands") : tr("翻译与改写", "Translate & Rewrite"))
+        return tr(
+            "还没有要翻译成的语言：按 \(enter) 打开设置 →「\(page)」加一种", "No language to translate into yet: \(enter) opens Settings → \(page) to add one")
+    }
+
+    public static func draftHint(
+        _ composer: Composer, config: Config, language: String,
+        terms: PlatformTerms = Platform.current.terms
+    ) -> String {
         guard let command = composer.draftCommand else { return "" }
         let t = InterfaceWords(language: language)
         let key = composer.actionKey, paste = terms.paste
-        let how = key != .space ? t.name(key, terms: terms)
+        let how =
+            key != .space
+            ? t.name(key, terms: terms)
             : composer.spaceActs ? t.name(ActionKey.space, terms: terms) : t.tr("连按两次空格", "Space twice")
         if let preview = composer.snippetPreview { return "\(how) → “" + selectionPreview(preview, limit: 80) + "”" }
         if let selected = composer.selectionInUse {
@@ -95,8 +117,10 @@ public enum SessionText {
                 return "\(how) → " + t.tr("按你写的要求改选中的文字", "rewrite the selection as you asked")
             }
             let text = composer.sentWords.isEmpty ? selected : composer.sentWords
-            return "\(how) → " + t.action(command, input: config.language(of: text), config: config, draft: composer.draft, terms: terms,
-                                          text: text, commands: composer.commands)
+            return "\(how) → "
+                + t.action(
+                    command, input: config.language(of: text), config: config, draft: composer.draft, terms: terms,
+                    text: text, commands: composer.commands)
         }
         if command == .reply, composer.sentText.isEmpty, composer.attachment == nil {
             return t.tr("回复对方：\(paste) 粘贴消息或截图", "Reply: paste their message or a screenshot with \(paste)")
@@ -105,9 +129,11 @@ public enum SessionText {
         if composer.sentWords.isEmpty, composer.attachment == nil {
             return t.tr("写点内容，或按 \(paste) 粘贴", "Write something, or \(paste) to paste")
         }
-        let words = composer.sentWords, japanese = Language.isJapanese(words) ? words : nil
-        return "\(how) → " + t.action(command, input: config.language(of: words), config: config, draft: composer.draft,
-                                       terms: terms, text: japanese, commands: composer.commands)
+        let words = composer.sentWords, japanese = config.writtenLanguage(of: words) == .japanese ? words : nil
+        return "\(how) → "
+            + t.action(
+                command, input: config.language(of: words), config: config, draft: composer.draft,
+                terms: terms, text: japanese, commands: composer.commands)
     }
 
     static func refinement(_ asked: String, limit: Int, _ words: InterfaceWords) -> String {
@@ -131,8 +157,10 @@ public enum SessionText {
         return words.tr("已修改：", "Refined: ") + said
     }
 
-    public static func attachmentHeader(_ composer: Composer, language: String,
-                                        terms: PlatformTerms = Platform.current.terms) -> [String] {
+    public static func attachmentHeader(
+        _ composer: Composer, language: String,
+        terms: PlatformTerms = Platform.current.terms
+    ) -> [String] {
         let t = InterfaceWords(language: language)
         switch composer.attachment {
         case .screenshot(.recognizing)?:
@@ -143,11 +171,19 @@ public enum SessionText {
             let lines = text.lineCount
             switch terms.device {
             case .mac:
-                return [t.tr("截图 · \(lines) 行（本机识别）", "Screenshot · \(lines) lines (read on this Mac)"),
-                        t.tr("图片不会离开这台 Mac，只发送认出的文字", "The image stays on this Mac; only its text is sent")]
+                return [
+                    lines == 1
+                        ? t.tr("截图 · 1 行（本机识别）", "Screenshot · 1 line (read on this Mac)")
+                        : t.tr("截图 · \(lines) 行（本机识别）", "Screenshot · \(lines) lines (read on this Mac)"),
+                    t.tr("图片不会离开这台 Mac，只发送认出的文字", "The image stays on this Mac; only its text is sent"),
+                ]
             case .pc:
-                return [t.tr("截图 · \(lines) 行（本机识别）", "Screenshot · \(lines) lines (read on this PC)"),
-                        t.tr("图片不会离开这台电脑，只发送认出的文字", "The image stays on this PC; only its text is sent")]
+                return [
+                    lines == 1
+                        ? t.tr("截图 · 1 行（本机识别）", "Screenshot · 1 line (read on this PC)")
+                        : t.tr("截图 · \(lines) 行（本机识别）", "Screenshot · \(lines) lines (read on this PC)"),
+                    t.tr("图片不会离开这台电脑，只发送认出的文字", "The image stays on this PC; only its text is sent"),
+                ]
             }
         case let .copiedText(message)?:
             let count = message.count
@@ -166,15 +202,17 @@ public enum SessionText {
         let t = InterfaceWords(language: language)
         let count = selection.count
         if composer.selectionTooLong {
-            return t.tr("选中的文字太长（\(count) 字，最多 \(Composer.maxSelectionLength) 字），命令不用它",
-                        "The selection is too long (\(count) characters, \(Composer.maxSelectionLength) at most): not used")
+            return t.tr(
+                "选中的文字太长（\(count) 字，最多 \(Composer.maxSelectionLength) 字），命令不用它",
+                "The selection is too long (\(count) characters, \(Composer.maxSelectionLength) at most): not used")
         }
         if let command = composer.draftCommand, !Composer.usesSelection(command) {
             let kept = t.tr("@\(command.name) 不用选中的文字，它保持原样", "@\(command.name) doesn't use the selection; it stays as it is")
             return UIText.triggered(kept, trigger: composer.commandTrigger, chord: composer.magicChord)
         }
         let preview = selectionPreview(selection, room: oneLine)
-        return count == 1 ? t.tr("对选中的文字：“\(preview)”（1 字）", "On the selection: “\(preview)” (1 character)")
+        return count == 1
+            ? t.tr("对选中的文字：“\(preview)”（1 字）", "On the selection: “\(preview)” (1 character)")
             : t.tr("对选中的文字：“\(preview)”（\(count) 字）", "On the selection: “\(preview)” (\(count) characters)")
     }
 
@@ -185,17 +223,22 @@ public enum SessionText {
         return PanelModel.Input(text: text, caret: min(max(composer.markedCursor, 0), text.count))
     }
 
-    public static func translateModeFooter(_ composer: Composer, language: String,
-                                           terms: PlatformTerms = Platform.current.terms) -> String? {
+    public static func translateModeFooter(
+        _ composer: Composer, language: String,
+        terms: PlatformTerms = Platform.current.terms
+    ) -> String? {
         guard composer.inModeComposition, let target = composer.translateMode?.target else { return nil }
         let t = InterfaceWords(language: language)
         let name = t.name(target), enter = terms.enter, shiftEnter = terms.shiftEnter
-        return t.tr("空格 选词 · \(enter) 翻译成\(name)上屏 · \(shiftEnter) 原文上屏",
-                    "Space picks · \(enter) translate to \(name) and insert · \(shiftEnter) as typed")
+        return t.tr(
+            "空格 选词 · \(enter) 翻译成\(name)上屏 · \(shiftEnter) 原文上屏",
+            "Space picks · \(enter) translate to \(name) and insert · \(shiftEnter) as typed")
     }
 
-    public static func name(_ destination: ChatHandoff.Destination, picked: AgentKind = .claude, custom: [String] = [],
-                            session: SessionAgent = .claude, language: String) -> String {
+    public static func name(
+        _ destination: ChatHandoff.Destination, picked: AgentKind = .claude, custom: [String] = [],
+        session: SessionAgent = .claude, language: String
+    ) -> String {
         let t = InterfaceWords(language: language)
         switch destination {
         case .atAgent, .claudeCode, .geminiCLI, .kiroCLI, .customAgent:
@@ -212,8 +255,10 @@ public enum SessionText {
         }
     }
 
-    public static func shortName(_ destination: ChatHandoff.Destination, picked: AgentKind = .claude, custom: [String] = [],
-                                 session: SessionAgent = .claude, language: String) -> String {
+    public static func shortName(
+        _ destination: ChatHandoff.Destination, picked: AgentKind = .claude, custom: [String] = [],
+        session: SessionAgent = .claude, language: String
+    ) -> String {
         let t = InterfaceWords(language: language)
         switch destination {
         case .atAgent:
@@ -262,7 +307,9 @@ extension SessionText {
     static func screenshotSent(_ text: ScreenText, language: String) -> String {
         let t = InterfaceWords(language: language)
         let lines = text.lineCount
-        return lines == 0 ? t.tr("截图（没有文字）· 图片发给 AI", "Screenshot (no text) · its image goes to the AI")
+        guard lines != 1 else { return t.tr("截图 · 1 行 · 图片和认出的文字一起发给 AI", "Screenshot · 1 line · its image and text go to the AI") }
+        return lines == 0
+            ? t.tr("截图（没有文字）· 图片发给 AI", "Screenshot (no text) · its image goes to the AI")
             : t.tr("截图 · \(lines) 行 · 图片和认出的文字一起发给 AI", "Screenshot · \(lines) lines · its image and text go to the AI")
     }
 
@@ -272,9 +319,13 @@ extension SessionText {
         case .screenshot(.recognizing)?: return [composer.messages.reply.reading]
         case let .screenshot(.ready(text))? where composer.sendsFollowUpImage: return [screenshotSent(text, language: language)]
         case let .screenshot(.ready(text))?:
-            return [t.tr("截图 · \(text.lineCount) 行 · 只发送认出的文字", "Screenshot · \(text.lineCount) lines · only its text is sent")]
+            let lines = text.lineCount
+            return [
+                lines == 1
+                    ? t.tr("截图 · 1 行 · 只发送认出的文字", "Screenshot · 1 line · only its text is sent")
+                    : t.tr("截图 · \(lines) 行 · 只发送认出的文字", "Screenshot · \(lines) lines · only its text is sent")
+            ]
         case .copiedText?, .front?, nil: return []
         }
     }
 }
-

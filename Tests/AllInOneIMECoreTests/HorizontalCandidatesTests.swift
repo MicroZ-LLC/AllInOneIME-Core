@@ -92,25 +92,21 @@ struct HorizontalCandidatesTests {
     }
 
     @Test(arguments: [false, true])
-    func oneAtsCandidatesAreARow(horizontal: Bool) throws {
-        let engine = FakeEngine()
-        let c = Composer(engine: engine, voiceEnabled: false, actionKey: .enter)
-        c.commands = Command.builtins
-        c.horizontalCandidates = horizontal
-        _ = c.handleKeyDown(KeyEvent(keyCode: 0x13, characters: "@", charactersIgnoringModifiers: "@", modifiers: .shift))
-        for ch in "nihao" { _ = c.handleKeyDown(k(String(ch))) }
-        try #require(c.oneAt != nil && c.engineState.isComposing && c.engineState.candidates.count > 1)
-        engine.keys = []
-        let row = c.oneAtHighlighted
-        for key in [right, left, k("="), k("-")] { #expect(c.handleKeyDown(key).handled) }
-        #expect(engine.keys.map(\.keycode) == [RimeKey.down, RimeKey.up, 0x3D, 0x2D])
-        #expect(c.oneAtHighlighted == row && c.engineState.isComposing)
-        engine.keys = []
-        _ = c.handleKeyDown(downKey)
-        #expect(engine.keys.isEmpty && c.oneAtHighlighted == row + 1)
-        _ = c.handleKeyDown(right)
-        let model = PanelPresenter(config: .default, language: "en").model(for: c)
-        #expect(c.engineState.highlighted == 1 && model.candidatesHighlighted == 1 && model.candidates == "1 你好   2 拟好")
+    func afterTheMagicKeyTheKeysWorkAsInNormalTyping(horizontal: Bool) throws {
+        func pressed(_ typed: String) throws -> (keys: [Int32], state: EngineSnapshot, handled: [Bool], composer: Composer) {
+            let engine = FakeEngine()
+            let c = Composer(engine: engine, voiceEnabled: false, actionKey: .enter)
+            c.commands = Command.builtins
+            c.horizontalCandidates = horizontal
+            for ch in typed { _ = c.handleKeyDown(k(String(ch), mods: ch == "@" ? .shift : [])) }
+            try #require(c.engineState.isComposing && c.engineState.candidates.count > 1)
+            engine.keys = []
+            let handled = [right, left, k("="), k("-"), downKey, upKey, right].map { c.handleKeyDown($0).handled }
+            return (engine.keys.map(\.keycode), c.engineState, handled, c)
+        }
+        let magic = try pressed("@nihao"), plain = try pressed("nihao")
+        #expect(magic.composer.oneAt != nil && magic.composer.oneAtHighlighted == 0)
+        #expect(magic.keys == plain.keys && magic.state == plain.state && magic.handled == plain.handled, "\(magic.keys) \(plain.keys)")
     }
 
     @Test(arguments: [false, true])

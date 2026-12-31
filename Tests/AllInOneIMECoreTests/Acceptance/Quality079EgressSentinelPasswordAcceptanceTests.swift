@@ -119,7 +119,7 @@ struct Quality079EgressSentinelPasswordAcceptanceTests {
             rig.wait(0.05)
             rig.pick("reportissue")
             rig.send(timeout: 5)
-            rig.host.press(FakeHost.enter)
+            rig.sendReportThenOpenIt()
             rig.wait(0.2)
         case .improve, .aiCommand, .handoff:
             break

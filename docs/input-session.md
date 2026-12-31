@@ -75,7 +75,9 @@ A page can take the text out of its field by itself (a chat that has just sent t
 telling the old text before the caret. In an app of that kind (`SessionServices.emptiedUnseen`: browsers and Electron
 apps) the session asks after Return, after a click and at the focus (`readCaretOffset`), and the shell answers with
 `SessionEvent.caretOffset`: 0 when the field is empty now, nil when it is not, and it may answer more than once. The magic
-key that comes next goes by it. An answer from before the last key, or one asked by a paste, is never used.
+key that comes next goes by it. An answer from before the last key, or one asked by a paste, is never used. Where the
+shell itself puts text into the field that has the focus without a key (the Mac: a task's result, back in the box it was
+asked in), it says so with `SessionEvent.textPutInWithoutKey`: what was known of the field ends, and the session asks again.
 
 Such an app may give no answer at all (Chrome with its accessibility tree off), so the session also remembers what a
 Return may have sent (`InputSession+SentText.swift`): the last character and where the caret was. While the field still
@@ -277,7 +279,8 @@ Mac fills it in (`SessionServices.mac`), a test with stand-ins (`FakeHost` in `A
 as a shell does; `InputSessionTests` run on every platform).
 What a session learns about apps is apart from the settings: `SessionServices.learned` (`LearnedStore`, Learned.swift),
 the starting input a field's switches teach its app (InputSession+Learning.swift: switched with Shift before anything
-is typed, to the same input in two fields in a row) and what else is learned on the device, kept there only (the Mac:
+is typed, to the same input in two fields in a row; the line that says so goes as the next key is typed, and is left out
+where the hint about a needless switch was just shown) and what else is learned on the device, kept there only (the Mac:
 `learned.json` in its data folder), never in config.json, never synced.
 
 Still the Mac shell's: Translate as You Type's state shared by every field and its chip (`TranslateModeShared`), the

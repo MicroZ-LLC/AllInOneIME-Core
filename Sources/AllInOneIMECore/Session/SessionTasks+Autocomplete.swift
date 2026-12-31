@@ -1,8 +1,10 @@
 import Foundation
 
 extension SessionTasks {
-    public func autocomplete(_ context: Autocomplete.Context, app: String?, id: Int, converter: Converter,
-                             messages: Autocomplete.MessagesReader? = nil) {
+    public func autocomplete(
+        _ context: Autocomplete.Context, app: String?, id: Int, converter: Converter,
+        messages: Autocomplete.MessagesReader? = nil
+    ) {
         start(.autocomplete) { post in
             do {
                 var context = context, asked: Config?

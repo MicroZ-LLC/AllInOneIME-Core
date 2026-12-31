@@ -77,7 +77,21 @@ struct SelectionReadWithoutWaitingAcceptanceTests {
         }
     }
 
-    @Test(arguments: Doer.allCases, starts.filter { $0 != .space })
+    @Test(arguments: Doer.allCases, [Start.enter, .keypadEnter])
+    func returnPutsInTheLettersStillBeingComposedAndTheNextOneRunsAtOnce(doer: Doer, start: Start) async {
+        await withInterfaceLanguage("en") {
+            let (rig, outside) = Self.reading(chinese: true)
+            Self.write(doer, "gaiduanyidian", start: start, in: rig)
+            start.press(rig)
+            rig.expectStillReading("the letters go in")
+            #expect(!rig.composer.engineState.isComposing && rig.composer.sentText == "gaiduanyidian", "\(rig.shown)")
+            #expect(outside.texts(rig).isEmpty, "\(outside.texts(rig))")
+            start.press(rig)
+            Self.expectDoneOnce(doer, "gaiduanyidian", rig, outside, "\(start)")
+        }
+    }
+
+    @Test(arguments: Doer.allCases, [Start.commandReturn, .optionSpace, .optionTap])
     func lettersStillBeingComposedAreIncluded(doer: Doer, start: Start) async {
         await withInterfaceLanguage("en") {
             for magicKey in Rig.MagicKey.allCases where Self.fits(start, magicKey) {

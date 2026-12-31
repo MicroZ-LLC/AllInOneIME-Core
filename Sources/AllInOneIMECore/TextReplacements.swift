@@ -57,8 +57,9 @@ public final class TextReplacementsEngine: PinyinEngine {
         guard let phrase = list?.phrase(for: base.rawInput) else { return nil }
         guard snap.isComposing, !snap.isAsciiMode, snap.pageNumber == 0, !snap.caretInside, !snap.preedit.containsHan
         else { return nil }
-        return Shown(phrase: phrase, place: snap.candidates.isEmpty ? 0 : 1, snap: snap,
-                     keys: PickKeys(snap.candidates, zhuyin: base.scheme == .zhuyin))
+        return Shown(
+            phrase: phrase, place: snap.candidates.isEmpty ? 0 : 1, snap: snap,
+            keys: PickKeys(snap.candidates, zhuyin: base.scheme == .zhuyin))
     }
 
     public func candidatePage(_ number: Int) -> EngineSnapshot? {
@@ -101,7 +102,8 @@ public final class TextReplacementsEngine: PinyinEngine {
         if let place = shown.keys.place(of: keycode, mask: mask) {
             if place == shown.place { return pick(shown.phrase) }
             guard place > shown.place, place - 1 < shown.snap.candidates.count,
-                  let key = shown.keys.key(for: place - 1) else { return nil }
+                let key = shown.keys.key(for: place - 1)
+            else { return nil }
             chosen = false
             return base.processKey(key, mask: mask)
         }
@@ -158,6 +160,7 @@ public final class TextReplacementsEngine: PinyinEngine {
     }
 
     private func pick(_ phrase: String, then keycode: Int32? = nil, mask: Int32 = 0) -> Bool {
+        base.replacementPicked(phrase)
         base.clearComposition()
         (picked, chosen) = ((base.takeCommit() ?? "") + phrase, false)
         guard let keycode else { return true }
@@ -211,6 +214,7 @@ public final class TextReplacementsEngine: PinyinEngine {
     public func setRemovedCandidates(_ texts: [String]) { base.setRemovedCandidates(texts) }
     public func setAsciiMode(_ on: Bool) { base.setAsciiMode(on) }
     public func forgetTypedDigit() { base.forgetTypedDigit() }
+    public func otherWordPicked() { base.otherWordPicked() }
 }
 
 enum PickKeys: Equatable {

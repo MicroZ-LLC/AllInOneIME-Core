@@ -3,7 +3,8 @@ import Foundation
 extension InputSession {
     func clipboardHistoryChanged() {
         guard clipboard.shown, clipboard.filter.isEmpty, !clipboard.putOnFound, clipboard.anchor == nil,
-              clipboard.rows.indices.contains(clipboard.chosen) else { return }
+            clipboard.rows.indices.contains(clipboard.chosen)
+        else { return }
         let content: ClipboardContent
         switch clipboard.all.first {
         case .image?: content = .image(Data())
@@ -18,7 +19,8 @@ extension InputSession {
         (clipboard.rows, clipboard.all, clipboard.keys) = (rows, rows, nil)
         clipboard.passesPasteKey = rows.contains(where: \.isImage) && services.clipboardHistory.canPassPasteKey()
         clipboard.index?.stop()
-        clipboard.index = clipboardFilters && !ClipboardFilter.filtersAtOnce(rows) ? ClipboardFilter.Index(rows, language: UIText.language) : nil
+        clipboard.index =
+            clipboardFilters && !ClipboardFilter.filtersAtOnce(rows) ? ClipboardFilter.Index(rows, language: UIText.language) : nil
         log.notice("clipboard history: shown anew (\(rows.count) rows)")
         emit(.panel(clipboardPanel()))
     }

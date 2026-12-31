@@ -13,10 +13,13 @@ public enum ICloudSync {
     public static let settingsKeys: [String] = [
         "provider", "awsProfile", "region", "modelId", "anthropic", "gemini", "openai",
         "maxTokens", "temperature", "timeoutSeconds",
-        "outputLanguages", "inputLanguages", "codingLanguage", "presetCommands", "addonCommands", "improveTranslates", "voiceInputOn", "voiceLimitMinutes", "actionKey", "commandTrigger", "uiLanguage",
+        "outputLanguages", "inputLanguages", "codingLanguage", "presetCommands", "addonCommands", "improveTranslates", "voiceInputOn",
+        "voiceLimitMinutes", "actionKey", "commandTrigger", "uiLanguage",
         "claudeInBackground", "rememberQuestions", "questionContinueIn", "menuBarIcon",
-        "typeOut", "typeOutRate", "typeOutVaries", "typeOutMistakes", "fuzzyPinyin", "chineseCharacters", "pinyinScheme", "shapeCode", "keyboardLayouts", "candidateLayout", "keyHints",
-        "switchKey", "checkForUpdates", "notifiesUpdates", "installsUpdates", "useSelection", "redaction", "learnsEnglishWords", "textReplacements", "suggestionsInsert",
+        "typeOut", "typeOutRate", "typeOutVaries", "typeOutMistakes", "fuzzyPinyin", "chineseCharacters", "pinyinScheme", "shapeCode",
+        "keyboardLayouts", "candidateLayout", "keyHints",
+        "switchKey", "checkForUpdates", "notifiesUpdates", "installsUpdates", "useSelection", "redaction", "learnsEnglishWords",
+        "textReplacements", "suggestionsInsert",
     ]
     public static let appPrefix = "appProfiles."
     public static let commandsKey = "customCommands"
@@ -30,9 +33,11 @@ public enum ICloudSync {
     public static let neverSynced: Set<String> = [
         "extensionSources", "extensionFolders", "hiddenExtensionFolders", "findRaycastScripts", "disabledExtensions",
         "hiddenFromCommandList", "extensionPreferences", "jargonFile", "iCloudSync", "typeOutSpeed", "outputLanguage",
-        "defaultInput", "typeOutNoTyposApps", "recentApps", "notes", "agent", "agentCommand", "agentPageContext", "yourName", "autocomplete", "cloudAutocompleteMac",
+        "defaultInput", "typeOutNoTyposApps", "recentApps", "notes", "agent", "agentCommand", "agentPageContext", "yourName",
+        "autocomplete", "cloudAutocompleteMac",
         "suggestions", "completionSources", "completionSourcesOff", "pluginsSeen", "pluginPreferences", "unconfirmedCommands",
-        "clipboardHistory", "clipboardHistoryLimit", "sendsInstallID", "questionBackend", "sessionMCP", "questionRounds", "rewriteStyles", "magicChord",
+        "clipboardHistory", "clipboardHistoryLimit", "sendsInstallID", "questionBackend", "sessionMCP", "questionRounds", "rewriteStyles",
+        "magicChord", "betaUpdates",
     ]
 
     public static func category(of key: String) -> Category? {
@@ -80,9 +85,11 @@ public enum ICloudSync {
         dateFormatters.withLock { $0.milliseconds.date(from: text) ?? $0.seconds.date(from: text) }
     }
 
-    private static let dateFormatters = Locked(initialState: (
-        milliseconds: isoFormatter([.withInternetDateTime, .withFractionalSeconds]),
-        seconds: isoFormatter([.withInternetDateTime])))
+    private static let dateFormatters = Locked(
+        initialState: (
+            milliseconds: isoFormatter([.withInternetDateTime, .withFractionalSeconds]),
+            seconds: isoFormatter([.withInternetDateTime])
+        ))
 
     private static func isoFormatter(_ options: ISO8601DateFormatter.Options) -> ISO8601DateFormatter {
         let formatter = ISO8601DateFormatter()
@@ -156,8 +163,9 @@ public enum ICloudSync {
 
         public static func load(from url: URL) -> State {
             guard let data = try? Data(contentsOf: url),
-                  case let .object(fields)? = AIConfig.JSONValue.read(data, limit: OutsideJSON.maximumDepth + 2),
-                  case let .string(mac)? = fields["macID"], !mac.isEmpty else { return State() }
+                case let .object(fields)? = AIConfig.JSONValue.read(data, limit: OutsideJSON.maximumDepth + 2),
+                case let .string(mac)? = fields["macID"], !mac.isEmpty
+            else { return State() }
             var state = State(macID: mac)
             if case let .object(entries)? = fields["entries"] {
                 state.entries = entries.filter { !$0.key.contains("#") }.compactMapValues(Entry.init(json:))
@@ -170,14 +178,16 @@ public enum ICloudSync {
             if let names = fields["paused"]?.strings { state.paused = Set(names.compactMap(Category.init(rawValue:))) }
             if case let .string(text)? = fields["ownConfigWrite"] { state.ownConfigWrite = ICloudSync.date(text) }
             if case let .object(seen)? = fields["questionsSeen"] {
-                state.questionsSeen = seen.compactMapValues { if case let .string(text) = $0 { return ICloudSync.date(text) } else { return nil } }
+                state.questionsSeen = seen.compactMapValues {
+                    if case let .string(text) = $0 { return ICloudSync.date(text) } else { return nil }
+                }
             }
             if case let .string(text)? = fields["questionsCleared"] { state.questionsCleared = ICloudSync.date(text) }
             if let names = fields["pendingRemovals"]?.strings { state.pendingRemovals = Set(names.compactMap(Category.init(rawValue:))) }
             if case let .object(rejected)? = fields["rejected"] {
                 for (key, value) in rejected {
                     guard case let .object(f) = value, case let .string(modified)? = f["modified"], let date = ICloudSync.date(modified),
-                          case let .string(by)? = f["by"], case let .string(raw)? = f["problem"], let problem = Problem(rawValue: raw)
+                        case let .string(by)? = f["by"], case let .string(raw)? = f["problem"], let problem = Problem(rawValue: raw)
                     else { continue }
                     state.rejected[key] = Rejection(stamp: Stamp(modified: date, by: by), problem: problem)
                 }
@@ -198,10 +208,13 @@ public enum ICloudSync {
             if let questionsCleared { fields["questionsCleared"] = .string(ICloudSync.dateText(questionsCleared)) }
             if !pendingRemovals.isEmpty { fields["pendingRemovals"] = .array(pendingRemovals.map(\.rawValue).sorted().map { .string($0) }) }
             if !rejected.isEmpty {
-                fields["rejected"] = .object(rejected.mapValues { rejection in
-                    .object(["modified": .string(ICloudSync.dateText(rejection.stamp.modified)), "by": .string(rejection.stamp.by),
-                             "problem": .string(rejection.problem.rawValue)])
-                })
+                fields["rejected"] = .object(
+                    rejected.mapValues { rejection in
+                        .object([
+                            "modified": .string(ICloudSync.dateText(rejection.stamp.modified)), "by": .string(rejection.stamp.by),
+                            "problem": .string(rejection.problem.rawValue),
+                        ])
+                    })
             }
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
@@ -253,8 +266,10 @@ public enum ICloudSync {
         case normal
     }
 
-    public static let mergedOnJoin: Set<String> = [commandsKey, hiddenWordsKey, englishWordsKey, addedEnglishWordsKey,
-                                                   removedCandidatesKey, jargonKey]
+    public static let mergedOnJoin: Set<String> = [
+        commandsKey, hiddenWordsKey, englishWordsKey, addedEnglishWordsKey,
+        removedCandidatesKey, jargonKey,
+    ]
 
     public struct Plan: Equatable, Sendable {
         public var incoming: [String: Entry] = [:]
@@ -267,10 +282,12 @@ public enum ICloudSync {
         public var replaced: [String] = []
     }
 
-    public static func plan(local: [String: AIConfig.JSONValue], known: [String: Entry], remote: [String: Entry]?,
-                            categories: Set<Category>, modes: [Category: Mode] = [:], mac: String, now: Date,
-                            changedAt: (String) -> Date? = { _ in nil }, ignoringLocalAbsence: Set<String> = [],
-                            refused: [String: Stamp] = [:]) -> Plan {
+    public static func plan(
+        local: [String: AIConfig.JSONValue], known: [String: Entry], remote: [String: Entry]?,
+        categories: Set<Category>, modes: [Category: Mode] = [:], mac: String, now: Date,
+        changedAt: (String) -> Date? = { _ in nil }, ignoringLocalAbsence: Set<String> = [],
+        refused: [String: Stamp] = [:]
+    ) -> Plan {
         var plan = Plan()
         var all = Set(local.keys).union(known.keys)
         if let remote { all.formUnion(remote.keys) }
@@ -297,9 +314,11 @@ public enum ICloudSync {
             }
             let keyMode = mode(of: key, modes[category] ?? .normal, record: record, value: value, theirs: theirs, defaults: defaults)
             if itemTimedKeys.contains(key), record != nil || mergedOnJoin.contains(key) || keyMode == .normal {
-                planList(ListInput(key: key, value: value, record: record, theirs: theirs, online: remote != nil, mode: keyMode,
-                                   unset: defaults[key], added: addedWords(local, remote, known), refused: refused[key], mac: mac, now: now,
-                                   changedAt: changedAt(key)), into: &plan)
+                planList(
+                    ListInput(
+                        key: key, value: value, record: record, theirs: theirs, online: remote != nil, mode: keyMode,
+                        unset: defaults[key], added: addedWords(local, remote, known), refused: refused[key], mac: mac, now: now,
+                        changedAt: changedAt(key)), into: &plan)
                 continue
             }
             switch keyMode {
@@ -357,8 +376,9 @@ public enum ICloudSync {
                     continue
                 }
                 if mergedOnJoin.contains(key), let record, record.stamp.isJoining, record.stamp.by == mac, theirs.stamp.by != mac,
-                   theirs.stamp != record.stamp, let value, theirs.value != nil, value != theirs.value,
-                   theirs.base == nil || theirs.base != record.base {
+                    theirs.stamp != record.stamp, let value, theirs.value != nil, value != theirs.value,
+                    theirs.base == nil || theirs.base != record.base
+                {
                     merge(theirs, keeping: mine, provisional: true)
                     continue
                 }
@@ -418,11 +438,16 @@ public enum ICloudSync {
         public func text(chinese: Bool) -> String { text(language: InterfaceLanguage.code(chinese: chinese)) }
     }
 
-    public static func problem(_ key: String, _ value: AIConfig.JSONValue?, environment env: Environment,
-                               in config: Config = .default) -> Problem? {
+    public static func problem(
+        _ key: String, _ value: AIConfig.JSONValue?, environment env: Environment,
+        in config: Config = .default
+    ) -> Problem? {
         guard let value else {
             return key.hasPrefix(appPrefix)
-                || ["voiceLimitMinutes", "questionContinueIn", "codingLanguage", "suggestionsInsert", "chineseCharacters", "pinyinScheme", "shapeCode", presetsKey].contains(key)
+                || [
+                    "voiceLimitMinutes", "questionContinueIn", "codingLanguage", "suggestionsInsert", "chineseCharacters", "pinyinScheme",
+                    "shapeCode", presetsKey,
+                ].contains(key)
                 ? nil : .cannotDelete
         }
         func number(_ range: ClosedRange<Double>) -> Problem? {
@@ -433,7 +458,8 @@ public enum ICloudSync {
         if key.hasPrefix(appPrefix) { return appProblem(key, value) }
         switch key {
         case "improveTranslates", "voiceInputOn", "claudeInBackground", "rememberQuestions", "menuBarIcon", "typeOut",
-             "typeOutVaries", "typeOutMistakes", "checkForUpdates", "notifiesUpdates", "installsUpdates", "useSelection", "learnsEnglishWords", "keyHints", "textReplacements":
+            "typeOutVaries", "typeOutMistakes", "checkForUpdates", "notifiesUpdates", "installsUpdates", "useSelection",
+            "learnsEnglishWords", "keyHints", "textReplacements":
             if case .bool = value { return nil }
             return .wrongType
         case "provider":
@@ -552,7 +578,8 @@ public enum ICloudSync {
     }
 
     public static func applying(_ incoming: [String: AIConfig.JSONValue?], to config: Config, environment env: Environment)
-        -> (config: Config, applied: [String], rejected: [String: Problem]) {
+        -> (config: Config, applied: [String], rejected: [String: Problem])
+    {
         var current = config
         var applied: [String] = []
         var rejected: [String: Problem] = [:]
@@ -593,7 +620,8 @@ public enum ICloudSync {
                 }
             }
             guard let data = try? JSONEncoder().encode(AIConfig.JSONValue.object(file)),
-                  var next = try? OutsideJSON.decode(Config.self, from: data) else {
+                var next = try? OutsideJSON.decode(Config.self, from: data)
+            else {
                 rejected[key] = .wrongType
                 continue
             }
@@ -619,8 +647,10 @@ public struct ICloudSyncSettings: Codable, Equatable, Sendable {
     public var recentQuestions: Bool
     public var keys: Bool
 
-    public init(enabled: Bool = false, settings: Bool = true, jargon: Bool = true, learnedWords: Bool = true,
-                hiddenWords: Bool = false, recentQuestions: Bool = false, keys: Bool = false) {
+    public init(
+        enabled: Bool = false, settings: Bool = true, jargon: Bool = true, learnedWords: Bool = true,
+        hiddenWords: Bool = false, recentQuestions: Bool = false, keys: Bool = false
+    ) {
         self.enabled = enabled
         self.settings = settings
         self.jargon = jargon
@@ -648,7 +678,9 @@ public struct ICloudSyncSettings: Codable, Equatable, Sendable {
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let d = ICloudSyncSettings()
-        func flag(_ key: CodingKeys, _ fallback: Bool) -> Bool { (try? c.decodeIfPresent(Bool.self, forKey: key)).flatMap { $0 } ?? fallback }
+        func flag(_ key: CodingKeys, _ fallback: Bool) -> Bool {
+            (try? c.decodeIfPresent(Bool.self, forKey: key)).flatMap { $0 } ?? fallback
+        }
         enabled = flag(.enabled, d.enabled)
         settings = flag(.settings, d.settings)
         jargon = flag(.jargon, d.jargon)

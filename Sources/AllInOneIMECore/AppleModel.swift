@@ -34,8 +34,9 @@ public enum AppleModel {
         let room = min(maxTokens, answerRoom, contextSize / 3)
         while examples.count > conversation, size() + room > contextSize { examples.removeFirst() }
         let answer = min(maxTokens, max(minimumAnswer, contextSize - size()))
-        return AppleModelRequest(instructions: instructions, examples: examples, prompt: prompt,
-                                 temperature: body.inferenceConfig.temperature, maximumResponseTokens: answer)
+        return AppleModelRequest(
+            instructions: instructions, examples: examples, prompt: prompt,
+            temperature: body.inferenceConfig.temperature, maximumResponseTokens: answer)
     }
 
     static func possiblyCut(_ text: String, limit: Int) -> Bool {
@@ -53,7 +54,8 @@ public enum AppleModel {
             letters += 1
             switch scalar.value {
             case 0x41...0x5A, 0x61...0x7A, 0xC0...0x24F, 0x1E00...0x1EFF, 0x2C60...0x2C7F, 0xA720...0xA7FF,
-                 0xFF21...0xFF3A, 0xFF41...0xFF5A: latin += 1
+                0xFF21...0xFF3A, 0xFF41...0xFF5A:
+                latin += 1
             default: break
             }
         }
@@ -64,8 +66,9 @@ public enum AppleModel {
 
     static func usersText(_ prompt: String) -> String {
         let text = wrappedText(prompt)
-        return placeholder.stringByReplacingMatches(in: text, range: NSRange(location: 0, length: (text as NSString).length),
-                                                    withTemplate: "")
+        return placeholder.stringByReplacingMatches(
+            in: text, range: NSRange(location: 0, length: (text as NSString).length),
+            withTemplate: "")
     }
 
     static let placeholder = try! NSRegularExpression(
@@ -73,7 +76,8 @@ public enum AppleModel {
 
     private static func wrappedText(_ prompt: String) -> String {
         if let open = prompt.range(of: "<instruction>"), let start = prompt.range(of: "<text>", range: open.upperBound..<prompt.endIndex),
-           let end = prompt.range(of: "</text>", options: .backwards), start.upperBound <= end.lowerBound {
+            let end = prompt.range(of: "</text>", options: .backwards), start.upperBound <= end.lowerBound
+        {
             return String(prompt[start.upperBound..<end.lowerBound])
         }
         if prompt.hasPrefix(refineTag), prompt.hasSuffix("</refine>") {
@@ -90,9 +94,12 @@ public enum AppleModel {
         return supported.contains(code) ? nil : code
     }
 
-    public static func stream<C: Clock<Duration>>(_ body: ConverseRequest, backend: any AppleModelBackend, maxTokens: Int,
-                                                  timeout: TimeInterval, clock: C = ContinuousClock())
-        -> AsyncThrowingStream<BedrockStreamEvent, Error> {
+    public static func stream<C: Clock<Duration>>(
+        _ body: ConverseRequest, backend: any AppleModelBackend, maxTokens: Int,
+        timeout: TimeInterval, clock: C = ContinuousClock()
+    )
+        -> AsyncThrowingStream<BedrockStreamEvent, Error>
+    {
         let availability = backend.availability
         guard availability == .available else {
             return AsyncThrowingStream { $0.finish(throwing: AppleModelError.unavailable(availability)) }
@@ -122,7 +129,8 @@ public enum AppleModel {
                         }
                         sent = scalars
                     }
-                    let cut = outputTokens.map { $0 >= request.maximumResponseTokens }
+                    let cut =
+                        outputTokens.map { $0 >= request.maximumResponseTokens }
                         ?? possiblyCut(text, limit: request.maximumResponseTokens)
                     continuation.yield(.messageStop(reason: cut ? "max_tokens" : "end_turn"))
                     continuation.finish()
@@ -240,7 +248,8 @@ public enum AppleModelError: Error, LocalizedError, Equatable {
         case .unsupportedLanguage:
             return "Apple Intelligence on this Mac doesn't support this language: use another provider for it"
         case .busy: return "Apple Intelligence is busy: try again in a moment"
-        case let .timedOut(seconds): return "Apple Intelligence didn't answer within \(Int(clamping: seconds, rounding: .towardZero)) seconds"
+        case let .timedOut(seconds):
+            return "Apple Intelligence didn't answer within \(Int(clamping: seconds, rounding: .towardZero)) seconds"
         case let .failed(detail): return "Apple Intelligence: \(detail)"
         }
     }

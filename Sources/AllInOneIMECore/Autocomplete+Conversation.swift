@@ -21,7 +21,8 @@ extension Autocomplete {
     }
 
     static func outgoing(_ context: Context, config: Config) -> (context: Context, redaction: Redaction?) {
-        let messages = config.autocomplete && sendsMessages(config)
+        let messages =
+            config.autocomplete && sendsMessages(config)
             ? told(context.messages, names: Prompt.names(config.yourName)) : []
         let texts = messages.map { $0.text + "\n" } + [context.before, context.after]
         let verdict = Egress.check(texts, to: .provider, settings: config.redaction)
@@ -72,7 +73,9 @@ extension Autocomplete {
         var mayStartInsideAWord: Bool
 
         func sent(_ hidden: String) -> Told {
-            Told(speaker: speaker, text: hidden.hasSuffix("\n") ? String(hidden.dropLast()) : hidden, mayStartInsideAWord: mayStartInsideAWord)
+            Told(
+                speaker: speaker, text: hidden.hasSuffix("\n") ? String(hidden.dropLast()) : hidden,
+                mayStartInsideAWord: mayStartInsideAWord)
         }
     }
 
@@ -103,12 +106,14 @@ extension Autocomplete {
 }
 
 extension Autocomplete {
-    static func suggestion(_ raw: String, for sent: Context, typed: String, onDevice: Bool = false, restore: (String) -> String) -> String? {
+    static func suggestion(_ raw: String, for sent: Context, typed: String, onDevice: Bool = false, restore: (String) -> String) -> String?
+    {
         func restored(_ line: String) -> String { String(restore(line).map { $0.isNewline ? " " : $0 }) }
         guard !sent.messages.isEmpty else { return trimmed(raw, before: sent.before, after: sent.after, onDevice: onDevice).map(restored) }
         let said = conversationTags.reduce(Redaction.xmlUnescaped(raw)) { $0.replacingOccurrences(of: $1, with: "") }
         guard let line = trimmed(said, before: sent.before, after: sent.after, onDevice: onDevice),
-              !repeatsAMessage(line, in: sent), !bringsALink(line, before: sent.before) else { return nil }
+            !repeatsAMessage(line, in: sent), !bringsALink(line, before: sent.before)
+        else { return nil }
         let shown = restored(line)
         return bringsALink(shown, before: typed) ? nil : shown
     }
@@ -143,7 +148,8 @@ extension Autocomplete {
 
 extension Converter {
     func autocompleteReady(app: String?, asked first: Config?) async throws
-        -> (fast: FastRoute, credentials: CredentialLoader, key: ChatClient.KeyLoader) {
+        -> (fast: FastRoute, credentials: CredentialLoader, key: ChatClient.KeyLoader)
+    {
         let asked = try autocompleteSettings(app: app)
         try Autocomplete.checkStillOn(in: app, first ?? asked.config, now: asked.config)
         let credentials = try await credentialsReady(for: asked)
@@ -155,7 +161,8 @@ extension Converter {
 
     private func hostedKey(_ config: Config) throws -> String {
         guard let host = HTTPProviders.host(of: config.settings(for: .hosted)), let key = try loadKey(.hosted, host),
-              !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ProviderError.signedOut }
+            !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        else { throw ProviderError.signedOut }
         return key
     }
 }

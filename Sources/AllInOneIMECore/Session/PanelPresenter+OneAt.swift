@@ -12,17 +12,22 @@ extension PanelPresenter {
         let kept = t.tr("\(enter) 执行 · ↑↓ 选择 · Esc 取消，选中的文字不变", "\(enter) do it · ↑↓ choose · Esc cancel, the selection stays")
         let asTyped = t.tr("\(enter) 执行 · ↑↓ 选择 · Esc 原样输入", "\(enter) do it · ↑↓ choose · Esc as typed")
         if all.isEmpty, !stays, lone || composer.draft != composer.commandTrigger {
-            model.footer = lone ? t.tr("\(enter) 原样输入 · Esc 取消", "\(enter) as typed · Esc cancel")
+            model.footer =
+                lone
+                ? t.tr("\(enter) 原样输入 · Esc 取消", "\(enter) as typed · Esc cancel")
                 : t.tr("\(enter) / Esc 原样输入", "\(enter) / Esc as typed")
         } else if composer.engineState.isComposing {
-            model.footer = composer.engineState.candidates.isEmpty ? stays ? kept : asTyped
+            model.footer =
+                composer.engineState.candidates.isEmpty
+                ? stays ? kept : asTyped
                 : t.tr("空格 选词 · \(enter) 执行选中的一行 · ↑↓ 选择", "Space picks a word · \(enter) do the highlighted row · ↑↓ choose")
             model.hints = [PanelModel.Hint("Esc", t.tr("交还给 App", "back to the app"))]
         } else if stays {
             model.footer = kept
         } else if lone {
-            model.footer = t.tr("打命令名，或者想做的事 · \(enter) / Tab 选 · ↑↓ 选择 · Esc 取消",
-                                "Type a command's name, or what you want · \(enter) / Tab pick · ↑↓ choose · Esc cancel")
+            model.footer = t.tr(
+                "打命令名，或者想做的事 · \(enter) / Tab 选 · ↑↓ 选择 · Esc 取消",
+                "Type a command's name, or what you want · \(enter) / Tab pick · ↑↓ choose · Esc cancel")
         } else {
             model.footer = asTyped
         }
@@ -32,8 +37,10 @@ extension PanelPresenter {
         if composer.oneAtStatsHighlighted {
             let words = WeekStatsWords(language: language), copy = terms.copy
             model.footer = "\(enter) \(words.openStats) · \(copy) \(words.copyImageHint) · Esc \(words.cancel)"
-            model.hints = [PanelModel.Hint(enter, words.openStats), PanelModel.Hint(copy, words.copyImageHint),
-                           PanelModel.Hint("Esc", words.cancel)]
+            model.hints = [
+                PanelModel.Hint(enter, words.openStats), PanelModel.Hint(copy, words.copyImageHint),
+                PanelModel.Hint("Esc", words.cancel),
+            ]
         }
         if !model.rows.isEmpty { model.hints.append(PanelModel.Hint(pickByNumber, t.tr("选", "pick", key: "oneAt.pickByPlace"))) }
         model.hints = model.withEscape(model.hints)
@@ -60,46 +67,59 @@ extension PanelPresenter {
         case let .command(command):
             if command == .stats, let week = weekStats() {
                 let text = WeekStatsText(week, language: language)
-                return Row(label: "", text: text.atStatsTitle,
-                           comment: (text.atStatsComparison.map { $0 + " · " } ?? "") + text.sourceSummary, kind: .candidate,
-                           icon: IconToken.command(.stats), action: text.openAction, secondLine: text.sourceSummary)
+                return Row(
+                    label: "", text: text.atStatsTitle,
+                    comment: (text.atStatsComparison.map { $0 + " · " } ?? "") + text.sourceSummary, kind: .candidate,
+                    icon: IconToken.command(.stats), action: text.openAction, secondLine: text.sourceSummary)
             }
             if let unavailable = composer.oneAtUnavailable(action) {
-                return Row(label: "", text: command.name, comment: unavailable.reason(t), kind: .original,
-                           icon: IconToken.command(command), pickable: false, saysWhy: true)
+                return Row(
+                    label: "", text: command.name, comment: unavailable.reason(t), kind: .original,
+                    icon: IconToken.command(command), pickable: false, saysWhy: true)
             }
             let runs = command.script?.input == ScriptCommand.Input.none
             let ours = command == .settings && composer.oneAtRows.contains(where: \.isSystemSettings)
-            return Row(label: "", text: ours ? t.tr("AllInOneIME 设置", "AllInOneIME Settings") : command.name,
-                       comment: Self.withTrigger(t.summary(command, status: command.script.flatMap(scriptStatus), terms: terms), trigger),
-                       kind: .candidate, icon: IconToken.command(command), action: runs ? t.tr("运行", "run") : t.tr("选择", "choose"),
-                       commentDescribes: Command.builtins.contains(command))
+            return Row(
+                label: "", text: ours ? t.tr("AllInOneIME 设置", "AllInOneIME Settings") : command.name,
+                comment: Self.withTrigger(t.summary(command, status: command.script.flatMap(scriptStatus), terms: terms), trigger),
+                kind: .candidate, icon: IconToken.command(command), action: runs ? t.tr("运行", "run") : t.tr("选择", "choose"),
+                commentDescribes: Command.builtins.contains(command))
         case let .value(value):
             let sum = (composer.oneAt?.text ?? "").trimmingCharacters(in: .whitespaces)
-            return Row(label: "", text: "= " + value, comment: "", kind: .candidate, action: t.tr("上屏", "insert"),
-                       lead: sum.isEmpty ? nil : sum)
+            return Row(
+                label: "", text: "= " + value, comment: "", kind: .candidate, action: t.tr("上屏", "insert"),
+                lead: sum.isEmpty ? nil : sum)
         case let .open(result):
             let row = SessionText.openRow(result, language: language, terms: terms)
-            return Row(label: "", text: Self.opening(row.text, t), comment: row.comment + " · " + named(.open),
-                       kind: .candidate, icon: IconToken.item(result) ?? IconToken.command(.open), action: SessionText.openAction(result, t, terms: terms))
+            return Row(
+                label: "", text: Self.opening(row.text, t), comment: row.comment + " · " + named(.open),
+                kind: .candidate, icon: IconToken.item(result) ?? IconToken.command(.open),
+                action: SessionText.openAction(result, t, terms: terms))
         case let .reminder(reminder):
             let when = t.when(reminder)
-            return Row(label: "", text: t.tr("提醒：\(when) \(reminder.title)", "Reminder: \(when) \(reminder.title)"),
-                       comment: named(.reminder), kind: .candidate, icon: IconToken.command(.reminder),
-                       action: t.tr("加到提醒事项", "add to Reminders"))
+            return Row(
+                label: "", text: t.tr("提醒：\(when) \(reminder.title)", "Reminder: \(when) \(reminder.title)"),
+                comment: named(.reminder), kind: .candidate, icon: IconToken.command(.reminder),
+                action: t.tr("加到提醒事项", "add to Reminders"))
+        case let .chinese(chinese):
+            return Row(
+                label: "", text: t.tr("转成中文：\(chinese)", "Turn into Chinese: \(chinese)"), comment: "", kind: .candidate,
+                icon: IconToken(.scriptInsert, color: .blue), action: t.tr("替换", "replace"))
         case .askFront, .write(.question):
             return askRow(action, composer)
         case let .write(command):
             let (text, name) = (oneAtWriting(command, composer), named(command))
-            return Row(label: "", text: text, comment: name.lowercased() == text.lowercased() ? "" : name, kind: .candidate,
-                       icon: IconToken.command(command), action: t.tr("执行", "do it"))
+            return Row(
+                label: "", text: text, comment: name.lowercased() == text.lowercased() ? "" : name, kind: .candidate,
+                icon: IconToken.command(command), action: t.tr("执行", "do it"))
         case let .insert(insert):
             return insertRow(insert)
         case let .lastResult(kept):
             return lastResultRow(kept, trigger)
         case .edit:
-            return Row(label: "", text: t.tr("按这句话改选中的文字", "Rewrite the selection as it says"), comment: named(.improve),
-                       kind: .candidate, icon: IconToken.command(.improve), action: t.tr("执行", "do it"))
+            return Row(
+                label: "", text: t.tr("按这句话改选中的文字", "Rewrite the selection as it says"), comment: named(.improve),
+                kind: .candidate, icon: IconToken.command(.improve), action: t.tr("执行", "do it"))
         }
     }
 
@@ -118,8 +138,9 @@ extension PanelPresenter {
         case .grouped: (comment, glyph) = (t.tr("千分位", "with commas"), .symbol("yensign", fallback: .command))
         case .date: glyph = .symbol("calendar", fallback: .command)
         }
-        return PanelModel.Row(label: "", text: text, comment: comment, kind: .candidate,
-                              icon: IconToken(glyph, color: .gray), action: t.tr("上屏", "insert"))
+        return PanelModel.Row(
+            label: "", text: text, comment: comment, kind: .candidate,
+            icon: IconToken(glyph, color: .gray), action: t.tr("上屏", "insert"))
     }
 
     private func lastResultRow(_ kept: KeptResult.Summary, _ trigger: String) -> PanelModel.Row {
@@ -130,8 +151,9 @@ extension PanelPresenter {
         } else {
             what = count == 1 ? t.tr("1 个版本", "1 version") : t.tr("\(count) 个版本", "\(count) versions")
         }
-        return PanelModel.Row(label: "", text: t.tr("刚才的 \(name) · \(what)", "Last \(name) · \(what)"), comment: "",
-                              kind: .candidate, icon: IconToken.command(kept.command), action: t.tr("打开", "open"))
+        return PanelModel.Row(
+            label: "", text: t.tr("刚才的 \(name) · \(what)", "Last \(name) · \(what)"), comment: "",
+            kind: .candidate, icon: IconToken.command(kept.command), action: t.tr("打开", "open"))
     }
 
     private func oneAtWriting(_ command: Command, _ composer: Composer) -> String {

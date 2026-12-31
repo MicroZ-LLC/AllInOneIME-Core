@@ -28,7 +28,8 @@ extension ICloudSync {
         if keys.contains(commandsKey) || keys.contains(marksKey) {
             var file = now
             if write.contains(commandsKey) {
-                file[commandsKey] = AIConfig.merged(file: now[commandsKey], old: then[commandsKey], new: values[commandsKey], at: [commandsKey])
+                file[commandsKey] = AIConfig.merged(
+                    file: now[commandsKey], old: then[commandsKey], new: values[commandsKey], at: [commandsKey])
             }
             if let ending = marked(file, approved: current) { values[marksKey] = AIConfig.encoded(ending)[marksKey] }
             if values[marksKey] == now[marksKey] { write.remove(marksKey) } else { write.insert(marksKey) }
@@ -40,7 +41,9 @@ extension ICloudSync {
         return write
     }
 
-    static func keepingChanges(new: AIConfig.JSONValue?, old: AIConfig.JSONValue?, file: AIConfig.JSONValue?, key: String) -> AIConfig.JSONValue? {
+    static func keepingChanges(new: AIConfig.JSONValue?, old: AIConfig.JSONValue?, file: AIConfig.JSONValue?, key: String) -> AIConfig
+        .JSONValue?
+    {
         if new == old || file == old { return new }
         if let list = writersList(file: file, old: old, new: new, key: key, fileWins: { _ in true }, newer: old) { return list }
         guard case let .object(newFields)? = new, case let .object(oldFields)? = old, case let .object(fileFields)? = file else {
@@ -61,8 +64,10 @@ extension ICloudSync {
 
     static let marksKey = "unconfirmedCommands"
 
-    static func marks(_ file: [String: AIConfig.JSONValue], old: AIConfig.JSONValue?, new: AIConfig.JSONValue?,
-                      saved: AIConfig.JSONValue?) -> AIConfig.JSONValue? {
+    static func marks(
+        _ file: [String: AIConfig.JSONValue], old: AIConfig.JSONValue?, new: AIConfig.JSONValue?,
+        saved: AIConfig.JSONValue?
+    ) -> AIConfig.JSONValue? {
         func read(_ value: AIConfig.JSONValue?) -> [CustomCommand.Unconfirmed] {
             value.flatMap { decodes([CustomCommand.Unconfirmed].self, $0) } ?? []
         }
@@ -88,12 +93,15 @@ extension ICloudSync {
 }
 
 extension AIConfig {
-    static func following(_ file: inout [String: JSONValue], written: Set<String>, from before: [String: JSONValue],
-                          values: [String: JSONValue]) {
+    static func following(
+        _ file: inout [String: JSONValue], written: Set<String>, from before: [String: JSONValue],
+        values: [String: JSONValue]
+    ) {
         if written.contains("outputLanguages"), case let .array(codes)? = file["outputLanguages"], let first = codes.first {
             file["outputLanguage"] = first
         }
-        if written.contains("inputLanguages"), let first = file["inputLanguages"]?.strings?.first(where: { Language(rawValue: $0) != nil }) {
+        if written.contains("inputLanguages"), let first = file["inputLanguages"]?.strings?.first(where: { Language(rawValue: $0) != nil })
+        {
             file["defaultInput"] = .string(first)
         }
         let marks = ICloudSync.marksKey

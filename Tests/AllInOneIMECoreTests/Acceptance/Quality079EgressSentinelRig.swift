@@ -263,6 +263,10 @@ final class ESRig {
             record("program", command.name + "\n" + input)
             return AsyncThrowingStream { $0.finish() }
         }
+        services.sendReport = { report in
+            record("sent report", report.title + "\n" + report.body)
+            throw ReportDraftService.Refused()
+        }
         services.addReminder = { draft in record("reminder", String(describing: draft)) }
         services.learnEnglishWord = { record("learned word", $0) }
         services.recordQuestion = { record("remembered question", String(describing: $0)) }
@@ -353,6 +357,15 @@ final class ESRig {
         let mustSendNothing = isPrivate
         host.settle(timeout: timeout) { !busy && (mustSendNothing || providerRequests.count >= before + count) }
         if mustSendNothing { wait(0.3) }
+    }
+
+    func sendReportThenOpenIt() {
+        host.press(FakeHost.enter)
+        waitUntilSent(to: "sent report")
+        host.settle { !busy }
+        ReportDraftRig.chooseGitHub(host)
+        host.press(FakeHost.enter)
+        waitUntilSent(to: "opened")
     }
 
     func shiftTap() {

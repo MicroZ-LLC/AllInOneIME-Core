@@ -25,8 +25,9 @@ public enum LanguagePackAutoUpdate {
         private var allRefused: [String] { (refusedBefore ?? []) + (refused == true ? [target].compactMap(\.self) : []) }
 
         static func refusing(_ version: String, after kept: Record?, now: Date) -> Record {
-            Record(target: version, failures: (kept?.target == version ? kept?.failures ?? 0 : 0) + 1, failed: now, refused: true,
-                   refusedBefore: kept?.refusals(besides: version))
+            Record(
+                target: version, failures: (kept?.target == version ? kept?.failures ?? 0 : 0) + 1, failed: now, refused: true,
+                refusedBefore: kept?.refusals(besides: version))
         }
 
         func refuses(_ version: String) -> Bool {
@@ -40,8 +41,10 @@ public enum LanguagePackAutoUpdate {
     }
 
     @discardableResult
-    public static func run(_ pack: LanguagePack = .chinesePinyin, library: LanguagePackLibrary, config: Config,
-                           now: Date = Date(), shell: LanguagePackShell = .immediate) async -> Outcome {
+    public static func run(
+        _ pack: LanguagePack = .chinesePinyin, library: LanguagePackLibrary, config: Config,
+        now: Date = Date(), shell: LanguagePackShell = .immediate
+    ) async -> Outcome {
         var attempt = Attempt(pack: pack, library: library, shell: shell, config: config, now: now)
         let outcome = await attempt.run()
         attempt.prepared?.discard()
@@ -49,8 +52,10 @@ public enum LanguagePackAutoUpdate {
     }
 
     @discardableResult
-    public static func install(_ pack: LanguagePack, library: LanguagePackLibrary, shell: LanguagePackShell = .immediate,
-                               progress: @escaping @Sendable (Double) -> Void = { _ in }) async throws -> LanguagePackRecord {
+    public static func install(
+        _ pack: LanguagePack, library: LanguagePackLibrary, shell: LanguagePackShell = .immediate,
+        progress: @escaping @Sendable (Double) -> Void = { _ in }
+    ) async throws -> LanguagePackRecord {
         let store = library.store
         try await LanguagePackSwitch(pack: pack, store: store, shell: shell).finishAnEarlierWayBack()
         let choice = try library.choose(pack, in: try await library.fetchIndex())
@@ -94,7 +99,8 @@ extension LanguagePackStore {
         do {
             try writeAutoUpdate(pack, record)
         } catch {
-            LanguagePackAutoUpdate.log.error("language pack \(pack.id): automatic update's state not kept: \(type(of: error)), \(private: error.localizedDescription)")
+            LanguagePackAutoUpdate.log.error(
+                "language pack \(pack.id): automatic update's state not kept: \(type(of: error)), \(private: error.localizedDescription)")
         }
     }
 
@@ -105,8 +111,9 @@ extension LanguagePackStore {
 
     public func autoUpdateKeepsFailing(_ pack: LanguagePack) -> Bool {
         guard let kept = autoUpdateRecord(pack), let target = kept.target,
-              kept.refused == true || kept.failures >= LanguagePackAutoUpdate.failuresShown,
-              let installed = installed(pack) else { return false }
+            kept.refused == true || kept.failures >= LanguagePackAutoUpdate.failuresShown,
+            let installed = installed(pack)
+        else { return false }
         return SemVer.compare(target, installed.version) > 0
     }
 }

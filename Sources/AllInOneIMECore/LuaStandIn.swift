@@ -15,7 +15,8 @@ public enum LuaStandIn: String, CaseIterable, Sendable {
         case .translator:
             function = "  -- No candidate.\n  func = function(input, segment, env) end,"
         case .filter:
-            function = "  -- Every candidate goes on, in its order.\n"
+            function =
+                "  -- Every candidate goes on, in its order.\n"
                 + "  func = function(input, env)\n    for cand in input:iter() do yield(cand) end\n  end,"
         }
         return """
@@ -35,7 +36,8 @@ public enum LuaStandIn: String, CaseIterable, Sendable {
         var found: [(module: String, kind: LuaStandIn)] = []
         for line in schema.split(separator: "\n") {
             guard let code = line.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false).first,
-                  code.contains("lua_") else { continue }
+                code.contains("lua_")
+            else { continue }
             var rest = code[...]
             while let entry = rest.range(of: "lua_") {
                 rest = rest[entry.upperBound...]
@@ -51,7 +53,8 @@ public enum LuaStandIn: String, CaseIterable, Sendable {
 
     static func isPlain(_ module: String) -> Bool {
         let parts = module.split(separator: ".", omittingEmptySubsequences: false)
-        return !parts.isEmpty && parts.allSatisfy { !$0.isEmpty && $0.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_" || $0 == "-") } }
+        return !parts.isEmpty
+            && parts.allSatisfy { !$0.isEmpty && $0.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_" || $0 == "-") } }
     }
 
     static func paths(of module: String) -> [String] {
@@ -64,7 +67,8 @@ public enum LuaStandIn: String, CaseIterable, Sendable {
             let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
             return names.sorted().filter { name in suffixes.contains { name.hasSuffix($0) } }.map { folder.appendingPathComponent($0) }
         }
-        let named = files(in: folder, endingWith: [".schema.yaml"])
+        let named =
+            files(in: folder, endingWith: [".schema.yaml"])
             + (user.map { files(in: $0, endingWith: [".schema.yaml", ".custom.yaml"]) } ?? [])
         var modules: [String: LuaStandIn] = [:]
         for file in named {
@@ -78,8 +82,9 @@ public enum LuaStandIn: String, CaseIterable, Sendable {
 
     static func isStandIn(_ url: URL) -> Bool {
         guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
-              attributes[.type] as? FileAttributeType == .typeRegular,
-              let handle = try? FileHandle(forReadingFrom: url) else { return false }
+            attributes[.type] as? FileAttributeType == .typeRegular,
+            let handle = try? FileHandle(forReadingFrom: url)
+        else { return false }
         defer { try? handle.close() }
         let marker = Data(marker.utf8)
         return (try? handle.read(upToCount: marker.count)) == marker
@@ -104,7 +109,8 @@ extension LanguagePackStore {
             guard try Self.removeIfStill(lua.appendingPathComponent(path), LuaStandIn.isStandIn) else { continue }
             var folder = (path as NSString).deletingLastPathComponent
             while !folder.isEmpty, Self.isEmptyFolder(lua.appendingPathComponent(folder)),
-                  try Self.removeIfStill(lua.appendingPathComponent(folder), Self.isEmptyFolder) {
+                try Self.removeIfStill(lua.appendingPathComponent(folder), Self.isEmptyFolder)
+            {
                 folder = (folder as NSString).deletingLastPathComponent
             }
         }
@@ -153,7 +159,8 @@ extension LanguagePackStore {
         for case let path as String in walker where path.hasSuffix(".lua") {
             let url = lua.appendingPathComponent(path)
             guard let size = (try? fm.attributesOfItem(atPath: url.path))?[.size] as? NSNumber, size.intValue <= largest,
-                  LuaStandIn.isStandIn(url) else { continue }
+                LuaStandIn.isStandIn(url)
+            else { continue }
             found.append(path)
         }
         return found.sorted()

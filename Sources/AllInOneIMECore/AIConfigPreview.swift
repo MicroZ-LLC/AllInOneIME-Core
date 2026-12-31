@@ -18,13 +18,15 @@ extension AIConfig {
         public var knownHosts: Set<String>
         public var iCloudDriveAvailable: @Sendable () -> Bool
 
-        public init(packInstalled: @escaping @Sendable (Language) -> Bool = { _ in true }, apps: AppCatalog = AppCatalog(),
-                    awsProfiles: @escaping @Sendable () -> [String] = { [] },
-                    knownModels: @escaping @Sendable (Provider) -> [String] = { _ in [] },
-                    offeredProviders: [Provider] = [.bedrock, .anthropic, .gemini, .openai],
-                    hasKey: @escaping @Sendable (Provider) -> Bool = { _ in false }, chinese: Bool = false,
-                    language: String? = nil, typedText: String = "", knownHosts: Set<String> = AIConfig.compatibleHosts,
-                    iCloudDriveAvailable: @escaping @Sendable () -> Bool = { true }) {
+        public init(
+            packInstalled: @escaping @Sendable (Language) -> Bool = { _ in true }, apps: AppCatalog = AppCatalog(),
+            awsProfiles: @escaping @Sendable () -> [String] = { [] },
+            knownModels: @escaping @Sendable (Provider) -> [String] = { _ in [] },
+            offeredProviders: [Provider] = [.bedrock, .anthropic, .gemini, .openai],
+            hasKey: @escaping @Sendable (Provider) -> Bool = { _ in false }, chinese: Bool = false,
+            language: String? = nil, typedText: String = "", knownHosts: Set<String> = AIConfig.compatibleHosts,
+            iCloudDriveAvailable: @escaping @Sendable () -> Bool = { true }
+        ) {
             self.packInstalled = packInstalled
             self.apps = apps
             self.awsProfiles = awsProfiles
@@ -125,7 +127,8 @@ extension AIConfig {
     public static func switchAsked(_ text: String) -> Bool? {
         let words = AIConfigFit.Words(text)
         guard words.lowered.range(of: negationPattern, options: .regularExpression) == nil,
-              !negationCJK.contains(where: words.lowered.contains) else { return nil }
+            !negationCJK.contains(where: words.lowered.contains)
+        else { return nil }
         let off = switchOff.contains(where: words.contains)
         var rest = words.lowered
         for word in switchOff where word.unicodeScalars.contains(where: { $0.value >= 0x2E80 }) {
@@ -148,8 +151,10 @@ extension AIConfig {
     ]
 
     static let negationPattern: String = {
-        let words = ["not", "no", "never", "dont", "doesnt", "didnt", "cant", "wont", "nicht", "kein", "keine", "keinen", "nie",
-                     "niemals", "ne", "pas", "jamais", "nunca", "não", "nao"]
+        let words = [
+            "not", "no", "never", "dont", "doesnt", "didnt", "cant", "wont", "nicht", "kein", "keine", "keinen", "nie",
+            "niemals", "ne", "pas", "jamais", "nunca", "não", "nao",
+        ]
         return #"(?<![\p{L}\p{N}])(?:\#(words.joined(separator: "|")))(?![\p{L}\p{N}])|\p{L}n['’]t(?!\p{L})|(?<!\p{L})n['’](?=\p{L})"#
             + #"|(?<!\p{Hangul})안(?!\p{Hangul})"#
     }()
@@ -160,8 +165,10 @@ extension AIConfig {
         .bedrock: ["bedrock", "aws", "amazon", "亚马逊", "亞馬遜", "アマゾン", "아마존"] + AIConfigFit.novaModels,
         .anthropic: ["anthropic", "claude", "クロード", "클로드"],
         .gemini: ["gemini", "google", "谷歌", "グーグル", "ジェミニ", "구글", "제미나이"],
-        .openai: ["openai", "chatgpt", "gpt", "deepseek", "qwen", "kimi", "moonshot", "glm", "zhipu", "siliconflow", "openrouter", "ollama",
-                  "深度求索", "通义", "千问", "智谱", "月之暗面", "硅基", "오픈ai"],
+        .openai: [
+            "openai", "chatgpt", "gpt", "deepseek", "qwen", "kimi", "moonshot", "glm", "zhipu", "siliconflow", "openrouter", "ollama",
+            "深度求索", "通义", "千问", "智谱", "月之暗面", "硅基", "오픈ai",
+        ],
         .hosted: ["allinoneime cloud"],
         .apple: ["apple intelligence", "on-device", "本机", "本機"],
     ]
@@ -192,8 +199,10 @@ extension AIConfig {
         public var edit: Edit?
         public var action: Action?
 
-        public init(key: String, label: String, old: String? = nil, new: String? = nil, status: Status, edit: Edit? = nil,
-                    action: Action? = nil) {
+        public init(
+            key: String, label: String, old: String? = nil, new: String? = nil, status: Status, edit: Edit? = nil,
+            action: Action? = nil
+        ) {
             self.key = key
             self.label = label
             self.old = old
@@ -253,8 +262,10 @@ extension AIConfig {
         case unclearSetting
     }
 
-    public static func preview(_ proposal: Proposal, config: Config, environment env: Environment,
-                               droppedKey: (dropped: Bool, provider: Provider?) = (false, nil)) -> Result<Preview, Failure> {
+    public static func preview(
+        _ proposal: Proposal, config: Config, environment env: Environment,
+        droppedKey: (dropped: Bool, provider: Provider?) = (false, nil)
+    ) -> Result<Preview, Failure> {
         let proposal = followingSentence(proposal, config: config, env: env)
         let (rows, unchanged, unclear) = check(proposal, config: config, environment: env, droppedKey: droppedKey)
         let preview = Preview(rows: rows, note: proposal.note.map { maskingKeys($0) }, droppedKey: droppedKey.dropped)
@@ -280,9 +291,12 @@ extension AIConfig {
         return text.failure(failure)
     }
 
-    public static func check(_ proposal: Proposal, config: Config, environment env: Environment,
-                             droppedKey: (dropped: Bool, provider: Provider?) = (false, nil))
-        -> (rows: [Row], unchanged: Int, unclear: [Failure]) {
+    public static func check(
+        _ proposal: Proposal, config: Config, environment env: Environment,
+        droppedKey: (dropped: Bool, provider: Provider?) = (false, nil)
+    )
+        -> (rows: [Row], unchanged: Int, unclear: [Failure])
+    {
         let proposal = followingSentence(proposal, config: config, env: env)
         let text = Text(language: env.language)
         var working = config
@@ -308,22 +322,28 @@ extension AIConfig {
             if let edit = row.edit { apply([edit], to: &working) }
             rows.append(row)
             if case .setting(.redactionWordsAdd) = change.key, !row.isRefused, let words = newWords(change.value, in: config),
-               words.refused > 0 {
-                rows.append(Row(key: change.key.path, label: text.label(.redactionWordsAdd), status: .refused(text.wordsRefused(words.refused))))
+                words.refused > 0
+            {
+                rows.append(
+                    Row(key: change.key.path, label: text.label(.redactionWordsAdd), status: .refused(text.wordsRefused(words.refused))))
             }
         }
         let keyed: [Provider] = [.anthropic, .gemini, .openai, .hosted]
         let switched = working.provider != config.provider ? working.provider : nil
         if let target = switched, keyed.contains(target), !env.hasKey(target) {
             rows = rows.filter { $0.edit != .provider(target) }
-            rows.append(Row(key: Setting.provider.path, label: text.needsKey(target), new: text.addKey(target, choose: true),
-                            status: .needsKey(target)))
+            rows.append(
+                Row(
+                    key: Setting.provider.path, label: text.needsKey(target), new: text.addKey(target, choose: true),
+                    status: .needsKey(target)))
             return (rows, unchanged, unclear)
         }
         let wanted = droppedKey.provider ?? switched ?? (droppedKey.dropped ? config.provider : nil)
         if let provider = wanted, keyed.contains(provider), !env.hasKey(provider) || droppedKey.dropped {
-            rows.append(Row(key: "\(provider.rawValue).apiKey", label: text.keyLabel(provider), new: text.enterKey(provider),
-                            status: .needsKey(provider)))
+            rows.append(
+                Row(
+                    key: "\(provider.rawValue).apiKey", label: text.keyLabel(provider), new: text.enterKey(provider),
+                    status: .needsKey(provider)))
         }
         return (rows, unchanged, unclear)
     }
@@ -374,10 +394,11 @@ extension AIConfig {
         case let .forbidden(path, secret):
             (secretKey, label) = (looksLikeKey(path), secret ? text.keyLabel(nil) : looksLikeKey(path) ? text.someSetting : path)
         }
-        let quotes = row.map { row in
-            [row.label, row.old, row.new, { if case let .refused(reason) = row.status { return reason } else { return nil } }()]
-                .contains { $0.map(looksLikeKey) ?? false }
-        } ?? false
+        let quotes =
+            row.map { row in
+                [row.label, row.old, row.new, { if case let .refused(reason) = row.status { return reason } else { return nil } }()]
+                    .contains { $0.map(looksLikeKey) ?? false }
+            } ?? false
         guard secretKey || holdsKey(change.value) || quotes else { return row }
         return Row(key: maskingKeys(change.key.path), label: label, status: .refused(text.secretValue))
     }
@@ -386,11 +407,13 @@ extension AIConfig {
         switch change.key {
         case let .forbidden(path, secret):
             if !secret, let removed = RemovedAppField.of(path) {
-                return Row(key: path, label: text.appLabel(removed.app, removed.field),
-                           status: .refused(text.notPerApp(removed.field, switchKey: config.switchKey)))
+                return Row(
+                    key: path, label: text.appLabel(removed.app, removed.field),
+                    status: .refused(text.notPerApp(removed.field, switchKey: config.switchKey)))
             }
-            return Row(key: path, label: secret ? text.keyLabel(nil) : path,
-                       status: .refused(secret ? text.secretRefused : path.hasPrefix("iCloudSync.") ? text.syncOnlyInSettings : text.notHere))
+            return Row(
+                key: path, label: secret ? text.keyLabel(nil) : path,
+                status: .refused(secret ? text.secretRefused : path.hasPrefix("iCloudSync.") ? text.syncOnlyInSettings : text.notHere))
         case .iCloudSync:
             return checkICloudSync(change.value, in: config, env: env, text: text)
         case .autocomplete:
@@ -455,7 +478,8 @@ extension AIConfig {
             guard case let .string(name) = value, let layout = CandidateArrangement(rawValue: name.lowercased()) else {
                 return refused(text.notValid)
             }
-            return layout == config.candidateLayout ? nil : row(text.layout(config.candidateLayout), text.layout(layout), .candidateLayout(layout))
+            return layout == config.candidateLayout
+                ? nil : row(text.layout(config.candidateLayout), text.layout(layout), .candidateLayout(layout))
         case .typeOutRate:
             guard case let .number(rate) = value else { return refused(text.notValid) }
             guard rate >= TypeOut.slowestRate * 0.999, rate <= TypeOut.fastestRate else { return refused(text.outOfRange) }
@@ -504,21 +528,25 @@ extension AIConfig {
             }
             if let url {
                 guard let parsed = URL(string: url), parsed.scheme?.lowercased() == "https", let host = parsed.host?.lowercased(),
-                      !host.isEmpty, parsed.user == nil, parsed.password == nil else { return refused(text.httpsOnly) }
+                    !host.isEmpty, parsed.user == nil, parsed.password == nil
+                else { return refused(text.httpsOnly) }
                 guard env.knownHosts.contains(host) || typedHosts(env.typedText).contains(normalizedHost(host)) else {
                     return refused(text.typeAddress)
                 }
             }
             let current = config.openai.baseURL
-            return url == current ? nil
+            return url == current
+                ? nil
                 : row(current.map(AIConfigPrompt.shownURL) ?? text.byDefault, url ?? text.byDefault, .baseURL(url))
         default:
             return refused(text.notValid)
         }
     }
 
-    private static func checkApp(_ name: String, _ field: AppField, _ value: JSONValue, in config: Config, env: Environment,
-                                 text: Text) -> Row? {
+    private static func checkApp(
+        _ name: String, _ field: AppField, _ value: JSONValue, in config: Config, env: Environment,
+        text: Text
+    ) -> Row? {
         let path = "appProfiles.\(name).\(field.rawValue)"
         let bundleID: String, appName: String
         let profiled = AppCatalog(apps: config.appProfiles.keys.map { AppCatalog.App(bundleID: $0, names: [$0]) })

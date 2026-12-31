@@ -72,7 +72,8 @@ extension InputSession {
 
     public func fieldWants(forModifiers change: ModifierChange, given context: FieldContext) -> FieldContext.Parts {
         guard context.read.contains(.secure), !context.secure, !field.secure, composer.draftCommand == .reply,
-              composer.actionKey == .optionTap, !(context.field ?? field).textStaysHere else { return [.secure] }
+            composer.actionKey == .optionTap, !(context.field ?? field).textStaysHere
+        else { return [.secure] }
         if fieldMayBeRead(given: context) { return [.secure, .text, .selectedRange] }
         return passwordField(for: context) == nil ? [.secure, .passwordField] : [.secure]
     }
@@ -98,13 +99,20 @@ extension InputSession {
     func connectSelectionFacts() {
         composer.selectionFollows = { [weak self] in self?.selectionFollowsKey() ?? false }
         composer.selectionRangeTold = { [weak self] in self.map { $0.selectionRangeToldWithKey() } ?? false }
+        composer.selectionNeedsPermission = { [weak self] in self?.selectionNeedsPermission() ?? false }
         composer.selectionToldIsTheFirstCharacter = { [weak self] in self?.keyContext?.selectedRange == 0..<1 }
+    }
+
+    private func selectionNeedsPermission() -> Bool {
+        !services.frontContextAllowed() && usesSelection(in: app, config: services.loadSettings()) && !fieldTextStaysHere
+            && passwordField != .yes && !secureInputActive()
     }
 
     func selectionRangeToldWithKey() -> Bool? { currentField.terminal ? false : keyContext?.selectedRange.map { !$0.isEmpty } }
 
     func selectionRangeMayBeRead(given context: FieldContext) -> Bool {
-        passwordField(for: context) == .unknown && readTellsField && currentField.chromiumBrowser
+        guard passwordField(for: context) == .unknown, !secureInputActive() else { return false }
+        return !services.frontContextAllowed() || readTellsField && currentField.chromiumBrowser
     }
 
     func usable(_ selected: Composer.Selection?) -> Composer.Selection? {
@@ -147,7 +155,8 @@ extension InputSession {
         guard context.read.contains(.secure), !context.secure else { return nil }
         if context.field?.secure == true { return .yes }
         guard !context.passwordFieldFollows, context.read.contains(.passwordField),
-              context.field != nil || context.passwordFieldUnknown || !passwordFieldAwaited else { return nil }
+            context.field != nil || context.passwordFieldUnknown || !passwordFieldAwaited
+        else { return nil }
         return context.passwordFieldUnknown ? .unknown : .no
     }
 
@@ -165,11 +174,12 @@ extension InputSession {
         withholdLaunches()
         autocompleteLeft(.unseen)
         suggestionsSecure()
+        agentResultHide()
         let ahead = composer.aheadGateChanged()
         if !ahead.isEmpty { perform(ahead) } else if composer.oneAt != nil { perform([.showPanel]) }
     }
 
-    var passwordFieldAwaited: Bool { passwordFieldAsked == fieldSession && passwordField == nil }
+    public var passwordFieldAwaited: Bool { passwordFieldAsked == fieldSession && passwordField == nil }
 
     func passwordFieldFocused() {
         (passwordField, keyField) = (nil, nil)

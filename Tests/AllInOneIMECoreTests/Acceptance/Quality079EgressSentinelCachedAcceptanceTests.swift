@@ -58,9 +58,9 @@ struct Quality079EgressSentinelCachedAcceptanceTests {
             rig.host.document += "\n"
             rig.pick("reportissue")
             rig.send(timeout: 5)
-            rig.host.press(FakeHost.enter)
-            rig.waitUntilSent(to: "opened")
+            rig.sendReportThenOpenIt()
             let sinks = rig.sinks()
+            #expect(sinks.entries.filter { $0.sink == "sent report" }.count == 1, "not sent to us once: \(sinks.entries.map(\.sink))")
             #expect(rig.host.opened.contains { $0.hasPrefix(IssueReport.newIssueAddress) }, "no new-issue page: \(rig.host.opened)")
             let leaks = sinks.leaks(of: sentinel.value, ignoring: Quality079EgressSentinelHiddenAcceptanceTests.ownStores)
             #expect(leaks.isEmpty, "report × \(source): \(leaks)")

@@ -29,7 +29,8 @@ extension InputSession {
 
     var autoLanguageApplies: Bool {
         guard !secureInputActive(), passwordField != .yes, !field.terminal, !EnglishWords.isRemote(field.app),
-              composer.engine != nil, !composer.coding, appliedDefaultInput != .code else { return false }
+            composer.engine != nil, !composer.coding, appliedDefaultInput != .code
+        else { return false }
         return composer.inputLanguages.count > 1
     }
 
@@ -93,11 +94,16 @@ extension InputSession {
         guard !autoLanguage.userSwitched, !composer.isComposing else { return }
         let remembered = autoLanguage.remembers ? services.learned.conversationLanguage(key) : nil
         let messages = parts.contains(.messages) && !read.inToolbar ? read.messages : nil
-        let decision = AutoLanguage.decision(before: before, remembered: remembered, messages: messages,
-                                             among: composer.inputLanguages)
+        let decision = AutoLanguage.decision(
+            before: before, remembered: remembered, messages: messages,
+            among: composer.inputLanguages)
         let answer = decision.map { "an answer (\($0.signal.rawValue), \($0.language.rawValue);" } ?? "no answer ("
-        log.notice("auto language: \(answer) title \(key == nil ? "none" : "read"), name \(read.name == nil ? "none" : "found"), \(autoLanguage.remembers ? "remembered" : "not remembered"), \(before?.count ?? -1) characters before, \(messages?.count ?? -1) of messages)")
-        guard let target = decision.map({ Input.language($0.language) }) ?? (autoLanguage.carried ? appliedDefaultInput : nil) else { return }
+        log.notice(
+            "auto language: \(answer) title \(key == nil ? "none" : "read"), name \(read.name == nil ? "none" : "found"), \(autoLanguage.remembers ? "remembered" : "not remembered"), \(before?.count ?? -1) characters before, \(messages?.count ?? -1) of messages)"
+        )
+        guard let target = decision.map({ Input.language($0.language) }) ?? (autoLanguage.carried ? appliedDefaultInput : nil) else {
+            return
+        }
         switchAutomatically(to: target)
     }
 
@@ -240,7 +246,8 @@ extension InputSession {
 
     private func rememberConversationLanguage() {
         guard let key = autoLanguage.conversation, autoLanguage.remembers, !secureInputActive(), passwordField != .yes,
-              let language = composer.input.language else { return }
+            let language = composer.input.language
+        else { return }
         services.learned.conversationTyped(key, in: language)
     }
 

@@ -77,11 +77,12 @@ extension ICloudSync {
 
         private static func dates(_ times: [String: Date]) -> AIConfig.JSONValue {
             var texts: [Date: String] = [:]
-            return .object(times.mapValues { time in
-                let text = texts[time] ?? ICloudSync.dateText(time)
-                texts[time] = text
-                return .string(text)
-            })
+            return .object(
+                times.mapValues { time in
+                    let text = texts[time] ?? ICloudSync.dateText(time)
+                    texts[time] = text
+                    return .string(text)
+                })
         }
 
         private static func dates(in value: AIConfig.JSONValue?) -> [String: Date]? {
@@ -117,7 +118,8 @@ extension ICloudSync {
 
         private static func stamp(_ fields: [String: AIConfig.JSONValue]) -> Stamp? {
             guard case let .string(modified)? = fields["modified"], let date = ICloudSync.date(modified),
-                  case let .string(by)? = fields["by"], !by.isEmpty else { return nil }
+                case let .string(by)? = fields["by"], !by.isEmpty
+            else { return nil }
             return Stamp(modified: date, by: by)
         }
     }

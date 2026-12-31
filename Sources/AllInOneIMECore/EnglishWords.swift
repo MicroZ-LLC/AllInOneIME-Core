@@ -13,8 +13,9 @@ public enum EnglishWords {
     public static func word(_ text: String) -> String? {
         let trimmed = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         guard (2...maxLength).contains(trimmed.count), let first = trimmed.first, first.isASCII, first.isLetter,
-              trimmed.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || " -.+&'_/".contains($0)) }),
-              key(trimmed).filter(\.isLetter).count >= 2 else { return nil }
+            trimmed.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || " -.+&'_/".contains($0)) }),
+            key(trimmed).filter(\.isLetter).count >= 2
+        else { return nil }
         return trimmed
     }
 
@@ -24,8 +25,10 @@ public enum EnglishWords {
         return (config.englishWords + terms + curated).compactMap(word).filter { seen.insert(key($0)).inserted }
     }
 
-    public static func learnable(_ typed: String, known: Set<String>, dictionary: EnglishDictionary, hidden: [String],
-                                 fuzzy: [String] = [], scheme: PinyinScheme = .full, removed: Set<String> = []) -> Bool {
+    public static func learnable(
+        _ typed: String, known: Set<String>, dictionary: EnglishDictionary, hidden: [String],
+        fuzzy: [String] = [], scheme: PinyinScheme = .full, removed: Set<String> = []
+    ) -> Bool {
         guard (3...maxLearned).contains(typed.count), typed.allSatisfy({ $0.isASCII && $0.isLetter }) else { return false }
         let k = key(typed)
         return !known.contains(k) && !dictionary.contains(k) && !removed.contains(k)
@@ -61,20 +64,26 @@ public enum EnglishWords {
         return remoteApps.contains { app.hasPrefix($0) }
     }
 
-    public static func learns(_ typed: String, in field: FieldInfo, secureInput: Bool, config: () -> Config, offered: [String],
-                              dictionary: EnglishDictionary, removed: @autoclosure () -> Set<String> = [],
-                              typedOnce: TypedOnce) -> Bool {
-        learns(typed, in: field, secureInput: secureInput, config: config, known: Set(offered.map(key)),
-               dictionary: dictionary, removed: removed(), typedOnce: typedOnce)
+    public static func learns(
+        _ typed: String, in field: FieldInfo, secureInput: Bool, config: () -> Config, offered: [String],
+        dictionary: EnglishDictionary, removed: @autoclosure () -> Set<String> = [],
+        typedOnce: TypedOnce
+    ) -> Bool {
+        learns(
+            typed, in: field, secureInput: secureInput, config: config, known: Set(offered.map(key)),
+            dictionary: dictionary, removed: removed(), typedOnce: typedOnce)
     }
 
-    public static func learns(_ typed: String, in field: FieldInfo, secureInput: Bool, config: () -> Config,
-                              known: @autoclosure () -> Set<String>, dictionary: EnglishDictionary,
-                              removed: @autoclosure () -> Set<String> = [], typedOnce: TypedOnce) -> Bool {
+    public static func learns(
+        _ typed: String, in field: FieldInfo, secureInput: Bool, config: () -> Config,
+        known: @autoclosure () -> Set<String>, dictionary: EnglishDictionary,
+        removed: @autoclosure () -> Set<String> = [], typedOnce: TypedOnce
+    ) -> Bool {
         guard let config = learningConfig(in: field, secureInput: secureInput, config: config) else { return false }
         return !dictionary.contains(typed)
-            && learnable(typed, known: known(), dictionary: dictionary, hidden: config.redaction.customWords,
-                         fuzzy: config.fuzzyPinyin, scheme: config.typedPinyin, removed: removed())
+            && learnable(
+                typed, known: known(), dictionary: dictionary, hidden: config.redaction.customWords,
+                fuzzy: config.fuzzyPinyin, scheme: config.typedPinyin, removed: removed())
             && typedOnce.again(typed)
     }
 
@@ -82,7 +91,7 @@ public enum EnglishWords {
         learningConfig(in: field, secureInput: secureInput, config: config) != nil
     }
 
-    private static func learningConfig(in field: FieldInfo, secureInput: Bool, config: () -> Config) -> Config? {
+    public static func learningConfig(in field: FieldInfo, secureInput: Bool, config: () -> Config) -> Config? {
         guard !secureInput, !field.secure, !field.terminal, !isRemote(field.app), !PasswordManagers.contains(field.app) else {
             return nil
         }
@@ -90,26 +99,35 @@ public enum EnglishWords {
         return config.learnsEnglishWords && config.allowsAI(in: field.app) ? config : nil
     }
 
-    static func allows(_ typed: String, in app: String?, config: Config, known: Set<String>, dictionary: EnglishDictionary,
-                       removed: Set<String>) -> Bool {
+    static func allows(
+        _ typed: String, in app: String?, config: Config, known: Set<String>, dictionary: EnglishDictionary,
+        removed: Set<String>
+    ) -> Bool {
         config.learnsEnglishWords && config.allowsAI(in: app)
-            && learnable(typed, known: known, dictionary: dictionary, hidden: config.redaction.customWords,
-                         fuzzy: config.fuzzyPinyin, scheme: config.typedPinyin, removed: removed)
+            && learnable(
+                typed, known: known, dictionary: dictionary, hidden: config.redaction.customWords,
+                fuzzy: config.fuzzyPinyin, scheme: config.typedPinyin, removed: removed)
     }
 
-    public static func learnsTypedInEnglish(_ typed: String, in field: FieldInfo, secureInput: Bool, config: () -> Config,
-                                            offered: [String], dictionary: EnglishDictionary,
-                                            removed: @autoclosure () -> Set<String> = [], typedOnce: TypedOnce) -> Bool {
-        learnsTypedInEnglish(typed, in: field, secureInput: secureInput, config: config, known: Set(offered.map(key)),
-                             dictionary: dictionary, removed: removed(), typedOnce: typedOnce)
+    public static func learnsTypedInEnglish(
+        _ typed: String, in field: FieldInfo, secureInput: Bool, config: () -> Config,
+        offered: [String], dictionary: EnglishDictionary,
+        removed: @autoclosure () -> Set<String> = [], typedOnce: TypedOnce
+    ) -> Bool {
+        learnsTypedInEnglish(
+            typed, in: field, secureInput: secureInput, config: config, known: Set(offered.map(key)),
+            dictionary: dictionary, removed: removed(), typedOnce: typedOnce)
     }
 
-    public static func learnsTypedInEnglish(_ typed: String, in field: FieldInfo, secureInput: Bool, config: () -> Config,
-                                            known: @autoclosure () -> Set<String>, dictionary: EnglishDictionary,
-                                            removed: @autoclosure () -> Set<String> = [], typedOnce: TypedOnce) -> Bool {
+    public static func learnsTypedInEnglish(
+        _ typed: String, in field: FieldInfo, secureInput: Bool, config: () -> Config,
+        known: @autoclosure () -> Set<String>, dictionary: EnglishDictionary,
+        removed: @autoclosure () -> Set<String> = [], typedOnce: TypedOnce
+    ) -> Bool {
         guard let first = typed.first, !first.isUppercase else { return false }
-        return learns(typed, in: field, secureInput: secureInput, config: config, known: known(), dictionary: dictionary,
-                      removed: removed(), typedOnce: typedOnce)
+        return learns(
+            typed, in: field, secureInput: secureInput, config: config, known: known(), dictionary: dictionary,
+            removed: removed(), typedOnce: typedOnce)
     }
 
     public final class TypedOnce: @unchecked Sendable {
@@ -175,12 +193,15 @@ public enum EnglishWords {
         }
         var changed = false
         try AIConfig.patchingFile(at: url) { file in
-            let lists = Lists(words: file[Config.englishWordsKey]?.strings ?? [],
-                              added: file[Config.addedEnglishWordsKey]?.strings ?? [],
-                              removed: file[Config.removedCandidatesKey]?.strings ?? [])
+            let lists = Lists(
+                words: file[Config.englishWordsKey]?.strings ?? [],
+                added: file[Config.addedEnglishWordsKey]?.strings ?? [],
+                removed: file[Config.removedCandidatesKey]?.strings ?? [])
             let new = lists.with(changes)
-            for (key, old, list) in [(Config.englishWordsKey, lists.words, new.words),
-                                     (Config.removedCandidatesKey, lists.removed, new.removed)] where list != old {
+            for (key, old, list) in [
+                (Config.englishWordsKey, lists.words, new.words),
+                (Config.removedCandidatesKey, lists.removed, new.removed),
+            ] where list != old {
                 file[key] = list.isEmpty ? nil : .array(list.map { .string($0) })
                 changed = true
             }
@@ -260,10 +281,12 @@ public enum EnglishWords {
         }
 
         private func write() {
-            let changes = kept + waiting.withLock { waiting -> [(change: Change, url: URL)] in
-                defer { waiting = [] }
-                return waiting
-            }
+            let changes =
+                kept
+                + waiting.withLock { waiting -> [(change: Change, url: URL)] in
+                    defer { waiting = [] }
+                    return waiting
+                }
             kept = []
             var start = changes.startIndex
             while start < changes.endIndex {
@@ -274,7 +297,9 @@ public enum EnglishWords {
                     settled(changes[start..<end])
                 } catch {
                     kept += changes[start..<end]
-                    EnglishWords.log.error("could not keep an English word or a removed candidate yet, kept to try again (\(String(describing: type(of: error))))")
+                    EnglishWords.log.error(
+                        "could not keep an English word or a removed candidate yet, kept to try again (\(String(describing: type(of: error))))"
+                    )
                 }
                 start = end
             }
@@ -289,7 +314,7 @@ public enum EnglishWords {
             unwritten.withLock { unwritten in
                 for (change, url) in changes {
                     guard case let .remove(candidate) = change,
-                          let at = unwritten.firstIndex(where: { $0.candidate == candidate && $0.url == url })
+                        let at = unwritten.firstIndex(where: { $0.candidate == candidate && $0.url == url })
                     else { continue }
                     unwritten.remove(at: at)
                 }
@@ -502,7 +527,7 @@ enum Pinyin {
         let s = Array(letters)
         return splits(s, reading, allowing: { reading.spellings.contains($0) })
             || !scheme.isShuangpin && s.count <= 4
-            && splits(s, reading, allowing: { reading.spellings.contains($0) || initials.contains($0) })
+                && splits(s, reading, allowing: { reading.spellings.contains($0) || initials.contains($0) })
     }
 
     static func isPinyinBeingTyped(_ letters: String, fuzzy: [String] = [], scheme: PinyinScheme = .full) -> Bool {

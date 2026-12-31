@@ -20,6 +20,11 @@ struct SettingsSchema {
     private(set) var setters: [String: (JSON) throws -> Void] = [:]
     var handlers: [String: Handler] = [:]
     var recentApps: [String] = []
+    var sessionAvailability: [SessionAgent: ClaudeSession.Availability]?
+    var hosted: HostedSettings?
+    var (chinesePack, updates, commandShelf): (LanguagePackSettings?, UpdateSettings?, CommandShelfSettings?),
+        (autocomplete, lettersAsTyped): (AutocompleteSettings?, LettersAsTypedSettings?)
+    var notesFolder: URL?
     var addedApps = AddedApps()
     var extensions = ExtensionIndex.empty
     var extensionSourcesFolder = ExtensionSources.directory
@@ -28,8 +33,10 @@ struct SettingsSchema {
     var codingPacks = CodingPackStore()
     var codingEntries: [CodingPackIndex.Entry]?
 
-    init(store: SettingsStore, platform: SettingsPlatform, keySource: @escaping (Provider) -> APIKeys.Source,
-         tests: [String: SettingsStore.TestStatus], libraryEntries: [PluginIndex.Entry]?, library: PluginLibrary) {
+    init(
+        store: SettingsStore, platform: SettingsPlatform, keySource: @escaping (Provider) -> APIKeys.Source,
+        tests: [String: SettingsStore.TestStatus], libraryEntries: [PluginIndex.Entry]?, library: PluginLibrary
+    ) {
         self.store = store
         self.platform = platform
         self.keySource = keySource
@@ -49,7 +56,7 @@ struct SettingsSchema {
 
     mutating func sections() -> [SettingsDocument.Section] {
         [
-            SettingsDocument.Section(id: "general", title: tr("通用", "General"), fields: general()),
+            SettingsDocument.Section(id: "general", title: tr("通用", "General"), fields: general() + autocompleteFields()),
             SettingsDocument.Section(id: "input", title: tr("输入", "Input"), fields: input()),
             SettingsDocument.Section(id: "writing", title: tr("翻译与改写", "Translate & Rewrite"), fields: aiCommands() + writing()),
             SettingsDocument.Section(id: "provider", title: tr("AI 服务", "AI Provider"), fields: provider()),
@@ -58,17 +65,23 @@ struct SettingsSchema {
             SettingsDocument.Section(id: "agent", title: tr("Agent", "Agent"), fields: agent()),
             SettingsDocument.Section(id: "apps", title: tr("按 App 设置", "Apps"), fields: apps()),
             SettingsDocument.Section(id: "plugins", title: tr("插件", "Plugins"), fields: plugins()),
-            SettingsDocument.Section(id: "extensions", title: tr("脚本扩展", "Script Extensions"),
-                                     footer: triggered(tr("每个脚本是一个 @ 命令，名字取自文件名（convert-timestamp.sh → @converttimestamp），写法见 docs/extensions.md。",
-                                                          "Each script is an @ command named after its file (convert-timestamp.sh → @converttimestamp); see docs/extensions.md.")),
-                                     fields: scriptExtensions()),
+            SettingsDocument.Section(
+                id: "extensions", title: tr("脚本扩展", "Script Extensions"),
+                footer: triggered(
+                    tr(
+                        "每个脚本是一个 @ 命令，名字取自文件名（convert-timestamp.sh → @converttimestamp），写法见 docs/extensions.md。",
+                        "Each script is an @ command named after its file (convert-timestamp.sh → @converttimestamp); see docs/extensions.md."
+                    )),
+                fields: scriptExtensions()),
             SettingsDocument.Section(id: "notes", title: triggered(tr("笔记（@note）", "Notes (@note)")), fields: notes()),
-            SettingsDocument.Section(id: "commands", title: triggered(tr("自定义 @ 命令", "Custom @ Commands")),
-                                     footer: Self.customCommandsFooter(config),
-                                     fields: commands()),
-            SettingsDocument.Section(id: "advanced", title: tr("高级", "Advanced"),
-                                     footer: tr("改完立即生效，不用重启。", "Changes apply right away, with no restart."),
-                                     fields: advanced()),
+            SettingsDocument.Section(
+                id: "commands", title: triggered(tr("自定义 @ 命令", "Custom @ Commands")),
+                footer: customCommandsFooter,
+                fields: commands()),
+            SettingsDocument.Section(
+                id: "advanced", title: tr("高级", "Advanced"),
+                footer: tr("改完立即生效，不用重启。", "Changes apply right away, with no restart."),
+                fields: advanced()),
         ].filter { !$0.fields.isEmpty }
     }
 
@@ -102,8 +115,10 @@ struct SettingsSchema {
         return field
     }
 
-    func choice(_ id: String, _ label: String, _ help: String? = nil, value: JSON, choices: [(Choice, [SettingsPlatform]?)],
-                platforms: [SettingsPlatform]? = nil) -> Field {
+    func choice(
+        _ id: String, _ label: String, _ help: String? = nil, value: JSON, choices: [(Choice, [SettingsPlatform]?)],
+        platforms: [SettingsPlatform]? = nil
+    ) -> Field {
         var field = Field(id: id, kind: .choice, label: label, help: help, value: value)
         field.choices = choices.compactMap { choice, platforms in
             if on(platforms) { return choice }
@@ -171,82 +186,106 @@ struct SettingsSchema {
         if case .shortcut = config.actionKey {
             keys.append((Choice("shortcut", UIText.pickerName(config.actionKey, terms: terms)), [.mac]))
         }
-        add(choice("actionKey", tr("执行键", "Action key"), UIText.actionKeyNote(config.actionKey, terms: terms, chord: config.magicChord), value: .string(actionKey),
-                   choices: keys), to: &fields) { value in
+        add(
+            choice(
+                "actionKey", tr("执行键", "Action key"), UIText.actionKeyNote(config.actionKey, terms: terms, chord: config.magicChord),
+                value: .string(actionKey),
+                choices: keys), to: &fields
+        ) { value in
             guard let key = value.string.flatMap(ActionKey.named) else { return }
             store.config.actionKey = key
         }
-        add(text("commandTrigger", tr("魔法键", "Magic key"), MagicKeyText.symbolHelp(chord: config.magicChord, language: UIText.language),
-                 value: config.triggerWhileOn ?? "", placeholder: "@"), to: &fields) { value in
-            guard let trigger = value.string else {
-                throw SettingsProblem(.badValue, field: "commandTrigger", message: SettingsService.badValue)
-            }
-            if let problem = Config.commandTriggerProblem(trigger) {
-                throw SettingsProblem(.badValue, field: "commandTrigger", message: problem.errorDescription ?? SettingsService.badValue)
-            }
-            store.config.chooseCommandTrigger(trigger)
-        }
-        add(toggle("typeOut", tr("逐字上屏", "Type results out"),
-                   tr("命令的结果像人打字一样一个字一个字打进去；按 Esc 停下，按别的键把剩下的一次打完。",
-                      "A command's result is typed in character by character, like a person typing; Esc stops it, any other key types the rest at once."),
-                   config.typeOut), to: &fields) { store.config.typeOut = Self.bool($0) }
+        magicKeyFields(&fields)
+        add(
+            toggle(
+                "typeOut", tr("逐字上屏", "Type results out"),
+                tr(
+                    "命令的结果像人打字一样一个字一个字打进去；按 Esc 停下，按别的键把剩下的一次打完。",
+                    "A command's result is typed in character by character, like a person typing; Esc stops it, any other key types the rest at once."
+                ),
+                config.typeOut), to: &fields
+        ) { store.config.typeOut = Self.bool($0) }
         if config.typeOut {
             var rate = Field(id: "typeOutRate", kind: .number, label: tr("打字速度", "Typing speed"), value: .number(config.typeOutRate))
             (rate.min, rate.max) = (TypeOut.slowestRate, TypeOut.fastestRate)
             rate.status = TypeOut.label(rate: config.typeOutRate)
             add(rate, to: &fields) { store.config.typeOutRate = TypeOut.rounded(rate: $0.number ?? TypeOut.defaultRate) }
-            add(toggle("typeOutVaries", tr("忽快忽慢（像真人打字）", "Speed up and slow down (like a person)"), nil, config.typeOutVaries),
-                to: &fields) { store.config.typeOutVaries = Self.bool($0) }
-            add(toggle("typeOutMistakes", tr("偶尔打错再改", "Make occasional typos and fix them"),
-                       tr("偶尔按到旁边的键或多打一个字母，马上改回来，终端里不打错；打完的文字一字不差。",
-                          "Now and then a neighboring key or a doubled letter, fixed at once and never in a terminal: the text ends up exactly the result."),
-                       config.typeOutMistakes), to: &fields) { store.config.typeOutMistakes = Self.bool($0) }
+            add(
+                toggle("typeOutVaries", tr("忽快忽慢（像真人打字）", "Speed up and slow down (like a person)"), nil, config.typeOutVaries),
+                to: &fields
+            ) { store.config.typeOutVaries = Self.bool($0) }
+            add(
+                toggle(
+                    "typeOutMistakes", tr("偶尔打错再改", "Make occasional typos and fix them"),
+                    tr(
+                        "偶尔按到旁边的键或多打一个字母，马上改回来，终端里不打错；打完的文字一字不差。",
+                        "Now and then a neighboring key or a doubled letter, fixed at once and never in a terminal: the text ends up exactly the result."
+                    ),
+                    config.typeOutMistakes), to: &fields
+            ) { store.config.typeOutMistakes = Self.bool($0) }
         }
-        add(toggle("useSelection", tr("使用选中的文字", "Use the selected text"),
-                   tr("选中文字后打命令就处理选中的文字，选好的结果替换它；哪个应用里不正常就关掉。",
-                      "Commands typed with text selected work on it, and the result you pick replaces it; turn it off if it misbehaves in an app.",
-                      key: "useSelection.help.windows"),
-                   config.useSelection, platforms: [.windows]), to: &fields) { store.config.useSelection = Self.bool($0) }
-        add(toggle("rememberQuestions", tr("记住最近的问题", "Remember recent questions"), nil, config.rememberQuestions),
-            to: &fields) { store.setRememberQuestions(Self.bool($0)) }
+        add(
+            toggle(
+                "useSelection", tr("使用选中的文字", "Use the selected text"),
+                tr(
+                    "选中文字后打命令就处理选中的文字，选好的结果替换它；哪个应用里不正常就关掉。",
+                    "Commands typed with text selected work on it, and the result you pick replaces it; turn it off if it misbehaves in an app.",
+                    key: "useSelection.help.windows"),
+                config.useSelection, platforms: [.windows]), to: &fields
+        ) { store.config.useSelection = Self.bool($0) }
+        add(
+            toggle("rememberQuestions", tr("记住最近的问题", "Remember recent questions"), nil, config.rememberQuestions),
+            to: &fields
+        ) { store.setRememberQuestions(Self.bool($0)) }
         add(suggestionsSwitch(), to: &fields) { store.config.suggestions = Self.bool($0) ? nil : false }
         add(suggestionsInsert(), to: &fields) { value in
             store.config.suggestionsInsert = value.string.flatMap(SuggestionsInsert.init(rawValue:))
         }
-        add(toggle("clipboardHistory", tr("剪贴板历史", "Clipboard history"), UIText.clipboardHistoryHelp(terms: terms),
-                   config.clipboardHistoryOn, platforms: [.mac]), to: &fields) { store.config.clipboardHistory = Self.bool($0) ? nil : false }
+        add(
+            toggle(
+                "clipboardHistory", tr("剪贴板历史", "Clipboard history"), UIText.clipboardHistoryHelp(terms: terms),
+                config.clipboardHistoryOn, platforms: [.mac, .windows]), to: &fields
+        ) { store.config.clipboardHistory = Self.bool($0) ? nil : false }
         if config.clipboardHistoryOn {
-            var limit = integer("clipboardHistoryLimit", UIText.clipboardHistoryLimitLabel, value: config.clipboardHistoryKept,
-                                in: Config.clipboardHistoryLimits, step: 1)
-            limit.platforms = [.mac]
+            var limit = integer(
+                "clipboardHistoryLimit", UIText.clipboardHistoryLimitLabel, value: config.clipboardHistoryKept,
+                in: Config.clipboardHistoryLimits, step: 1)
+            limit.platforms = [.mac, .windows]
             add(limit, to: &fields) { value in
                 let kept = min(max(Self.int(value), Config.clipboardHistoryLimits.lowerBound), Config.clipboardHistoryLimits.upperBound)
                 store.config.clipboardHistoryLimit = kept == Config.defaultClipboardHistoryLimit ? nil : kept
             }
         }
-        add(toggle("menuBarIcon", tr("在菜单栏显示图标", "Show in Menu Bar"),
-                   tr("笔记、提醒和后台的 Claude 任务，点一下就下拉出来", "Your notes, reminders and Claude tasks, a click away"),
-                   config.menuBarIcon, platforms: [.mac]), to: &fields) { store.setMenuBarIcon(Self.bool($0)) }
+        add(
+            toggle(
+                "menuBarIcon", tr("在菜单栏显示图标", "Show in Menu Bar"),
+                tr("笔记、提醒和后台的 Claude 任务，点一下就下拉出来", "Your notes, reminders and Claude tasks, a click away"),
+                config.menuBarIcon, platforms: [.mac]), to: &fields
+        ) { store.setMenuBarIcon(Self.bool($0)) }
         let shipped = UIText.shipped
-        add(choice("uiLanguage", tr("界面语言", "Interface language"),
-                   value: InterfaceLanguage.code(forSetting: config.uiLanguage, shipped: shipped).map(JSON.string) ?? .null,
-                   choices: [(Choice(nil, tr("跟随系统", "Follow the system")), nil)]
-                       + shipped.map { (Choice($0, InterfaceLanguage.name($0)), nil) }), to: &fields) { value in
+        add(
+            choice(
+                "uiLanguage", tr("界面语言", "Interface language"),
+                value: InterfaceLanguage.code(forSetting: config.uiLanguage, shipped: shipped).map(JSON.string) ?? .null,
+                choices: [(Choice(nil, tr("跟随系统", "Follow the system")), nil)]
+                    + shipped.map { (Choice($0, InterfaceLanguage.name($0)), nil) }), to: &fields
+        ) { value in
             store.setUILanguage(value.string.map(InterfaceLanguage.setting(for:)))
         }
         var sync = toggle("iCloudSync", tr("通过 iCloud 同步", "Sync through iCloud"), nil, config.iCloudSync.enabled, platforms: [.mac])
         sync.readOnly = true
         add(sync, to: &fields)
-        updates(&fields)
+        updateFields(&fields)
         return fields
     }
 
     mutating func input() -> [Field] {
         var fields: [Field] = []
         let store = store
-        var languages = Field(id: "inputLanguages", kind: .choices, label: tr("输入语言", "Input languages"),
-                              help: UIText.inputLanguagesHelp(config.switchKey, switches: config.inputLanguages.count > 1),
-                              value: .array(config.inputLanguages.map { .string($0.rawValue) }))
+        var languages = Field(
+            id: "inputLanguages", kind: .choices, label: tr("输入语言", "Input languages"),
+            help: UIText.inputLanguagesHelp(config.switchKey, switches: config.inputLanguages.count > 1),
+            value: .array(config.inputLanguages.map { .string($0.rawValue) }))
         let chinese = config.typedChinese
         languages.choices = Language.allCases.map {
             Choice($0.rawValue, SessionText.inputName($0, language: UIText.language, chinese: chinese))
@@ -255,10 +294,14 @@ struct SettingsSchema {
         add(languages, to: &fields) { value in
             store.config.setOrder(Self.strings(value).compactMap(Language.init(rawValue:)))
         }
+        fields += chinesePackFields() + lettersAsTypedFields()
         code(&fields)
-        add(choice("switchKey", UIText.switchKeyLabel, UIText.switchKeyHelp(config.switchKey), value: .string(config.switchKey.rawValue),
-                   choices: SwitchKey.allCases.map { (Choice($0.rawValue, UIText.name($0)), nil) }, platforms: [.mac]),
-            to: &fields) { value in
+        add(
+            choice(
+                "switchKey", UIText.switchKeyLabel, UIText.switchKeyHelp(config.switchKey), value: .string(config.switchKey.rawValue),
+                choices: SwitchKey.allCases.map { (Choice($0.rawValue, UIText.name($0)), nil) }, platforms: [.mac]),
+            to: &fields
+        ) { value in
             store.config.switchKey = value.string.flatMap(SwitchKey.init(rawValue:)) ?? store.config.switchKey
         }
         panel(&fields)
@@ -272,16 +315,24 @@ struct SettingsSchema {
 
     mutating func englishWords(_ fields: inout [Field]) {
         let store = store
-        add(toggle("learnsEnglishWords", tr("学习英文词", "Learn English words"),
-                   terms.device == .mac
-                       ? tr("同一个英文词打两次，以后就出现在拼音的候选里；需要辅助功能权限，用来避开密码框。",
-                            "An English word you type twice comes up among pinyin's candidates; it needs Accessibility, to skip password fields.")
-                       : tr("打拼音时原样上屏两次的字母，以后会出现在候选里；密码框、终端和不用 AI 的应用里不学。",
-                            "A word put in as typed twice while typing pinyin comes up among the candidates; never in password fields, terminals or apps without AI."),
-                   config.learnsEnglishWords), to: &fields) { store.config.learnsEnglishWords = Self.bool($0) }
+        add(
+            toggle(
+                "learnsEnglishWords", tr("学习英文词", "Learn English words"),
+                terms.device == .mac
+                    ? tr(
+                        "同一个英文词打两次，或 xswl 这样的字母上屏一次，以后就出现在拼音的候选里；需要辅助功能权限，用来避开密码框。",
+                        "An English word you type twice, or letters such as xswl you put in once, come up among pinyin's candidates; it needs Accessibility, to skip password fields."
+                    )
+                    : tr(
+                        "打拼音时原样上屏两次的字母（xswl 这样的一次就够），以后会出现在候选里；密码框、终端和不用 AI 的应用里不学。",
+                        "A word put in as typed twice while typing pinyin, or letters such as xswl once, come up among the candidates; never in password fields, terminals or apps without AI."
+                    ),
+                config.learnsEnglishWords), to: &fields
+        ) { store.config.learnsEnglishWords = Self.bool($0) }
         let shown = Array(config.englishWords.reversed())
-        var words = Field(id: "englishWords", kind: .words, label: tr("你的英文词", "Your English words"),
-                          help: tr("\(shown.count) 个，新的在前", "\(shown.count), the newest first"), value: .array(shown.map(JSON.string)))
+        var words = Field(
+            id: "englishWords", kind: .words, label: tr("你的英文词", "Your English words"),
+            help: tr("\(shown.count) 个，新的在前", "\(shown.count), the newest first"), value: .array(shown.map(JSON.string)))
         words.placeholder = tr("比如 Bedrock", "Bedrock, say")
         words.text = shown.joined(separator: ", ")
         let platform = platform
@@ -289,15 +340,24 @@ struct SettingsSchema {
             var config = store.config
             switch EnglishWords.edit(&config, to: value.string.map(RedactionSettings.words(from:)) ?? Self.strings(value)) {
             case .sensitive?:
-                throw SettingsProblem(.badValue, field: "englishWords", message: platform == .mac
-                    ? tr("没有添加像密钥、卡号、电话号码或 IP 地址的内容：你的英文词会通过 iCloud 同步，也会出现在候选里。",
-                         "Left out what looks like a key, a card or phone number, or an IP address: your English words sync through iCloud and come up among the candidates.")
-                    : tr("没有添加像密钥、卡号、电话号码或 IP 地址的内容：你的英文词会出现在候选里。",
-                         "Left out what looks like a key, a card or phone number, or an IP address: your English words come up among the candidates."))
+                throw SettingsProblem(
+                    .badValue, field: "englishWords",
+                    message: platform == .mac
+                        ? tr(
+                            "没有添加像密钥、卡号、电话号码或 IP 地址的内容：你的英文词会通过 iCloud 同步，也会出现在候选里。",
+                            "Left out what looks like a key, a card or phone number, or an IP address: your English words sync through iCloud and come up among the candidates."
+                        )
+                        : tr(
+                            "没有添加像密钥、卡号、电话号码或 IP 地址的内容：你的英文词会出现在候选里。",
+                            "Left out what looks like a key, a card or phone number, or an IP address: your English words come up among the candidates."
+                        ))
             case .notAWord?:
-                throw SettingsProblem(.badValue, field: "englishWords",
-                                      message: tr("没有添加：已经有了，或者不是英文词（英文字母开头，可以带数字和 - . + & ' _ /）。",
-                                                  "Not added: it's there already, or isn't an English word (a Latin letter first, then letters, digits or - . + & ' _ /)."))
+                throw SettingsProblem(
+                    .badValue, field: "englishWords",
+                    message: tr(
+                        "没有添加：已经有了，或者不是英文词（英文字母开头，可以带数字和 - . + & ' _ /）。",
+                        "Not added: it's there already, or isn't an English word (a Latin letter first, then letters, digits or - . + & ' _ /)."
+                    ))
             case nil:
                 store.config = config
             }
@@ -309,12 +369,16 @@ struct SettingsSchema {
         let store = store
         let codes = config.outputLanguages.map(\.code)
         let inCatalog = { (code: String) in OutputLanguage.catalog.contains { $0.code == code } }
-        var languages = Field(id: "outputLanguages", kind: .choices, label: tr("翻译成", "Translate to"),
-                              help: tr("每种一行，拖动排序", "A line in each; drag to reorder"),
-                              value: .array(codes.map(JSON.string)))
+        var languages = Field(
+            id: "outputLanguages", kind: .choices, label: tr("翻译成", "Translate to"),
+            help: tr("每种一行，拖动排序", "A line in each; drag to reorder"),
+            value: .array(codes.map(JSON.string)))
         let chinese = config.typedChinese
-        languages.choices = OutputLanguage.catalog.map { Choice($0.code, UIText.name($0, typing: chinese)) }
-            + config.outputLanguages.filter { !inCatalog($0.code) }.map { Choice(value: .string($0.code), label: UIText.name($0), disabled: true) }
+        languages.choices =
+            OutputLanguage.catalog.map { Choice($0.code, UIText.name($0, typing: chinese)) }
+            + config.outputLanguages.filter { !inCatalog($0.code) }.map {
+                Choice(value: .string($0.code), label: UIText.name($0), disabled: true)
+            }
         (languages.ordered, languages.minCount) = (true, 1)
         add(languages, to: &fields) { value in
             let kept = Self.keepingUnknown(Self.strings(value), had: codes, known: inCatalog)
@@ -322,10 +386,14 @@ struct SettingsSchema {
         }
         let improve = toggle("improveTranslates", triggered(tr("@improve 同时翻译", "@improve also translates")), nil, true)
         if config.improveTranslates { add(improve, to: &fields) { store.config.improveTranslates = Self.bool($0) } }
-        var jargon = text("jargonFile", tr("黑话库", "Jargon list"),
-                          triggered(tr("@improve 的提示词要黑话时用的词表：文本文件，每行一个词，可以加解释。",
-                                              "The terms @improve uses when its prompt asks for jargon: a text file, one term per line, optionally with its meaning.")),
-                          value: config.jargonFile, placeholder: defaultJargonFile)
+        var jargon = text(
+            "jargonFile", tr("黑话库", "Jargon list"),
+            triggered(
+                tr(
+                    "@improve 用的词表，用默认提示词或提示词要黑话时会发给 AI：文本文件，每行一个词，可以加解释。",
+                    "Your terms for @improve, sent to the AI with its default prompt or one that asks for jargon: a text file, one term per line, optionally with its meaning."
+                )),
+            value: config.jargonFile, placeholder: defaultJargonFile)
         jargon.picker = .file
         add(jargon, to: &fields) { value in
             let path = value.string?.trimmingCharacters(in: .whitespaces) ?? ""
@@ -337,12 +405,7 @@ struct SettingsSchema {
     mutating func provider() -> [Field] {
         var fields: [Field] = []
         let store = store
-        let offered = Provider.offered(apple: platform == .mac ? AppleModel.system.availability : .unsupportedSystem)
-        let clis = QuestionBackend.sessionAgents.map { (Choice(AIChoice.cli($0).id, $0.displayName), [SettingsPlatform.mac] as [SettingsPlatform]?) }
-        let choices = clis + Provider.allCases.filter { offered.contains($0) || $0 == config.provider }.map { provider in
-            (Choice(provider.rawValue, UIText.name(provider)), provider == .hosted || provider == .apple ? [SettingsPlatform.mac] : nil)
-        }
-        add(choice("provider", tr("服务", "Provider"), value: .string(config.ai.id), choices: choices), to: &fields) { value in
+        add(choice("provider", tr("服务", "Provider"), value: .string(config.ai.id), choices: serviceChoices()), to: &fields) { value in
             if let chosen = value.string.flatMap(AIChoice.init(id:)) { store.setAI(chosen) }
         }
         guard config.ai.agent == nil else { return fields }
@@ -355,37 +418,56 @@ struct SettingsSchema {
             model.choices = SuggestedModel.suggested(for: provider).map { Choice($0.id, $0.title, note: $0.note) }
             add(model, to: &fields) { store.setProviderField(provider, \.model, to: $0.string ?? "") }
             let source = keySource(provider).sent(by: provider, in: config)
-            add(secret("\(provider.rawValue).key", "API key", state: KeyState(source, ending: APIKeys.keyEnding(account: provider.rawValue)),
-                       missing: tr("还没有 API key", "No API key yet"), removable: source == .keychain), to: &fields)
-            add(text("\(provider.rawValue).baseURL", tr("Base URL", "Base URL"), value: stored.baseURL, placeholder: defaults.baseURL),
-                to: &fields) { store.setProviderField(provider, \.baseURL, to: $0.string ?? "") }
-            add(choice("\(provider.rawValue).effort", tr("思考", "Thinking"),
-                       value: .string(stored.effort ?? config.settings(for: provider).effort ?? ""),
-                       choices: [(Choice("low", tr("少（low，最快）", "Little (low, fastest)")), nil), (Choice("medium", "medium"), nil),
-                                 (Choice("high", "high"), nil), (Choice("", tr("不设置（模型不支持时选）", "Not set (for models without it)")), nil)]),
-                to: &fields) { store.setProviderField(provider, \.effort, to: $0.string ?? "", empty: "") }
+            add(
+                secret(
+                    "\(provider.rawValue).key", "API key", state: KeyState(source, ending: APIKeys.keyEnding(account: provider.rawValue)),
+                    missing: tr("还没有 API key", "No API key yet"), removable: source == .keychain), to: &fields)
+            add(
+                text("\(provider.rawValue).baseURL", tr("Base URL", "Base URL"), value: stored.baseURL, placeholder: defaults.baseURL),
+                to: &fields
+            ) { store.setProviderField(provider, \.baseURL, to: $0.string ?? "") }
+            add(
+                choice(
+                    "\(provider.rawValue).effort", tr("思考", "Thinking"),
+                    value: .string(stored.effort ?? config.settings(for: provider).effort ?? ""),
+                    choices: [
+                        (Choice("low", tr("少（low，最快）", "Little (low, fastest)")), nil), (Choice("medium", "medium"), nil),
+                        (Choice("high", "high"), nil), (Choice("", tr("不设置（模型不支持时选）", "Not set (for models without it)")), nil),
+                    ]),
+                to: &fields
+            ) { store.setProviderField(provider, \.effort, to: $0.string ?? "", empty: "") }
         case .bedrock:
             let region = AWSSharedConfig.region(profile: config.awsProfile) ?? "us-east-1"
-            var model = Field(id: "bedrock.modelId", kind: .text, label: tr("模型", "Model"), help: UIText.bedrockModelSent(config, profileRegion: region), value: .string(config.modelId))
+            var model = Field(
+                id: "bedrock.modelId", kind: .text, label: tr("模型", "Model"), help: UIText.bedrockModelSent(config, profileRegion: region),
+                value: .string(config.modelId))
             model.choices = SuggestedModel.all.map { Choice($0.id, $0.title, note: $0.note) }
             add(model, to: &fields) { value in
                 let id = SettingsStore.typed(value.string ?? "")
                 guard !id.isEmpty else {
-                    throw SettingsProblem(.badValue, field: "bedrock.modelId", message: SettingsService.badValue)
+                    throw SettingsProblem(.badValue, field: "bedrock.modelId", message: tr("填一个模型", "Enter a model"))
                 }
                 store.setBedrockModelId(id)
             }
             var profiles = AWSSharedConfig.profileNames()
             if !profiles.contains(config.awsProfile) { profiles.insert(config.awsProfile, at: 0) }
-            add(choice("bedrock.awsProfile", "AWS Profile", value: .string(config.awsProfile),
-                       choices: profiles.map { (Choice($0, $0), nil) }), to: &fields) { value in
+            add(
+                choice(
+                    "bedrock.awsProfile", "AWS Profile", value: .string(config.awsProfile),
+                    choices: profiles.map { (Choice($0, $0), nil) }), to: &fields
+            ) { value in
                 store.config.awsProfile = value.string ?? store.config.awsProfile
             }
-            add(text("bedrock.region", tr("区域", "Region"), value: config.region,
-                     placeholder: tr("留空用 profile 的区域（\(region)）", "Empty: the profile's region (\(region))")), to: &fields) { value in
+            add(
+                text(
+                    "bedrock.region", tr("区域", "Region"), value: config.region,
+                    placeholder: tr("留空用 profile 的区域（\(region)）", "Empty: the profile's region (\(region))")), to: &fields
+            ) { value in
                 store.setBedrockRegion(value.string ?? "")
             }
-        case .hosted, .apple:
+        case .hosted:
+            fields += hostedFields()
+        case .apple:
             break
         }
         var test = Field(id: "provider.test", kind: .button, label: tr("测试连接", "Test Connection"))
@@ -398,20 +480,28 @@ struct SettingsSchema {
     mutating func request() -> [Field] {
         var fields: [Field] = []
         let store = store
-        add(integer("maxTokens", tr("最多输出 \(config.maxTokens) tokens", "Up to \(config.maxTokens) output tokens"),
-                    value: config.maxTokens, in: 200...4000, step: 100), to: &fields) { store.config.maxTokens = Self.int($0) }
+        add(
+            integer(
+                "maxTokens", tr("最多输出 \(config.maxTokens) tokens", "Up to \(config.maxTokens) output tokens"),
+                value: config.maxTokens, in: 200...4000, step: 100), to: &fields
+        ) { store.config.maxTokens = Self.int($0) }
         if config.provider == .bedrock || config.provider == .apple {
-            var temperature = Field(id: "temperature", kind: .number,
-                                    label: tr("发送 temperature（不接受的模型会自动不发）",
-                                              "Send temperature (left out for models that refuse it)"),
-                                    value: config.temperature.map(JSON.number) ?? .null)
+            var temperature = Field(
+                id: "temperature", kind: .number,
+                label: tr(
+                    "发送 temperature（不接受的模型会自动不发）",
+                    "Send temperature (left out for models that refuse it)"),
+                value: config.temperature.map(JSON.number) ?? .null)
             (temperature.min, temperature.max, temperature.step, temperature.optional) = (0, 1, 0.1, true)
             add(temperature, to: &fields) { value in
                 store.config.temperature = value.number.map { ($0 * 10).rounded() / 10 }
             }
         }
-        add(integer("timeoutSeconds", tr("超时 \(Int(config.timeoutSeconds)) 秒", "Timeout \(Int(config.timeoutSeconds)) s"),
-                    value: Int(config.timeoutSeconds), in: 5...60, step: 5), to: &fields) { store.config.timeoutSeconds = Double(Self.int($0)) }
+        add(
+            integer(
+                "timeoutSeconds", tr("超时 \(Int(config.timeoutSeconds)) 秒", "Timeout \(Int(config.timeoutSeconds)) s"),
+                value: Int(config.timeoutSeconds), in: 5...60, step: 5), to: &fields
+        ) { store.config.timeoutSeconds = Double(Self.int($0)) }
         return fields
     }
 
@@ -419,10 +509,15 @@ struct SettingsSchema {
         var fields: [Field] = []
         let store = store
         let redaction = config.redaction
-        add(toggle("redaction.enabled", tr("发送前隐藏敏感信息", "Hide sensitive information before sending"),
-                   tr("邮箱、电话、卡号、密钥这些先换成 [EMAIL_1] 这样的占位符再发给 AI，结果里再换回真实内容。",
-                      "Emails, numbers and keys are replaced with placeholders such as [EMAIL_1] before the AI sees the text, and put back in the results."),
-                   redaction.enabled), to: &fields) { store.config.redaction.enabled = Self.bool($0) }
+        add(
+            toggle(
+                "redaction.enabled", tr("发送前隐藏敏感信息", "Hide sensitive information before sending"),
+                tr(
+                    "邮箱、电话、卡号、密钥这些先换成 [EMAIL_1] 这样的占位符再发给 AI，结果里再换回真实内容。",
+                    "Emails, numbers and keys are replaced with placeholders such as [EMAIL_1] before the AI sees the text, and put back in the results."
+                ),
+                redaction.enabled), to: &fields
+        ) { store.config.redaction.enabled = Self.bool($0) }
         guard redaction.enabled else { return fields }
         let kinds: [(String, String, WritableKeyPath<RedactionSettings, Bool>)] = [
             ("emails", tr("邮箱地址", "Email addresses"), \.emails),
@@ -432,11 +527,14 @@ struct SettingsSchema {
             ("ips", tr("IP 地址", "IP addresses"), \.ips),
         ]
         for (id, label, path) in kinds {
-            add(toggle("redaction." + id, label, nil, redaction[keyPath: path]), to: &fields) { store.config.redaction[keyPath: path] = Self.bool($0) }
+            add(toggle("redaction." + id, label, nil, redaction[keyPath: path]), to: &fields) {
+                store.config.redaction[keyPath: path] = Self.bool($0)
+            }
         }
-        var words = Field(id: "redaction.customWords", kind: .words, label: tr("要隐藏的词", "Words to hide"),
-                          help: tr("也要隐藏的名字、代号等词，不分大小写。", "Names, codenames and other words to hide as well, in any case."),
-                          value: .array(redaction.customWords.map(JSON.string)))
+        var words = Field(
+            id: "redaction.customWords", kind: .words, label: tr("要隐藏的词", "Words to hide"),
+            help: tr("也要隐藏的名字、代号等词，不分大小写。", "Names, codenames and other words to hide as well, in any case."),
+            value: .array(redaction.customWords.map(JSON.string)))
         words.placeholder = tr("项目代号、名字…，用逗号分开", "A codename, a name…, separated by commas")
         words.text = redaction.customWords.joined(separator: ", ")
         add(words, to: &fields) { value in
@@ -450,20 +548,27 @@ struct SettingsSchema {
     mutating func agent() -> [Field] {
         var fields: [Field] = []
         let store = store
-        add(choice("agent", triggered(tr("@agent 交给", "@agent hands it to")),
-                   terms.terminal == .terminalApp
-                       ? tr("在终端打开它，你打的字是第一句话。", "It opens in Terminal with what you typed as its first message.")
-                       : tr("在终端窗口里打开它，你打的字是第一句话。", "It opens in a terminal window with what you typed as its first message."),
-                   value: .string(config.agent.rawValue),
-                   choices: AgentKind.allCases.map { kind in
-                       (Choice(kind.rawValue, kind == .custom ? tr("自定义", "Custom") : kind.displayName(custom: config.agentCommand)), nil)
-                   }), to: &fields) { value in
+        add(
+            choice(
+                "agent", triggered(tr("@agent 交给", "@agent hands it to")),
+                terms.terminal == .terminalApp
+                    ? tr("在终端打开它，你打的字是第一句话。", "It opens in Terminal with what you typed as its first message.")
+                    : tr("在终端窗口里打开它，你打的字是第一句话。", "It opens in a terminal window with what you typed as its first message."),
+                value: .string(config.agent.rawValue),
+                choices: AgentKind.allCases.map { kind in
+                    (
+                        Choice(kind.rawValue, kind == .custom ? tr("自定义", "Custom") : kind.displayName(custom: config.agentCommand)),
+                        kind == .gemini || kind == .kiro ? [SettingsPlatform.mac] : nil
+                    )
+                }), to: &fields
+        ) { value in
             store.config.agent = value.string.flatMap(AgentKind.init(rawValue:)) ?? store.config.agent
         }
         if config.agent == .custom {
-            var command = Field(id: "agentCommand", kind: .words, label: tr("命令", "Command"),
-                                help: tr("你打的字加在最后，作为最后一个参数。", "What you typed is added as its last argument."),
-                                value: .array(config.agentCommand.map(JSON.string)))
+            var command = Field(
+                id: "agentCommand", kind: .words, label: tr("命令", "Command"),
+                help: tr("你打的字加在最后，作为最后一个参数。", "What you typed is added as its last argument."),
+                value: .array(config.agentCommand.map(JSON.string)))
             command.placeholder = tr("例如 ", "e.g. ") + "muse --"
             command.ordered = true
             let rules = CustomCommand.LineRules(platform)
@@ -480,11 +585,13 @@ struct SettingsSchema {
             }
         }
         if config.agent == .claude {
-            add(toggle("claudeInBackground", tr("Claude Code 在后台运行，做完通知我", "Claude Code runs in the background and notifies me"), nil,
-                       config.claudeInBackground), to: &fields) { store.config.claudeInBackground = Self.bool($0) }
+            add(
+                toggle(
+                    "claudeInBackground", tr("Claude Code 在后台运行，做完通知我", "Claude Code runs in the background and notifies me"), nil,
+                    config.claudeInBackground), to: &fields
+            ) { store.config.claudeInBackground = Self.bool($0) }
         }
-        add(toggle("agentPageContext", triggered(UIText.pageContextSwitch), nil,
-                   config.agentPageContext, platforms: [.mac]), to: &fields) { store.config.agentPageContext = Self.bool($0) }
+        frontWindow(&fields)
         return fields
     }
 
@@ -495,23 +602,32 @@ struct SettingsSchema {
         var items: [SettingsDocument.Item] = []
         for plugin in installed {
             let own = pluginFields(plugin)
-            items.append(SettingsDocument.Item(id: plugin.name, title: config.commandPrefix + plugin.name,
-                                               detail: [plugin.manifest.version, plugin.manifest.summary.map { PanelPresenter.withTrigger($0.text(in: UIText.words), config.commandPrefix) }]
-                                                   .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "),
-                                               actions: [SettingsAction.remove], fields: own.isEmpty ? nil : own))
+            items.append(
+                SettingsDocument.Item(
+                    id: plugin.name, title: config.commandPrefix + plugin.name,
+                    detail: [
+                        plugin.manifest.version,
+                        plugin.manifest.summary.map { PanelPresenter.withTrigger($0.text(in: UIText.words), config.commandPrefix) },
+                    ]
+                    .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "),
+                    actions: [SettingsAction.remove], fields: own.isEmpty ? nil : own))
         }
         list.items = items
         if installed.isEmpty {
-            list.help = triggered(tr("还没有插件。插件是别人写好的 @ 命令，比如 @stock 查股价；装好后和其他命令一样用。",
-                           "No plugins yet. Plugins are ready-made @ commands, like @stock for stock quotes; once installed they work like any command."))
+            list.help = triggered(
+                tr(
+                    "还没有插件。插件是别人写好的 @ 命令，比如 @stock 查股价；装好后和其他命令一样用。",
+                    "No plugins yet. Plugins are ready-made @ commands, like @stock for stock quotes; once installed they work like any command."
+                ))
         }
         add(list, to: &fields)
         if installed.contains(where: { !$0.manifest.completions.isEmpty }) {
             add(Field(id: "plugins.suggestionsInsert", kind: .info, label: "", value: .string(SuggestionsInsert.chosenIn)), to: &fields)
         }
         var browse = Field(id: "plugins.library", kind: .items, label: tr("插件库", "Plugin Library"))
-        browse.help = tr("插件库里的插件都经过审核和签名；打开时才会联网（\(library.host)）。",
-                         "Library plugins are reviewed and signed; the library is fetched only when you open it (\(library.host)).")
+        browse.help = tr(
+            "插件库里的插件都经过审核和签名；打开时才会联网（\(library.host)）。",
+            "Library plugins are reviewed and signed; the library is fetched only when you open it (\(library.host)).")
         browse.actions = [SettingsAction.browse]
         if let entries = libraryEntries {
             browse.items = entries.map { entry in
@@ -524,53 +640,15 @@ struct SettingsSchema {
                 case .installed: (actions, state) = ([], tr("已安装", "Installed"))
                 case .local: (actions, state) = ([], tr("已有同名本地插件", "Local plugin installed"))
                 }
-                return SettingsDocument.Item(id: entry.name, title: config.commandPrefix + entry.name + " " + entry.version,
-                                             detail: [entry.summary.map { PanelPresenter.withTrigger($0.text(in: UIText.words), config.commandPrefix) }, state].compactMap { $0 }
-                                                 .filter { !$0.isEmpty }.joined(separator: " · "),
-                                             actions: actions)
+                return SettingsDocument.Item(
+                    id: entry.name, title: config.commandPrefix + entry.name + " " + entry.version,
+                    detail: [entry.summary.map { PanelPresenter.withTrigger($0.text(in: UIText.words), config.commandPrefix) }, state]
+                        .compactMap { $0 }
+                        .filter { !$0.isEmpty }.joined(separator: " · "),
+                    actions: actions)
             }
         }
         add(browse, to: &fields)
-        return fields
-    }
-
-    mutating func notes() -> [Field] {
-        var fields: [Field] = []
-        let store = store
-        let notes = config.notes
-        add(choice("notes.destination", tr("存到", "Save to"), value: .string(notes.destination.rawValue),
-                   choices: [(Choice("notes", tr("备忘录", "Notes")), [.mac]), (Choice("notion", "Notion"), nil),
-                             (Choice("folder", tr("文件夹（Obsidian 等）", "Folder (Obsidian or any)")), nil)]), to: &fields) { value in
-            guard let destination = value.string.flatMap(NoteSettings.Destination.init(rawValue:)) else { return }
-            if destination == .folder, store.config.notes.folderURL == nil {
-                throw SettingsProblem(.badValue, field: "notes.destination",
-                                      message: tr("还没选文件夹：笔记先存到备忘录", "No folder chosen: notes go to Notes until you choose one"))
-            }
-            store.setNotesDestination(destination) { nil }
-        }
-        if notes.destination == .folder || platform != .mac {
-            var folder = text("notes.folder", tr("文件夹（Obsidian 等）", "Folder (Obsidian or any)"), value: notes.folder)
-            folder.picker = .folder
-            add(folder, to: &fields) { value in
-                let path = value.string?.trimmingCharacters(in: .whitespaces) ?? ""
-                guard !path.isEmpty else { throw SettingsProblem(.badValue, field: "notes.folder", message: SettingsService.badValue) }
-                store.setNotesFolder(path)
-            }
-        }
-        if notes.destination == .notion {
-            let source = APIKeys.source(account: NotionAPI.keyAccount, variables: [])
-            add(secret("notes.notionToken", tr("令牌", "Token"),
-                       tr("新建集成 → 内部 → 复制令牌", "New integration → Internal → copy the token"),
-                       state: KeyState(source, ending: APIKeys.keyEnding(account: NotionAPI.keyAccount)),
-                       missing: tr("还没有设置", "Not set yet"), removable: source == .keychain), to: &fields)
-            var link = Field(id: "notes.notion", kind: .button, label: tr("页面或数据库链接", "Page or database link"),
-                             help: tr("在 Notion 里打开那个页面 → ··· → 连接 → 加上你的集成", "In Notion, open the page → ··· → Connections → add your integration"))
-            link.placeholder = "https://www.notion.so/…"
-            link.actions = [SettingsAction.test]
-            link.textActions = [SettingsAction.test]
-            link.status = outcome("notes.notion") ?? notes.notion?.label(language: UIText.language)
-            add(link, to: &fields)
-        }
         return fields
     }
 
@@ -587,22 +665,26 @@ struct SettingsSchema {
         list.items = config.customCommands.filter { $0.type != .prompt }.map { command in
             let value = (try? JSONEncoder().encode(command)).flatMap { try? OutsideJSON.object(with: $0) }.flatMap(JSON.init)
             let key = CompletionSourceKey(command: command.name)
-            let state = command.suggestionsState(config, status: suggestionStatuses.first { $0.plugin == key.plugin && $0.source == key.source })
-            let detail = [UIText.customKind(command), command.summary].compactMap { $0 }.joined(separator: " · ")
+            let state = command.suggestionsState(
+                config, status: suggestionStatuses.first { $0.plugin == key.plugin && $0.source == key.source })
+            let detail =
+                [UIText.customKind(command), command.summary].compactMap { $0 }.joined(separator: " · ")
                 + (state.map { "\n" + $0.text } ?? "")
                 + (config.isBuiltinName(command.name)
-                   ? "\n" + tr("和内置命令重名，不会生效，请改名", "Same name as a built-in command: rename it to use it") : "")
+                    ? "\n" + tr("和内置命令重名，不会生效，请改名", "Same name as a built-in command: rename it to use it") : "")
                 + (outcome(Self.testKey("commands.custom", item: command.name)).map { "\n" + Self.shortened($0) } ?? "")
             let test = trials && CommandTrial.offered(command.type) ? [SettingsAction.test] : []
-            return SettingsDocument.Item(id: command.name, title: command.shownName(trigger: config.commandPrefix), detail: detail, value: value,
-                                         actions: [SettingsAction.save, SettingsAction.delete] + test)
+            return SettingsDocument.Item(
+                id: command.name, title: command.shownName(trigger: config.commandPrefix), detail: detail, value: value,
+                actions: [SettingsAction.save, SettingsAction.delete] + test)
         }
         list.items? += config.refusedCustomCommands.enumerated().map { index, refused in
-            SettingsDocument.Item(id: CustomCommand.Refused.itemPrefix + String(index), title: config.commandPrefix + (refused.name ?? "?"),
-                                  detail: UIText.describe(refused), actions: [SettingsAction.delete])
+            SettingsDocument.Item(
+                id: CustomCommand.Refused.itemPrefix + String(index), title: config.commandPrefix + (refused.name ?? "?"),
+                detail: UIText.describe(refused), actions: [SettingsAction.delete])
         }
         add(list, to: &fields)
-        return fields
+        return fields + commandShelfFields()
     }
 
     static func commandSchema(_ terms: PlatformTerms) -> [Field] {
@@ -612,59 +694,90 @@ struct SettingsSchema {
         var name = Field(id: "name", kind: .text, label: tr("名字", "Name"))
         name.placeholder = tr("只用英文字母，比如 py", "Letters only, e.g. py")
         var type = Field(id: "type", kind: .choice, label: tr("做什么", "What it does"), value: .string("prompt"))
-        type.choices = zip(types, [tr("AI 指令", "AI instruction"), tr("运行程序", "Run a program"),
-                                   mac ? tr("在终端运行", "Run in Terminal") : tr("在终端窗口运行", "Run in a terminal"),
-                                   tr("打开网页", "Open a web page"), tr("插入文字", "Insert text"), tr("建议", "Suggestions")])
-            .map { Choice(value: $0, label: $1) }
+        type.choices = zip(
+            types,
+            [
+                tr("AI 指令", "AI instruction"), tr("运行程序", "Run a program"),
+                mac ? tr("在终端运行", "Run in Terminal") : tr("在终端窗口运行", "Run in a terminal"),
+                tr("打开网页", "Open a web page"), tr("插入文字", "Insert text"), tr("建议", "Suggestions"),
+            ]
+        )
+        .map { Choice(value: $0, label: $1) }
         var summary = Field(id: "summary", kind: .text, label: tr("说明", "Description"))
         (summary.placeholder, summary.optional) = (tr("命令列表里显示，可以不填", "Shown in the command list (optional)"), true)
         let byDefault = Choice(value: .null, label: tr("默认", "Default", key: "choice.default"))
-        var icon = Field(id: "icon", kind: .text, label: tr("图标", "Icon", key: "commandIcon.icon"),
-                         help: tr("SF Symbols 里的名字（比如 terminal、globe），或者一个 emoji；不填就是这类命令的图标。",
-                                  "An SF Symbols name (terminal, globe …) or one emoji; empty, the icon of its kind."))
+        var icon = Field(
+            id: "icon", kind: .text, label: tr("图标", "Icon", key: "commandIcon.icon"),
+            help: tr(
+                "SF Symbols 里的名字（比如 terminal、globe），或者一个 emoji；不填就是这类命令的图标。",
+                "An SF Symbols name (terminal, globe …) or one emoji; empty, the icon of its kind."))
         (icon.optional, icon.platforms) = (true, [.mac])
         icon.choices = [byDefault] + IconToken.commandSymbols.map { Choice(value: .string($0), label: $0) }
         var color = Field(id: "color", kind: .choice, label: tr("颜色", "Color", key: "commandIcon.color"))
         (color.optional, color.platforms) = (true, [.mac])
-        color.choices = [byDefault] + IconToken.Color.names.compactMap { name in
-            IconToken.Color.named(name).map { Choice(value: .string(name), label: UIText.name($0)) }
-        }
-        var prompt = Field(id: "prompt", kind: .text, label: tr("AI 指令", "AI instruction"),
-                           help: terms.keyStyle == .symbols
-                               ? tr("告诉 AI 怎么处理命令后面写的内容，比如「把用户的话写成一条礼貌简短的回复」。回答出现在候选里，⏎ 上屏。",
-                                    "Tell the AI what to do with the text after the command, e.g. \"Write a short, polite reply to the user's message.\" The answer appears in the candidates; ⏎ inserts it.")
-                               : tr("告诉 AI 怎么处理命令后面写的内容，比如「把用户的话写成一条礼貌简短的回复」。回答出现在候选里，按 Enter 上屏。",
-                                    "Tell the AI what to do with the text after the command, e.g. \"Write a short, polite reply to the user's message.\" The answer appears in the candidates; Enter inserts it."))
+        color.choices =
+            [byDefault]
+            + IconToken.Color.names.compactMap { name in
+                IconToken.Color.named(name).map { Choice(value: .string(name), label: UIText.name($0)) }
+            }
+        var prompt = Field(
+            id: "prompt", kind: .text, label: tr("AI 指令", "AI instruction"),
+            help: terms.keyStyle == .symbols
+                ? tr(
+                    "告诉 AI 怎么处理命令后面写的内容，比如「把用户的话写成一条礼貌简短的回复」。回答出现在候选里，⏎ 上屏。",
+                    "Tell the AI what to do with the text after the command, e.g. \"Write a short, polite reply to the user's message.\" The answer appears in the candidates; ⏎ inserts it."
+                )
+                : tr(
+                    "告诉 AI 怎么处理命令后面写的内容，比如「把用户的话写成一条礼貌简短的回复」。回答出现在候选里，按 Enter 上屏。",
+                    "Tell the AI what to do with the text after the command, e.g. \"Write a short, polite reply to the user's message.\" The answer appears in the candidates; Enter inserts it."
+                ))
         (prompt.multiline, prompt.when) = (true, only("prompt"))
-        var text = Field(id: "text", kind: .text, label: tr("插入文字", "Insert text"),
-                         help: tr("命令后面写的内容换掉 {input}；{名字?} 是要填的空，用逗号分开依次填；{{ 写出 {",
-                                  "The text after the command replaces {input}; {label?} is a blank, filled in order, separated by commas; write {{ for {"))
+        var text = Field(
+            id: "text", kind: .text, label: tr("插入文字", "Insert text"),
+            help: tr(
+                "命令后面写的内容换掉 {input}；{名字?} 是要填的空，用逗号分开依次填；{{ 写出 {",
+                "The text after the command replaces {input}; {label?} is a blank, filled in order, separated by commas; write {{ for {"))
         (text.multiline, text.when) = (true, only("snippet"))
-        var url = Field(id: "url", kind: .text, label: tr("网址", "Address"),
-                        help: tr("{input} 换成命令后面写的内容（自动编码），放在 ? 后面。按执行键在浏览器打开，不上屏。只能用 https://。",
-                                 "{input} becomes the text after the command (encoded), after the ?. The action key opens it in the browser; nothing is inserted. https:// only."))
+        var url = Field(
+            id: "url", kind: .text, label: tr("网址", "Address"),
+            help: tr(
+                "{input} 换成命令后面写的内容（自动编码），放在 ? 后面。按执行键在浏览器打开，不上屏。只能用 https://。",
+                "{input} becomes the text after the command (encoded), after the ?. The action key opens it in the browser; nothing is inserted. https:// only."
+            ))
         (url.placeholder, url.when) = ("https://www.google.com/search?q={input}", only("link"))
-        var argv = Field(id: "argv", kind: .words, label: tr("命令", "Command"),
-                         help: mac
-                             ? tr("{input} 换成命令后面写的内容，始终是一个参数，不经过 shell（要 shell 就写 zsh -c {input}）。参数里有空格时用引号。",
-                                  "{input} becomes the text after the command, always as one argument, never through a shell (for one, write zsh -c {input}). Quote arguments with spaces.")
-                             : tr("{input} 换成命令后面写的内容，始终是一个参数，不经过 shell（要 shell 就写 cmd /c {input}）。参数里有空格时用引号。",
-                                  "{input} becomes the text after the command, always as one argument, never through a shell (for one, write cmd /c {input}). Quote arguments with spaces."))
+        var argv = Field(
+            id: "argv", kind: .words, label: tr("命令", "Command"),
+            help: mac
+                ? tr(
+                    "{input} 换成命令后面写的内容，始终是一个参数，不经过 shell（要 shell 就写 zsh -c {input}）。参数里有空格时用引号。",
+                    "{input} becomes the text after the command, always as one argument, never through a shell (for one, write zsh -c {input}). Quote arguments with spaces."
+                )
+                : tr(
+                    "{input} 换成命令后面写的内容，始终是一个参数，不经过 shell（要 shell 就写 cmd /c {input}）。参数里有空格时用引号。",
+                    "{input} becomes the text after the command, always as one argument, never through a shell (for one, write cmd /c {input}). Quote arguments with spaces."
+                ))
         (argv.placeholder, argv.ordered, argv.when) = ("python3 -c {input}", true, only("run", "terminal", "suggestions"))
-        var stdin = Field(id: "stdin", kind: .text, label: tr("标准输入", "Standard input"),
-                          help: tr("把内容作为标准输入（命令里不用写 {input}）", "Send the text to standard input (no {input} needed)"))
+        var stdin = Field(
+            id: "stdin", kind: .text, label: tr("标准输入", "Standard input"),
+            help: tr("把内容作为标准输入（命令里不用写 {input}）", "Send the text to standard input (no {input} needed)"))
         (stdin.placeholder, stdin.optional, stdin.when) = (CustomCommand.placeholder, true, only("run"))
         var timeout = Field(id: "timeoutSeconds", kind: .number, label: tr("最多运行（秒）", "Stop after (seconds)"))
         (timeout.min, timeout.max, timeout.step, timeout.optional) = (1, 120, 1, true)
         (timeout.placeholder, timeout.when) = (String(Int(CustomCommand.defaultTimeout)), only("run", "suggestions"))
         var ascii = Field(id: "ascii", kind: .toggle, label: tr("用英文字母输入（写代码、路径时）", "Type English letters (for code and paths)"))
         (ascii.optional, ascii.when) = (true, only("prompt", "run", "terminal", "link"))
-        var programs = Field(id: "programs", kind: .info, label: "",
-                             value: .string(terms.device == .mac
-                                 ? tr("「运行程序」和「在终端运行」会在你的 Mac 上执行命令：只加你自己写的、信得过的。它们只在你按执行键时运行，密码框里不运行。",
-                                      "Programs run on your Mac: add only commands you wrote and trust. They run only when you press the action key, never in password fields.")
-                                 : tr("「运行程序」和「在终端窗口运行」会在这台电脑上执行命令：只加你自己写的、信得过的。它们只在你按执行键时运行，密码框里不运行。",
-                                      "Programs run on this PC: add only commands you wrote and trust. They run only when you press the action key, never in password fields.")))
+        var programs = Field(
+            id: "programs", kind: .info, label: "",
+            value: .string(
+                terms.device == .mac
+                    ? tr(
+                        "「运行程序」和「在终端运行」会在你的 Mac 上执行命令：只加你自己写的、信得过的。它们只在你按执行键时运行，密码框里不运行。",
+                        "Programs run on your Mac: add only commands you wrote and trust. They run only when you press the action key, never in password fields."
+                    )
+                    : tr(
+                        "「运行程序」和「在终端窗口运行」会在这台电脑上执行命令：只加你自己写的、信得过的。它们只在你按执行键时运行，密码框里不运行。",
+                        "Programs run on this PC: add only commands you wrote and trust. They run only when you press the action key, never in password fields."
+                    )))
         programs.when = only("run", "terminal")
         return [name, type, summary, icon, color, prompt, text, url] + suggestionsSchema(terms, only: only("suggestions"), first: true)
             + [argv, stdin, timeout, ascii, programs] + suggestionsSchema(terms, only: only("suggestions"), first: false)
@@ -672,43 +785,60 @@ struct SettingsSchema {
 
     static func suggestionsSchema(_ terms: PlatformTerms, only: [String: [JSON]], first: Bool) -> [Field] {
         guard !first else {
-            var prefix = Field(id: "prefix", kind: .text, label: tr("前缀", "Prefix"),
-                               help: tr("打了它，光标下面就列出程序给的、对得上的行，Tab 插入：1 到 16 个英文字母、数字或 . _ - #，比如 JIRA-",
-                                        "Type it and the program's rows that match show under the caret; Tab inserts. 1 to 16 letters, digits or . _ - #, like JIRA-"))
+            var prefix = Field(
+                id: "prefix", kind: .text, label: tr("前缀", "Prefix"),
+                help: tr(
+                    "打了它，光标下面就列出程序给的、对得上的行，Tab 插入：1 到 16 个英文字母、数字或 . _ - #，比如 JIRA-",
+                    "Type it and the program's rows that match show under the caret; Tab inserts. 1 to 16 letters, digits or . _ - #, like JIRA-"
+                ))
             (prefix.placeholder, prefix.when) = ("JIRA-", only)
             return [prefix]
         }
-        var query = Field(id: "query", kind: .toggle, label: tr("边打边查（把前缀后面打的字交给程序）", "Look up as you type (what you type after the prefix goes to the program)"),
-                          help: tr("前缀后面打的字作为一个参数给程序：写在命令里 {input} 的位置，没写就放在最后。",
-                                   "What you type after the prefix goes to the program as one argument: where {input} is in the command, else last."))
+        var query = Field(
+            id: "query", kind: .toggle,
+            label: tr("边打边查（把前缀后面打的字交给程序）", "Look up as you type (what you type after the prefix goes to the program)"),
+            help: tr(
+                "前缀后面打的字作为一个参数给程序：写在命令里 {input} 的位置，没写就放在最后。",
+                "What you type after the prefix goes to the program as one argument: where {input} is in the command, else last."))
         (query.optional, query.when) = (true, only)
         var from = Field(id: "queryMinChars", kind: .number, label: tr("从第几个字开始查", "Look up from character"))
         (from.min, from.max, from.step, from.optional, from.placeholder, from.when) = (1, 32, 1, true, "3", only)
         var refresh = Field(id: "refresh", kind: .choice, label: tr("刷新", "Refresh"), value: .string("1h"))
         refresh.choices = ["5m", "15m", "30m", "1h", "6h", "12h", "1d", "7d"].map { choice in
-            Choice(value: .string(choice), label: CompletionDeclaration.duration(choice).map {
-                tr("每 \(CompletionSource.interval($0))", "Every \(CompletionSource.interval($0))")
-            } ?? choice)
+            Choice(
+                value: .string(choice),
+                label: CompletionDeclaration.duration(choice).map {
+                    tr("每 \(CompletionSource.interval($0))", "Every \(CompletionSource.interval($0))")
+                } ?? choice)
         }
         (refresh.optional, refresh.when) = (true, only)
-        var insert = Field(id: "insert", kind: .choice, label: tr("插入", "Insert"),
-                           help: tr("其他写法（自己的模板）和插件的 insert 一样，写在配置文件里。", "Other templates of your own are written as a plugin's insert, in the config file."))
+        var insert = Field(
+            id: "insert", kind: .choice, label: tr("插入", "Insert"),
+            help: tr(
+                "其他写法（自己的模板）和插件的 insert 一样，写在配置文件里。", "Other templates of your own are written as a plugin's insert, in the config file."))
         insert.choices = [
-            Choice(value: CustomCommand.InsertPreset.match.insert ?? .object(["default": .string("{arg}")]), label: tr("只插入匹配的部分", "Just the match")),
+            Choice(
+                value: CustomCommand.InsertPreset.match.insert ?? .object(["default": .string("{arg}")]),
+                label: tr("只插入匹配的部分", "Just the match")),
             Choice(value: CustomCommand.InsertPreset.title.insert ?? .null, label: tr("连同标题", "With its title")),
-            Choice(value: CustomCommand.InsertPreset.titleAndLink.insert ?? .null, label: tr("连同标题和链接（聊天 App 里）", "With title and link (in chat apps)")),
+            Choice(
+                value: CustomCommand.InsertPreset.titleAndLink.insert ?? .null,
+                label: tr("连同标题和链接（聊天 App 里）", "With title and link (in chat apps)")),
         ]
         (insert.optional, insert.when) = (true, only)
-        var program = Field(id: "suggestionsProgram", kind: .info, label: "", value: .string(UIText.suggestionsProgramRuns(on: terms.device)))
-        program.help = tr("不带参数运行时打印全部条目：每行「匹配⇥标题⇥网址」（标题、网址可以不写），或者插件那样的 JSON。",
-                          "Run with no input, it prints every item: a line each, \"match⇥title⇥url\" (title and url optional), or the plugins' JSON.")
+        var program = Field(
+            id: "suggestionsProgram", kind: .info, label: "", value: .string(UIText.suggestionsProgramRuns(on: terms.device)))
+        program.help = tr(
+            "不带参数运行时打印全部条目：每行「匹配⇥标题⇥网址」（标题、网址可以不写），或者插件那样的 JSON。",
+            "Run with no input, it prints every item: a line each, \"match⇥title⇥url\" (title and url optional), or the plugins' JSON.")
         program.when = only
         return [query, from, refresh, insert, program]
     }
 
     mutating func advanced() -> [Field] {
         var fields: [Field] = []
-        add(Field(id: "configFile", kind: .info, label: tr("配置文件", "Config file"), value: .string(shown(path: store.configURL.path))),
+        add(
+            Field(id: "configFile", kind: .info, label: tr("配置文件", "Config file"), value: .string(shown(path: store.configURL.path))),
             to: &fields)
         return fields
     }

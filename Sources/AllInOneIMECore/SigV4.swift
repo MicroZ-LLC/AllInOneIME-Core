@@ -90,7 +90,8 @@ public struct SigV4Signer: Sendable {
 
     static func canonicalURI(encodedPath: String) -> String {
         guard !encodedPath.isEmpty else { return "/" }
-        return encodedPath
+        return
+            encodedPath
             .split(separator: "/", omittingEmptySubsequences: false)
             .map { uriEncode(String($0)) }
             .joined(separator: "/")
@@ -113,8 +114,8 @@ public struct SigV4Signer: Sendable {
         for byte in s.utf8 {
             switch byte {
             case UInt8(ascii: "A")...UInt8(ascii: "Z"), UInt8(ascii: "a")...UInt8(ascii: "z"),
-                 UInt8(ascii: "0")...UInt8(ascii: "9"),
-                 UInt8(ascii: "-"), UInt8(ascii: "_"), UInt8(ascii: "."), UInt8(ascii: "~"):
+                UInt8(ascii: "0")...UInt8(ascii: "9"),
+                UInt8(ascii: "-"), UInt8(ascii: "_"), UInt8(ascii: "."), UInt8(ascii: "~"):
                 out.append(Character(UnicodeScalar(byte)))
             default:
                 out += String(format: "%%%02X", byte)

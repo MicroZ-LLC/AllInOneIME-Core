@@ -38,25 +38,27 @@ public final class InputSession {
     var englishWords: EnglishWordsEngine?
     var englishWordsMadeOf: [String]?
     var selectedSchema: String?
-    private var removedCandidates = RemovedCandidates.Given()
+    var removedCandidates = RemovedCandidates.Given()
     var englishModeWords = EnglishModeWords()
     var appliedDefaultInput: Input?, inputOfLostEngine: (input: Input, applied: Input?)?
-    var startingCorrection = StartingCorrection()
+    var startingCorrection = StartingCorrection(), switchHint = SwitchHint()
     var deadKeys = DeadKeyComposer()
     var lastTyped = LastTyped()
     var autoLanguage = AutoLanguageField()
     var autocomplete = AutocompleteField()
     var suggesting = SuggestionsField()
     var clipboard = ClipboardHistoryField()
+    var agentResult: AgentResult?
     var weekStatsRuns = WeekStatsRuns()
     public var clipboardPanelAllowed = true
     var passwordField: PasswordField?
     var passwordFieldAsked = -1, frontAwaitsField: (id: Int, focus: Int, composerWaits: Bool)?
     var keyField: FieldInfo?
     private var panelWheelAt: TimeInterval?
-    lazy var shiftHold = TranslateMode.ShiftHold(now: { [weak self] in self?.services.uptime() ?? 0 },
-                                                 pointer: { [weak self] in self?.services.suggestions.pointer() ?? .zero },
-                                                 stickyKeys: { [weak self] in self?.services.suggestions.stickyKeys() ?? false })
+    lazy var shiftHold = TranslateMode.ShiftHold(
+        now: { [weak self] in self?.services.uptime() ?? 0 },
+        pointer: { [weak self] in self?.services.suggestions.pointer() ?? .zero },
+        stickyKeys: { [weak self] in self?.services.suggestions.stickyKeys() ?? false })
     var secureNoticeShown = false
     private var secureKey = false
     private var passwordFieldRefusal: String?
@@ -122,11 +124,8 @@ public final class InputSession {
         composer.aiAllowed = { [weak self] in self.map { $0.aiAllowedNow(in: $0.app) } ?? true }
         composer.parseReminder = { [weak self] text in self?.services.parseReminder(text) }
         connectSelectionFacts()
-        composer.instantRecipients = { [weak self] query in
-            guard let self, let contacts = services.cachedContacts() else { return nil }
-            let found = RecipientSearch.results(query, contacts: contacts, recent: services.loadRecentHandles())
-            return (found, SessionTasks.recipientNote(found, query: query, contacts: contacts, language: UIText.language))
-        }
+        composer.instantRecipients = { [weak self] in self?.instantRecipients($0) }
+        connectSelectionChinese()
     }
 
     public func handle(_ event: SessionEvent) -> SessionResponse {
@@ -152,16 +151,15 @@ public final class InputSession {
                 releasePage()
                 fieldLeft()
                 lastTyped.blurred(app: field.app, keeping: services.staleAfterBackspace(field.app))
-            case .commit, .cancel, .pointerDown:
-                leftByCommitCancelOrClick(event)
+            case .commit, .cancel, .pointerDown: leftByCommitCancelOrClick(event)
             case let .pick(row):
                 if rowPicked(row) { return }
-                let rows = panelModel().rows
+                let rows = panelModel().shown.rows
                 guard rows.indices.contains(row), let choice = rows[row].choice else { return }
                 pickClicked(choice)
             case let .delete(row):
                 guard !clipboard.shown, !suggesting.shown else { return }
-                let rows = panelModel().rows
+                let rows = panelModel().shown.rows
                 guard rows.indices.contains(row), let choice = rows[row].choice else { return }
                 perform(composer.deleteClicked(choice))
                 lastTyped.forget()
@@ -182,6 +180,7 @@ public final class InputSession {
             case let .passwordField(told, focus): passwordFieldTold(told, focus: focus)
             case let .beforeRun(text, id, focus): beforeRunRead(text, id: id, focus: focus)
             case let .caretOffset(offset, id, focus): caretOffsetTold(offset, id: id, focus: focus)
+            case .textPutInWithoutKey: textPutInWithoutKey()
             case let .conversation(read, focus): conversationRead(read, focus: focus)
             case let .selection(selected, id):
                 guard id == selectionReading, composer.selectionPending else { return }
@@ -191,15 +190,14 @@ public final class InputSession {
                 guard tasks.isCurrent(id) else { return }
                 received(update, from: id)
             case let .timer(id): timer(id)
-            case let .voice(update):
-                voiceHeard(update)
+            case let .voice(update): voiceHeard(update)
             case .configChanged:
                 settingsChanged()
             case let .ghostNotShown(text):
                 autocompleteNotShown(text)
             case .close:
                 closedKeptDraftAndAutocomplete()
-                clipboardLeft()
+                caretPanelsHide()
                 suggestionsLeft()
                 learnTypedInEnglish(englishModeWords.leftField())
                 tasks.close()
@@ -314,19 +312,21 @@ public final class InputSession {
             return fresh
         }
         let mixed = EnglishWordsEngine(base: fresh, dictionary: dictionary)
-        mixed.rawCommitted = { [weak self] in self?.learnEnglishWord($0) }
+        followLetters(of: mixed)
         englishWords = mixed
         englishWordsMadeOf = nil
         englishModeWords = EnglishModeWords()
         return mixed
     }
 
-    private func learnEnglishWord(_ typed: String) {
+    func learnEnglishWord(_ typed: String) {
         guard let englishWords,
-              EnglishWords.learns(typed, in: FieldInfo(app: app, terminal: terminal, secure: field.secure),
-                                  secureInput: fieldIsPrivate(unknown: true, untold: true), config: services.loadSettings,
-                                  known: englishWords.keys, dictionary: englishWords.dictionary,
-                                  removed: englishWords.removedKeys, typedOnce: services.englishTypedOnce) else { return }
+            EnglishWords.learns(
+                typed, in: FieldInfo(app: app, terminal: terminal, secure: field.secure),
+                secureInput: fieldIsPrivate(unknown: true, untold: true), config: services.loadSettings,
+                known: englishWords.keys, dictionary: englishWords.dictionary,
+                removed: englishWords.removedKeys, typedOnce: services.englishTypedOnce)
+        else { return }
         if learned(typed, englishWords) { log.notice("learned an English word (\(typed.count) letters)") }
     }
 
@@ -334,12 +334,14 @@ public final class InputSession {
         for typed in words {
             if suggestionsKeepFromLearning(typed) { continue }
             guard let englishWords,
-                  EnglishWords.learnsTypedInEnglish(typed, in: FieldInfo(app: app, terminal: terminal, secure: field.secure),
-                                                    secureInput: fieldIsPrivate(unknown: true, untold: true),
-                                                    config: services.loadSettings,
-                                                    known: englishWords.keys, dictionary: englishWords.dictionary,
-                                                    removed: englishWords.removedKeys,
-                                                    typedOnce: services.englishTypedOnce) else { continue }
+                EnglishWords.learnsTypedInEnglish(
+                    typed, in: FieldInfo(app: app, terminal: terminal, secure: field.secure),
+                    secureInput: fieldIsPrivate(unknown: true, untold: true),
+                    config: services.loadSettings,
+                    known: englishWords.keys, dictionary: englishWords.dictionary,
+                    removed: englishWords.removedKeys,
+                    typedOnce: services.englishTypedOnce)
+            else { continue }
             guard learned(typed, englishWords) else { continue }
             log.notice("learned an English word typed in English mode (\(typed.count) letters)")
         }
@@ -347,9 +349,11 @@ public final class InputSession {
 
     private func learningAsksPasswordField(for key: KeyEvent, in field: FieldInfo) -> Bool {
         guard passwordField == nil, passwordFieldAsked != fieldSession, englishWords != nil,
-              key.printableText?.contains(where: { $0.isASCII && $0.isLetter }) == true else { return false }
-        return EnglishWords.mayLearn(in: FieldInfo(app: field.app, terminal: field.terminal, secure: self.field.secure),
-                                     secureInput: secureInputActive(), config: services.loadSettings)
+            key.printableText?.contains(where: { $0.isASCII && $0.isLetter }) == true
+        else { return false }
+        return EnglishWords.mayLearn(
+            in: FieldInfo(app: field.app, terminal: field.terminal, secure: self.field.secure),
+            secureInput: secureInputActive(), config: services.loadSettings)
     }
 
     private var typesEnglishStraightIn: Bool {
@@ -359,8 +363,10 @@ public final class InputSession {
     private func followEnglishTyping(_ key: KeyEvent, english: Bool, passedOn: Bool) {
         guard englishWords != nil, !fieldTextStaysHere else { return }
         let now = ProcessInfo.processInfo.systemUptime, since = pointerUsedSince(now: now)
-        learnTypedInEnglish(passedOn ? englishModeWords.typed(key, english: english, at: now, pointerUsedSince: since)
-                                     : englishModeWords.inputMethodTook(inserting: nil, at: now, pointerUsedSince: since))
+        learnTypedInEnglish(
+            passedOn
+                ? englishModeWords.typed(key, english: english, at: now, pointerUsedSince: since)
+                : englishModeWords.inputMethodTook(inserting: nil, at: now, pointerUsedSince: since))
     }
 
     func followEnglishInserted(_ text: String) {
@@ -389,10 +395,14 @@ public final class InputSession {
         let app = app ?? self.app
         composer.voiceEnabled = Features.voiceInput && config.voiceInput && services.voiceSupported()
         composer.actionKey = config.actionKey
-        (composer.commandTrigger, composer.magicChord, composer.commandTriggerOn) = (config.commandTrigger, config.magicChord, config.commandTriggerOn)
+        (composer.commandTrigger, composer.magicChord, composer.commandTriggerOn) = (
+            config.commandTrigger, config.magicChord, config.commandTriggerOn
+        )
         (UIText.commandTrigger, UIText.magicChord) = (config.commandTrigger, config.magicChord)
         composer.typesResults = config.applying(app: app).typeOut
-        (composer.horizontalCandidates, composer.textReplacements) = (config.candidateLayout == .horizontal, config.textReplacements ? services.textReplacements : { [:] })
+        (composer.horizontalCandidates, composer.textReplacements) = (
+            config.candidateLayout == .horizontal, config.textReplacements ? services.textReplacements : { [:] }
+        )
         if let englishWords { makeEnglishWords(englishWords, config) }
         takeRemovedCandidates(config.removedCandidates, unwritten: unwritten)
         selectPinyinScheme(config)
@@ -408,8 +418,9 @@ public final class InputSession {
         }
         (typeOutRate, typeOutVaries, typeOutMistakes) = (config.typeOutRate, config.typeOutVaries, config.typeOutMistakes)
         applyAgent(config)
-        setCommandList(catalog.catalog(config, plugins: pluginsRescanned(), index: services.loadExtensions(config, true)).commands,
-                       recheck: true)
+        setCommandList(
+            catalog.catalog(config, plugins: pluginsRescanned(), index: services.loadExtensions(config, true)).commands,
+            recheck: true)
         UIText.choice = config.uiLanguage
         composer.messages = .make(language: UIText.language, terms: terms)
         (agentMessages, chatMessages) = (nil, nil)
@@ -431,9 +442,11 @@ public final class InputSession {
         if leftCode { perform(composer.endCodeWord()) }
         composer.inputLanguages = languages
         composer.hasCode = code != nil
-        composer.messages.codeMode = SessionText.inputName(.code, language: UIText.language,
-                                                           coding: config.codingLanguage.map { CodingLanguagePack.title(of: $0) })
-        let defaultInput = config.startingInput(in: app, among: languages, code: code != nil, learned: services.learned.startingInput(in: app))
+        composer.messages.codeMode = SessionText.inputName(
+            .code, language: UIText.language,
+            coding: config.codingLanguage.map { CodingLanguagePack.title(of: $0) })
+        let defaultInput = config.startingInput(
+            in: app, among: languages, code: code != nil, learned: services.learned.startingInput(in: app))
         let onlyOne = languages.count == 1 && code == nil
         if appliedDefaultInput != defaultInput || onlyOne || leftCode, composer.engine != nil, !composer.isComposing {
             composer.setInput(defaultInput)
@@ -462,7 +475,7 @@ public final class InputSession {
         agent = config.agent
         agentCommand = config.agentCommand
         agentPageContext = config.agentPageContext
-        composer.claudeInBackground = config.claudeInBackground && config.agent.supportsBackground
+        composer.claudeInBackground = config.agentRunsInBackground
         UIText.agentName = config.agent.displayName(custom: config.agentCommand)
         nameAgent()
     }
@@ -471,7 +484,8 @@ public final class InputSession {
         let base = agentBaseMessages()
         composer.messages.openedTerminal = base.openedTerminal.replacingOccurrences(of: "Claude Code", with: UIText.agentName)
         composer.messages.secureInputTerminal = base.secureInputTerminal.replacingOccurrences(of: "Claude Code", with: UIText.agentName)
-        composer.messages.agentNames = AgentKind.custom.program(custom: agentCommand) == nil
+        composer.messages.agentNames =
+            AgentKind.custom.program(custom: agentCommand) == nil
             ? [:] : [.custom: AgentKind.custom.displayName(custom: agentCommand)]
     }
 
@@ -533,7 +547,8 @@ public final class InputSession {
         checkedAgent = checkedFor
         programCheck += 1
         let needed = commands.compactMap { command -> (name: String, program: String)? in
-            command == .agent ? (command.name, command.program(agent: agent, custom: agentCommand) ?? "")
+            command == .agent
+                ? (command.name, command.program(agent: agent, custom: agentCommand) ?? "")
                 : command.program.map { (command.name, $0) }
         }
         tasks.checkPrograms(needed, check: programCheck, installed: services.programInstalled)
@@ -558,11 +573,13 @@ public final class InputSession {
         let config = services.loadSettings(), mayRead = fieldMayBeRead(given: context)
         wants.formUnion(magicKeyWants(for: key, given: context, config: config, mayRead: mayRead))
         if composer.draftCommand == .reply, !(context.field ?? field).textStaysHere,
-           key.key == .enter || key.key == .keypadEnter || key.key == .space || composer.isActionKey(key) {
+            key.key == .enter || key.key == .keypadEnter || key.key == .space || composer.isActionKey(key)
+        {
             wants.formUnion(mayRead ? .text : passwordField(for: context) == nil ? .passwordField : [])
         }
         wants.formUnion(digitPunctuationWants(for: key, context: context).union(sentTextWants(for: key, context: context)))
-        wants.formUnion(caretTextWants(for: key, given: context, mayRead: mayRead).union(inlineAnswerWants(for: key, given: context, mayRead: mayRead)))
+        wants.formUnion(
+            caretTextWants(for: key, given: context, mayRead: mayRead).union(inlineAnswerWants(for: key, given: context, mayRead: mayRead)))
         if !composesBesidesCodeWord { wants.formUnion(suggestionsFieldWants(for: key)) }
         return wants
     }
@@ -594,7 +611,7 @@ public final class InputSession {
             }
             lastTyped.forget()
             englishModeWords = EnglishModeWords()
-            clipboardHide()
+            caretPanelsHide()
             suggestionsSecure()
             return false
         }
@@ -607,9 +624,12 @@ public final class InputSession {
         ensureLevelOne()
         if !composer.isComposing {
             let config = services.loadSettings()
-            (composer.commandTrigger, composer.magicChord, composer.commandTriggerOn) = (config.commandTrigger, config.magicChord, config.commandTriggerOn)
+            (composer.commandTrigger, composer.magicChord, composer.commandTriggerOn) = (
+                config.commandTrigger, config.magicChord, config.commandTriggerOn
+            )
             (UIText.commandTrigger, UIText.magicChord) = (config.commandTrigger, config.magicChord)
-            let (commands, changed) = catalog.catalog(config, plugins: services.plugins(false), index: services.loadExtensions(config, false))
+            let (commands, changed) = catalog.catalog(
+                config, plugins: services.plugins(false), index: services.loadExtensions(config, false))
             applyAgent(config)
             if changed || agentChanged && !checkedCommands.isEmpty {
                 setCommandList(changed ? commands : checkedCommands, recheck: false)
@@ -626,7 +646,8 @@ public final class InputSession {
         if composer.pendingAccent == nil { deadKeys.reset() }
         let key = deadKeys.compose(event, in: services.keyTranslator())
         if composer.draftInPanel, let reported = selectionReported, context.read.contains(.selectedRange),
-           !SessionText.selectionUnchanged(context.selectedRange, reported: reported, in: context.field ?? keyField ?? field) {
+            !SessionText.selectionUnchanged(context.selectedRange, reported: reported, in: context.field ?? keyField ?? field)
+        {
             log.notice("the selection changed while a command was written on it: given up")
             perform(composer.selectionMoved())
         }
@@ -654,14 +675,15 @@ public final class InputSession {
         followEnglishTyping(key, english: english, passedOn: !response.handled)
         if !response.handled, engine != nil, let typed = key.printableText { countTyped(typed) }
         lastTypedAnswered(key, response, told: told)
-        let put = response.effects.compactMap { effect -> String? in
-            switch effect {
-            case let .commit(text), let .commitAfterKey(text): return intoField(text)
-            default: return nil
-            }
-        }.joined() + (response.handled ? "" : key.printableText ?? "")
+        let put =
+            response.effects.compactMap { effect -> String? in
+                switch effect {
+                case let .commit(text), let .commitAfterKey(text): return intoField(text)
+                default: return nil
+                }
+            }.joined() + (response.handled ? "" : key.printableText ?? "")
         followKey(key, handled: response.handled, inserted: put, held: held, context: context)
-        if let learned { say(learned, long: true) }
+        if let learned { sayLearned(learned) }
         return response.handled
     }
 
@@ -694,14 +716,11 @@ public final class InputSession {
 
     public static var aiRefusal: String {
         Platform.current.terms.device == .mac
-            ? tr("这个 App 里关了 AI，没有发给 AI（设置 →「更多设置」→「隐私」）", "AI is off in this app: nothing was sent (Settings → More Settings → Privacy)")
+            ? tr("这个 App 里关了 AI，没有发给 AI（设置 →「隐私」）", "AI is off in this app: nothing was sent (Settings → Privacy)")
             : tr("这个 App 里关了 AI，没有发给 AI（设置 → 按 App 设置）", "AI is off in this app: nothing was sent (Settings → Apps)")
     }
 
-    var noTranslationTargetText: String {
-        let (enter, page) = (terms.enter, terms.device == .mac ? tr("常用", "Common") : tr("翻译与改写", "Translate & Rewrite"))
-        return tr("还没有要翻译成的语言：按 \(enter) 打开设置 →「\(page)」加一种", "No language to translate into yet: \(enter) opens Settings → \(page) to add one")
-    }
+    var noTranslationTargetText: String { SessionText.noTranslationTarget(terms) }
 
     func perform(_ effects: [Composer.Effect]) {
         defer {
@@ -710,7 +729,7 @@ public final class InputSession {
             prewarmQuestionSession()
             followPerformed(effects)
         }
-        for effect in effects {
+        for effect in agentStartToldOnce(effects) {
             switch effect {
             case .updateMarkedText:
                 break
@@ -738,7 +757,8 @@ public final class InputSession {
                     log.notice("inserted after the selection (\(rest.count) characters)")
                 } else {
                     emit(.replace(text, range: selection.range))
-                    log.notice("selection replaced (\(selection.range == nil ? "what is selected" : "its range"), \(text.count) characters)")
+                    log.notice(
+                        "selection replaced (\(selection.range == nil ? "what is selected" : "its range"), \(text.count) characters)")
                 }
                 lastInserted = text
                 lastTyped.forget(sessionText: true)
@@ -758,15 +778,17 @@ public final class InputSession {
             case let .startCommand(command, input, id):
                 if refusedForSecureInput(id: id) { break }
                 if command == .reply, composer.replyTakesPage { startReplyWithPage(input, id: id, command: command); break }
-                startConversion(input, escapedLayers: composer.escapedLayers(for: input), id: id, command: command,
-                                conversation: conversation(of: command))
+                startConversion(
+                    input, escapedLayers: composer.escapedLayers(for: input), id: id, command: command,
+                    conversation: conversation(of: command))
             case let .startRefine(refinement, id):
                 if refusedForSecureInput(id: id) { break }
                 startRefine(refinement, id: id)
             case let .reask(command, input, id):
                 if refusedForSecureInput(id: id) { break }
-                startConversion(input, escapedLayers: composer.escapedLayers(for: input), id: id, command: command, fresh: true,
-                                conversation: conversation(of: command))
+                startConversion(
+                    input, escapedLayers: composer.escapedLayers(for: input), id: id, command: command, fresh: true,
+                    conversation: conversation(of: command))
             case let .startPlan(outer, plan, id):
                 if refusedForSecureInput(id: id, running: true) { break }
                 if outer == .reply, composer.replyTakesPage { startReplyPlanWithPage(outer: outer, plan: plan, id: id); break }
@@ -807,11 +829,7 @@ public final class InputSession {
                 emit(.openSettings(nil))
             case let .openSettingsAt(place):
                 emit(.openSettings(place))
-            case let .listAgents(id):
-                if let last = services.lastAgents(), !last.isEmpty {
-                    perform(composer.receiveSearch(SessionTasks.agentRows(last), id: id, ahead: true))
-                }
-                tasks.listAgents(id: id, with: services.listAgents)
+            case let .listAgents(id): listAgents(id)
             case let .runInTerminal(prompt):
                 runAgent(prompt, inBackground: false)
             case let .continueInClaudeCode(prompt): handOff(prompt, to: .claude)
@@ -822,8 +840,7 @@ public final class InputSession {
                 services.saveCommandUsage(composer.commandUsage)
                 countRun(name, in: effects)
             case let .candidateRemoved(text):
-                removedCandidates.removed(text)
-                services.removeCandidate(text)
+                removeCandidate(text)
                 log.notice("removed a candidate (\(text.count) characters)")
             case let .rememberQuestion(entry):
                 guard services.loadSettings().rememberQuestions, !nothingLeavesDevice() else { break }
@@ -882,20 +899,20 @@ public final class InputSession {
 
     private func timer(_ id: TimerID) {
         switch id {
-        case let .notice(token):
-            guard token == noticeToken else { return }
-            noticeExpired()
+        case let .notice(token): if token == noticeToken { noticeExpired() }
+        case let .oneAtPause(id): perform(composer.oneAtPaused(id: id))
         case let .voiceHold(token):
             guard token == voiceArmToken else { return }
-            perform(composer.voiceHoldElapsed(stillHeld: services.isVoiceKeyHeld(), now: services.uptime(), pointerMoved: services.pointerMovedWithin))
+            perform(
+                composer.voiceHoldElapsed(
+                    stillHeld: services.isVoiceKeyHeld(), now: services.uptime(), pointerMoved: services.pointerMovedWithin))
         case let .voiceSilence(id): voiceSilenceElapsed(id)
         case let .voiceLimit(id): voiceLimitReached(id)
-        case let .autocomplete(token):
-            autocompletePaused(token)
-        case let .suggestions(timer):
-            suggestionsTimer(timer)
-        case let .autoLanguage(token):
-            autoLanguageTimer(token)
+        case let .autocomplete(token): autocompletePaused(token)
+        case let .autocompleteKeys(watch): autocompleteLookForKeys(watch)
+        case let .suggestions(timer): suggestionsTimer(timer)
+        case let .autoLanguage(token): autoLanguageTimer(token)
+        case let .switchHint(token): switchHintDue(token)
         case let .reportDraft(id): reportDraftTimedOut(id)
         }
     }
@@ -903,18 +920,23 @@ public final class InputSession {
     func refusedForSecureInput(id: Int, running: Bool = false, withheld: Bool = false) -> Bool {
         guard withheld || nothingLeavesDevice() else { return false }
         log.info("conversion \(id) not sent: secure input or a password field")
-        let message = running
-            ? tr("系统安全输入已开启（密码框或锁屏），没有运行命令",
-                 "Secure input is on (a password field or the lock screen): the command was not run")
-            : tr("系统安全输入已开启（密码框或锁屏），未发送给 AI",
-                 "Secure input is on (a password field or the lock screen): nothing was sent to the AI")
+        let message =
+            running
+            ? tr(
+                "系统安全输入已开启（密码框或锁屏），没有运行命令",
+                "Secure input is on (a password field or the lock screen): the command was not run")
+            : tr(
+                "系统安全输入已开启（密码框或锁屏），未发送给 AI",
+                "Secure input is on (a password field or the lock screen): nothing was sent to the AI")
         perform(composer.fail(message, id: id))
         if !secureInputActive(), !withheld { passwordFieldRefusal = message }
         return true
     }
 
-    func startConversion(_ input: String, escapedLayers: [NSRange] = [], id: Int, command: Command? = nil, plan: CommandPlan? = nil,
-                         fresh: Bool = false, replyPage: PromptText = PromptText(""), conversation: QuestionConversation? = nil) {
+    func startConversion(
+        _ input: String, escapedLayers: [NSRange] = [], id: Int, command: Command? = nil, plan: CommandPlan? = nil,
+        fresh: Bool = false, replyPage: PromptText = PromptText(""), conversation: QuestionConversation? = nil
+    ) {
         tasks.cancel(.request)
         lastElapsed = nil
         lastFromCache = false
@@ -925,23 +947,27 @@ public final class InputSession {
         func logged(_ command: Command) -> String { command.custom == nil || command.plugin != nil ? command.name : "custom" }
         let inner = plan.map { ", inside: " + $0.inner.map { "@" + logged($0.command) }.joined(separator: " ") } ?? ""
         log.notice("conversion \(id) started (\(input.count) chars\(command.map { ", @\(logged($0))" } ?? "")\(inner))")
-        if command?.preset == .translate, !SessionText.hasTranslationTarget(for: composer.words(of: input, for: command), config: services.loadSettings()) {
+        if command?.preset == .translate,
+            !SessionText.hasTranslationTarget(for: composer.words(of: input, for: command), config: services.loadSettings())
+        {
             log.notice("conversion \(id): no language to translate into")
             perform(composer.fail(noTranslationTargetText, id: id, fixedIn: .translationLanguages))
             return
         }
-        let request = SessionTasks.Request(input: input, escapedLayers: escapedLayers, command: command, plan: plan, fresh: fresh,
-                                           replyPage: replyPage.text, replyPageEscapedLayers: replyPage.escapedLayers,
-                                           replyContext: command == .reply ? composer.replyContext : nil, conversation: conversation, yourName: composer.yourNameForText)
+        let request = SessionTasks.Request(
+            input: input, escapedLayers: escapedLayers, command: command, plan: plan, fresh: fresh,
+            replyPage: replyPage.text, replyPageEscapedLayers: replyPage.escapedLayers,
+            replyContext: command == .reply ? composer.replyContext : nil, conversation: conversation, yourName: composer.yourNameForText)
         tasks.convert(request, id: id, in: place(generates: command?.kind == .generate), services: services)
     }
 
     private func place(generates: Bool) -> SessionTasks.Place {
         let terminal = self.terminal
         let config = services.loadSettings()
-        return SessionTasks.Place(app: app, terminal: terminal, pastesInTerminal: terminal && generates && services.pastesInTerminal(),
-                                  improveTranslates: config.improveTranslates, pluginLanguage: UIText.pluginLanguage,
-                                  commandTrigger: config.commandTrigger)
+        return SessionTasks.Place(
+            app: app, terminal: terminal, pastesInTerminal: terminal && generates && services.pastesInTerminal(),
+            improveTranslates: config.improveTranslates, pluginLanguage: UIText.pluginLanguage,
+            commandTrigger: config.commandTrigger)
     }
 
     private func startRefine(_ refinement: Refinement, id: Int) {
@@ -954,9 +980,10 @@ public final class InputSession {
         let step = composer.isQuestionChat ? "conversation round \(refinement.turns.count + 1)" : "refine, step \(refinement.turns.count)"
         log.notice("conversion \(id) started (\(step))")
         let target = refineTarget(for: refinement)
-        tasks.refine(refinement, id: id, sent: target.sent, escapedLayers: target.escapedLayers,
-                     in: place(generates: target.generates), converter: services.converter,
-                     conversation: composer.isQuestionChat ? composer.questionConversation : nil, plugins: services.plugins(false).map(\.name))
+        tasks.refine(
+            refinement, id: id, sent: target.sent, escapedLayers: target.escapedLayers,
+            in: place(generates: target.generates), converter: services.converter,
+            conversation: composer.isQuestionChat ? composer.questionConversation : nil, plugins: services.plugins(false).map(\.name))
     }
 
     private func conversation(of command: Command) -> QuestionConversation? {
@@ -1013,12 +1040,12 @@ public final class InputSession {
             perform(composer.receiveRecipients(found, note: note, for: query))
         case let .page(context): pageRead(context, from: id)
         case let .checked(verdict): checkWaiters.removeValue(forKey: id)?(verdict)
-        case let .notice(text):
+        case let .notice(text), let .agentFailed(text):
             say(text)
         case let .agentStarted(page):
             say(composer.messages.startedInBackground + UIText.withPage(page))
-        case let .agentFailed(message):
-            say(message)
+        case let .reportAnswered(outcome, request):
+            reportAnswered(outcome, id: request)
         case let .sent(recipient):
             services.saveRecentHandles(RecipientSearch.remember(recipient.handle, in: services.loadRecentHandles()))
             say(tr("已发送给 ", "Sent to ") + recipient.displayName)
@@ -1051,12 +1078,15 @@ public final class InputSession {
         ScriptContext(language: UIText.chinese ? "zh" : "en", inputLanguage: composer.inputLanguage.rawValue, app: field.app, query: query)
     }
 
-    private func environmentMaker(_ command: ScriptCommand, query: String, status: Bool = false,
-                                  action: Bool = false) -> @Sendable () async -> Result<[String: String], DescribedError> {
+    private func environmentMaker(
+        _ command: ScriptCommand, query: String, status: Bool = false,
+        action: Bool = false
+    ) -> @Sendable () async -> Result<[String: String], DescribedError> {
         let config = services.loadSettings()
-        return SessionTasks.environmentMaker(command, bundle: services.loadExtensions(config, false).bundle(of: command), config: config,
-                                             context: scriptContext(query: query), preferences: services.extensionPreferences,
-                                             status: status, action: action)
+        return SessionTasks.environmentMaker(
+            command, bundle: services.loadExtensions(config, false).bundle(of: command), config: config,
+            context: scriptContext(query: query), preferences: services.extensionPreferences,
+            status: status, action: action)
     }
 
     private func startScript(_ command: Command, arguments: [String], query: String, id: Int, action: Bool) {
@@ -1089,8 +1119,10 @@ public final class InputSession {
     private func startInBackground(_ command: Command, arguments: [String], query: String) {
         guard let script = command.script else { return }
         guard !nothingLeavesDevice() else {
-            say(tr("系统安全输入已开启（密码框或锁屏），没有运行命令",
-                          "Secure input is on (a password field or the lock screen): the command was not run"))
+            say(
+                tr(
+                    "系统安全输入已开启（密码框或锁屏），没有运行命令",
+                    "Secure input is on (a password field or the lock screen): the command was not run"))
             return
         }
         let post = tasks.poster()
@@ -1115,14 +1147,19 @@ public final class InputSession {
         let shown = listed.compactMap(\.script).filter(\.runsStatus)
         guard !shown.isEmpty, !nothingLeavesDevice() else { return }
         let config = services.loadSettings()
-        let (index, context, preferences) = (services.loadExtensions(config, false), scriptContext(query: ""), services.extensionPreferences)
+        let (index, context, preferences) = (
+            services.loadExtensions(config, false), scriptContext(query: ""), services.extensionPreferences
+        )
         let post = tasks.poster()
-        services.refreshStatuses(shown, { command in
-            let make = SessionTasks.environmentMaker(command, bundle: index.bundle(of: command), config: config, context: context,
-                                                     preferences: preferences, status: true)
-            guard case let .success(environment) = await make() else { return nil }
-            return environment
-        }, { post(.statusEnded) })
+        services.refreshStatuses(
+            shown,
+            { command in
+                let make = SessionTasks.environmentMaker(
+                    command, bundle: index.bundle(of: command), config: config, context: context,
+                    preferences: preferences, status: true)
+                guard case let .success(environment) = await make() else { return nil }
+                return environment
+            }, { post(.statusEnded) })
     }
 
     private func scheduleRecipientSearch() {
@@ -1165,8 +1202,9 @@ public final class InputSession {
         let zhName = UIText.afterChineseWord(name)
         let progress = tr("正在存到\(zhName)…", "Saving to \(name)…")
         say(progress, lasting: Self.progressNoticeLimit)
-        tasks.saveNote(NoteDraft(text: text), to: destination, progress: progress, fieldSession: fieldSession, saved: services.noteSaved,
-                       needsTheUser: services.needsTheUser, errorKind: errorKinds)
+        tasks.saveNote(
+            NoteDraft(text: text), to: destination, progress: progress, fieldSession: fieldSession, saved: services.noteSaved,
+            needsTheUser: services.needsTheUser, errorKind: errorKinds)
     }
 
     var errorKinds: @Sendable (Error) -> String {
@@ -1179,7 +1217,7 @@ public final class InputSession {
     }
 
     private func suggestionsShownPanel() -> PanelModel? {
-        guard suggesting.shown && !composer.wantsPanel else { return nil }
+        guard suggesting.shown && !composer.wantsPanel else { return agentResultPanel() }
         return suggestionsPanel()
     }
 
@@ -1188,7 +1226,7 @@ public final class InputSession {
         emit(.panel(shownPanel()))
     }
 
-    func shownPanel() -> PanelModel? {
+    public func shownPanel() -> PanelModel? {
         composer.wantsPanel || clipboard.shown ? panelModel() : suggestionsShownPanel()
     }
 

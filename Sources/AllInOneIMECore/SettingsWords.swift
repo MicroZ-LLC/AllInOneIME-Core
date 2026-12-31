@@ -2,7 +2,10 @@ import Foundation
 
 extension OneAt {
     static let systemSettingsID = "com.apple.systempreferences"
-    static let systemSettingsPath = "/System/Applications/System Settings.app"
+    public static let windowsSettingsPath = "ms-settings:"
+    static var systemSettingsPath: String {
+        Platform.current.terms.device == .mac ? "/System/Applications/System Settings.app" : windowsSettingsPath
+    }
 
     static func isSettingsWord(_ text: String, language: String, started: Bool = false, letters: Int = 3) -> Bool {
         func plain(_ text: String) -> String {
@@ -10,8 +13,10 @@ extension OneAt {
                 .split(whereSeparator: \.isWhitespace).joined(separator: " ")
         }
         let t = InterfaceWords(language: language)
-        let words = ["setting", "settings", "system settings", "设置", "系统设置",
-                     t.tr("设置", "Settings", key: "oneAt.settingsWord"), t.tr("系统设置", "System Settings")]
+        let words = [
+            "setting", "settings", "system settings", "设置", "系统设置",
+            t.tr("设置", "Settings", key: "oneAt.settingsWord"), t.tr("系统设置", "System Settings"),
+        ]
         let typed = plain(text)
         return words.map(plain).contains { $0 == typed || (started && typed.count >= letters && $0.hasPrefix(typed)) }
     }
@@ -21,11 +26,13 @@ extension OneAt {
         let ours = builtin(.settings, in: builtins).map(Action.command)
         let started = ours != nil && rows.first == ours
         let typed = [input.text, input.letters].compactMap { $0 }
-        guard Platform.current.terms.device == .mac, typed.contains(where: { isSettingsWord($0, language: input.language, started: true, letters: 1) })
+        guard typed.contains(where: { isSettingsWord($0, language: input.language, started: true, letters: 1) })
         else { return rows }
         let system = systemSettings(in: rows, language: input.language)
         guard typed.contains(where: { isSettingsWord($0, language: input.language, started: started) }) else {
-            guard let ours, rows.contains(ours), let place = rows.firstIndex(where: { $0 == ours || $0.isSystemSettings }) else { return rows }
+            guard let ours, rows.contains(ours), let place = rows.firstIndex(where: { $0 == ours || $0.isSystemSettings }) else {
+                return rows
+            }
             var single = rows.filter { $0 != ours && !$0.isSystemSettings }
             single.insert(.open(system), at: place)
             return single
@@ -38,8 +45,7 @@ extension OneAt {
     }
 
     static func openingSystemSettings(_ rows: [Action], language: String) -> [Action] {
-        guard Platform.current.terms.device == .mac else { return rows }
-        return rows.map { $0 == .command(.settings) ? .open(systemSettings(in: rows, language: language)) : $0 }
+        rows.map { $0 == .command(.settings) ? .open(systemSettings(in: rows, language: language)) : $0 }
     }
 
     private static func systemSettings(in rows: [Action], language: String) -> SearchResult {
@@ -47,9 +53,10 @@ extension OneAt {
             guard case let .open(result) = action, result.bundleID == systemSettingsID else { return nil }
             return result.path
         }.first
-        var system = SearchResult(name: InterfaceWords(language: language).tr("系统设置", "System Settings"),
-                                  path: found ?? systemSettingsPath, chineseName: "系统设置")
-        system.bundleID = systemSettingsID
+        var system = SearchResult(
+            name: InterfaceWords(language: language).tr("系统设置", "System Settings"),
+            path: found ?? systemSettingsPath, chineseName: "系统设置")
+        if Platform.current.terms.device == .mac { system.bundleID = systemSettingsID }
         return system
     }
 }
@@ -68,7 +75,7 @@ extension Composer {
 
     func settingsMeant(by command: Command) -> Effect {
         if command == .stats { return .openSettingsAt(.weekStats) }
-        return Platform.current.terms.device == .mac ? opening(OneAt.systemSettingsPath) : .openSettings
+        return opening(OneAt.systemSettingsPath)
     }
 }
 

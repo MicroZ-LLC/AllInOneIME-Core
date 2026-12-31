@@ -3,17 +3,21 @@ import Foundation
 extension SettingsSchema {
 
     func suggestionsSwitch() -> Field {
-        toggle("suggestions", tr("建议", "Suggestions"),
-               tr("插件的补全和代码输入的关键字、代码片段：光标下面列出几行，按 Tab 插入。",
-                  "Plugins' completions and Code's keywords and snippets, a few rows under the caret; Tab inserts."),
-               config.suggestions != false)
+        toggle(
+            "suggestions", tr("建议", "Suggestions"),
+            tr(
+                "插件的补全和代码输入的关键字、代码片段：光标下面列出几行，按 Tab 插入。",
+                "Plugins' completions and Code's keywords and snippets, a few rows under the caret; Tab inserts."),
+            config.suggestions != false)
     }
 
     func suggestionsInsert() -> Field {
-        choice("suggestionsInsert", tr("插入", "Insert"), SuggestionsInsert.help,
-               value: config.suggestionsInsert.map { .string($0.rawValue) } ?? .null,
-               choices: Self.insertChoices(unset: tr("默认（各来源自己的）", "Default (each source's own)"),
-                                           now: config.suggestionsInsert.map(AppInsertChoice.insert)))
+        choice(
+            "suggestionsInsert", tr("插入", "Insert"), SuggestionsInsert.help,
+            value: config.suggestionsInsert.map { .string($0.rawValue) } ?? .null,
+            choices: Self.insertChoices(
+                unset: tr("默认（各来源自己的）", "Default (each source's own)"),
+                now: config.suggestionsInsert.map(AppInsertChoice.insert)))
     }
 
     static func insertChoices(unset: String, now: AppInsertChoice?, off: Bool = false) -> [(Choice, [SettingsPlatform]?)] {
@@ -36,10 +40,13 @@ extension SettingsSchema {
             if let reason = source.inactiveReason(config) {
                 field.status = reason
             } else if approval != nil, !holds {
-                field.status = tr("插件更新后改了联网的主机、前缀、实时查询或脚本：要再打开一次",
-                                  "The plugin changed its hosts, its prefix, its live query or its script since you turned this on: turn it on again")
+                field.status = tr(
+                    "插件更新后改了联网的主机、前缀、实时查询或脚本：要再打开一次",
+                    "The plugin changed its hosts, its prefix, its live query or its script since you turned this on: turn it on again")
             } else if holds, config.suggestions == false {
-                field.status = tr("建议关着，这些补全不会出现：在「更多设置」→「建议」里打开。", "Suggestions are off, so these completions don't show: turn them on in More Settings → Suggestions.")
+                field.status = tr(
+                    "建议关着，这些补全不会出现：在「命令」→「脚本、来源和建议」里打开。",
+                    "Suggestions are off, so these completions don't show: turn them on in Commands → Scripts, Sources and Suggestions.")
             } else if holds, let status = suggestionStatuses.first(where: { $0.plugin == plugin.name && $0.source == source.name }) {
                 field.status = status.summary()
             }
@@ -58,21 +65,26 @@ extension SettingsSchema {
             switch preference.kind {
             case .text:
                 let value = config.pluginPreferences[plugin.name]?[preference.name]
-                var field = text(id, label, value: value.flatMap { $0.isEmpty ? nil : $0 }, placeholder: preference.placeholder ?? preference.defaultValue)
+                var field = text(
+                    id, label, value: value.flatMap { $0.isEmpty ? nil : $0 },
+                    placeholder: preference.placeholder ?? preference.defaultValue)
                 field.optional = nil
                 add(field, to: &fields) { store.config.pluginPreferences[plugin.name, default: [:]][preference.name] = $0.string ?? "" }
             case .password:
                 let account = PluginPreference.keychainAccount(plugin: plugin.name, name: preference.name)
                 let saved = APIKeys.hasKeychainKey(account: account)
-                add(secret(id, label, nil, state: saved ? .saved(ending: APIKeys.keyEnding(account: account)) : .missing,
-                           missing: tr("还没有设置", "Not set yet"), removable: saved), to: &fields)
+                add(
+                    secret(
+                        id, label, nil, state: saved ? .saved(ending: APIKeys.keyEnding(account: account)) : .missing,
+                        missing: tr("还没有设置", "Not set yet"), removable: saved), to: &fields)
                 handlers[id] = { action in
                     if action.name == SettingsAction.setKey, (action.key ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         return .failure(SettingsProblem(.badValue, field: action.field, message: SettingsService.noKey))
                     }
                     do {
                         if action.name == SettingsAction.setKey {
-                            try APIKeys.save(action.key ?? "", account: account, label: "AllInOneIME: \(plugin.name) – \(preference.title.en)")
+                            try APIKeys.save(
+                                action.key ?? "", account: account, label: "AllInOneIME: \(plugin.name) – \(preference.title.en)")
                         } else {
                             try APIKeys.remove(account: account)
                         }
@@ -88,8 +100,12 @@ extension SettingsSchema {
 
     mutating func commandListSwitch(_ fieldID: String, id: String, to fields: inout [Field]) {
         let store = store
-        add(toggle(fieldID, UIText.showInCommandList(trigger: config.commandTrigger, chord: config.magicChord),
-                   UIText.showInCommandListHelp(trigger: config.commandTrigger, chord: config.magicChord), config.showsInCommandList(id)), to: &fields) {
+        add(
+            toggle(
+                fieldID, UIText.showInCommandList(trigger: config.commandTrigger, chord: config.magicChord, terms: terms),
+                UIText.showInCommandListHelp(trigger: config.commandTrigger, chord: config.magicChord, terms: terms),
+                config.showsInCommandList(id)), to: &fields
+        ) {
             store.config.setShownInCommandList(id, Self.bool($0))
         }
     }
@@ -98,34 +114,48 @@ extension SettingsSchema {
         let store = store
         let packs = codingPacks.installed()
         let enter = terms.enter
-        var code = choice("codingLanguage", tr("代码", "Code"),
-                          platform == .windows
-                              ? tr("Windows 上还不能切到代码输入：这里的设置先保存着。", "Windows doesn't type in Code yet: what you set here is kept for when it does.")
-                              : config.switchKey == .capsLock
-                              ? tr("排在输入语言后面，按大写锁定键切到它：打字母，光标下面列出这种编程语言的关键字、代码片段和输入框里已有的词，\(enter) 或 Tab 插入。",
-                                   "An input after the languages, a press of Caps Lock away: you type letters, and the rows under the caret offer this coding language's keywords and snippets and the words already in the field; \(enter) or Tab inserts.")
-                              : tr("排在输入语言后面，单按 Shift 切到它：打字母，光标下面列出这种编程语言的关键字、代码片段和输入框里已有的词，\(enter) 或 Tab 插入。",
-                                   "An input after the languages, a tap of Shift away: you type letters, and the rows under the caret offer this coding language's keywords and snippets and the words already in the field; \(enter) or Tab inserts."),
-                          value: config.codingLanguage.map(JSON.string) ?? .null,
-                          choices: [(Choice(nil, tr("不用", "Not added")), nil)] + CodingLanguagePack.choices(config, installed: packs).map { choice in
-                              (Choice(choice.language, choice.title), nil)
-                          })
+        var code = choice(
+            "codingLanguage", tr("代码", "Code"),
+            platform == .windows
+                ? tr("Windows 上还不能切到代码输入：这里的设置先保存着。", "Windows doesn't type in Code yet: what you set here is kept for when it does.")
+                : config.switchKey == .capsLock
+                    ? tr(
+                        "排在输入语言后面，按大写锁定键切到它：打字母，光标下面列出这种编程语言的关键字、代码片段和输入框里已有的词，\(enter) 或 Tab 插入。",
+                        "An input after the languages, a press of Caps Lock away: you type letters, and the rows under the caret offer this coding language's keywords and snippets and the words already in the field; \(enter) or Tab inserts."
+                    )
+                    : tr(
+                        "排在输入语言后面，单按 Shift 切到它：打字母，光标下面列出这种编程语言的关键字、代码片段和输入框里已有的词，\(enter) 或 Tab 插入。",
+                        "An input after the languages, a tap of Shift away: you type letters, and the rows under the caret offer this coding language's keywords and snippets and the words already in the field; \(enter) or Tab inserts."
+                    ),
+            value: config.codingLanguage.map(JSON.string) ?? .null,
+            choices: [(Choice(nil, tr("不用", "Not added")), nil)]
+                + CodingLanguagePack.choices(config, installed: packs).map { choice in
+                    (Choice(choice.language, choice.title), nil)
+                })
         if let language = config.codingLanguage, !packs.contains(where: { $0.language == language }) {
-            code.status = tr("\(CodingLanguagePack.title(of: language)) 的语言包还没安装：从下面的编程语言库装好以后才能切到代码。",
-                             "The \(CodingLanguagePack.title(of: language)) pack isn't installed: Code can be typed once it is (from the coding language library below).")
+            code.status = tr(
+                "\(CodingLanguagePack.title(of: language)) 的语言包还没安装：从下面的编程语言库装好以后才能切到代码。",
+                "The \(CodingLanguagePack.title(of: language)) pack isn't installed: Code can be typed once it is (from the coding language library below)."
+            )
         } else if config.codingLanguage != nil, config.suggestions == false {
-            code.status = tr("建议关着，代码输入不会列出什么：在「更多设置」→「建议」里打开。", "Suggestions are off, so Code shows no rows: turn them on in More Settings → Suggestions.")
+            code.status = tr(
+                "建议关着，代码输入不会列出什么：在「命令」→「脚本、来源和建议」里打开。",
+                "Suggestions are off, so Code shows no rows: turn them on in Commands → Scripts, Sources and Suggestions.")
         }
         add(code, to: &fields) { value in store.config.codingLanguage = value.string }
         var installed = Field(id: "code.installed", kind: .items, label: tr("已安装的编程语言", "Installed coding languages"))
         installed.items = packs.map { pack in
-            SettingsDocument.Item(id: pack.language, title: pack.title,
-                                  detail: [pack.version, tr("\(pack.keywords.count) 个关键字", "\(pack.keywords.count) keywords"),
-                                           tr("\(pack.snippets.count) 个代码片段", "\(pack.snippets.count) snippets")].joined(separator: " · "),
-                                  actions: [SettingsAction.remove])
+            SettingsDocument.Item(
+                id: pack.language, title: pack.title,
+                detail: [
+                    pack.version, tr("\(pack.keywords.count) 个关键字", "\(pack.keywords.count) keywords"),
+                    tr("\(pack.snippets.count) 个代码片段", "\(pack.snippets.count) snippets"),
+                ].joined(separator: " · "),
+                actions: [SettingsAction.remove])
         }
         if packs.isEmpty {
-            installed.help = tr("还没有安装编程语言：从下面的语言库里下载你写的语言。", "No coding languages yet: download the ones you write from the library below.")
+            installed.help = tr(
+                "还没有安装编程语言：从下面的语言库里下载你写的语言。", "No coding languages yet: download the ones you write from the library below.")
         }
         add(installed, to: &fields)
         let codingPacks = codingPacks
@@ -142,18 +172,23 @@ extension SettingsSchema {
             }
         }
         var library = Field(id: Self.codingLibraryField, kind: .items, label: tr("编程语言库", "Coding language library"))
-        library.help = tr("编程语言包经过签名和校验；打开时才会联网（languages.allinoneime.com）。",
-                          "Coding language packs are signed and verified; the library is fetched only when you open it (languages.allinoneime.com).")
+        library.help = tr(
+            "编程语言包经过签名和校验；打开时才会联网（languages.allinoneime.com）。",
+            "Coding language packs are signed and verified; the library is fetched only when you open it (languages.allinoneime.com).")
         library.actions = [SettingsAction.browse]
         if let entries = codingEntries {
             library.items = entries.map { entry in
                 let have = packs.first { $0.language == entry.language }
-                let state = have == nil ? tr("下载", "Download")
-                    : SemVer.compare(entry.version, have?.version ?? "") > 0 ? tr("更新（当前 \(have?.version ?? "")）", "Update (from \(have?.version ?? ""))")
-                    : tr("已安装", "Installed")
-                return SettingsDocument.Item(id: entry.language, title: entry.title + " " + entry.version, detail: state,
-                                             actions: have == nil || SemVer.compare(entry.version, have?.version ?? "") > 0
-                                                 ? [SettingsAction.install] : [])
+                let state =
+                    have == nil
+                    ? tr("下载", "Download")
+                    : SemVer.compare(entry.version, have?.version ?? "") > 0
+                        ? tr("更新（当前 \(have?.version ?? "")）", "Update (from \(have?.version ?? ""))")
+                        : tr("已安装", "Installed")
+                return SettingsDocument.Item(
+                    id: entry.language, title: entry.title + " " + entry.version, detail: state,
+                    actions: have == nil || SemVer.compare(entry.version, have?.version ?? "") > 0
+                        ? [SettingsAction.install] : [])
             }
         }
         add(library, to: &fields)

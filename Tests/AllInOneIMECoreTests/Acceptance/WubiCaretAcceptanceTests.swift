@@ -403,7 +403,7 @@ struct WubiCaretAcceptanceTests {
     }
 
     @Test(arguments: [true, false])
-    func oneAtsLineOfPillsIsUnchanged(horizontal: Bool) throws {
+    func afterTheMagicKeyTheArrowsAreThoseOfNormalTyping(horizontal: Bool) throws {
         let engine = WubiCaretEngine()
         let composer = Composer(engine: engine, voiceEnabled: false, actionKey: .enter)
         composer.pinyinScheme = .wubi
@@ -413,11 +413,16 @@ struct WubiCaretAcceptanceTests {
         for character in "wqvb" { _ = composer.handleKeyDown(k(String(character))) }
         try #require(composer.oneAt != nil && composer.engineState.isComposing && composer.engineState.candidates.count > 1)
         engine.keys = []
-        for key in [Self.right, Self.left, Self.left] { #expect(composer.handleKeyDown(key).handled) }
-        #expect(engine.keys.map(\.keycode) == [RimeKey.down, RimeKey.up, RimeKey.up],
-                "one @'s pills: ← → move along them, as before (\(engine.keys.map(\.keycode)))")
-        #expect(composer.engineState.cursor == composer.engineState.preedit.count && composer.oneAt != nil)
-        #expect(composer.placeCaret(atIndex: 0).isEmpty && engine.caret == 4, "one @'s text: no caret to place")
+        let (plain, typed) = wubi(horizontal: horizontal)
+        for key in [Self.right, Self.left, Self.left] {
+            #expect(composer.handleKeyDown(key).handled)
+            _ = plain.handleKeyDown(key)
+            #expect(composer.engineState == plain.engineState, "\(line(composer)), in normal typing \(line(plain))")
+        }
+        #expect(engine.keys.map(\.keycode) == typed.keys.map(\.keycode), "\(engine.keys.map(\.keycode)), \(typed.keys.map(\.keycode))")
+        #expect(line(composer) == (horizontal ? "wqv|b" : "wqvb|") && composer.oneAt != nil, "\(line(composer))")
+        _ = composer.placeCaret(atIndex: 0)
+        #expect(line(composer) == "|wqvb", "a click at the start of the code: \(line(composer))")
     }
 
     @Test(arguments: [true, false])

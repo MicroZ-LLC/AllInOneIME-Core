@@ -6,13 +6,15 @@ enum RewriteShortRanges {
     private static let more = "[0-9.零〇一二两兩三四五六七八九十百千万亿]"
     private static let unscaled = "[0-9.零〇一二两兩三四五六七八九十百万亿]|千(?![米克])"
     private static let unit = "(\(RewriteUnits.han)(?![级級职職]))"
-    static let pattern = rewritePattern("(?<![0-9.\\-~/:第零〇一二两兩三四五六七八九十百千万亿])(?:([一二两兩三四五六七八九])([二两兩三四五六七八九])"
-        + "|(\(digit))\\s?(?:-|~|～|—|–|到|至)\\s?(\(digit)))"
-        + "(?:(\(scale))(?!\(more))(?:(?:\\s?[个個]?多)?\\s?\(unit))?|(?!\(unscaled))\\s?\(unit))")
+    static let pattern = rewritePattern(
+        "(?<![0-9.\\-~/:第零〇一二两兩三四五六七八九十百千万亿])(?:([一二两兩三四五六七八九])([二两兩三四五六七八九])"
+            + "|(\(digit))\\s?(?:-|~|～|—|–|到|至)\\s?(\(digit)))"
+            + "(?:(\(scale))(?!\(more))(?:(?:\\s?[个個]?多)?\\s?\(unit))?|(?!\(unscaled))\\s?\(unit))")
 
     static func value(_ match: RewriteText.Match, _ text: RewriteText) -> RewriteValue? {
         guard let low = count(match.groups[1] ?? match.groups[3]), let high = count(match.groups[2] ?? match.groups[4]),
-              high == low + 1 || match.groups[1] != nil && low == 3 && high == 5 else { return nil }
+            high == low + 1 || match.groups[1] != nil && low == 3 && high == 5
+        else { return nil }
         let unit = RewriteUnits.unit(match.groups[6] ?? match.groups[7])
         let scale = match.groups[5] ?? ""
         guard let from = count("\(low)\(scale)"), let to = count("\(high)\(scale)") else { return nil }
@@ -25,7 +27,8 @@ enum RewriteShortRanges {
     static func spread(_ values: [RewriteValue], against others: [RewriteValue]) -> [RewriteValue] {
         values.flatMap { value -> [RewriteValue] in
             guard value.isShortRange, case let .number(range, percent, currency, unit) = value.meaning,
-                  !others.contains(where: value.isKept) else { return [value] }
+                !others.contains(where: value.isKept)
+            else { return [value] }
             let ends = range.split(separator: "-").map { end in
                 var found = value
                 found.meaning = .number(String(end), percent: percent, currency: currency, unit: unit)
