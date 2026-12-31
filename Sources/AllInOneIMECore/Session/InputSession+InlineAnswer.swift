@@ -88,10 +88,11 @@ extension InputSession {
     func inlineAnswerText(after inserted: String) -> FieldText? {
         if let told = autocomplete.told {
             let typed = Autocomplete.Typed(String(autocomplete.typed.text.dropLast(inserted.count)))
-            let before = typed.addedWhereMissing(to: told.before) ?? (typed.text.hasSuffix(told.before) ? told.before : nil)
-            return before.map { FieldText(before: $0 + inserted, after: told.after) }
+            return typed.addedWhereMissing(to: told.before).map { FieldText(before: $0 + inserted, after: told.after) }
         }
-        guard let known = autocomplete.known, !caretMayHaveMoved(within: services.uptime() - known.readAt) else { return nil }
+        guard let known = autocomplete.known, !caretMayHaveMoved(within: services.uptime() - known.readAt),
+            autocomplete.typed.addedWhereMissing(to: known.text.before) == known.text.before
+        else { return nil }
         return known.text
     }
 
@@ -113,11 +114,10 @@ extension InputSession {
 
     private func inlineAnswerEntry(_ found: InlineAnswer.Found, _ text: FieldText) -> Autocomplete.Cache.Entry {
         let answer = found.answer, isPersonal = answer.kind == .mail || answer.kind == .link
-        var before = String(text.before.suffix(Autocomplete.beforeLimit)), kept = answer.text
-        if isPersonal {
-            if before.last?.isWhitespace == true { before.removeLast() }
-            kept = "\(answer.kind) \(answer.text.trimmingCharacters(in: .whitespaces).hashValue)"
-        }
+        var before = String(text.before.suffix(Autocomplete.beforeLimit))
+        if before.last?.isWhitespace == true { before.removeLast() }
+        let added = answer.text.trimmingCharacters(in: .whitespaces)
+        let kept = isPersonal ? "\(answer.kind) \(added.hashValue)" : added
         return Autocomplete.Cache.Entry(kept, for: .init(before: before, after: Autocomplete.following(text.after)), in: app)
     }
 

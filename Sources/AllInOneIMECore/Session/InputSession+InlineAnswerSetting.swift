@@ -141,6 +141,27 @@ extension InputSession {
         return id == autocomplete.readsBesideSuggestion ? ratesMayChange(suggested) : suggested == nil
     }
 
+    func autocompleteKnows(_ text: FieldText?, _ selection: Range<Int>?) {
+        let now = services.uptime()
+        autocomplete.known = text.flatMap { selection?.isEmpty == false ? nil : (withKeysItLacks($0), now, now) }
+    }
+
+    func inlineAnswerReadsAgain(_ told: FieldText?, _ selection: Range<Int>?, beside suggested: AutocompleteField.Suggestion?) -> Bool {
+        let typed = autocomplete.typed
+        guard let told, selection?.isEmpty != false, !typed.text.isEmpty, autocomplete.readsAgain < AutocompleteField.mostReadsAgain,
+            !caretMayHaveMoved(within: services.uptime() - autocomplete.typedAt), typed.addedWhereMissing(to: told.before) == nil,
+            inlineAnswerToCome(before: typed.text) != nil
+                || typed.startsAtTheEnd(of: told.before) && inlineAnswerFound(before: told.before, after: told.after) != nil
+        else { return false }
+        autocomplete.known = nil
+        autocomplete.readsAgain += 1
+        log.notice("autocomplete: the field doesn't tell what was typed yet; read again")
+        autocompleteSchedulePause()
+        let pause = autocomplete.pause
+        if suggested == nil { autocomplete.readsWithoutAI = pause } else { autocomplete.readsBesideSuggestion = pause }
+        return true
+    }
+
     func withKeysItLacks(_ told: FieldText) -> FieldText {
         guard !caretMayHaveMoved(within: services.uptime() - autocomplete.typedAt) else { return told }
         return FieldText(before: autocomplete.typed.addedWhereMissing(to: told.before) ?? told.before, after: told.after)

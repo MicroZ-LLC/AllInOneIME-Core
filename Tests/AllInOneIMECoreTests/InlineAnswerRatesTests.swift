@@ -41,6 +41,36 @@ import AllInOneIMETestSupport
         }
     }
 
+    @Test func aSpaceAfterTheAmountKeepsTheConversionAndANamedCurrencyStillFollows() async {
+        await withInterfaceLanguage("en") {
+            let r = InlineAnswerMoreKindsTests.rig {
+                $0.inlineAnswerPlace = { .init(timeZone: .gmt, region: "CN") }
+                $0.currencyRates = CurrencyRatesStore(file: nil) { InlineAnswerMoreKindsTests.rates }
+            }
+            r.start()
+            r.host.type("300 USD ")
+            #expect(r.host.settle(timeout: 10) { r.host.ghost == "(≈ ¥2,100)" })
+            r.host.type("to TWD")
+            #expect(r.host.ghost == " (≈ NT$9,600)")
+            r.host.type(" ")
+            #expect(r.host.ghost == "(≈ NT$9,600)")
+            r.take()
+            #expect(r.host.document == "300 USD to TWD (≈ NT$9,600)")
+        }
+    }
+
+    @Test func anAnswerWavedAwayDoesNotComeBackAfterASpace() async {
+        await withInterfaceLanguage("en") {
+            let r = InlineAnswerSessionTests().rig()
+            r.start()
+            r.host.type("we walked 5 miles")
+            #expect(r.host.ghost == " (8 km)")
+            r.host.press(FakeHost.escape)
+            r.host.type(" ")
+            #expect(r.host.ghost == nil)
+        }
+    }
+
     @Test func theKeptTableIsUsedAfterARestartWhileTheSwitchShowsOff() async throws {
         let file = TestScratch.temporary("rates-\(UUID().uuidString)/rates.json"), asked = Locked(initialState: 0)
         await CurrencyRatesStoreTests.arrives(CurrencyRatesStore(file: file) { InlineAnswerMoreKindsTests.rates })
@@ -130,7 +160,7 @@ import AllInOneIMETestSupport
         }
     }
 
-    @Test(arguments: [(" to TWD", 9), (" to Euro", 9), (" To yen", 9), (" to nobody", 10), (" ", 10), (" and", 10), (" in ", 10), ("换成台币", 9), ("的", 10)])
+    @Test(arguments: [(" to TWD", 9), (" to Euro", 9), (" To yen", 9), (" to nobody", 10), (" ", 9), (" and", 10), (" in ", 10), ("换成台币", 9), ("的", 10)])
     func namingATargetIsNotTurningTheAnswerDown(_ goesOn: String, notTaken: Int) async throws {
         let store = CurrencyRatesStore(file: nil) { InlineAnswerMoreKindsTests.rates }
         await CurrencyRatesStoreTests.arrives(store)
@@ -170,8 +200,10 @@ import AllInOneIMETestSupport
             r.host.caretOffset = 8
             r.host.type("300 USD")
             clock.advance(1)
-            if clicks { clickedAt.withLock { $0 = clock.now } }
-            r.host.caretOffset = 7
+            if clicks {
+                clickedAt.withLock { $0 = clock.now }
+                r.host.caretOffset = 7
+            }
             clock.advance(1)
             arrive()
             #expect(r.host.settle(timeout: clicks ? 0.5 : 10) { r.host.ghost != nil } == !clicks, "\(r.host.ghost ?? "nothing")")

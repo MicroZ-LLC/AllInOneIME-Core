@@ -13,20 +13,20 @@ extension Autocomplete.Typed {
 
     func addedWhereMissing(to told: String) -> String? {
         let typed = Self.plain(text.suffix(Self.looked)), end = Self.plain(told.suffix(Self.looked))
-        let fits = (0...Self.mostMissing).filter {
-            typed.count >= 2 * $0 || typed.count > $0 && typed.count - $0 == told.count
-        }.map { missing in
+        let fits = (0...Self.mostMissing).map { missing in
             (missing: missing, left: typed.count - missing, same: typed.dropLast(missing).commonSuffix(with: end))
-        }.filter { $0.same >= min(Self.compared, $0.left) }
-        let best = fits.max { ($0.same, $0.same - $0.left, -$0.missing) < ($1.same, $1.same - $1.left, -$1.missing) }
-        return best.map { told + text.suffix($0.missing) } ?? addedSpaces(to: told, typed: typed, end: end)
+        }.filter { fit in
+            let isSure = fit.missing == 0 || fit.left >= Self.compared || fit.missing == 1 && fit.left > 1
+            return isSure && fit.same >= min(Self.compared, fit.left)
+        }
+        guard let most = fits.map(\.same).max() else { return nil }
+        let best = fits.filter { $0.same == most }
+        return best.count == 1 ? told + text.suffix(best[0].missing) : nil
     }
 
-    private func addedSpaces(to told: String, typed: String, end: String) -> String? {
-        let spaces = typed.reversed().prefix { $0 == " " }.count
-        let word = typed.dropLast(spaces).reversed().prefix { !$0.isWhitespace }.count
-        guard spaces > 0, word > 0, typed.dropLast(spaces).commonSuffix(with: end) >= word else { return nil }
-        return told + text.suffix(spaces)
+    func startsAtTheEnd(of told: String) -> Bool {
+        let end = Self.plain(told.suffix(Self.looked)), typed = Self.plain(text[...])
+        return (1...Self.looked).contains { $0 < typed.count && end.hasSuffix(typed.prefix($0)) }
     }
 
     private static func plain(_ text: Substring) -> String {

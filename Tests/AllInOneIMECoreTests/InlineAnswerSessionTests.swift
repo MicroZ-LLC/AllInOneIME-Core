@@ -104,8 +104,8 @@ struct InlineAnswerSessionTests {
             r.start()
             r.host.type("5 miles")
             #expect(r.host.ghost == " (8 km)")
-            r.host.type(" ")
-            #expect(r.host.ghost == nil && r.host.document == "5 miles ")
+            r.host.type(",")
+            #expect(r.host.ghost == nil && r.host.document == "5 miles,")
             r.pauseEnds()
             #expect(r.model.requests.count == 1, "with no answer, Autocomplete works as before")
         }

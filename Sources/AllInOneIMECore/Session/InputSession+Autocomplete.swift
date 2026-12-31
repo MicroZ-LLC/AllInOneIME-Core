@@ -36,12 +36,12 @@ struct AutocompleteField {
     var readsForAnswer = false, readsWithoutAI: Int?, readsBesideSuggestion: Int?
     var typedAfterMoney: String?
     var answersWaitForRoute: (pause: Int, before: String, seen: Date?)?
-    var typedFromLineStart = false
+    var typedFromLineStart = false, readsAgain = 0
     var warmed = false
     var known: (text: FieldText, readAt: TimeInterval, followedAt: TimeInterval)?
     static let knownFor: TimeInterval = 3
     static let stillBeforeRead: TimeInterval = 1
-    static let keyMargin: TimeInterval = 0.05
+    static let keyMargin: TimeInterval = 0.05, mostReadsAgain = 3
     var keyOpen = false
     var fastRoute: Autocomplete.Route??
     var routeLookup = 0
@@ -103,7 +103,7 @@ extension InputSession {
 
     func autocompleteBeforeKey(_ event: KeyEvent) -> Bool? {
         if autocomplete.keyOpen { autocomplete.known = nil }
-        (autocomplete.keyOpen, autocomplete.keyAt) = (true, services.uptime())
+        (autocomplete.keyOpen, autocomplete.keyAt, autocomplete.readsAgain) = (true, services.uptime(), 0)
         autocomplete.told = autocomplete.active ? autocompleteTextTold() : nil
         guard autocomplete.active || autocomplete.suggestion != nil || autocomplete.taken != nil else { return nil }
         let now = services.uptime()
@@ -284,8 +284,8 @@ extension InputSession {
         guard autocompleteMayShow() else { return }
         let text = context.read.contains(.text) ? context.text : nil
         let selection = context.read.contains(.selectedRange) ? context.selectedRange : nil
-        let now = services.uptime()
-        autocomplete.known = text.flatMap { selection?.isEmpty == false ? nil : (withKeysItLacks($0), now, now) }
+        guard !inlineAnswerReadsAgain(text, selection, beside: suggested) else { return }
+        autocompleteKnows(text, selection)
         let typed = caretMayHaveMoved(within: services.uptime() - autocomplete.typedAt) ? "" : autocomplete.typed.text
         let line = text.map(withKeysItLacks) ?? autocompleteTypedLine(typed, caret: selection?.lowerBound)
         guard !services.keyPressedWithin(services.uptime() - autocomplete.keyAt - AutocompleteField.keyMargin) else {

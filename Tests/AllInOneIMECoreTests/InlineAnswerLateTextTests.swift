@@ -39,18 +39,24 @@ import Testing
         }
     }
 
-    static func typed(_ text: String, in app: App) -> InlineAnswerSessionTests.Rig {
-        let r = rig(), states = Locked(initialState: [""])
-        r.start()
+    static func typed(_ text: String, after before: String = "", in app: App) -> InlineAnswerSessionTests.Rig {
+        let r = rig(), states = Locked(initialState: [before]), readsSince = Locked<Int?>(initialState: nil)
+        r.start(before)
         r.host.reading = FakeHost.FieldReads(
             context: { [host = r.host] in
                 var context = host.context
-                context.text = app.shown(states.withLock { $0 }, late: app.readLate)
+                let caughtUp = readsSince.withLock { reads in
+                    defer { reads? += 1 }
+                    return (reads ?? 0) > 0
+                }
+                context.text = app.shown(states.withLock { $0 }, late: caughtUp ? 0 : app.readLate)
                 return context
             }, text: { _ in nil })
         press(text.map { $0 == " " ? FakeHost.space : KeyEvent(keyCode: 0, characters: String($0)) }, r, app, states)
         r.clock.advance(0.7)
-        if r.host.ghost == nil { r.pauseEnds() }
+        readsSince.withLock { $0 = 0 }
+        for _ in 0..<3 where r.host.ghost == nil { r.pauseEnds() }
+        r.clock.advance(0.2)
         press([InlineAnswerSessionTests.tab], r, app, states)
         return r
     }
@@ -95,10 +101,48 @@ import Testing
         }
     }
 
-    @Test(arguments: App.all) func anAnswerThatEndsBeforeTheSpaceDoesNotComeBackAfterIt(app: App) async {
+    static let spaced = [
+        ("we walked 5 miles ", "(8 km)"), ("5英里 ", "（8 公里）"), ("15% of 230 ", "= 34.5"), ("3+5= ", "8"),
+        ("480 split 3 ways ", "= 160 each"), ("9am to 5pm ", "(8 h)"), ("1+2= ", "3"),
+    ]
+
+    @Test(arguments: spaced, App.all) func aSpaceAfterItKeepsTheAnswerAndNoOtherIsAdded(_ asked: (String, String), app: App) async {
+        await withInterfaceLanguage("en") { #expect(Self.typed(asked.0, in: app).host.document == asked.0 + asked.1) }
+    }
+
+    static let more = App.all + [App(toldLate: 3, readLate: 4, corrects: false), App(toldLate: 4, readLate: 5, corrects: false)]
+
+    @Test(arguments: [("total ", "1+2=", "3"), ("2", "2+2=", "24"), ("1", "11+1=", "112"), ("", "1+1=", "2"), ("", "5 miles", " (8 km)")], more)
+    func aSumTypedAfterOtherTextIsRightOrDoesNotCome(_ typed: (String, String, String), app: App) async {
         await withInterfaceLanguage("en") {
-            let document = Self.typed("we walked 5 miles ", in: app).host.document
-            #expect(!document.contains("km"), "\(document)")
+            let document = Self.typed(typed.1, after: typed.0, in: app).host.document
+            #expect(document == typed.0 + typed.1 + typed.2)
+        }
+    }
+
+    @Test(arguments: [3, 4]) func aKeyAfterAPauseWithLateTextIsNotAnsweredFromIt(late: Int) async {
+        await withInterfaceLanguage("en") {
+            let r = Self.rig(), keys = "1+2=".map { KeyEvent(keyCode: 0, characters: String($0)) }
+            r.start("3+")
+            r.host.reading = FakeHost.FieldReads(
+                context: { [host = r.host] in
+                    var context = host.context
+                    context.text = FieldText(before: String(host.document.dropLast(late)), after: "")
+                    return context
+                }, text: { _ in nil })
+            keys.dropLast().forEach { r.host.press($0, with: r.host.context(wantedFor: $0)) }
+            r.pauseEnds()
+            var context = r.host.context(wantedFor: keys[3])
+            context.text = nil
+            r.host.press(keys[3], with: context)
+            #expect(r.host.document == "3+1+2=" && (r.host.ghost ?? "6") == "6", "\(r.host.ghost ?? "nothing")")
+        }
+    }
+
+    @Test(arguments: more) func aLongNumberTheAppIsBehindWithIsNotAnsweredAsAShortOne(app: App) async {
+        await withInterfaceLanguage("en") {
+            #expect(Self.typed("15% of 23000000", in: app).host.document == "15% of 23000000 = 3450000")
+            #expect(Self.typed("23000000", after: "15% of ", in: app).host.document == "15% of 23000000 = 3450000")
         }
     }
 }
