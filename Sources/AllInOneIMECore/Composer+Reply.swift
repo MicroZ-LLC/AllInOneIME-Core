@@ -221,6 +221,7 @@ extension Composer {
 
     func commitReply(_ choice: Choice) -> [Effect]? {
         guard activeCommand == .reply, choice.kind == .answer, let selected = selection, !showsReopenedResult else { return nil }
+        replyState.kept.picked = activeCommand
         return finish(committing: selected.text + "\n" + choice.text, selection: .replaced)
     }
 

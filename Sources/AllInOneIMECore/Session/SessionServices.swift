@@ -114,6 +114,7 @@ public struct SessionServices {
     public var currencyRates = CurrencyRatesStore(file: nil) { throw SessionServicesError.unsupported }
     public var systemAnswersSums: (_ app: String?) -> Bool = { _ in false }
     public var keptResults = KeptResultStore()
+    public var resultCounts = ResultCountStore()
     public var learned: LearnedStore
     public var uptime: () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
     public var appName: (String) -> String? = { _ in nil }
