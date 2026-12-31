@@ -168,6 +168,31 @@ import Testing
         }
     }
 
+    @Test(arguments: ["", "total ", "1+", "2", "5+1", "3+5=", "15% of ", "15% of 23", "15% of 1000", "we walked ", "9am to 1", "11", "ran 3 miles"], more)
+    func whateverIsTypedAfterOtherTextAWrongAnswerNeverComes(_ before: String, app: App) async {
+        let now = Date(timeIntervalSince1970: 1_766_448_000), utc = TimeZone(secondsFromGMT: 0) ?? .current
+        let setting = InlineAnswer.Setting(now: now, timeZone: utc, region: "US", interfaceLanguage: "en", writesChinese: false)
+        await withInterfaceLanguage("en") {
+            for typed in [
+                "1+2=", "2+2=", "11+1=", "1=", "3", "000", "000000", "ab", " or", "5 miles", "15% of 230", "15% of 23000000", "1+1234512345=", "=", "s",
+                "1234512345=", "9am to 11am", "1am", "and 5 miles or so ", "3+5=8 and ",
+            ] {
+                let document = Self.typed(typed, after: before, in: app).host.document, whole = before + typed
+                let right = InlineAnswer.found(before: whole, after: "", in: setting)?.answer.text
+                let rest = String(document.dropFirst(whole.count))
+                #expect(document.hasPrefix(whole) && ["", "\t", " and more.", "and more.", right].contains(rest), "\(document)")
+            }
+        }
+    }
+
+    @Test(arguments: ["total--3+5=", "total--3+5= ", "so--12*3="], App.all.filter(\.corrects))
+    func aShortSumRightAfterCorrectedTextIsAnswered(typed: String, app: App) async {
+        await withInterfaceLanguage("en") {
+            let document = Self.typed(typed, in: app).host.document
+            #expect(document == typed + (typed.contains("*") ? "36" : "8"), "\(document)")
+        }
+    }
+
     @Test(arguments: ["total--3+5=8 and", "so--5 miles or", "total--3+5=8 or more"], [3, 5, 8])
     func anAnswerThatWasTypedOverDoesNotComeFromACorrectedLateText(typed: String, late: Int) async {
         await withInterfaceLanguage("en") {

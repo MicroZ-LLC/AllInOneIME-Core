@@ -155,7 +155,9 @@ extension InputSession {
         case let .doubtful(showsAll): return !showsAll || autocomplete.readsAgain.told != told.before
         case .showsNothing:
             return Autocomplete.isBlankToTheLineEnd(told.after)
-                && (inlineAnswerToCome(where: told.before) != nil || currencyWaitsForRates(before: told.before + autocomplete.typed.text))
+                && autocomplete.typed.readings(after: told.before).contains {
+                    inlineAnswerToCome(before: $0) != nil || currencyWaitsForRates(before: $0)
+                }
         }
     }
 

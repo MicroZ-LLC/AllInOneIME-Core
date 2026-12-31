@@ -35,8 +35,10 @@ extension Autocomplete.Typed {
         }
         let shown = fits.filter { $0.left > 0 && ($0.isWhole || $0.same >= Self.compared) }
         guard let best = shown.max(by: { $0.rank < $1.rank }) else {
-            let isUnlike = fits.allSatisfy { $0.left > 0 && $0.same < Self.hardlyByChance }
-            return isUnlike ? .anotherText : .showsNothing
+            guard let alike = fits.filter({ $0.same >= Self.hardlyByChance }).max(by: { $0.rank < $1.rank }) else {
+                return typed.count > Self.mostMissing ? .anotherText : .showsNothing
+            }
+            return answer(told + text.suffix(alike.missing)) == nil ? .showsNothing : .doubtful(showsAll: alike.missing == 0)
         }
         let chance = !best.isWhole ? Self.looked : best.missing == 0 ? Self.hardlyByChance : Self.compared
         let rivals = fits.filter {
@@ -45,6 +47,10 @@ extension Autocomplete.Typed {
         let read = told + text.suffix(best.missing), found = rivals.isEmpty ? nil : answer(read)
         let isDoubtful = rivals.contains { answer(told + text.suffix($0.missing)) != found }
         return isDoubtful ? .doubtful(showsAll: best.missing == 0) : .sure(read)
+    }
+
+    func readings(after told: String) -> [String] {
+        [text] + (0...min(Self.mostMissing, text.count)).map { told + text.suffix($0) }
     }
 
     private static func plain(_ text: Substring) -> String { String(text.map { alike[$0] ?? $0 }).lowercased() }
