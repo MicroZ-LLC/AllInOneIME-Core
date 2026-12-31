@@ -268,10 +268,10 @@ import Testing
 
     static let overlaps = [
         ("15% of 12", "121"), ("15% of 12", "12"), ("15% of 1", "2312"), ("15% of 12345", "12345"), ("15% of 1234512", "3451234512"),
-        ("we walked 5", "55 miles"), ("300 USD 300", " USD 300 USD"), ("so 9am to 1", "11am"),
+        ("we walked 5", "55 miles"), ("300 USD 300", " USD 300 USD"), ("12345", "12345 miles"), ("123456", "123456 miles"), ("so 9am to 1", "11am"),
     ]
 
-    @Test(arguments: overlaps, [1, 2, 3, 4, 5, 6])
+    @Test(arguments: overlaps, [1, 2, 3, 4, 5, 6, 9, 10, 11])
     func keysThatAlsoEndTheTextBeforeAreNotTakenForTheNewOnes(_ text: (there: String, typed: String), late: Int) async {
         let now = Date(timeIntervalSince1970: 1_766_448_000), utc = TimeZone(secondsFromGMT: 0) ?? .current
         let setting = InlineAnswer.Setting(now: now, timeZone: utc, region: "US", interfaceLanguage: "en", writesChinese: false)
