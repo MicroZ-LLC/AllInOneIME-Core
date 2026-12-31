@@ -101,17 +101,18 @@ enum MailOwner {
     ]
 
     private static let behindMe: Set = [
-        "at", "by", "via", "on", "anytime", "any", "whenever", "directly", "please", "or", "back", "here", "through", "mail",
+        "at", "by", "via", "on", "anytime", "any", "whenever", "directly", "please", "back", "here", "through", "mail",
         "email", "is",
     ]
     private static let starts: Set = [
         "you", "please", "can", "could", "feel", "just", "send", "email", "e-mail", "mail", "reach", "contact", "ping", "cc", "forward",
         "drop", "shoot", "write", "so", "then", "and", "or", "if", "the", "best", "kindly", "also", "sure", "any",
     ]
+    private static let turns: Set = ["can't", "cannot", "cant", "couldn't", "unable", "not", "don't", "never", "if", "unless", "instead"]
     private static let whereIAm = ["i can be reached", "i'm reachable", "i'm best reached", "i'm always reachable"]
 
     private static func asksForMe(_ words: [String]) -> Bool {
-        guard words.first.map(starts.contains) == true else { return false }
+        guard words.first.map(starts.contains) == true, !words.contains(where: turns.contains) else { return false }
         return words.indices.dropFirst().contains { at in
             guard ["me", "us"].contains(words[at]), asks.contains(words[at - 1]) else { return false }
             let rest = words[(at + 1)...]

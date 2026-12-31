@@ -20,7 +20,7 @@ struct ToldAmounts {
             let before = String(numbers.characters[..<number.range.lowerBound]).trimmingCharacters(in: .whitespaces)
             return Amount(value: number.value.flatMap { Self.scaled($0, after) }, before: before, after: after)
         }
-        let spelled = text.split { !$0.isLetter || $0.isWide }.map(String.init)
+        let spelled = Self.words(text)
         words = spelled.compactMap { Self.spelledOut[$0] }
         namesATime = spelled.indices.contains { at in
             guard Self.spelledOut[spelled[at]] != nil || ["one", "an", "a"].contains(spelled[at]) else { return false }
@@ -30,10 +30,13 @@ struct ToldAmounts {
         words += Self.together.filter { text.contains($0.key) }.map(\.value)
     }
 
+    private static func words(_ text: String) -> [String] { text.split { !$0.isLetter || $0.isWide }.map(String.init) }
+
     var areCounted: Bool {
         guard !amounts.contains(where: Self.isADate) else { return false }
-        let bare = ["浪费", "浪費", "费时", "費時", "费劲", "費勁"].reduce(text) { $0.replacingOccurrences(of: $1, with: "") }
-        return (Self.money + Self.rates).contains(where: bare.contains) || !namesATime && !amounts.contains(where: Self.isADuration)
+        let bare = Self.notMoney.reduce(text) { $0.replacingOccurrences(of: $1, with: "") }
+        let namesMoney = (Self.money + Self.rates).contains(where: bare.contains) || !Self.moneyWords.isDisjoint(with: Self.words(text))
+        return namesMoney || !namesATime && !amounts.contains(where: Self.isADuration)
     }
 
     func hold(_ asked: String) -> Bool {
@@ -95,9 +98,13 @@ struct ToldAmounts {
         "june", "july", "sept", "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec",
     ]
     private static let money = [
-        "$", "¥", "￥", "€", "£", "元", "块", "塊", "钱", "錢", "工资", "工資", "薪", "租", "价", "價", "费", "費", "美金", "刀", "rent", "salary", "price",
-        "cost", "pay",
-        "paid", "bill", "fee", "bucks", "dollar",
+        "$", "¥", "￥", "€", "£", "元", "块", "塊", "钱", "錢", "工资", "工資", "薪", "租", "价", "價", "费", "費", "美金", "刀",
+    ]
+    private static let moneyWords: Set = [
+        "rent", "salary", "price", "prices", "cost", "costs", "pay", "pays", "paid", "bill", "fee", "fees", "bucks", "dollar", "dollars",
+    ]
+    private static let notMoney = [
+        "浪费", "浪費", "费时", "費時", "费劲", "費勁", "免费", "免費", "评价", "評價", "单元", "單元", "一块儿", "一塊兒", "一块", "一塊",
     ]
     private static let rates = [
         "每天", "每日", "每周", "每週", "每月", "每年", "a day", "per day", "every day", "daily", "a week", "per week", "every week",
