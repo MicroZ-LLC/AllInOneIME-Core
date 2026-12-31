@@ -43,7 +43,7 @@ import AllInOneIMETestSupport
 
     @Test func theKeptTableIsUsedAfterARestartWhileTheSwitchShowsOff() async throws {
         let file = TestScratch.temporary("rates-\(UUID().uuidString)/rates.json"), asked = Locked(initialState: 0)
-        await CurrencyRatesStoreTests.arrives(CurrencyRatesStore(file: file) { InlineAnswerMoreKindsTests.rates })
+        try await CurrencyRatesStoreTests.arrives(CurrencyRatesStore(file: file) { InlineAnswerMoreKindsTests.rates })
         await withInterfaceLanguage("en") {
             for hours in [6.0, 48] {
                 let r = InlineAnswerSessionTests().rig(change: { $0.cloudAutocompleteMac = nil }) {
@@ -98,7 +98,7 @@ import AllInOneIMETestSupport
             for await _ in opened { break }
             return stillThere ? InlineAnswerMoreKindsTests.rates : CurrencyRates(perDollar: ["USD": 1, "EUR": 0.9], fetchedAt: now)
         })
-        await CurrencyRatesStoreTests.arrives(store)
+        try await CurrencyRatesStoreTests.arrives(store)
         fails.withLock { $0 = false }
         time.withLock { $0 += 2 * 3600 }
         await withInterfaceLanguage("en") {
@@ -116,9 +116,9 @@ import AllInOneIMETestSupport
         try FileManager.default.removeItem(at: file.deletingLastPathComponent())
     }
 
-    @Test func aDownloadThatEndsWhileTheKeyIsHandledIsAnsweredToo() async {
+    @Test func aDownloadThatEndsWhileTheKeyIsHandledIsAnsweredToo() async throws {
         let store = CurrencyRatesStore(file: nil) { InlineAnswerMoreKindsTests.rates }
-        await CurrencyRatesStoreTests.arrives(store)
+        try await CurrencyRatesStoreTests.arrives(store)
         await withInterfaceLanguage("en") {
             let r = InlineAnswerMoreKindsTests.rig { $0.currencyRates = CurrencyRatesStore(file: nil) { throw URLError(.timedOut) } }
             r.start()
@@ -133,7 +133,7 @@ import AllInOneIMETestSupport
     @Test(arguments: [(" to TWD", 9), (" to Euro", 9), (" To yen", 9), (" to nobody", 10), (" ", 10), (" and", 10), (" in ", 10), ("换成台币", 9), ("的", 10)])
     func namingATargetIsNotTurningTheAnswerDown(_ goesOn: String, notTaken: Int) async throws {
         let store = CurrencyRatesStore(file: nil) { InlineAnswerMoreKindsTests.rates }
-        await CurrencyRatesStoreTests.arrives(store)
+        try await CurrencyRatesStoreTests.arrives(store)
         try await withInterfaceLanguage("en") {
             let r = InlineAnswerMoreKindsTests.rig { $0.currencyRates = store }
             r.start()
