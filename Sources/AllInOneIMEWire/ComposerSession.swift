@@ -258,6 +258,7 @@ public final class ComposerSession: @unchecked Sendable {
 
     private func panel(shown: Bool) -> [Output] {
         host.panel(shown: shown, in: self)
+        waitForOneAtList()
         return tellPanel(shown || suggesting.up)
     }
 
