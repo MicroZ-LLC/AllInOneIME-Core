@@ -239,6 +239,34 @@ import AllInOneIMETestSupport
         }
     }
 
+    @Test(arguments: [("300 USD to", " TWD"), ("300 USD ", "to TWD"), ("300 ", "USD to TWD"), ("", "300 USD to TWD")], [1, 4])
+    func ratesNotHereYetAreAskedForOnceALateFieldCatchesUp(_ text: (there: String, typed: String), late: Int) async {
+        await withInterfaceLanguage("en") {
+            let r = InlineAnswerSessionTests().rig(
+                wantedOnly: true, services: { $0.currencyRates = CurrencyRatesStore(file: nil) { InlineAnswerMoreKindsTests.rates } })
+            r.start(text.there)
+            let pauses = Locked(initialState: 0)
+            r.host.reading = FakeHost.FieldReads(
+                context: { [host = r.host] in
+                    var context = host.context
+                    if pauses.withLock({ $0 }) < 2 { context.text = FieldText(before: String(host.document.dropLast(late)), after: "") }
+                    return context
+                }, text: { _ in nil })
+            for character in text.typed {
+                let key = character == " " ? FakeHost.space : KeyEvent(keyCode: 0, characters: String(character))
+                var context = r.host.context(wantedFor: key)
+                context.text = nil
+                r.host.press(key, with: context)
+            }
+            for _ in 0..<4 where r.host.ghost?.contains("≈") != true {
+                pauses.withLock { $0 += 1 }
+                r.pauseEnds()
+                r.host.settle(timeout: 1) { r.host.ghost?.contains("≈") == true }
+            }
+            #expect(r.host.ghost == " (≈ NT$9,600)", "\(r.host.ghost ?? "nothing")")
+        }
+    }
+
     enum Rates: CaseIterable { case there, onTheWay, slow }
 
     @Test(arguments: Rates.allCases, [(false, false), (false, true), (true, false), (true, true)])

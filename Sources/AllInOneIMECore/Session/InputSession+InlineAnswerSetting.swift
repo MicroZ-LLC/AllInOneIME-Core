@@ -62,8 +62,8 @@ extension InputSession {
             && InlineAnswer.mayNeedRates(typed: typed, in: inlineAnswerSetting(before: typed))
     }
 
-    func currencyWaitsForRates() -> Bool {
-        let typed = autocomplete.typed.text
+    func currencyWaitsForRates(before text: String? = nil) -> Bool {
+        let typed = text ?? autocomplete.typed.text
         return !services.autocomplete.learning.answersStopped(.currency, in: app)
             && InlineAnswer.wantsRates(before: typed, in: impersonalAnswerSetting(services.loadSettings()))
     }
@@ -154,7 +154,8 @@ extension InputSession {
         case .sure, .anotherText: return false
         case let .doubtful(showsAll): return !showsAll || autocomplete.readsAgain.told != told.before
         case .showsNothing:
-            return inlineAnswerToCome(where: told.before) != nil && Autocomplete.isBlankToTheLineEnd(told.after)
+            return Autocomplete.isBlankToTheLineEnd(told.after)
+                && (inlineAnswerToCome(where: told.before) != nil || currencyWaitsForRates(before: told.before + autocomplete.typed.text))
         }
     }
 
