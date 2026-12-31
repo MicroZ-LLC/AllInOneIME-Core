@@ -66,7 +66,7 @@ struct InlineAnswerAfterASpaceAcceptanceTests {
         }
     }
 
-    @Test(arguments: ["我们3天后", "See you in 3 days", "days until Christmas"])
+    @Test(arguments: ["我们3天后", "See you in 3 days"])
     func aDateToo(_ typed: String) async throws {
         try await withInterfaceLanguage("en") {
             let r = Added.rig()
@@ -122,6 +122,17 @@ struct InlineAnswerAfterASpaceAcceptanceTests {
             #expect(r.host.press(FakeHost.escape) && r.host.ghost == nil && r.host.document == "3+5= ")
             r.clock.advance(0.5)
             Session.leavesToTheApp(r, FakeHost.tab)
+        }
+    }
+
+    @Test(arguments: ["离春节还有", "離春節還有", "离6月1日还有", "离父亲节还有", "days until Christmas", "how many days until Halloween"])
+    func theDaysLeftUntilADateGiveNothingBeforeOrAfterASpace(_ typed: String) async {
+        await withInterfaceLanguage("en") {
+            for space in Self.spaces {
+                let r = Added.rig()
+                Session.shows(r, typed, nil)
+                Self.takesItDown(r, typed, space)
+            }
         }
     }
 
