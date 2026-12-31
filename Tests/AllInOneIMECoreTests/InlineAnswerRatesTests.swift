@@ -41,6 +41,36 @@ import AllInOneIMETestSupport
         }
     }
 
+    @Test func aSpaceAfterTheAmountKeepsTheConversionAndANamedCurrencyStillFollows() async {
+        await withInterfaceLanguage("en") {
+            let r = InlineAnswerMoreKindsTests.rig {
+                $0.inlineAnswerPlace = { .init(timeZone: .gmt, region: "CN") }
+                $0.currencyRates = CurrencyRatesStore(file: nil) { InlineAnswerMoreKindsTests.rates }
+            }
+            r.start()
+            r.host.type("300 USD ")
+            #expect(r.host.settle(timeout: 10) { r.host.ghost == "(≈ ¥2,100)" })
+            r.host.type("to TWD")
+            #expect(r.host.ghost == " (≈ NT$9,600)")
+            r.host.type(" ")
+            #expect(r.host.ghost == "(≈ NT$9,600)")
+            r.take()
+            #expect(r.host.document == "300 USD to TWD (≈ NT$9,600)")
+        }
+    }
+
+    @Test func anAnswerWavedAwayDoesNotComeBackAfterASpace() async {
+        await withInterfaceLanguage("en") {
+            let r = InlineAnswerSessionTests().rig()
+            r.start()
+            r.host.type("we walked 5 miles")
+            #expect(r.host.ghost == " (8 km)")
+            r.host.press(FakeHost.escape)
+            r.host.type(" ")
+            #expect(r.host.ghost == nil)
+        }
+    }
+
     @Test func theKeptTableIsUsedAfterARestartWhileTheSwitchShowsOff() async throws {
         let file = TestScratch.temporary("rates-\(UUID().uuidString)/rates.json"), asked = Locked(initialState: 0)
         try await CurrencyRatesStoreTests.arrives(CurrencyRatesStore(file: file) { InlineAnswerMoreKindsTests.rates })
@@ -130,7 +160,7 @@ import AllInOneIMETestSupport
         }
     }
 
-    @Test(arguments: [(" to TWD", 9), (" to Euro", 9), (" To yen", 9), (" to nobody", 10), (" ", 10), (" and", 10), (" in ", 10), ("换成台币", 9), ("的", 10)])
+    @Test(arguments: [(" to TWD", 9), (" to Euro", 9), (" To yen", 9), (" to nobody", 10), (" ", 9), (" and", 10), (" in ", 10), ("换成台币", 9), ("的", 10)])
     func namingATargetIsNotTurningTheAnswerDown(_ goesOn: String, notTaken: Int) async throws {
         let store = CurrencyRatesStore(file: nil) { InlineAnswerMoreKindsTests.rates }
         try await CurrencyRatesStoreTests.arrives(store)
@@ -144,6 +174,29 @@ import AllInOneIMETestSupport
             r.host.type(goesOn)
             #expect((r.host.ghost != nil) == (notTaken == 9), "\(r.host.ghost ?? "nothing")")
             if notTaken == 10 { r.start() }
+            #expect(r.store.learning.answersNotTaken(.currency, in: app) == notTaken)
+        }
+    }
+
+    @Test(arguments: [("\t", 0), ("x", 5), ("", 4)])
+    func aConversionThatComesBackAfterALateSpaceCountsOnce(_ then: String, notTaken: Int) async throws {
+        let store = CurrencyRatesStore(file: nil) { InlineAnswerMoreKindsTests.rates }
+        try await CurrencyRatesStoreTests.arrives(store)
+        try await withInterfaceLanguage("en") {
+            let r = InlineAnswerMoreKindsTests.rig { $0.currencyRates = store }
+            r.start()
+            let app = try #require(r.host.session.app)
+            r.store.learn { $0.setAnswersNotTaken(4, .currency, in: app) }
+            r.host.type("300 USD")
+            #expect(r.host.ghost == " (≈ ¥2,100)")
+            var context = r.host.context(wantedFor: FakeHost.space)
+            context.text = nil
+            r.host.session.autocomplete.known = nil
+            r.host.press(FakeHost.space, with: context)
+            r.pauseEnds()
+            #expect(r.host.ghost == "(≈ ¥2,100)", "\(r.host.ghost ?? "nothing")")
+            if then == "\t" { r.take() } else { r.host.type(then) }
+            r.start()
             #expect(r.store.learning.answersNotTaken(.currency, in: app) == notTaken)
         }
     }
@@ -162,7 +215,9 @@ import AllInOneIMETestSupport
         }
     }
 
-    @Test(arguments: [true, false]) func ratesThatArriveAfterAClickElsewhereShowNothing(clicks: Bool) async {
+    enum Caret: CaseIterable { case stays, moves, movesByAClick }
+
+    @Test(arguments: Caret.allCases) func ratesThatArriveOnceTheCaretIsElsewhereShowNothing(caret: Caret) async {
         await withInterfaceLanguage("en") {
             let (r, arrive) = Self.waitingForRates(), clickedAt = Locked<TimeInterval?>(initialState: nil), clock = r.clock
             r.host.session.services.buttonUsedWithin = { seconds in clickedAt.withLock { $0 }.map { clock.now - $0 <= seconds } ?? false }
@@ -170,11 +225,13 @@ import AllInOneIMETestSupport
             r.host.caretOffset = 8
             r.host.type("300 USD")
             clock.advance(1)
-            if clicks { clickedAt.withLock { $0 = clock.now } }
-            r.host.caretOffset = 7
+            if caret == .movesByAClick { clickedAt.withLock { $0 = clock.now } }
+            if caret != .stays { r.host.caretOffset = 7 }
             clock.advance(1)
             arrive()
-            #expect(r.host.settle(timeout: clicks ? 0.5 : 10) { r.host.ghost != nil } == !clicks, "\(r.host.ghost ?? "nothing")")
+            #expect(r.host.settle(timeout: caret == .stays ? 10 : 0.5) { r.host.ghost != nil } == (caret == .stays), "\(r.host.ghost ?? "nothing")")
+            for _ in 0..<4 where caret == .moves { r.pauseEnds() }
+            #expect(caret != .moves || r.host.ghost?.contains("≈") != true, "\(r.host.ghost ?? "nothing")")
         }
     }
 
@@ -202,6 +259,109 @@ import AllInOneIMETestSupport
             if clicks { clickedAt.withLock { $0 = clock.now } }
             r.pauseEnds()
             #expect(r.host.settle(timeout: clicks ? 0.5 : 10) { asked.withLock { $0 } > 0 } == !clicks)
+        }
+    }
+
+    @Test(arguments: [("300 USD to", " TWD"), ("300 USD ", "to TWD"), ("300 ", "USD to TWD"), ("", "300 USD to TWD")], [1, 4])
+    func ratesNotHereYetAreAskedForOnceALateFieldCatchesUp(_ text: (there: String, typed: String), late: Int) async {
+        await withInterfaceLanguage("en") {
+            let r = InlineAnswerSessionTests().rig(
+                wantedOnly: true, services: { $0.currencyRates = CurrencyRatesStore(file: nil) { InlineAnswerMoreKindsTests.rates } })
+            r.start(text.there)
+            let pauses = Locked(initialState: 0)
+            r.host.reading = FakeHost.FieldReads(
+                context: { [unowned host = r.host] in
+                    var context = host.context
+                    if pauses.withLock({ $0 }) < 2 { context.text = FieldText(before: String(host.document.dropLast(late)), after: "") }
+                    return context
+                }, text: { _ in nil })
+            for character in text.typed {
+                let key = character == " " ? FakeHost.space : KeyEvent(keyCode: 0, characters: String(character))
+                var context = r.host.context(wantedFor: key)
+                context.text = nil
+                r.host.press(key, with: context)
+            }
+            for _ in 0..<4 where r.host.ghost?.contains("≈") != true {
+                pauses.withLock { $0 += 1 }
+                r.pauseEnds()
+                r.host.settle(timeout: 1) { r.host.ghost?.contains("≈") == true }
+            }
+            #expect(r.host.ghost == " (≈ NT$9,600)", "\(r.host.ghost ?? "nothing")")
+        }
+    }
+
+    enum Rates: CaseIterable { case there, onTheWay, slow }
+
+    @Test(arguments: Rates.allCases, [(false, false), (false, true), (true, false), (true, true)])
+    func theAnswerTakesThePlaceOfASuggestionThatIsTypedThrough(rates: Rates, told: (afterAWhile: Bool, late: Bool)) async throws {
+        let (opened, gate) = AsyncStream.makeStream(of: Void.self)
+        let store = CurrencyRatesStore(file: nil) {
+            for await _ in opened where rates == .slow { break }
+            return InlineAnswerMoreKindsTests.rates
+        }
+        if rates != .slow { gate.finish() }
+        if rates == .there { try await CurrencyRatesStoreTests.arrives(store) }
+        await withInterfaceLanguage("en") {
+            let r = InlineAnswerSessionTests().rig(wantedOnly: true, suggests: " TWD exchange rate", services: { $0.currencyRates = store })
+            r.start()
+            r.host.type("300 USD to")
+            r.pauseEnds()
+            #expect(r.host.ghost == " TWD exchange rate")
+            if told.afterAWhile { r.clock.advance(4) }
+            for character in " TWD" {
+                let key = character == " " ? FakeHost.space : KeyEvent(keyCode: 0, characters: String(character))
+                var context = r.host.context(wantedFor: key)
+                if told.late, let text = context.text {
+                    context.text = FieldText(before: String(text.before.dropLast()), after: text.after)
+                }
+                r.host.press(key, with: context)
+            }
+            if r.host.ghost != " (≈ NT$9,600)" { r.pauseEnds() }
+            gate.yield()
+            #expect(r.host.settle(timeout: 10) { r.host.ghost == " (≈ NT$9,600)" }, "\(r.host.ghost ?? "nothing")")
+        }
+    }
+
+    @Test(arguments: [("300 USD ", "to", " TWD", " exchange rate", " (≈ NT$9,600)"), ("15% ", "of", " 230", " people", " = 34.5"), ("my ", "email", " is", " here", " li@example.com")])
+    func theAnswerOfATextThatWasPartlyThereTakesThePlaceOfASuggestionTypedThrough(
+        _ text: (there: String, typed: String, through: String, rest: String, answer: String)
+    ) async throws {
+        let store = CurrencyRatesStore(file: nil) { InlineAnswerMoreKindsTests.rates }
+        try await CurrencyRatesStoreTests.arrives(store)
+        await withInterfaceLanguage("en") {
+            let r = InlineAnswerSessionTests().rig(wantedOnly: true, suggests: text.through + text.rest, services: {
+                $0.currencyRates = store
+                $0.accountMail = { "li@example.com" }
+            })
+            r.start(text.there)
+            r.host.type(text.typed)
+            r.pauseEnds()
+            #expect(r.host.ghost == text.through + text.rest)
+            r.clock.advance(4)
+            for character in text.through {
+                let key = character == " " ? FakeHost.space : KeyEvent(keyCode: 0, characters: String(character))
+                var context = r.host.context(wantedFor: key)
+                context.text = nil
+                r.host.press(key, with: context)
+            }
+            #expect(r.host.ghost == text.rest)
+            r.pauseEnds()
+            #expect(r.host.settle(timeout: 10) { r.host.ghost == text.answer }, "\(r.host.ghost ?? "nothing")")
+        }
+    }
+
+    @Test func aSuggestionTypedThroughStaysWhenNoRatesCanCome() async {
+        struct Offline: Error {}
+        let store = CurrencyRatesStore(file: nil) { throw Offline() }
+        await withInterfaceLanguage("en") {
+            let r = InlineAnswerSessionTests().rig(wantedOnly: true, suggests: " TWD exchange rate", services: { $0.currencyRates = store })
+            r.start()
+            r.host.type("300 USD to")
+            r.pauseEnds()
+            r.clock.advance(4)
+            r.host.type(" TWD")
+            r.pauseEnds()
+            #expect(!r.host.settle(timeout: 1) { r.host.ghost != " exchange rate" } && r.model.requests.count == 1)
         }
     }
 
