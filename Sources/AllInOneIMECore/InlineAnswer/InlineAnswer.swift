@@ -26,6 +26,7 @@ public enum InlineAnswer {
         var interfaceLanguage: String
         var writesChinese: Bool
         var rates: CurrencyRates?
+        var holidays: CalendarHolidays?
         var mail: String?
         var link: String?
 
@@ -70,8 +71,8 @@ public enum InlineAnswer {
 
     private static func finders(inAnyLanguage: Bool) -> [Finder] {
         inAnyLanguage
-            ? [sum, timestamp]
-            : [date, timeZone, unit, currency, mail, link, portion, duration, countdown, capitals]
+            ? [sum, timestamp, countdown]
+            : [date, timeZone, unit, currency, mail, link, portion, duration, capitals]
     }
 
     static func finders(for line: String) -> [Finder] {

@@ -96,7 +96,7 @@ public struct Config: Codable, Equatable, Sendable {
     public var useSelection: Bool
     public var appProfiles: [String: AppProfile]
     public var redaction: RedactionSettings
-    public var autocomplete = false, cloudAutocompleteMac: String?
+    public var autocomplete = false, cloudAutocompleteMac: String?, calendarHolidays = false, holidayCalendars: [String: Bool] = [:]
     public var iCloudSync: ICloudSyncSettings
     public var notes: NoteSettings
     public var suggestions: Bool?
@@ -230,7 +230,7 @@ public struct Config: Codable, Equatable, Sendable {
         case englishWords, addedEnglishWords, learnsEnglishWords, removedCandidates
         case checkForUpdates, notifiesUpdates, installsUpdates, betaUpdates, sendsInstallID, useSelection, appProfiles
         case rememberQuestions, questionRounds, questionContinueIn, questionBackend, sessionMCP
-        case redaction, autocomplete, cloudAutocompleteMac
+        case redaction, autocomplete, cloudAutocompleteMac, calendarHolidays, holidayCalendars
         case iCloudSync
         case notes
         case suggestions, completionSources, completionSourcesOff, pluginsSeen, pluginPreferences, unconfirmedCommands, suggestionsInsert
@@ -330,7 +330,7 @@ public struct Config: Codable, Equatable, Sendable {
         (useSelection, translateAsYouType) = try Self.decodeSelectionAndTranslation(c, default: d)
         appProfiles = AppProfile.decodeAll(c, forKey: .appProfiles)
         redaction = try c.decodeIfPresent(RedactionSettings.self, forKey: .redaction) ?? d.redaction
-        (autocomplete, cloudAutocompleteMac) = Self.decodeAutocomplete(c, default: d)
+        ((autocomplete, cloudAutocompleteMac), (calendarHolidays, holidayCalendars)) = Self.decodeAutocomplete(c, default: d)
         extensionSources = ExtensionSource.decodeAll(c, forKey: .extensionSources)
         iCloudSync = (try? c.decodeIfPresent(ICloudSyncSettings.self, forKey: .iCloudSync)).flatMap { $0 } ?? d.iCloudSync
         notes = (try? c.decodeIfPresent(NoteSettings.self, forKey: .notes)).flatMap { $0 } ?? d.notes

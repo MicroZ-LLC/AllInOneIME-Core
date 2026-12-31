@@ -2,29 +2,36 @@ import Foundation
 
 extension InlineAnswer {
     static let countdown = Finder(kind: .countdown) { line, setting in
-        let calendar = setting.calendar(), today = calendar.startOfDay(for: setting.now)
-        if let (day, length) = chineseCountdown(line), let days = days(until: day.observed(in: setting.region), from: today, calendar) {
+        if let (day, length) = chineseCountdown(line, setting.holidays), let days = days(until: day, in: setting) {
             return [Match(length: length) { _ in " \(days) 天" }]
         }
-        if let (day, length) = englishCountdown(line), let days = days(until: day.observed(in: setting.region), from: today, calendar) {
+        if let (day, length) = englishCountdown(line, setting.holidays), let days = days(until: day, in: setting) {
             return [Match(length: length) { _ in " = \(days)" }]
         }
         return []
     }
 
-    private static func chineseCountdown(_ typed: InlineAnswerLine) -> (NamedDay, Int)? {
+    fileprivate enum CountedDay {
+        case builtIn(NamedDay)
+        case inCalendars(CalendarHolidays, name: String)
+    }
+
+    private static let chineseLeads = ["离", "離", "距", "距离", "距離"]
+
+    private static func chineseCountdown(_ typed: InlineAnswerLine, _ holidays: CalendarHolidays?) -> (CountedDay, Int)? {
         var line = typed
         guard line.take(longestOf: ["还有", "還有"]) != nil else { return nil }
         line.skipSpaces()
-        guard let day = line.take(longestOf: chineseDays.keys).flatMap({ chineseDays[$0] }) ?? line.takeMonthAndDay() else { return nil }
+        let named = line.takeName(in: holidays, after: chineseLeads) ?? line.takeBuiltInDay(chineseDays)
+        guard let day = named ?? line.takeMonthAndDay().map(CountedDay.builtIn) else { return nil }
         line.skipSpaces()
-        guard line.take(longestOf: ["离", "離", "距", "距离", "距離"]) != nil else { return nil }
+        guard line.take(longestOf: chineseLeads) != nil else { return nil }
         return (day, line.length)
     }
 
-    private static func englishCountdown(_ typed: InlineAnswerLine) -> (NamedDay, Int)? {
+    private static func englishCountdown(_ typed: InlineAnswerLine, _ holidays: CalendarHolidays?) -> (CountedDay, Int)? {
         var line = typed
-        guard let day = line.take(longestOf: englishDays.keys).flatMap({ englishDays[$0] }), line.skipSpaces(),
+        guard let day = line.takeName(in: holidays, after: ["until"]) ?? line.takeBuiltInDay(englishDays), line.skipSpaces(),
             line.take(longestOf: ["until"]) != nil, line.skipSpaces(), line.take(longestOf: ["days"]) != nil, line.startsWord,
             !countsAlready(line)
         else { return nil }
@@ -41,18 +48,54 @@ extension InlineAnswer {
     private static let asksForDays = ["how many", "how many more", "number of", "remaining", "the"]
     private static let yearsAhead = 8
 
-    private static func days(until day: NamedDay?, from today: Date, _ calendar: Calendar) -> Int? {
-        let year = calendar.component(.year, from: today)
-        for year in year...year + yearsAhead {
-            guard let next = day?.date(in: year, calendar), next >= today else { continue }
-            let days = calendar.dateComponents([.day], from: today, to: next).day ?? 0
-            return days > 0 ? days : nil
-        }
-        return nil
+    private static func days(until day: CountedDay, in setting: Setting) -> Int? {
+        let today = CalendarHolidays.Day(of: setting.now, in: setting.timeZone)
+        guard let next = next(day, from: today, in: setting), next > today else { return nil }
+        return next.number - today.number
     }
+
+    private static func next(_ day: CountedDay, from today: CalendarHolidays.Day, in setting: Setting) -> CalendarHolidays.Day? {
+        switch day {
+        case let .builtIn(day): return next(day, in: setting)
+        case let .inCalendars(holidays, name):
+            let builtIn = builtInDays[CalendarHolidays.key(name)].flatMap { next($0, in: setting) }
+            let starts = holidays.starts(of: name, from: today)
+            if starts.count > 1 { return builtIn.flatMap { starts.contains($0) ? $0 : nil } }
+            return starts.first ?? builtIn
+        }
+    }
+
+    private static func next(_ day: NamedDay, in setting: Setting) -> CalendarHolidays.Day? {
+        let calendar = setting.calendar(), today = calendar.startOfDay(for: setting.now), year = calendar.component(.year, from: today)
+        guard let day = day.observed(in: setting.region) else { return nil }
+        return (year...year + yearsAhead).lazy.compactMap { day.date(in: $0, calendar) }.first { $0 >= today }
+            .map { CalendarHolidays.Day(of: $0, in: setting.timeZone) }
+    }
+
+    private static let builtInDays = Dictionary(
+        chineseDays.merging(englishDays) { first, _ in first }.map { (CalendarHolidays.key($0), $1) },
+        uniquingKeysWith: { first, _ in first })
 }
 
 extension InlineAnswerLine {
+    fileprivate mutating func takeBuiltInDay(_ days: [String: InlineAnswer.NamedDay]) -> InlineAnswer.CountedDay? {
+        take(longestOf: days.keys).flatMap { days[$0] }.map(InlineAnswer.CountedDay.builtIn)
+    }
+
+    fileprivate mutating func takeName(in holidays: CalendarHolidays?, after leads: [String]) -> InlineAnswer.CountedDay? {
+        guard let holidays, !holidays.isEmpty else { return nil }
+        for length in (1...holidays.longestTypedName).reversed() {
+            var line = self
+            guard let name = line.take(last: length), name.first?.isWhitespace == false, name.last?.isWhitespace == false else { continue }
+            let nameTaken = line
+            line.skipSpaces()
+            guard line.take(longestOf: leads) != nil, holidays.names(name) else { continue }
+            self = nameTaken
+            return .inCalendars(holidays, name: name)
+        }
+        return nil
+    }
+
     fileprivate mutating func takeMonthAndDay() -> InlineAnswer.NamedDay? {
         guard take("日") || take("号") || take("號"), let day = takeDigits(1...2), take("月"), let month = takeDigits(1...2) else { return nil }
         return .on(month: month, day: day)

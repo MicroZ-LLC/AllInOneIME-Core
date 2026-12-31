@@ -43,6 +43,12 @@ struct InlineAnswerLine: Sendable {
         return longest
     }
 
+    mutating func take(last count: Int) -> String? {
+        guard count <= end else { return nil }
+        defer { end -= count }
+        return String(characters[(end - count)..<end])
+    }
+
     mutating func takeDigits(_ count: ClosedRange<Int>) -> Int? {
         let digits = characters[..<end].reversed().prefix { $0.isASCII && $0.isNumber }.count
         guard count.contains(digits) else { return nil }
