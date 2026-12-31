@@ -14,6 +14,7 @@ struct PinyinOfferField {
     var offer: Offer?
     var token = 0
     var reading: Int?
+    var pageAsked: (focus: Int, id: Int)?
     var declined: Set<String> = []
     var convert: (TypedPinyin) -> (letters: String, chinese: String)? = { _ in nil }
 
@@ -71,7 +72,19 @@ extension InputSession {
     }
 
     public func pinyinOfferAsksThePage(_ id: Int) -> Bool {
-        id == pinyinOffer.reading && passwordField != .yes && passwordField != .no && currentField.chromiumBrowser && !secureInputActive()
+        guard id == pinyinOffer.reading, passwordField != .yes, passwordField != .no, currentField.chromiumBrowser, !secureInputActive(),
+            pinyinOffer.pageAsked?.focus != fieldSession
+        else { return false }
+        pinyinOffer.pageAsked = (fieldSession, id)
+        return true
+    }
+
+    func pinyinOfferFieldRead(_ context: FieldContext, id: Int) {
+        if id == pinyinOffer.reading { return pinyinOfferRead(context) }
+        guard id == pinyinOffer.pageAsked?.id, passwordField == .no,
+            services.uptime() - autocomplete.keyAt >= PinyinOfferField.pause
+        else { return }
+        pinyinOfferDue(pinyinOffer.token)
     }
 
     func pinyinOfferDue(_ token: Int) {

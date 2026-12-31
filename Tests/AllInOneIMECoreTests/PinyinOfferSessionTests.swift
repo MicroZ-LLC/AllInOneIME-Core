@@ -244,16 +244,56 @@ struct PinyinOfferSessionTests {
         }
     }
 
-    @Test func onlyABrowsersFieldThatIsNotToldAsksThePage() async {
+    func reading(_ r: Rig) -> Int { r.host.session.pinyinOffer.reading ?? 0 }
+
+    @Test(arguments: [("com.google.Chrome", true), ("com.apple.TextEdit", false)])
+    func onlyABrowsersFieldThatIsNotToldAsksThePage(app: String, asks: Bool) async {
         await inEnglish {
-            for (app, asks) in [("com.google.Chrome", true), ("com.apple.TextEdit", false)] {
-                let r = rig(app: app)
-                r.host.cannotTellPasswordField = true
-                r.host.type(Self.letters)
-                #expect(!r.host.session.pinyinOfferAsksThePage(PinyinOfferField.firstReading - 1))
-                r.host.session.pinyinOffer.reading = -7
-                #expect(r.host.session.pinyinOfferAsksThePage(-7) == asks && !r.host.session.pinyinOfferAsksThePage(1))
-            }
+            let r = rig(app: app)
+            (r.host.cannotTellPasswordField, r.host.fieldReadsWait) = (true, true)
+            r.write(Self.letters)
+            #expect(!r.host.session.pinyinOfferAsksThePage(1))
+            #expect(r.host.session.pinyinOfferAsksThePage(reading(r)) == asks)
+        }
+    }
+
+    @Test func aPageIsAskedOnceInAField() async {
+        await inEnglish {
+            let r = rig(app: "com.google.Chrome")
+            (r.host.cannotTellPasswordField, r.host.fieldReadsWait) = (true, true)
+            r.write(Self.letters)
+            #expect(r.host.session.pinyinOfferAsksThePage(reading(r)))
+            r.write(" " + Self.letters)
+            #expect(!r.host.session.pinyinOfferAsksThePage(reading(r)), "not while it answers")
+            r.host.answerFieldReads()
+            r.write(" ")
+            #expect(!r.host.session.pinyinOfferAsksThePage(reading(r)), "nor once it didn't tell")
+            #expect(r.host.offer == nil)
+            r.host.document = ""
+            r.host.focus()
+            r.host.composer.setInputMode(.english)
+            r.write(Self.letters)
+            #expect(r.host.session.pinyinOfferAsksThePage(reading(r)), "another field is asked for itself")
+        }
+    }
+
+    @Test(arguments: [(0.3, true), (0.1, false)])
+    func aLateAnswerOffersOnceTheTypingPauses(since: Double, offers: Bool) async throws {
+        try await inEnglish {
+            let r = rig(app: "com.google.Chrome")
+            (r.host.cannotTellPasswordField, r.host.fieldReadsWait) = (true, true)
+            r.write(Self.letters)
+            let asked = reading(r)
+            #expect(r.host.session.pinyinOfferAsksThePage(asked))
+            r.host.type(" ")
+            r.clock.advance(since)
+            (r.host.cannotTellPasswordField, r.host.fieldReadsWait) = (false, false)
+            var told = r.host.context
+            told.field = FieldInfo(app: "com.google.Chrome", terminal: false)
+            r.host.send(.field(told, id: asked, focus: r.host.session.fieldSession))
+            #expect((r.host.offer != nil) == offers)
+            r.pauseEnds()
+            #expect(r.host.offer != nil && r.take() && r.host.document == Self.chinese)
         }
     }
 
@@ -269,8 +309,9 @@ struct PinyinOfferSessionTests {
             r.host.cannotTellPasswordField = true
             r.write(" ")
             #expect(r.host.offer != nil, "told once, the field is known")
-            r.host.session.pinyinOffer.reading = -7
-            #expect(!r.host.session.pinyinOfferAsksThePage(-7))
+            r.host.fieldReadsWait = true
+            r.write(Self.letters)
+            #expect(!r.host.session.pinyinOfferAsksThePage(reading(r)))
         }
     }
 
