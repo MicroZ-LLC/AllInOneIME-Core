@@ -146,13 +146,17 @@ extension InputSession {
         autocomplete.known = text.flatMap { selection?.isEmpty == false ? nil : (withKeysItLacks($0), now, now) }
     }
 
-    func inlineAnswerReadsAgain(_ told: FieldText?, _ selection: Range<Int>?, beside suggested: AutocompleteField.Suggestion?) -> Bool {
+    func inlineAnswerMayBeWrong(_ told: FieldText?, _ selection: Range<Int>?) -> Bool {
         let typed = autocomplete.typed
-        guard let told, selection?.isEmpty != false, !typed.text.isEmpty, autocomplete.readsAgain < AutocompleteField.mostReadsAgain,
-            !caretMayHaveMoved(within: services.uptime() - autocomplete.typedAt), typed.addedWhereMissing(to: told.before) == nil,
-            inlineAnswerToCome(before: typed.text) != nil
-                || typed.startsAtTheEnd(of: told.before) && inlineAnswerFound(before: told.before, after: told.after) != nil
+        guard let told, selection?.isEmpty != false, !typed.text.isEmpty, typed.addedWhereMissing(to: told.before) == nil,
+            !caretMayHaveMoved(within: services.uptime() - autocomplete.typedAt)
         else { return false }
+        return inlineAnswerToCome(before: typed.text) != nil
+            || typed.startsAtTheEnd(of: told.before) && inlineAnswerFound(before: told.before, after: told.after) != nil
+    }
+
+    func inlineAnswerReadsAgain(beside suggested: AutocompleteField.Suggestion?) -> Bool {
+        guard autocomplete.readsAgain < AutocompleteField.mostReadsAgain else { return false }
         autocomplete.known = nil
         autocomplete.readsAgain += 1
         log.notice("autocomplete: the field doesn't tell what was typed yet; read again")

@@ -39,7 +39,7 @@ import Testing
         }
     }
 
-    static func typed(_ text: String, after before: String = "", in app: App) -> InlineAnswerSessionTests.Rig {
+    static func typed(_ text: String, after before: String = "", in app: App, catchesUp: Bool = true) -> InlineAnswerSessionTests.Rig {
         let r = rig(), states = Locked(initialState: [before]), readsSince = Locked<Int?>(initialState: nil)
         r.start(before)
         r.host.reading = FakeHost.FieldReads(
@@ -47,7 +47,7 @@ import Testing
                 var context = host.context
                 let caughtUp = readsSince.withLock { reads in
                     defer { reads? += 1 }
-                    return (reads ?? 0) > 0
+                    return catchesUp && (reads ?? 0) > 0
                 }
                 context.text = app.shown(states.withLock { $0 }, late: caughtUp ? 0 : app.readLate)
                 return context
@@ -112,7 +112,7 @@ import Testing
 
     static let more = App.all + [App(toldLate: 3, readLate: 4, corrects: false), App(toldLate: 4, readLate: 5, corrects: false)]
 
-    @Test(arguments: [("total ", "1+2=", "3"), ("2", "2+2=", "24"), ("1", "11+1=", "112"), ("", "1+1=", "2"), ("", "5 miles", " (8 km)")], more)
+    @Test(arguments: [("total ", "1+2=", "3"), ("2", "2+2=", "24"), ("1+", "1+2=", "4"), ("1", "11+1=", "112"), ("", "1+1=", "2"), ("", "5 miles", " (8 km)")], more)
     func aSumTypedAfterOtherTextIsRightOrDoesNotCome(_ typed: (String, String, String), app: App) async {
         await withInterfaceLanguage("en") {
             let document = Self.typed(typed.1, after: typed.0, in: app).host.document
@@ -136,6 +136,17 @@ import Testing
             context.text = nil
             r.host.press(keys[3], with: context)
             #expect(r.host.document == "3+1+2=" && (r.host.ghost ?? "6") == "6", "\(r.host.ghost ?? "nothing")")
+        }
+    }
+
+    @Test(arguments: [("", "15% of 23000000"), ("15% of ", "23000000"), ("", "15% of 2300000 ")])
+    func anAppThatNeverCatchesUpGetsNoAnswerRatherThanAWrongOne(_ typed: (String, String)) async {
+        await withInterfaceLanguage("en") {
+            let r = Self.typed(typed.1, after: typed.0, in: App(toldLate: 4, readLate: 5, corrects: false), catchesUp: false)
+            for _ in 0..<4 {
+                #expect(!r.host.document.contains("=") && r.host.ghost?.contains("=") != true, "\(r.host.ghost ?? "nothing")")
+                r.pauseEnds()
+            }
         }
     }
 

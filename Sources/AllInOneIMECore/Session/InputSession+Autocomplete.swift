@@ -284,10 +284,11 @@ extension InputSession {
         guard autocompleteMayShow() else { return }
         let text = context.read.contains(.text) ? context.text : nil
         let selection = context.read.contains(.selectedRange) ? context.selectedRange : nil
-        guard !inlineAnswerReadsAgain(text, selection, beside: suggested) else { return }
+        let isUnsure = inlineAnswerMayBeWrong(text, selection)
+        if isUnsure, inlineAnswerReadsAgain(beside: suggested) { return }
         autocompleteKnows(text, selection)
         let typed = caretMayHaveMoved(within: services.uptime() - autocomplete.typedAt) ? "" : autocomplete.typed.text
-        let line = text.map(withKeysItLacks) ?? autocompleteTypedLine(typed, caret: selection?.lowerBound)
+        let line = isUnsure ? nil : text.map(withKeysItLacks) ?? autocompleteTypedLine(typed, caret: selection?.lowerBound)
         guard !services.keyPressedWithin(services.uptime() - autocomplete.keyAt - AutocompleteField.keyMargin) else {
             autocompleteForgetTyped()
             return log.notice("autocomplete \(id): a key only the app saw since the last one typed; not asked")
@@ -308,8 +309,7 @@ extension InputSession {
             return
         }
         autocomplete.asked = id
-        autocomplete.request = request
-        autocomplete.askedAt = services.uptime()
+        (autocomplete.request, autocomplete.askedAt) = (request, services.uptime())
         services.autocomplete.count { $0.asked += 1 }
         log.notice("autocomplete \(id): asked (\(request.before.count) + \(request.after.count) characters)")
         tasks.autocomplete(request, app: app, id: id, converter: services.converter, messages: autocompleteMessagesReader())

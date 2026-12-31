@@ -15,10 +15,7 @@ extension Autocomplete.Typed {
         let typed = Self.plain(text.suffix(Self.looked)), end = Self.plain(told.suffix(Self.looked))
         let fits = (0...Self.mostMissing).map { missing in
             (missing: missing, left: typed.count - missing, same: typed.dropLast(missing).commonSuffix(with: end))
-        }.filter { fit in
-            let isSure = fit.missing == 0 || fit.left >= Self.compared || fit.missing == 1 && fit.left > 1
-            return isSure && fit.same >= min(Self.compared, fit.left)
-        }
+        }.filter { $0.same >= ($0.missing == 0 ? min(Self.compared, $0.left) : Self.compared) }
         guard let most = fits.map(\.same).max() else { return nil }
         let best = fits.filter { $0.same == most }
         return best.count == 1 ? told + text.suffix(best[0].missing) : nil
