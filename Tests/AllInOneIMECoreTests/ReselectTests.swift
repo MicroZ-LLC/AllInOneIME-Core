@@ -13,7 +13,7 @@ private final class Field {
     let host: FakeHost
     var engines: [FakeEngine] = []
 
-    init(_ selected: String, in document: String? = nil, scheme: String? = nil, on: Bool = true) {
+    init(_ selected: String, in document: String? = nil, scheme: String? = nil, on: Bool = true, readLater: Bool = false) {
         var config = Config.default
         config.setTrial(.reselect, on: on)
         config.setOrder([Language.chinese, .english])
@@ -35,7 +35,14 @@ private final class Field {
         let range = (host.document as NSString).range(of: selected)
         host.selection = range.location..<(range.location + range.length)
         host.focus()
-        host.press(FakeHost.at)
+        guard readLater else {
+            host.press(FakeHost.at)
+            return
+        }
+        host.selectionReadsWait = true
+        var told = host.context
+        (told.selection, told.selectionFollows, told.beforeCaret) = (nil, true, .unknown)
+        host.press(FakeHost.at, with: told)
     }
 
     var texts: [String] { host.composer.oneAtRows.map { action in
@@ -66,6 +73,26 @@ private final class Field {
             field.host.press(FakeHost.enter)
             #expect(field.host.document == "我已经看过了")
         }
+    }
+
+    @Test func returnBeforeTheListIsReadReplacesNothingUnseen() async {
+        await withInterfaceLanguage("zh-Hans") {
+            let field = Field("一经", readLater: true)
+            #expect(field.host.composer.selectionPending)
+            field.host.press(FakeHost.enter)
+            field.host.answerFieldReads()
+            #expect(field.host.document == "一经" && field.texts.first == "已经", "\(field.host.document) \(field.texts)")
+            #expect(field.host.composer.phase == .drafting && field.host.panel != nil)
+            field.host.press(FakeHost.enter)
+            #expect(field.host.document == "已经")
+        }
+    }
+
+    @Test func aWordFoundByANearSoundShowsItsOwnReading() {
+        #expect(Homophone(text: "一斤", spelling: ["yi", "jing"]).shownSpelling == "yi jin")
+        #expect(Homophone(text: "凌霄", spelling: ["lin", "xiao"]).shownSpelling == "ling xiao")
+        #expect(Homophone(text: "银行", spelling: ["yin", "hang"]).shownSpelling == "yin hang")
+        #expect(Homophone(text: "已经", spelling: ["yi", "jing"]).shownSpelling == "yi jing")
     }
 
     @Test func aWordWithTwoReadingsListsBoth() async {

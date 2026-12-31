@@ -23,7 +23,7 @@ public struct TypedPinyin: Equatable, Sendable {
     public mutating func moved() { self = TypedPinyin() }
 
     public func standing(in textBefore: String) -> TypedPinyin? {
-        guard !letters.isEmpty, Self.plain(textBefore.suffix(letters.count)) == letters else { return nil }
+        guard !letters.isEmpty, Self.plain(textBefore.suffix(letters.count)).lowercased() == letters else { return nil }
         var standing = self
         standing.before = Self.kind(of: textBefore.dropLast(letters.count).last)
         return standing.before == .text ? nil : standing

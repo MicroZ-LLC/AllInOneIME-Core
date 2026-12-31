@@ -9,7 +9,7 @@ public struct Homophone: Equatable, Sendable {
         self.spelling = spelling
     }
 
-    public var shownSpelling: String { spelling.joined(separator: " ") }
+    public var shownSpelling: String { HanReadings.own(spelling, of: text).joined(separator: " ") }
 }
 
 public enum ReselectRow: Equatable, Sendable {

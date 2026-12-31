@@ -252,7 +252,7 @@ extension Composer {
         }
         guard oneAt != nil, doesRow else { return done() }
         if selection != nil {
-            guard chosen, let row else { return done() }
+            guard chosen, let row else { return landsOnReselect ? [.showPanel] : done() }
             let ofSelection = row == .askFront ? .write(.question) : row
             oneAtHighlight = oneAtRows.firstIndex(of: ofSelection) ?? oneAtHighlighted
             return forField(doOneAt(ofSelection, run: run))
@@ -262,6 +262,12 @@ extension Composer {
         }
         oneAtHighlight = listed
         return done()
+    }
+
+    private var landsOnReselect: Bool {
+        let rows = oneAtRows
+        guard rows.indices.contains(oneAtHighlighted), case .reselect = rows[oneAtHighlighted] else { return false }
+        return true
     }
 
     private func parkedKeyDoesRow(_ event: KeyEvent) -> Bool {

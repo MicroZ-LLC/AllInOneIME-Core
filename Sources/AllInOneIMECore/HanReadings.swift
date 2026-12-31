@@ -28,6 +28,14 @@ public enum HanReadings {
         return zip(word.unicodeScalars, spelling).allSatisfy { !splits($1) || syllables(of: $0).contains($1) }
     }
 
+    static func own(_ spelling: [String], of word: String) -> [String] {
+        guard word.unicodeScalars.count == spelling.count else { return spelling }
+        return zip(word.unicodeScalars, spelling).map { scalar, typed in
+            let readings = syllables(of: scalar), near = neighbours(of: typed)
+            return readings.contains(typed) ? typed : readings.first(where: near.contains) ?? typed
+        }
+    }
+
     private static func splits(_ syllable: String) -> Bool {
         syllable.indices.dropFirst().contains {
             Pinyin.syllables.contains(String(syllable[..<$0])) && Pinyin.syllables.contains(String(syllable[$0...]))
