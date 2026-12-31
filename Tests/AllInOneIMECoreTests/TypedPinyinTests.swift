@@ -53,6 +53,7 @@ import Testing
         var typed = TypedPinyin()
         typed.typed("wo mingtian dao ")
         #expect(typed.standing(in: "Hi wo mingtian dao\u{A0}") != nil)
+        #expect(typed.standing(in: "Wo mingtian dao ") != nil, "the system capitalized the sentence")
         #expect(typed.standing(in: "Hi wo mingtian da") == nil)
         #expect(typed.standing(in: "") == nil)
         #expect(typed.standing(in: "Hiwo mingtian dao ") == nil)

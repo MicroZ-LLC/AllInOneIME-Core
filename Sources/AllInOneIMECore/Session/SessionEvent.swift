@@ -77,10 +77,12 @@ public struct SessionOffer: Equatable, Sendable {
 
     public var kind: Kind
     public var text: String
+    public var textFollows: Bool
 
-    public init(kind: Kind, text: String) {
+    public init(kind: Kind, text: String, textFollows: Bool = false) {
         self.kind = kind
         self.text = text
+        self.textFollows = textFollows
     }
 }
 
