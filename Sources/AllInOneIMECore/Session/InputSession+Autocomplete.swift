@@ -10,7 +10,8 @@ struct AutocompleteField {
         var answer: InlineAnswer.Kind?
         var mayBeUnfinished = false
         var promise: PromiseReminder.Found?
-        var isAIs: Bool { answer == nil && promise == nil }
+        var fix: Fix?, isPersonal = false
+        var isAIs: Bool { answer == nil && promise == nil && fix == nil }
     }
 
     struct Taken {
@@ -26,6 +27,7 @@ struct AutocompleteField {
     var reading: Int?
     var asked: Int?
     var request: Autocomplete.Context?
+    var caret: Int?
     var askedAt: TimeInterval = 0
     var typed = Autocomplete.Typed()
     var typedAt: TimeInterval = 0
@@ -130,6 +132,7 @@ extension InputSession {
             }
             emit(.rowByKey)
             if let promise = suggestion.promise { return promiseTaken(promise) }
+            if let fix = suggestion.fix { return typingFixTaken(fix, suggestion) }
             perform([.commit(suggestion.text)])
             suggestionsGhostTaken(suggestion.text)
             let answer = inlineAnswerTaken(suggestion)
@@ -139,7 +142,7 @@ extension InputSession {
             autocomplete.typedAt = now
             autocomplete.taken = .init(at: now, characters: suggestion.typed + suggestion.text.count, answer: answer)
             autocomplete.keyOpen = false
-            if suggestion.answer != .mail, suggestion.answer != .link { autocompleteSchedulePause() }
+            if suggestion.answer != .mail, suggestion.answer != .link, !suggestion.isPersonal { autocompleteSchedulePause() }
             return true
         }
         if event.key == .escape, event.modifiers.subtracting(.capsLock).subtracting(.sides).isEmpty {
@@ -187,7 +190,7 @@ extension InputSession {
         defer { inlineAnswerLooksUp(after: inserted, seen: seen) }
         if inlineAnswerAfterKey(inserted) || promiseAfterKey(inserted) { return }
         if var suggestion = autocomplete.suggestion {
-            if !inserted.isEmpty, suggestion.text.hasPrefix(inserted), autocompleteMayRun() {
+            if !inserted.isEmpty, suggestion.fix == nil, suggestion.text.hasPrefix(inserted), autocompleteMayRun() {
                 suggestion.text.removeFirst(inserted.count)
                 suggestion.typed += inserted.count
                 if suggestion.hidden { (suggestion.hidden, suggestion.shownAt) = (false, now) }
@@ -301,7 +304,7 @@ extension InputSession {
         if selection?.isEmpty != false, let line, inlineAnswerRead(line) || suggested == nil && promiseRead(line) { return }
         if suggested?.answer == .currency { autocompleteEnded(.unseen) }
         guard !readsForAnswer, suggested == nil, autocompleteMayRun(),
-            let request = Autocomplete.context(text, selection: selection, typed: typed)
+            var request = Autocomplete.context(text, selection: selection, typed: typed)
         else { return }
         if text == nil { log.notice("autocomplete \(id): the field told no text; what was typed since the focus stands in") }
         if let kept = autocompleteKept(for: request) {
@@ -309,6 +312,8 @@ extension InputSession {
             return
         }
         autocomplete.asked = id
+        autocomplete.caret = typingFixPlace(text, selection, isUnsure: isUnsure)
+        request.takesFixes = autocomplete.caret != nil
         (autocomplete.request, autocomplete.askedAt) = (request, services.uptime())
         services.autocomplete.count { $0.asked += 1 }
         log.notice("autocomplete \(id): asked (\(request.before.count) + \(request.after.count) characters)")
@@ -329,13 +334,14 @@ extension InputSession {
                     $0.cloudOutputTokens = $0.cloudOutputTokens.saturatingAdding(answer.outputTokens ?? 0)
                 }
             }
-            guard let text = answer.text else {
+            let put = typingFixPut(answer)
+            guard let text = put?.shown ?? (answer.fixes.isEmpty ? answer.text : nil) else {
                 log.notice("autocomplete \(request): nothing to suggest")
                 return
             }
             let asked = autocomplete.request ?? Autocomplete.Context(before: answer.before)
-            let kept = Autocomplete.Cache.Entry(text, for: asked, in: app)
-            guard services.autocomplete.keep(kept, forLater: answer.messages == 0 && !autocompleteTakesMessages()) else {
+            let kept = Autocomplete.Cache.Entry(put?.kept ?? text, for: asked, in: app)
+            guard services.autocomplete.keep(kept, forLater: put == nil && answer.messages == 0 && !autocompleteTakesMessages()) else {
                 log.notice("autocomplete \(request): the suggestion waved away again")
                 return
             }
@@ -349,23 +355,8 @@ extension InputSession {
                 log.notice("autocomplete \(request): too late (\(Int(waited * 1000)) ms)")
                 return
             }
-            autocompleteShow(text, kept: kept, fromCache: false)
+            autocompleteShow(text, kept: kept, fromCache: false, put: put)
         }
-    }
-
-    func autocompleteShow(_ text: String, kept: Autocomplete.Cache.Entry, fromCache: Bool) {
-        let now = services.uptime()
-        autocomplete.suggestion = AutocompleteField.Suggestion(text: text, shownAt: now, kept: kept)
-        let waited = now - autocomplete.pauseStarted
-        services.autocomplete.count { $0.shown(text, after: waited, fromCache: fromCache) }
-        emit(.ghost(text))
-        autocompleteWatchKeys()
-    }
-
-    func autocompleteNotShown(_ text: String) {
-        guard let suggestion = autocomplete.suggestion, !suggestion.hidden, suggestion.text == text else { return }
-        log.notice("autocomplete: no room to show the suggestion")
-        autocompleteEnded(.unseen)
     }
 
     func autocompleteEnded(_ end: SuggestionEnd) {

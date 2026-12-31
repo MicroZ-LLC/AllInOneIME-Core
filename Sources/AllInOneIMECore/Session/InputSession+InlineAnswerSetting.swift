@@ -122,7 +122,7 @@ extension InputSession {
     }
 
     func inlineAnswerSignedOut() {
-        if autocomplete.suggestion?.answer == .mail { autocompleteEnded(.unseen) }
+        if autocomplete.suggestion?.answer == .mail || autocomplete.suggestion?.isPersonal == true { autocompleteEnded(.unseen) }
     }
 
     func inlineAnswerStillStands(_ suggestion: AutocompleteField.Suggestion) -> Bool {
