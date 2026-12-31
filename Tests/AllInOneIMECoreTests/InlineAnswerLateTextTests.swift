@@ -266,6 +266,23 @@ import Testing
         }
     }
 
+    static let overlaps = [
+        ("15% of 12", "121"), ("15% of 12", "12"), ("15% of 1", "2312"), ("15% of 12345", "12345"), ("15% of 1234512", "3451234512"),
+        ("we walked 5", "55 miles"), ("300 USD 300", " USD 300 USD"), ("so 9am to 1", "11am"),
+    ]
+
+    @Test(arguments: overlaps, [1, 2, 3, 4, 5, 6])
+    func keysThatAlsoEndTheTextBeforeAreNotTakenForTheNewOnes(_ text: (there: String, typed: String), late: Int) async {
+        let now = Date(timeIntervalSince1970: 1_766_448_000), utc = TimeZone(secondsFromGMT: 0) ?? .current
+        let setting = InlineAnswer.Setting(now: now, timeZone: utc, region: "US", interfaceLanguage: "en", writesChinese: false)
+        await withInterfaceLanguage("en") {
+            let app = App(toldLate: late, readLate: late, corrects: false), whole = text.there + text.typed
+            let document = Self.typed(text.typed, after: text.there, in: app).host.document
+            let right = InlineAnswer.found(before: whole, after: "", in: setting)?.answer.text
+            #expect(["", "\t", " and more.", "and more.", right].contains(String(document.dropFirst(whole.count))), "\(document)")
+        }
+    }
+
     @Test(arguments: ["Hi, my email iz a", "Hi, my email iz an", "Hi, my email iz and"], [1, 2, 3])
     func aCorrectedWordTheAppStopsAtIsNotAnsweredOnceTheTypingWentOn(typed: String, late: Int) async {
         await withInterfaceLanguage("en") {

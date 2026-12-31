@@ -45,11 +45,13 @@ extension Autocomplete.Typed {
             return answer(told + text.suffix(alike.missing)) == nil ? .showsNothing : .doubtful(showsAll: alike.missing == 0)
         }
         let chance = !best.isWhole ? Self.looked : best.missing == 0 ? Self.hardlyByChance : Self.compared
-        let rivals = fits.filter {
-            $0.missing != best.missing && ($0.isWhole || $0.same == best.same) && best.same - $0.left < chance
-        }
+        let rivals = fits.filter { $0.missing != best.missing && ($0.isWhole || $0.same == best.same) }
         let read = told + text.suffix(best.missing), found = rivals.isEmpty ? nil : answer(read)
-        let isDoubtful = rivals.contains { answer(told + text.suffix($0.missing)) != found }
+        let needsTextBefore = found != nil && answer(text) == nil
+        let isDoubtful = rivals.contains {
+            let other = answer(told + text.suffix($0.missing)), isLikely = best.same - $0.left < chance
+            return other != found && (isLikely || needsTextBefore && $0.isWhole && ($0.left > 0 || other != nil))
+        }
         return isDoubtful ? .doubtful(showsAll: best.missing == 0) : .sure(read)
     }
 
