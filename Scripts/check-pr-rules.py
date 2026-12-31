@@ -1241,18 +1241,26 @@ def reproduce(args) -> int:
     made.append(results)
     run = Run(args.swift, work, scratch, offline_env(), results, merge_base, head, args.prepare)
     try:
-        return reproduce_in(run, names, found)
+        return reproduce_in(run, names, found, args.every_name)
     finally:
         remove_temporary(work, made)
 
 
-def reproduce_in(run: Run, names: List[str], found: Declared) -> int:
+def require_every_name(names: List[str], passing: List[Case]) -> None:
+    missing = [name for name in names if not any(spec_matches(case, entry_spec(name)) for case in passing)]
+    if missing:
+        raise Failure("Not every named test was reproduced here.", [f"{safe(name)}: not reproduced" for name in missing])
+
+
+def reproduce_in(run: Run, names: List[str], found: Declared, every_name: bool) -> int:
     prepare_worktree(run.work, run.merge_base, run.head)
     run_prepare(run)
     build_on_base(run, found, names)
     build_product(run)
     twice = reproduce_on_base(run, names, found)
     passing = pass_on_head(run, twice)
+    if every_name:
+        require_every_name(names, passing)
     ids = ", ".join(safe(case.ident) for case in passing)
     print(
         f"Reproduced: {len(passing)} of the named tests fail on the base ({run.short}, twice) and pass on the head "
@@ -1312,6 +1320,7 @@ def build_parser() -> argparse.ArgumentParser:
     repro.add_argument("--worktree")
     repro.add_argument("--scratch-path")
     repro.add_argument("--prepare")
+    repro.add_argument("--every-name", action="store_true")
     repro.add_argument("--swift", default="swift")
     return parser
 
