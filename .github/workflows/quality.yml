@@ -160,12 +160,14 @@ jobs:
     # The core's tests on Linux, where it uses no Apple framework (QuickJS for JavaScript, Tests/LinuxShims for what the
     # tests import of Apple's). As a user of their own, not root (Scripts/test.sh says why): the checkout is that
     # user's, and so are SwiftPM's locks of the build folder, in /tmp (root's from the build, which that user can't
-    # open, are removed first). Advisory: the gate warns when it fails.
+    # open, are removed first). Swift 6.4.3, not the newest 6.4: 6.4.4 lost libdispatch's fix of a crash when a pipe's
+    # reader is cancelled (swiftlang/swift-corelibs-libdispatch#949, fixed by #971), which ended whole runs early.
+    # Advisory: the gate warns when it fails.
     name: "Quality gate: core-test (Linux)"
     needs: changes
     if: needs.changes.outputs.tests == 'true'
     runs-on: ubuntu-latest
-    container: swift:6.4
+    container: swift:6.4.3
     timeout-minutes: 60
     env:
       # At most 8 tests at once, as on macOS (above): all at once on the runner's 4 cores, the first minute of a run held
@@ -178,8 +180,8 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: .build
-          key: core-test-linux-swift-6.4-${{ hashFiles('Package.resolved') }}-${{ github.sha }}
-          restore-keys: core-test-linux-swift-6.4-${{ hashFiles('Package.resolved') }}-
+          key: core-test-linux-swift-6.4.3-${{ hashFiles('Package.resolved') }}-${{ github.sha }}
+          restore-keys: core-test-linux-swift-6.4.3-${{ hashFiles('Package.resolved') }}-
       - name: Build the core's tests
         run: swift build --build-tests
       - name: Tests that wait leave room for other work
@@ -294,7 +296,7 @@ jobs:
     needs: follow-up-check
     if: ${{ !cancelled() && needs.follow-up-check.outputs.repro == 'true' }}
     runs-on: ubuntu-latest
-    container: swift:6.4
+    container: swift:6.4.3
     timeout-minutes: 45
     permissions:
       contents: read
