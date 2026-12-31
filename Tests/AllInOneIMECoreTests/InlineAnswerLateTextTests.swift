@@ -18,6 +18,7 @@ import Testing
             guard corrects else { return FieldText(before: text, after: "") }
             let corrected = text.replacingOccurrences(of: "\"", with: "“").replacingOccurrences(of: "--", with: "—")
                 .replacingOccurrences(of: "my email", with: "My email").replacingOccurrences(of: "link:", with: "Link:")
+                .replacingOccurrences(of: "...", with: "…").replacingOccurrences(of: "adn", with: "and")
             return FieldText(before: corrected, after: "")
         }
     }
@@ -185,7 +186,9 @@ import Testing
         }
     }
 
-    @Test(arguments: ["total--3+5=", "total--3+5= ", "so--12*3="], App.all.filter(\.corrects))
+    static let correcting = App.all.filter(\.corrects) + [(3, 4), (4, 4)].map { App(toldLate: $0, readLate: $1, corrects: true) }
+
+    @Test(arguments: ["total--3+5=", "total--3+5= ", "so--12*3=", "total amount--3+5=", "the total is...3+5=", "the total adn 3+5="], correcting)
     func aShortSumRightAfterCorrectedTextIsAnswered(typed: String, app: App) async {
         await withInterfaceLanguage("en") {
             let document = Self.typed(typed, in: app).host.document

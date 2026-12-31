@@ -22,13 +22,15 @@ extension Autocomplete.Typed {
         "\u{A0}": " ", "\u{3000}": " ", "“": "\"", "”": "\"", "‘": "'", "’": "'",
     ]
 
+    private static let corrections = [(told: "—", typed: "--"), (told: "–", typed: "--"), (told: "…", typed: "...")]
+
     init(_ text: String) {
         self.init()
         add(text)
     }
 
     func reading(of told: String, answer: (String) -> String?) -> Reading {
-        let typed = Self.plain(text.suffix(Self.looked)), end = Self.plain(told.suffix(Self.looked))
+        let typed = Self.plain(text.suffix(Self.looked)), end = Self.uncorrected(Self.plain(told.suffix(Self.looked)), typed: typed)
         guard !typed.isEmpty else { return .sure(told) }
         let fits = (0...min(Self.mostMissing, typed.count)).map { missing in
             Fit(missing: missing, left: typed.count - missing, same: typed.dropLast(missing).commonSuffix(with: end))
@@ -36,7 +38,8 @@ extension Autocomplete.Typed {
         let shown = fits.filter { $0.left > 0 && ($0.isWhole || $0.same >= Self.compared) }
         guard let best = shown.max(by: { $0.rank < $1.rank }) else {
             guard let alike = fits.filter({ $0.same >= Self.hardlyByChance }).max(by: { $0.rank < $1.rank }) else {
-                return typed.count > Self.mostMissing ? .anotherText : .showsNothing
+                let mayLackKeys = (1...min(Self.mostMissing, text.count)).contains { answer(told + text.suffix($0)) != nil }
+                return typed.count > Self.mostMissing && !mayLackKeys ? .anotherText : .showsNothing
             }
             return answer(told + text.suffix(alike.missing)) == nil ? .showsNothing : .doubtful(showsAll: alike.missing == 0)
         }
@@ -51,6 +54,10 @@ extension Autocomplete.Typed {
 
     func readings(after told: String) -> [String] {
         [text] + (0...min(Self.mostMissing, text.count)).map { told + text.suffix($0) }
+    }
+
+    private static func uncorrected(_ told: String, typed: String) -> String {
+        corrections.reduce(told) { typed.contains($1.typed) ? $0.replacingOccurrences(of: $1.told, with: $1.typed) : $0 }
     }
 
     private static func plain(_ text: Substring) -> String { String(text.map { alike[$0] ?? $0 }).lowercased() }
