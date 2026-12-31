@@ -88,7 +88,7 @@ extension InputSession {
         autocomplete.active =
             Autocomplete.isOn(in: app, config: config, stopped: false)
             && Autocomplete.blocker(in: info, secureInput: false, config: config, composing: false, translating: false) == nil
-        if !autocomplete.active { autocomplete.known = nil }
+        if !autocomplete.active { (autocomplete.known, autocomplete.readsAgain) = (nil, (0, nil)) }
         autocompleteLookUpRoute(config)
     }
 
@@ -97,7 +97,7 @@ extension InputSession {
         currencyNotTaken()
         autocomplete.pause += 1
         autocompleteForgetTyped()
-        (autocomplete.known, autocomplete.answersWaitForRoute) = (nil, nil)
+        (autocomplete.known, autocomplete.answersWaitForRoute, autocomplete.readsAgain) = (nil, nil, (0, nil))
         tasks.cancel(.autocomplete)
     }
 
@@ -286,7 +286,7 @@ extension InputSession {
         let selection = context.read.contains(.selectedRange) ? context.selectedRange : nil
         let isUnsure = inlineAnswerMayBeWrong(text, selection)
         if isUnsure, inlineAnswerReadsAgain(text, forAnswer: readsForAnswer, beside: suggested) { return }
-        autocompleteKnows(isUnsure ? nil : text, selection, atAPause: !readsForAnswer)
+        autocompleteKnows(isUnsure ? nil : text, selection)
         let typed = caretMayHaveMoved(within: services.uptime() - autocomplete.typedAt) ? "" : autocomplete.typed.text
         let line = isUnsure ? nil : text.map(withKeysItLacks) ?? autocompleteTypedLine(typed, caret: selection?.lowerBound)
         guard !services.keyPressedWithin(services.uptime() - autocomplete.keyAt - AutocompleteField.keyMargin) else {

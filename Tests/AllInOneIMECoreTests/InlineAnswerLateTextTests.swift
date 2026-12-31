@@ -201,6 +201,27 @@ import Testing
         }
     }
 
+    @Test(arguments: ["total--3+5=", "total 3+5=", "plain words here"], [0, 2, 3])
+    func nothingOfTheFieldIsKeptOnceItIsLeft(typed: String, late: Int) async {
+        await withInterfaceLanguage("en") {
+            let r = Self.rig(), app = App(toldLate: late, readLate: late, corrects: true), states = Locked(initialState: ["wombat "])
+            r.start("wombat ")
+            r.host.reading = FakeHost.FieldReads(
+                context: { [host = r.host] in
+                    var context = host.context
+                    context.text = app.shown(states.withLock { $0 }, late: late)
+                    return context
+                }, text: { _ in nil })
+            Self.press(typed.map { $0 == " " ? FakeHost.space : KeyEvent(keyCode: 0, characters: String($0)) }, r, app, states)
+            r.pauseEnds()
+            r.host.session.autocompleteLeft(.unseen)
+            let field = r.host.session.autocomplete
+            for (name, value) in Mirror(reflecting: field).children where !["told", "request"].contains(name) {
+                #expect(!String(reflecting: value).contains("wombat"), "\(name ?? "")")
+            }
+        }
+    }
+
     @Test(arguments: [("my email is ", "a"), ("my email is ", "ab"), ("3+5=", "a"), ("we walked 5 miles", " or")], [false, true])
     func anAnswerOfTheTextBeforeDoesNotComeWhenTheNewKeysAreNotTold(_ typed: (String, String), catchesUp: Bool) async {
         await withInterfaceLanguage("en") {
