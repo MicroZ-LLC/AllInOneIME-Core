@@ -35,7 +35,7 @@ struct PlainAsk {
         "so", "which", "in", "is", "that's", "that", "it's", "this", "or", "and", "about", "roughly", "around", "approximately", "equal",
         "equals", "to", "the",
         "same", "as", "comes", "works", "would", "be", "i'm", "told", "out", "all", "run",
-        "away", "tomorrow", "today",
+        "away", "today",
         "outside",
     ]
     private static let severalInEnglish: Set = [

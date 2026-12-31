@@ -10,6 +10,7 @@ struct ToldAmounts {
     private var amounts: [Amount]
     private var words: [Double]
     private var text: String
+    private var namesATime: Bool
 
     init(_ line: String) {
         text = line.lowercased()
@@ -19,34 +20,42 @@ struct ToldAmounts {
             let before = String(numbers.characters[..<number.range.lowerBound]).trimmingCharacters(in: .whitespaces)
             return Amount(value: number.value.flatMap { Self.scaled($0, after) }, before: before, after: after)
         }
-        words = text.split { !$0.isLetter || $0.isWide }.compactMap { Self.spelledOut[String($0)] }
+        let spelled = text.split { !$0.isLetter || $0.isWide }.map(String.init)
+        words = spelled.compactMap { Self.spelledOut[$0] }
+        namesATime = spelled.indices.contains { at in
+            guard Self.spelledOut[spelled[at]] != nil || ["one", "an", "a"].contains(spelled[at]) else { return false }
+            let isAnHour = at > 0 && ["at", "by", "until", "till"].contains(spelled[at - 1])
+            return isAnHour || at + 1 < spelled.count && Self.units.contains(where: spelled[at + 1].hasPrefix)
+        }
         words += Self.together.filter { text.contains($0.key) }.map(\.value)
     }
 
     var areCounted: Bool {
         guard !amounts.contains(where: Self.isADate) else { return false }
-        return (Self.money + Self.rates).contains(where: text.contains) || !amounts.contains(where: Self.isADuration)
+        let bare = ["浪费", "浪費", "费时", "費時", "费劲", "費勁"].reduce(text) { $0.replacingOccurrences(of: $1, with: "") }
+        return (Self.money + Self.rates).contains(where: bare.contains) || !namesATime && !amounts.contains(where: Self.isADuration)
     }
 
     func hold(_ asked: String) -> Bool {
         guard !amounts.contains(where: { $0.value == nil }) else { return false }
         let used = ToldNumbers(asked).all.map(\.value)
-        let saysOne = text.contains("一") || text.split { !$0.isLetter }.contains("one") || amounts.contains { Self.forms($0).count > 1 }
+        let saysOne = text.contains("一") || text.split { !$0.isLetter }.contains("one") || amounts.contains { forms($0).count > 1 }
         let isYearly = ["年", "year", "annual"].contains(where: text.contains)
-        let mayBeUsed = amounts.flatMap(Self.forms) + words + (isYearly ? [12] : []) + (saysOne ? [1] : [])
+        let mayBeUsed = amounts.flatMap(forms) + words + (isYearly ? [12] : []) + (saysOne ? [1] : [])
         return !used.isEmpty && used.allSatisfy { value in value.map { Self.isAmong(mayBeUsed, $0) } ?? false }
-            && amounts.allSatisfy { amount in Self.forms(amount).contains { Self.isAmong(used.compactMap(\.self), $0) } }
+            && (amounts.map(forms) + words.map { [$0] }).allSatisfy { $0.contains { Self.isAmong(used.compactMap(\.self), $0) } }
     }
 
     private static func isAmong(_ values: [Double], _ value: Double) -> Bool {
         values.contains { abs($0 - value) <= 1e-9 * max(1, abs(value)) }
     }
 
-    private static func forms(_ amount: Amount) -> [Double] {
+    private func forms(_ amount: Amount) -> [Double] {
         guard let value = amount.value else { return [] }
+        let isTheCut = ["省", "减", "減", "便宜", "off", "less", "discount", "save"].contains(where: text.contains)
         if amount.after.hasPrefix("折") {
             let left = value / (value >= 10 ? 100 : 10)
-            return [value, left, 1 - left]
+            return isTheCut ? [value, left, 1 - left] : [value, left]
         }
         let isAShare = ["%", "％", "percent", "个点", "個點"].contains(where: amount.after.hasPrefix) || amount.before.hasSuffix("百分之")
         return isAShare ? [value, value / 100, 1 + value / 100, 1 - value / 100, 100 + value, 100 - value] : [value]
@@ -62,11 +71,11 @@ struct ToldAmounts {
     private static func isADate(_ amount: Amount) -> Bool {
         if ["周", "週", "星期", "礼拜", "禮拜", "第", "初", ":", "："].contains(where: amount.before.hasSuffix) { return true }
         if amount.before.last.map({ "/-".contains($0) }) == true, amount.before.dropLast().last?.isNumber == true { return true }
-        if amount.before.split(whereSeparator: { !$0.isLetter }).last.map({ months.contains(String($0.prefix(3))) && $0.count != 4 })
-            == true,
-            amount.before.last?.isLetter == true
-        {
-            return true
+        if amount.before.last?.isLetter == true, let word = amount.before.split(whereSeparator: { !$0.isLetter }).last.map(String.init) {
+            if months.contains(word) || word.count > 4 && months.contains(String(word.prefix(3))) { return true }
+            if ["at", "by", "until", "till"].contains(word), !["each", "a ", "per", "apiece"].contains(where: amount.after.hasPrefix) {
+                return true
+            }
         }
         let word = String(amount.after.prefix { $0.isLetter && !$0.isWide || $0 == "'" })
         return ["号", "號", "日", "点", "點", "月", "时", "時", ":", "a.m", "p.m"].contains(where: amount.after.hasPrefix)
@@ -77,11 +86,14 @@ struct ToldAmounts {
         let after = amount.after.drop { "个個".contains($0) }
         return ["天", "小时", "小時", "钟头", "鐘頭", "分钟", "分鐘", "秒", "周", "週", "星期", "礼拜", "禮拜", "月", "年", "晚", "夜"].contains(
             where: after.hasPrefix)
-            || ["day", "hour", "hr", "min", "second", "sec", "week", "month", "year", "night"].contains(
+            || units.contains(
                 where: after.drop { $0 == "-" }.hasPrefix)
     }
 
-    private static let months: Set = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+    private static let units = ["day", "hour", "hr", "min", "second", "sec", "week", "month", "year", "night"]
+    private static let months: Set = [
+        "june", "july", "sept", "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec",
+    ]
     private static let money = [
         "$", "¥", "￥", "€", "£", "元", "块", "塊", "钱", "錢", "工资", "工資", "薪", "租", "价", "價", "费", "費", "美金", "刀", "rent", "salary", "price",
         "cost", "pay",

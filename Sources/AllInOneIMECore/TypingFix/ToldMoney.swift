@@ -15,6 +15,7 @@ struct ToldMoney {
         else { return false }
         let ask = PlainAsk(characters: numbers.characters, amount: amount.range, names: named)
         guard ask.isAllThatFollows, ask.isForOne else { return false }
+        guard money.source != "GBP" || !["weigh", "weight", "重"].contains(where: line.lowercased().contains) else { return false }
         guard let last = named.last(where: { !Self.isTheSame($0.tag, money.source) }) else {
             return target == ownCurrency || target == "CNY" && line.containsHan
         }

@@ -11,19 +11,38 @@ struct ToldMeasure {
         let measure = number.range.lowerBound..<max(number.range.upperBound, told.range.upperBound)
         let ask = PlainAsk(characters: numbers.characters, amount: measure, names: units)
         let text = line.lowercased()
-        let isADifference = Self.temperatures.contains(told.tag) && Self.differs(text)
-        return told.tag != "oz" && !isADifference && ask.isAllThatFollows && ask.isForOne
+        let startsTheLine = numbers.characters[..<min(number.range.lowerBound, told.range.lowerBound)].allSatisfy(\.isWhitespace)
+        let isAReading = !Self.differs(text) && (startsTheLine || Self.readings.contains(where: text.contains))
+        let isUnsure = Self.temperatures.contains(told.tag) && !isAReading || told.tag == "lb" && Self.isAPrice(text)
+        return told.tag != "oz" && !isUnsure && ask.isAllThatFollows && ask.isForOne
             && !Self.notTheMeasure.contains(where: text.contains)
             && units.allSatisfy { $0.tag == told.tag || $0.tag == Self.unit(of: answer) }
     }
 
     private static let temperatures: Set = ["°c", "°f", "kelvin"]
 
+    private static let readings = [
+        "今天", "明天", "昨天", "今晚", "早上", "下午", "晚上", "气温", "氣溫", "温度", "溫度", "室温", "室溫", "水温", "水溫", "体温", "體溫", "烤箱", "预热", "預熱", "外面",
+        "天气", "天氣", "最高", "最低", "高温", "高溫", "低温", "低溫", "发烧", "發燒", "it's", "outside", "today", "tonight", "oven", "weather", "temperature",
+        "set to", "preheat", "fever", "bake",
+    ]
+
+    private static func isAPrice(_ line: String) -> Bool {
+        ["ticket", "cost", "paid", "price", "fare", "fee", "rent", "£", "pay", "spent", "票", "价", "價", "花"].contains(where: line.contains)
+    }
+
     private static func differs(_ line: String) -> Bool {
         let bare = ["预热", "預熱", "加热", "加熱", "最高", "最低", "高温", "高溫", "低温", "低溫"].reduce(line) { $0.replacingOccurrences(of: $1, with: "") }
-        return bare.contains(where: "比高低冷热熱差±".contains) || bare.contains("+/-")
-            || bare.split { !$0.isLetter }.contains { ["than", "by", "up", "down", "within", "off", "plus", "minus"].contains($0) }
+        let words = bare.split { !$0.isLetter }.map(String.init)
+        return bare.contains(where: "比高低冷热熱差±增减減变變波暖凉涼升降".contains) || bare.contains("+/-")
+            || words.contains(where: changes.contains)
     }
+
+    private static let changes: Set = [
+        "than", "by", "up", "down", "within", "off", "plus", "minus", "increase", "increased", "change", "changed", "swing", "jump",
+        "jumped",
+        "tolerance",
+    ]
 
     private static let notTheMeasure = [
         "高了", "低了", "升", "降", "涨", "漲", "差了", "相差", "温差", "溫差", "压", "壓", "drop", "rose", "fell", "pressure", "tire", "warmer", "colder",
