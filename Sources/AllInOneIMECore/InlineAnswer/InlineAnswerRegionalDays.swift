@@ -33,8 +33,6 @@ extension InlineAnswer {
         }
     }
 
-    static let yearsWithQingmingOnThe5th: Set = [2026, 2027, 2030, 2031, 2034, 2035, 2038, 2039, 2043, 2047]
-
     private static func regional(_ days: [(day: NamedDay, regions: String)]) -> [String: NamedDay] {
         let each = days.flatMap { day, regions in regions.split(separator: " ").map { (String($0), day) } }
         return Dictionary(each, uniquingKeysWith: { first, _ in first })
