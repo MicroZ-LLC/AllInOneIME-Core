@@ -16,12 +16,12 @@ import Testing
 
     @Test(arguments: [
         ("油箱", "邮箱"), ("在", "再"), ("的", "得"), ("帐号", "账号"), ("再见", "在见"), ("teh", "the"), ("tommorow", "tomorrow"), ("adress", "address"), ("recieve", "receive"),
-        ("晨光", "成光"),
+        ("晨光", "成光"), ("三搂", "三楼"), ("东经", "东京"), ("迟什么", "吃什么"),
     ])
     func aSlipIsOne(_ wrong: String, _ right: String) { #expect(TypingFix(wrong: wrong, right: right).isASlip) }
 
     @Test(arguments: [
-        ("油箱", "电子邮箱"), ("苹果", "香蕉"), ("乾净", "干净"), ("開會", "开会"), ("300", "800"), ("四点", "十点"), ("a1", "b1"), ("go", "do"), ("cat", "dog"), ("Slack", "slack"), ("", ""), ("邮箱", "邮箱"),
+        ("油箱", "电子邮箱"), ("苹果", "香蕉"), ("乾净", "干净"), ("開會", "开会"), ("300", "800"), ("四点", "十点"), ("a1", "b1"), ("日七", "日期"), ("合同3份", "合同4份"), ("go", "do"), ("cat", "dog"), ("Slack", "slack"), ("", ""), ("邮箱", "邮箱"),
         ("good", "great"), ("can't", "cannot"),
     ])
     func otherChangesAreNot(_ wrong: String, _ right: String) { #expect(!TypingFix(wrong: wrong, right: right).isASlip) }
@@ -113,7 +113,8 @@ import Testing
             r.host.type("：")
             r.pauseEnds()
             r.host.document = "发到你油桶："
-            r.take()
+            r.clock.advance(1)
+            r.host.press(InlineAnswerSessionTests.tab)
             #expect(r.host.document == "发到你油桶：")
         }
     }

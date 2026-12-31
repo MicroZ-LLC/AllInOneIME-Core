@@ -6,11 +6,25 @@ struct TypingFixText {
     var rest: String
 
     init(_ raw: String) {
-        let (withoutFixes, told) = Self.taking("fix", from: raw)
-        let (withoutValues, values) = Self.taking("value", from: withoutFixes)
-        fixes = told.map(Self.fix)
-        value = values.first.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? nil : $0 }
-        rest = withoutValues
+        let opening = raw.range(of: Autocomplete.opening, options: .literal)
+        let closing = opening.flatMap { raw.range(of: Autocomplete.closing, options: .literal, range: $0.upperBound..<raw.endIndex) }
+        let told = opening.map { $0.lowerBound..<(closing?.upperBound ?? raw.endIndex) }
+        let front = Around(raw[..<(told?.lowerBound ?? raw.endIndex)]), back = Around(raw[(told?.upperBound ?? raw.endIndex)...])
+        fixes = front.fixes + back.fixes
+        value = (front.values + back.values).lazy.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.first { !$0.isEmpty }
+        rest = front.rest + (told.map { raw[$0] } ?? "") + back.rest
+    }
+
+    private struct Around {
+        var fixes: [TypingFix]
+        var values: [String]
+        var rest: String
+
+        init(_ text: Substring) {
+            let (withoutFixes, told) = TypingFixText.taking("fix", from: String(text))
+            (rest, values) = TypingFixText.taking("value", from: withoutFixes)
+            fixes = told.map(TypingFixText.fix)
+        }
     }
 
     private static func taking(_ tag: String, from raw: String) -> (rest: String, inside: [String]) {

@@ -5,14 +5,22 @@ struct TypingCorrection: Equatable {
     var before: String
     var corrected: String
 
+    static let mostFixes = 2
+
     init?(_ fixes: [TypingFix], in before: String) {
-        var line = Autocomplete.caretLine(before)
-        let start = before.dropLast(line.count)
-        for fix in fixes {
-            guard fix.isASlip, let place = Self.onlyPlace(of: fix.wrong, in: line) else { return nil }
-            line.replaceSubrange(place, with: fix.right)
+        let line = Autocomplete.caretLine(before), start = before.dropLast(line.count)
+        let holdsTheWholeLine = !start.isEmpty || before.count < Autocomplete.beforeLimit
+        guard holdsTheWholeLine, (1...Self.mostFixes).contains(fixes.count), fixes.allSatisfy(\.isASlip) else { return nil }
+        let places = fixes.compactMap { fix in Self.onlyPlace(of: fix.wrong, in: line).map { (fix: fix, range: $0) } }
+            .sorted { $0.range.lowerBound < $1.range.lowerBound }
+        guard places.count == fixes.count, zip(places, places.dropFirst()).allSatisfy({ $0.range.upperBound <= $1.range.lowerBound })
+        else { return nil }
+        var (corrected, from) = (String(start), line.startIndex)
+        for place in places {
+            corrected += line[from..<place.range.lowerBound] + place.fix.right
+            from = place.range.upperBound
         }
-        (self.fixes, self.before, corrected) = (fixes, before, start + line)
+        (self.fixes, self.before, self.corrected) = (places.map(\.fix), before, corrected + line[from...])
     }
 
     func replacement(adding added: String, caret: Int) -> Replacement? {
@@ -32,18 +40,26 @@ struct TypingCorrection: Equatable {
     private static func onlyPlace(of wrong: String, in line: String) -> Range<String.Index>? {
         var (places, from) = ([Range<String.Index>](), line.startIndex)
         while let found = line.range(of: wrong, options: .literal, range: from..<line.endIndex) {
-            if isWhole(found, in: line) { places.append(found) }
-            from = found.upperBound
+            places.append(found)
+            from = line.index(after: found.lowerBound)
         }
-        return places.count == 1 ? places.first : nil
+        let whole = places.filter { isWhole($0, in: line) }
+        return whole.count == 1 ? whole.first : nil
     }
 
     private static func isWhole(_ place: Range<String.Index>, in line: String) -> Bool {
-        let word = line[place]
-        let joinsBefore = line[..<place.lowerBound].last.map(isNarrowLetter) == true && word.first.map(isNarrowLetter) == true
-        let joinsAfter = line[place.upperBound...].first.map(isNarrowLetter) == true && word.last.map(isNarrowLetter) == true
-        return !joinsBefore && !joinsAfter
+        guard let first = line[place].first, !first.isWide else { return true }
+        let before = line[..<place.lowerBound].reversed().prefix(while: isInsideAToken)
+        let after = line[place.upperBound...].prefix(while: isInsideAToken)
+        return before.allSatisfy { !joinsWords($0) }
+            && after.enumerated().allSatisfy { index, character in
+                character == "." ? index == after.count - 1 : !joinsWords(character)
+            }
     }
 
-    private static func isNarrowLetter(_ character: Character) -> Bool { character.isLetter && !character.isWide }
+    private static func isInsideAToken(_ character: Character) -> Bool { !character.isWhitespace && !character.isWide }
+
+    private static func joinsWords(_ character: Character) -> Bool {
+        character.isLetter || character.isNumber || "@/\\_#.:-=&%$~`<>".contains(character)
+    }
 }

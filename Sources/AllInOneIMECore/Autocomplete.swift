@@ -711,11 +711,10 @@ extension Converter {
             case let .metadata(_, input, output): (inputTokens, outputTokens) = (input ?? inputTokens, output ?? outputTokens)
             case .messageStop: break
             }
-            let told = sent.takesFixes ? TypingFixText(text) : nil
-            if told?.value != nil || Autocomplete.isEnough(told?.rest ?? text, inForm: route != .onDevice, before: sent.before) { break }
+            if !sent.takesFixes, Autocomplete.isEnough(text, inForm: route != .onDevice, before: sent.before) { break }
         }
         try Task.checkCancellation()
-        let told = sent.takesFixes ? TypingFixText(text) : nil
+        let told = route == .onDevice ? nil : TypingFixText(text)
         let restored = Autocomplete.suggestion(told?.rest ?? text, for: sent, typed: context.before, onDevice: route == .onDevice) {
             redaction?.restore($0) ?? $0
         }
@@ -726,7 +725,7 @@ extension Converter {
             text: shown, before: context.before, route: route,
             inputTokens: route == .onDevice ? nil : inputTokens, outputTokens: route == .onDevice ? nil : outputTokens,
             messages: sent.messages.count)
-        (answer.fixes, answer.value) = (told?.fixes ?? [], told?.value)
+        (answer.fixes, answer.value) = (told?.fixes ?? [], sent.takesFixes ? told?.value : nil)
         return answer
     }
 

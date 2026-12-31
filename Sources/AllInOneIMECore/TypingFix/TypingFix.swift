@@ -12,56 +12,63 @@ public struct TypingFix: Equatable, Sendable {
     static let shortestWord = 3
 
     var isASlip: Bool {
-        guard wrong != right, !(wrong + right).contains(where: { $0.isNumber || $0.isNewline }) else { return false }
+        guard wrong != right, !(wrong + right).contains(where: \.isNewline) else { return false }
         return (wrong + right).contains(where: \.isWideLetter) ? soundsTheSame : isOneKeyApart
+    }
+
+    private static func isANumber(_ character: Character) -> Bool {
+        character.isNumber && !character.isWideLetter || "零〇一二三四五六七八九十百千万萬亿億两兩俩倆仨".contains(character)
     }
 
     private var soundsTheSame: Bool {
         guard wrong.count == right.count else { return false }
         let changed = zip(wrong, right).filter { $0 != $1 }
         guard (1...Self.mostChanged).contains(changed.count) else { return false }
-        return changed.allSatisfy { Syllable.areClose($0, $1) && !Self.isTheSameCharacter($0, $1) }
-    }
-
-    private static func isTheSameCharacter(_ one: Character, _ other: Character) -> Bool {
-        simplified(one) == simplified(other)
-    }
-
-    private static func simplified(_ character: Character) -> String {
-        String(character).applyingTransform(StringTransform(rawValue: "Hant-Hans"), reverse: false) ?? String(character)
+        return changed.allSatisfy {
+            !Self.isANumber($0) && !Self.isANumber($1) && ChineseSound.isTheSame($0, $1) && !ChineseSound.isOneCharacter($0, $1)
+        }
     }
 
     private var isOneKeyApart: Bool {
-        let (typed, meant) = (wrong.lowercased(), right.lowercased())
-        guard typed.count >= Self.shortestWord, typed != meant, (typed + meant).allSatisfy({ $0.isLetter || $0 == "'" }) else {
-            return false
-        }
-        return OneKey.isBetween(typed, meant) || Self.withoutDoubles(typed) == Self.withoutDoubles(meant)
+        guard wrong.count >= Self.shortestWord, (wrong + right).allSatisfy({ $0.isLetter && $0.isLowercase || $0 == "'" }),
+            !Self.numberWords.contains(wrong), !Self.numberWords.contains(right)
+        else { return false }
+        return OneKey.isBetween(wrong, right)
     }
 
-    private static func withoutDoubles(_ word: String) -> String {
-        word.reduce(into: "") { if $0.last != $1 { $0.append($1) } }
-    }
+    private static let numberWords: Set<String> = [
+        "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen",
+        "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty",
+        "ninety", "hundred", "thousand", "million", "billion", "first", "second", "third", "half", "once", "twice",
+    ]
 }
 
 enum OneKey {
-    static func isBetween(_ one: String, _ other: String) -> Bool {
-        let (a, b) = (Array(one), Array(other))
+    static func isBetween(_ typed: String, _ meant: String) -> Bool {
+        let (a, b) = (Array(typed), Array(meant))
         guard a != b, abs(a.count - b.count) <= 1 else { return false }
         let start = zip(a, b).prefix { $0 == $1 }.count
         let (restOfA, restOfB) = (a[start...], b[start...])
         if a.count > b.count { return restOfA.dropFirst().elementsEqual(restOfB) }
         if a.count < b.count { return restOfB.dropFirst().elementsEqual(restOfA) }
-        if restOfA.dropFirst().elementsEqual(restOfB.dropFirst()) { return true }
+        if restOfA.dropFirst().elementsEqual(restOfB.dropFirst()) || withoutDoubles(typed) == withoutDoubles(meant) { return true }
         return restOfA.prefix(2).elementsEqual(restOfB.prefix(2).reversed()) && restOfA.dropFirst(2).elementsEqual(restOfB.dropFirst(2))
     }
+
+    private static func withoutDoubles(_ word: String) -> String { word.reduce(into: "") { if $0.last != $1 { $0.append($1) } } }
 }
 
-enum Syllable {
-    static func areClose(_ one: Character, _ other: Character) -> Bool {
+enum ChineseSound {
+    static func isTheSame(_ one: Character, _ other: Character) -> Bool {
         guard let first = spelled(one), let second = spelled(other) else { return false }
-        if first == second { return true }
-        return first.count > 1 && second.count > 1 && OneKey.isBetween(first, second)
+        return first == second
+    }
+
+    static func isOneCharacter(_ one: Character, _ other: Character) -> Bool { simplified(one) == simplified(other) }
+
+    private static func simplified(_ character: Character) -> String {
+        if character == "妳" { return "你" }
+        return String(character).applyingTransform(StringTransform(rawValue: "Hant-Hans"), reverse: false) ?? String(character)
     }
 
     private static func spelled(_ character: Character) -> String? {

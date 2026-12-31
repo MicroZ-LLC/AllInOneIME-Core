@@ -10,7 +10,7 @@ struct AutocompleteField {
         var answer: InlineAnswer.Kind?
         var mayBeUnfinished = false
         var promise: PromiseReminder.Found?
-        var fix: Fix?, isPersonal = false
+        var fix: Fix?, personal: Personal?
         var isAIs: Bool { answer == nil && promise == nil && fix == nil }
     }
 
@@ -142,7 +142,7 @@ extension InputSession {
             autocomplete.typedAt = now
             autocomplete.taken = .init(at: now, characters: suggestion.typed + suggestion.text.count, answer: answer)
             autocomplete.keyOpen = false
-            if suggestion.answer != .mail, suggestion.answer != .link, !suggestion.isPersonal { autocompleteSchedulePause() }
+            if suggestion.answer != .mail, suggestion.answer != .link, suggestion.personal == nil { autocompleteSchedulePause() }
             return true
         }
         if event.key == .escape, event.modifiers.subtracting(.capsLock).subtracting(.sides).isEmpty {

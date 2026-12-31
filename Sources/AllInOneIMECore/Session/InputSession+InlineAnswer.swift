@@ -7,6 +7,7 @@ struct InlineAnswerTaken: Equatable {
 
 extension InputSession {
     func inlineAnswerWants(for key: KeyEvent, given context: FieldContext, mayRead: Bool) -> FieldContext.Parts {
+        if mayRead, key.key == .tab, autocomplete.suggestion?.fix != nil { return [.selectedRange, .text] }
         guard mayRead, autocomplete.active, !composer.isComposing, !(context.field ?? field).textStaysHere,
             key.modifiers.isDisjoint(with: [.command, .control]), let typed = key.printableText,
             typed == "=" || typed == "＝" || promiseMayClose(with: typed)

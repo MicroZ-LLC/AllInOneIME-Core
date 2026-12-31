@@ -122,10 +122,11 @@ extension InputSession {
     }
 
     func inlineAnswerSignedOut() {
-        if autocomplete.suggestion?.answer == .mail || autocomplete.suggestion?.isPersonal == true { autocompleteEnded(.unseen) }
+        if autocomplete.suggestion?.answer == .mail || autocomplete.suggestion?.personal?.kind == .mail { autocompleteEnded(.unseen) }
     }
 
     func inlineAnswerStillStands(_ suggestion: AutocompleteField.Suggestion) -> Bool {
+        guard typingFixStillStands(suggestion) else { return false }
         guard suggestion.answer == .mail || suggestion.answer == .link else { return true }
         guard let shown = suggestion.kept else { return false }
         let now = InlineAnswer.found(before: shown.before, after: "", in: inlineAnswerSetting(before: shown.before))
