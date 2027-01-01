@@ -65,7 +65,7 @@ struct WireMessagesTests {
             .open(sid: 1, field: WireField(app: "win:notepad.exe", process: "notepad.exe", secure: true, scopes: [31], layout: "00000409")),
             .focus(sid: 1, focus: 2, field: nil),
             .focus(sid: 1, focus: 3, field: WireField(readOnly: true)),
-            .blur(sid: 1), .close(sid: 1), .ping,
+            .blur(sid: 1), .close(sid: 1), .secureField, .ping,
             .keyDown(KeyFrame(sid: 1, t: 9, key: WireKey(vk: 0x41, scan: 0x1E, extended: true, text: "a", isDeadKey: true, isRepeat: true),
                               ctx: WireContext(sel: [1, 4], before: "x", selText: "abc", selTruncated: true, comp: 2))),
             .keyUp(KeyFrame(sid: 1, t: 10, key: WireKey(key: .modifier(.shift, .left), usage: 0xE1))),

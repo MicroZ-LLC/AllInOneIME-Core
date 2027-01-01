@@ -65,4 +65,12 @@ struct FollowedTests {
         session.run(from: .async) { _ in [.commit("one two"), .moveCaret(back: 3)] }
         #expect(host.moves == [3])
     }
+
+    @Test(arguments: [(true, "say \"\"\n", 2, 1), (false, "say \"\"\n", 2, 1), (false, "one\ntwo", 3, 3), (false, "a\nb", 2, 2)])
+    func theCaretGoesBackInTheOneLineThatWentIn(_ lines: Bool, _ text: String, _ back: Int, _ steps: Int) {
+        let host = FollowingHost()
+        host.lines = lines
+        session(host, process: "windowsterminal.exe").run(from: .async) { _ in [.commit(text), .moveCaret(back: back)] }
+        #expect(host.pasted.isEmpty && host.moves == [steps])
+    }
 }

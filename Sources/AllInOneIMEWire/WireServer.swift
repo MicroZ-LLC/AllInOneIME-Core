@@ -302,6 +302,10 @@ public final class WireServer: @unchecked Sendable {
             let held = connection.held.removeValue(forKey: sid) ?? []
             return result(false, held + (record.session?.endComposition(reason: reason) ?? []))
 
+        case .secureField:
+            environment.host.keptResults?.clear()
+            return []
+
         case .ping:
             return [connection.frame(.pong(re: id))]
 
@@ -515,21 +519,6 @@ public final class WireServer: @unchecked Sendable {
         connection.sessions = [:]
         connection.focused = nil
         connection.held = [:]
-    }
-
-    static func describe(_ error: DecodingError) -> String {
-        func path(_ context: DecodingError.Context) -> String {
-            context.codingPath.map { $0.intValue.map(String.init) ?? $0.stringValue }.joined(separator: ".")
-        }
-        switch error {
-        case let .keyNotFound(key, context):
-            let at = path(context)
-            return "missing \(at.isEmpty ? "" : at + ".")\(key.stringValue)"
-        case let .typeMismatch(_, context), let .valueNotFound(_, context), let .dataCorrupted(context):
-            return "wrong type or value at \(path(context))"
-        @unknown default:
-            return "bad message"
-        }
     }
 
     private func encodeAll(_ connection: Connection, _ frames: [EngineFrame]) -> [Data] {

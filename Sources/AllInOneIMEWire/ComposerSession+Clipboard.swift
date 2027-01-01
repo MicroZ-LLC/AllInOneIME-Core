@@ -151,7 +151,9 @@ extension ComposerSession {
 
     private func clipboardPut(_ text: String, typedOn: Bool, from origin: Origin) -> [Output] {
         if clipboardGoesInCommand, let effects = composer.pasteAnywhere(.text(text)) { return map(effects, from: origin) }
-        if host.runsWhatIsTyped(self) { return typedOn ? [.commit(text: Composer.oneLine(text))] : put(text) }
+        if host.runsWhatIsTyped(self) {
+            return typedOn && Composer.actsInTerminal(text) ? [.commit(text: Composer.oneLine(text))] : put(text)
+        }
         return !typedOn && text == clipboardNow && clipboardIsAsShown && pastesItself() ? [] : [.commit(text: text)]
     }
 }

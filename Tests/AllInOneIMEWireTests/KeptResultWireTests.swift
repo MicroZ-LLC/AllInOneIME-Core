@@ -82,4 +82,18 @@ struct KeptResultWireTests {
             #expect(offersLast(other) == nil, "\(app)")
         }
     }
+
+    @Test func aPasswordFieldDropsIt() {
+        let host = KeptHost(), notepad = session(host, app: "win:notepad.exe")
+        improve(notepad)
+        #expect(host.keptResults?.isEmpty == false)
+        let server = WireServer(environment: WireEnvironment(host: host, makeQueue: { _ in ManualQueue() },
+                                                             makeComposer: { _, _ in Composer(engine: LatinEngine()) }))
+        let id = server.connect(WirePeer(pid: 7, integrity: .medium))!
+        for (index, message) in [ClientMessage.hello(Hello(client: "tip/test")), .secureField].enumerated() {
+            let answers = (try? WireJSON.encode(ClientFrame(id: UInt32(index + 1), message))).map { server.receive($0, on: id) }
+            #expect(answers?.count == (index == 0 ? 1 : 0))
+        }
+        #expect(host.keptResults?.isEmpty == true)
+    }
 }

@@ -227,6 +227,7 @@ public enum ClientMessage: Equatable, Sendable {
     case keyDown(KeyFrame)
     case keyUp(KeyFrame)
     case endComposition(sid: UInt32, reason: String)
+    case secureField
     case ping
     case caret(sid: UInt32, rect: [Int], hwnd: UInt64?, exact: Bool)
     case applied(re: UInt32, ok: Bool, reason: String?, ctx: WireContext?)
@@ -245,6 +246,7 @@ public enum ClientMessage: Equatable, Sendable {
         case .keyDown: return "keyDown"
         case .keyUp: return "keyUp"
         case .endComposition: return "endComposition"
+        case .secureField: return "secureField"
         case .ping: return "ping"
         case .caret: return "caret"
         case .applied: return "applied"
@@ -262,7 +264,7 @@ public enum ClientMessage: Equatable, Sendable {
             return sid
         case let .keyDown(frame), let .keyUp(frame):
             return frame.sid
-        case .hello, .ping, .applied, .settingsGet, .settingsSet, .settingsAction, .unknown:
+        case .hello, .secureField, .ping, .applied, .settingsGet, .settingsSet, .settingsAction, .unknown:
             return nil
         }
     }
@@ -277,7 +279,7 @@ public enum ClientMessage: Equatable, Sendable {
     public var isRequest: Bool {
         switch self {
         case .hello, .keyDown, .keyUp, .blur, .endComposition, .ping, .settingsGet, .settingsSet, .settingsAction: return true
-        case .open, .focus, .close, .caret, .applied, .unknown: return false
+        case .open, .focus, .close, .secureField, .caret, .applied, .unknown: return false
         }
     }
 }
@@ -326,6 +328,8 @@ extension ClientFrame: Codable {
             message = type == "keyDown" ? .keyDown(frame) : .keyUp(frame)
         case "endComposition":
             message = .endComposition(sid: try sid(), reason: try c.decodeIfPresent(String.self, forKey: .reason) ?? "")
+        case "secureField":
+            message = .secureField
         case "ping":
             message = .ping
         case "caret":
@@ -401,7 +405,7 @@ extension ClientFrame: Codable {
             try c.encodeIfPresent(action.item, forKey: .item)
             try c.encodeIfPresent(action.value, forKey: .value)
             try c.encodeIfPresent(action.key, forKey: .key)
-        case .blur, .close, .ping, .settingsGet, .unknown:
+        case .blur, .close, .secureField, .ping, .settingsGet, .unknown:
             break
         }
     }
@@ -557,20 +561,6 @@ extension EngineFrame: Codable {
         case .unknown:
             break
         }
-    }
-}
-
-public struct SettingsAnswer: Equatable, Sendable {
-    public var revision: UInt64
-    public var document: SettingsDocument?
-    public var problem: SettingsProblem?
-    public var message: String?
-
-    public init(revision: UInt64, document: SettingsDocument? = nil, problem: SettingsProblem? = nil, message: String? = nil) {
-        self.revision = revision
-        self.document = document
-        self.problem = problem
-        self.message = message
     }
 }
 

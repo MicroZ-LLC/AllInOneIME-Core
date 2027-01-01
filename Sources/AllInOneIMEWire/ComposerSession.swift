@@ -38,6 +38,7 @@ public final class ComposerSession: @unchecked Sendable {
     var hintShown = false
     var inputMode = InputModeTelling()
     lazy var keptResult = makeKeptResult()
+    public private(set) var keysTyped = 0
     private var secureNoticeShown = false
     private var alive = true
     private var keyInForeground: Bool?
@@ -162,6 +163,7 @@ public final class ComposerSession: @unchecked Sendable {
             return (false, flagsChanged(key, t: frame.t))
         }
         shiftHoldEnds()
+        keysTyped += 1
         var gate: [Output] = []
         if field.secure {
             gate = clipboardLeft()

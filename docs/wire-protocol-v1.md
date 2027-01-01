@@ -175,6 +175,7 @@ The first frame is `hello`. Its shape, and the shape of `welcome`, never change 
   - Sent before focusing the next context.
   - It is a request: the DLL waits for the answer (within the budget) and applies the result's outputs to the *old* context.
   - Today the core's policy there is `Composer.commitAll`: pending text goes in and running requests are cancelled; a command not run yet (`@improve helo` before ⏎), or one that ran, leaves nothing instead, nothing committed.
+- **`secureField`** (no `sid`, no field): the focus is in a password or another secure field. The engine drops the last result it keeps for 10 minutes; nothing else about the field is sent.
 - **`close`:** on `OnPopContext`, `OnUninitDocumentMgr` or `Deactivate`.
 
 ### Disconnects
@@ -268,6 +269,7 @@ The first frame is `hello`. Its shape, and the shape of `welcome`, never change 
 - **Reasons:** `"terminated"` comes from `ITfCompositionSink::OnCompositionTerminated`; `"timeout"` comes from §5.4.
 - **Applying the result:** the DLL applies the result's outputs with the write cookie it was given. A `commit` there replaces the range the composition covered.
 - **Engine side:** `leaveField` for `terminated`, as for `blur`: pinyin not yet confirmed and a command not run yet go, the rest of what is pending is committed. For `timeout`, the engine resets its draft and returns `panel shown:false` with **no** `composition`: the DLL has already ended the composition (keeping the draft as typed) and the app has had the key, so an empty `composition` would only remove text the document should keep. The two sides are back in step.
+- **The panel after it:** usually `panel shown:false`; with Translate as You Type on, `panel shown:true` with its chip, and no draft in it.
 
 ## 6. Outputs
 
@@ -352,7 +354,7 @@ The first frame is `hello`. Its shape, and the shape of `welcome`, never change 
 - **No secrets over the pipe:**
   - API keys, tokens and credentials never travel, with one exception: a key a settings client saves goes once, from
     the client to the engine, and never comes back (§12.8).
-  - Secure fields send neither keys nor context.
+  - Secure fields send neither keys nor context, only that one has the focus (`secureField`, §4).
   - Logs record sizes and types, never payloads.
 - **What a malicious low-integrity or AppContainer process could do, and the bound on each:**
 

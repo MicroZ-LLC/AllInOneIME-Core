@@ -9,12 +9,16 @@ extension ComposerSession {
 
     func put(_ text: String, afterKey: Bool = false) -> [Output] {
         guard Composer.actsInTerminal(text), host.runsWhatIsTyped(self) else { return [.commit(text: text, afterKey: afterKey)] }
-        let lines = Self.pastedLines(text)
-        guard !afterKey, Composer.actsInTerminal(lines), host.pastesLines(in: self) else {
+        guard !afterKey, let lines = linesToPaste(text) else {
             return [.commit(text: Composer.oneLine(text), afterKey: afterKey)]
         }
         host.pasteLines(lines, in: self)
         return []
+    }
+
+    private func linesToPaste(_ text: String) -> String? {
+        let lines = Self.pastedLines(text)
+        return Composer.actsInTerminal(lines) && host.pastesLines(in: self) ? lines : nil
     }
 
     func caretSteps(_ back: Int, after effects: [Composer.Effect]) -> Int? {
@@ -25,8 +29,9 @@ extension ComposerSession {
             }
         }
         guard let text = texts.last else { return back }
-        guard !Composer.actsInTerminal(text) || !host.runsWhatIsTyped(self) else { return nil }
-        return String(decoding: text.utf16.suffix(back), as: UTF16.self).count
+        let afterCaret = String(decoding: text.utf16.suffix(back), as: UTF16.self)
+        guard Composer.actsInTerminal(text), host.runsWhatIsTyped(self) else { return afterCaret.count }
+        return linesToPaste(text) == nil ? Composer.oneLine("|" + afterCaret).count - 1 : nil
     }
 
     static func pastedLines(_ text: String) -> String {

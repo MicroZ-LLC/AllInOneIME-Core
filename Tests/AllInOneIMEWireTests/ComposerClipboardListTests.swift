@@ -274,4 +274,16 @@ struct ComposerClipboardListTests {
         app.type("@", context: WireContext(sel: [0, 8], before: "", selText: "selected"))
         #expect(app.session.composer.draft == "@" && app.session.composer.selection?.text == (used ? "selected" : nil))
     }
+
+    @Test func aKeyPressedAheadOfTheListKeepsTheSpacesOfOneLine() async throws {
+        let long = String(repeating: "long text ", count: 1_000)
+        let app = ClipboardApp([long, "  memo   one "], process: "windowsterminal.exe")
+        #expect(app.open(clipboard: long))
+        app.type("memo")
+        #expect(app.enter())
+        app.type("h")
+        try #require(app.commits.isEmpty)
+        app.session.clipboardReceived(try #require(await app.answers.found("memo")))
+        #expect(app.commits == ["  memo   one ", "h"])
+    }
 }
