@@ -57,7 +57,7 @@ extension AIConfig {
             guard change.key == .setting(.inputLanguages), adds, let codes = change.value.strings else { return change }
             let asked = codes.compactMap(AIConfig.inputLanguage)
             let lost = config.inputLanguages.filter { !asked.contains($0) }
-            guard asked.count == codes.count, !lost.isEmpty, !lost.contains(where: names) else { return change }
+            guard asked.count == codes.count, !lost.isEmpty, keeps || !lost.contains(where: names) else { return change }
             let whole = config.inputLanguages + asked.filter { !config.inputLanguages.contains($0) }
             return Change(key: change.key, value: .array(whole.map { .string($0.rawValue) }))
         }
@@ -78,6 +78,8 @@ extension AIConfig {
         }
 
         private var adds: Bool { !followsUp && (says(Self.addingWords) || matches(Self.addingHan)) }
+
+        private var keeps: Bool { says(Self.keepingWords) }
 
         private func says(_ any: [String]?) -> Bool {
             any?.contains { words.contains($0) || plainWords.contains(Self.withoutAccents($0)) } ?? false
@@ -103,10 +105,13 @@ extension AIConfig {
         ]
 
         static let addingWords = [
-            "add", "also", "as well", "too", "还要", "還要", "追加", "추가", "hinzu", "ajout", "añad", "agreg", "adicion",
+            "add", "also", "as well", "too", "还要", "還要", "追加", "추가", "hinzu", "auch", "ajout", "aussi", "añad", "agreg",
+            "también", "adicion", "também",
         ]
 
-        static let addingHan = #"加(?!拿大|快|速|密|载|載)"#
+        static let keepingWords = ["keep", "保留", "留着", "留著", "残し", "유지", "behalt", "gard", "conserv", "mant"]
+
+        static let addingHan = #"加(?!拿大|快|速|密|载|載)|語も|어도"#
         static let letters: [Language: String] = [.english: "英", .chinese: "中(?!午|间|間)|汉语|漢語", .french: "法(?=语|語|文)", .korean: "韩|韓"]
         static let hanNames = #"[中英日韩韓法德俄西葡意泰越粤粵汉漢][语語文]"#
         static let shortNames = #"[中英日韩韓法德俄西葡泰越粤粵][、和跟,，/+ ]?[中英日韩韓法德俄西葡泰越粤粵](?![午意间間])"#
