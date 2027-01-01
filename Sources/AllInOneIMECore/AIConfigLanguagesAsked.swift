@@ -103,19 +103,23 @@ extension AIConfig {
             let added = known.filter { !inUse.contains($0) }
             let firstIsAsked =
                 known.first == stay.first || asksForOrder
-                || takesTheFirstPlace(known.first, verbs, gone: gone, from: inUse)
+                || takesTheFirstPlace(known.first, verbs, gone: gone, isMove: added.isEmpty && gone.isEmpty, from: inUse)
             let whole = stay.allSatisfy(known.contains) && firstIsAsked ? known : stay + added
             return whole.isEmpty || whole == inUse ? nil : Change(key: change.key, value: .array(whole.map { .string($0.rawValue) }))
         }
 
-        private func takesTheFirstPlace(_ language: Language?, _ verbs: LanguageVerbs, gone: [Language], from inUse: [Language]) -> Bool {
+        private func takesTheFirstPlace(
+            _ language: Language?, _ verbs: LanguageVerbs, gone: [Language], isMove: Bool, from inUse: [Language]
+        ) -> Bool {
             guard let language, let first = inUse.first else { return true }
             guard inUse.contains(language) else { return gone.contains(first) && verbs.verb(of: language) != .adds }
-            return gone.isEmpty
+            return isMove
                 && !Language.allCases.contains { verbs.names($0) && [.adds, .keeps].contains(verbs.verb(of: $0)) }
         }
 
-        private var asksForOrder: Bool { asksForDefault || says(Self.orderWords) }
+        private var asksForOrder: Bool {
+            asksForDefault || !translates && says(Self.defaultWords) || says(Self.orderWords) || matches(Self.oneAfterAnother)
+        }
 
         private var namesLanguages: Bool {
             says(Self.names) || says(Self.languageWords)
@@ -171,6 +175,7 @@ extension AIConfig {
 
         static let orderWords = [
             "first", "last", "front", "order", "reorder", "top", "primary", "main", "beginning", "before", "ahead", "end", "switch to",
+            "为主", "為主", "在前", "切换到", "切換到", "先に", "上に", "제일 앞", "맨 처음", "nach vorne", "spitze", "en haut", "arriba",
             "最前", "最上", "前面", "前边", "前邊", "之前", "开头", "開頭", "置顶", "置頂", "首位", "首选", "首選", "第一", "优先", "優先",
             "顺序", "順序", "排序", "最后", "最後", "后面", "後面", "末尾", "主要", "先頭", "最初", "順番", "一番", "トップ", "メイン",
             "먼저", "첫", "맨 앞", "맨앞", "맨 위", "맨위", "순서", "우선", "주 언어", "맨 뒤", "맨뒤",
@@ -178,6 +183,8 @@ extension AIConfig {
             "premier", "première", "dernier", "ordre", "en tête", "début", "principal", "à la fin",
             "primer", "último", "orden", "principio", "al final", "primeir", "ordem", "início", "topo", "no fim",
         ]
+
+        static let oneAfterAnother = #"先[^,，。;；]{1,8}[后後]"#
 
         static let anyCase: String.CompareOptions = [.regularExpression, .caseInsensitive]
 

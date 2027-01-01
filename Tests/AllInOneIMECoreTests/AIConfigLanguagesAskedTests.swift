@@ -211,6 +211,9 @@ struct AIConfigLanguagesAskedTests {
     func addingALanguageDoesNotMakeItTheDefault(_ sentence: String) async throws {
         let answered: [Language] = [.french, .english, .chinese]
         #expect(try await inputs(sentence, answered: answered, inUse: [.english, .chinese]) == [.english, .chinese, .french])
+        #expect(
+            try await inputs(sentence, answered: [.chinese, .english, .french], inUse: [.english, .chinese])
+                == [.english, .chinese, .french])
     }
 
     @Test(arguments: ["add French", "加上法语", "keep French", "保留法语"])
@@ -221,7 +224,7 @@ struct AIConfigLanguagesAskedTests {
     }
 
     @Test(arguments: ["add French and make it the default", "add French and put it first", "加上法语，放在最前面", "加上法语，设为默认",
-                      "add French before English", "把法语加到最上面", "フランス語を一番上に追加して", "프랑스어를 맨 위에 추가해 줘",
+                      "add French before English", "type in French by default", "以法语为主", "先法语后英语", "把法语加到最上面", "フランス語を一番上に追加して", "프랑스어를 맨 위에 추가해 줘",
                       "Französisch ganz oben hinzufügen", "ajoute le français en tête", "añade francés al principio"])
     func aLanguageAddedGoesFirstWhenTheSentenceAsks(_ sentence: String) async throws {
         #expect(
