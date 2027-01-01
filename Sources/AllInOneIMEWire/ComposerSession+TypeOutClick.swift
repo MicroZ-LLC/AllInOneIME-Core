@@ -25,8 +25,9 @@ struct TypedBeforeClick {
             before.removeLast(between.count)
             after = between + after
         }
-        let compared = min(typed.count, passed.count + Self.compared)
-        guard (passed + between).allSatisfy(Self.isPlain), before.suffix(compared) == typed.suffix(compared) else { return nil }
+        guard (passed + between).allSatisfy(Self.isPlain), before.count >= min(typed.count, passed.count + Self.compared),
+            zip(before.reversed(), typed.reversed()).allSatisfy({ Self.spaced($0) == Self.spaced($1) })
+        else { return nil }
         var context = context
         context.sel = [end, end]
         context.before = String(decoding: before, as: UTF16.self)
@@ -34,7 +35,11 @@ struct TypedBeforeClick {
         atTheEnd = context
     }
 
-    private static func isPlain(_ unit: UInt16) -> Bool { unit >= 0x20 && ![0x85, 0x2028, 0x2029, 0xFFFC].contains(unit) }
+    private static func isPlain(_ unit: UInt16) -> Bool {
+        unit == 0x09 || unit >= 0x20 && ![0x85, 0x2028, 0x2029, 0xFFFC].contains(unit)
+    }
+
+    private static func spaced(_ unit: UInt16) -> UInt16 { unit == 0xA0 ? 0x20 : unit }
 
     func fromTheCaret(_ outputs: [Output]) -> [Output] {
         guard hasMoved else { return outputs }

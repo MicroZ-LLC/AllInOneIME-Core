@@ -8,6 +8,9 @@ final class WireTypingField: TypeOut.Field {
 
     init(_ context: WireContext?, after typist: TypeOut.Typist? = nil, onItsWay: [Output] = []) {
         (self.context, typed) = (context, (typist?.start ?? 0, typist?.typing.text(from: 0) ?? ""))
+        let (before, now) = (context?.before.utf16.reversed() ?? [], typed.text.utf16.reversed())
+        let isThere = caret == typed.start + now.count && zip(before, now).allSatisfy { $0 == $1 }
+        guard !isThere else { return }
         for case let .commit(text, before, _, _) in onItsWay { takes(text, deleteBefore: before) }
     }
 
@@ -101,9 +104,10 @@ struct TypingOut {
 
 extension ComposerSession {
     func typeOut(_ text: String) -> [Output] {
-        let before = typingOut?.settles == true ? typingIsDropped() : typingStops(insertingRest: true)
-        typingUnsure = nil
         let terminal = host.runsWhatIsTyped(self)
+        let moved = !terminal && typingOut != nil && clickedWhileTyping()
+        let before = moved ? typingIsDropped() : typingStops(insertingRest: true)
+        typingUnsure = nil
         guard !text.isEmpty, isFocused, !leaving, !terminal || !Composer.actsInTerminal(text) else { return before + put(text) }
         let config = input.services.loadSettings()
         let mistakes = config.typeOutMistakes && !terminal && !input.services.learned.typosOff(in: field.app)
@@ -131,6 +135,7 @@ extension ComposerSession {
 
     func typingOutBeforeKey(_ key: ReadKey, _ told: WireContext?) -> (handled: Bool, outputs: [Output]) {
         typingAsksAgain()
+        if key.key == .escape { restSent = nil }
         guard typingOut != nil else { return (false, []) }
         return key.key == .escape ? (true, typingStops(insertingRest: false)) : (false, typingEnds(in: told))
     }

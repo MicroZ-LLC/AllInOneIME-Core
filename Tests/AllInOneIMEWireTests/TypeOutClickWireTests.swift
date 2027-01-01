@@ -81,6 +81,24 @@ import Testing
         #expect(settled(field) == lines.replacingOccurrences(of: "\n", with: newline))
     }
 
+    @Test func aLineOfDashesIsNotTakenForOnePlaceEarlier() {
+        let field = Field(), lines = "Title\n" + String(repeating: "-", count: 30) + "\nBody"
+        field.newline = "\r\n"
+        field.typeOut(lines)
+        field.run { $0.text.hasSuffix(String(repeating: "-", count: 30)) }
+        field.clicked.withLock { $0 = true }
+        #expect(settled(field) == lines.replacingOccurrences(of: "\n", with: "\r\n"))
+    }
+
+    @Test func aTabAndASpaceThatDoesNotBreakAreNoObstacle() {
+        let field = Field()
+        field.typeOut("I will be there")
+        field.run { $0.text == "I will" }
+        field.clicked.withLock { $0 = true }
+        field.text = "I\u{A0}will\tnext"
+        #expect(settled(field) == "I\u{A0}will be there\tnext")
+    }
+
     @Test(arguments: [1, 3], [false, true])
     func aRefusalIsTriedAgain(_ times: Int, _ refusesReads: Bool) {
         var refusals = times
@@ -98,9 +116,10 @@ import Testing
         #expect(settled(clicked { $0.refuses = { _ in true } }) == "so: Hel")
     }
 
-    @Test func aSecondResultMeanwhileIsNotMixedUpWithTheFirst() {
+    @Test(arguments: [0.0, 0.1])
+    func aSecondResultMeanwhileIsNotMixedUpWithTheFirst(_ later: Double) {
         let field = clicked { $0.behind = 5 }
-        field.run(0.1) { _ in false }
+        field.run(later) { _ in false }
         field.typeOut("NEW")
         #expect(settled(field) == "soNEW: Hel")
     }
@@ -148,16 +167,19 @@ import Testing
         }
     }
 
-    @Test(arguments: [false, true])
-    func aTypoIsPutRightThoughTheLastPushIsStillOnItsWay(_ leaves: Bool) throws {
+    enum Way: CaseIterable { case presses, leaves, tells }
+
+    @Test(arguments: Way.allCases)
+    func aTypoIsPutRightThoughTheLastPushIsStillOnItsWay(_ way: Way) throws {
         let words = "The quick brown fox jumps over the lazy dog near the river bank today"
         for stop in (0..<240).map({ 2 + $0 % 60 }) {
             let field = Field { $0.typeOutMistakes = true }
             field.typeOut(words)
             field.run { $0.commits >= stop }
             guard let (push, sent) = held(field) else { continue }
-            let rest = leaves ? outputs(field.base.send(.blur(sid: 1))) : key(field, 0x58, "x")
-            field.apply(sent + rest)
+            if way == .tells { field.apply(sent) }
+            let rest = way == .leaves ? outputs(field.base.send(.blur(sid: 1))) : key(field, 0x58, "x")
+            field.apply(way == .tells ? rest : sent + rest)
             field.answer(push, ok: true)
             #expect(field.text == words, "after \(stop)")
             #expect(!field.host.learned.typosOff(in: field.session.field.app))
