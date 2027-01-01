@@ -65,8 +65,9 @@ extension AIConfig {
             case .setting(.outputLanguages):
                 return namesLanguages || translates || change.value.strings?.compactMap(AIConfig.outputLanguage) == config.outputLanguages
             case .setting(.defaultInput):
-                return namesLanguages && (!onlyTranslates || asksForDefault) || change.value == .string(config.defaultInput.rawValue)
-                    || change.value.string.flatMap(AIConfig.inputLanguage).map(namesScript) == true
+                guard let language = change.value.string.flatMap(AIConfig.inputLanguage) else { return namesLanguages }
+                return LanguageVerbs(sentence).names(language) && (!onlyTranslates || asksForDefault) || language == config.defaultInput
+                    || namesScript(language)
             case .setting(.inputLanguages):
                 return namesLanguages && !onlyTranslates
                     || addsNamedScripts(change.value.strings?.compactMap(AIConfig.inputLanguage), to: config.inputLanguages)
@@ -99,7 +100,9 @@ extension AIConfig {
                 return verb == .removes || verb == nil && !onlyTheNamedStay
             }
             let stay = inUse.filter { !gone.contains($0) }
-            let whole = stay.allSatisfy(known.contains) ? known : stay + known.filter { !inUse.contains($0) }
+            let added = known.filter { !inUse.contains($0) }
+            let firstIsAsked = added.isEmpty || known.first == stay.first || known.first.map(verbs.names) == true
+            let whole = stay.allSatisfy(known.contains) && firstIsAsked ? known : stay + added
             return whole.isEmpty || whole == inUse ? nil : Change(key: change.key, value: .array(whole.map { .string($0.rawValue) }))
         }
 
