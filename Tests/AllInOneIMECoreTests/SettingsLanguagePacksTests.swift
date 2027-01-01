@@ -47,6 +47,24 @@ struct SettingsLanguagePacksTests {
         #expect(try rig.config().inputLanguages.contains(.korean))
     }
 
+    #if !os(Windows)
+    @Test func aPackStaysWhenItsLanguageCannotBeTakenOut() async throws {
+        let removed = Locked(initialState: 0)
+        let rig = try rig(.installed, installed: Installed(version: "1", bytes: nil)) {
+            removed.withLock { $0 += 1 }
+            return nil
+        }
+        let folder = rig.url.deletingLastPathComponent()
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path) }
+        #expect(await rig.perform("koreanPack", "removePack")?.message.hasPrefix("Couldn't save") == true)
+        #expect(removed.withLock { $0 } == 0 && rig.ids.contains("koreanPack"))
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path)
+        #expect(await rig.perform("koreanPack", "removePack") == nil)
+        #expect(try removed.withLock { $0 } == 1 && !rig.config().inputLanguages.contains(.korean))
+    }
+    #endif
+
     @Test func aPackOfALanguageNotTypedInIsNotShown() throws {
         let rig = try SettingsRig(#""inputLanguages": ["en"]"#)
         rig.service.languagePacks[.korean] = LanguagePackSettings(state: { .missing }, install: { nil })

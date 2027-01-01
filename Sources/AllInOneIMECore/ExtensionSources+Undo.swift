@@ -1,13 +1,14 @@
 import Foundation
 
 extension ExtensionSourceManager {
-    func install(_ staged: Clone, saving save: (ExtensionSourceStatus) throws -> Void) throws {
+    func install(_ staged: Clone, saving save: (ExtensionSourceStatus) throws -> Void, stuck: () -> Void) throws {
         let (files, place) = (Platform.current.files, ExtensionSources.cloneFolder(for: staged.status.url, root: root))
         files.recoverInterruptedSwaps(in: root)
         let replaces = FileManager.default.fileExists(atPath: place.path)
         try files.swap(staged.folder, into: place, exists: replaces)
         do { try save(staged.status) } catch {
-            try? files.swap(replaces ? staged.folder : place, into: replaces ? place : staged.folder, exists: replaces)
+            let (new, old) = replaces ? (staged.folder, place) : (place, staged.folder)
+            do { try files.swap(new, into: old, exists: replaces) } catch { stuck() }
             throw error
         }
         discard(staged)
@@ -19,7 +20,7 @@ extension ExtensionSourceManager {
 
     func goesBack(to head: String, _ source: ExtensionSource) async throws {
         guard try await self.head(of: source) != head else { return }
-        _ = try await run(["reset", "-q", "--hard", "--end-of-options", head], on: source)
+        _ = try await run(["reset", "-q", "--hard", head], on: source)
     }
 
     private func run(_ arguments: [String], on source: ExtensionSource) async throws -> String {

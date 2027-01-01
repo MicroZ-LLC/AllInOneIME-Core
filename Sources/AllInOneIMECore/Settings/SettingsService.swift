@@ -217,7 +217,7 @@ public final class SettingsService: @unchecked Sendable {
     ]
 
     public static func takesAWhile(_ action: SettingsAction) -> Bool {
-        longActions.contains(action.name)
+        longActions.contains(action.name) && action.field != SettingsSchema.sourceDraftField
     }
 
     public func perform(_ action: SettingsAction) async -> Result<SettingsActionOutcome, SettingsProblem> {
