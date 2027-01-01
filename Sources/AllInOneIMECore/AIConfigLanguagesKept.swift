@@ -23,6 +23,19 @@ extension AIConfig {
             }
         }
 
+        func enables(_ language: Language) -> Bool {
+            let words = Self.ranges(of: Self.enabling, in: sentence)
+            return mentions(of: language).contains { mention in
+                words.contains { word in
+                    let between =
+                        word.upperBound <= mention.lowerBound
+                        ? sentence[word.upperBound..<mention.lowerBound]
+                        : sentence[mention.upperBound..<max(word.lowerBound, mention.upperBound)]
+                    return between.count <= 10 && Self.ranges(of: Self.clauseEnd + "|" + Self.joining, in: String(between)).isEmpty
+                }
+            }
+        }
+
         func names(_ language: Language) -> Bool { !mentions(of: language).isEmpty }
 
         func verb(of language: Language) -> Verb? {
@@ -116,6 +129,8 @@ extension AIConfig.LanguageVerbs {
         + #"|(?<!加)[只仅僅](?!是?[想要]?(?:再|多)?加)|就(?:用|留|打)|除了|以外|だけ|のみ|[어글]만|\bnur\b|\bseulement\b|\buniquement\b"#
         + #"|\bs[oó]lo\b|\bsolamente\b|\bapenas\b|\bsomente\b|\bsó\b"#
     private static let verbLast = #"[ぁ-ヿ가-힣]|entfernen|l[oö]schen|hinzuf|behalten"#
+    private static let enabling =
+        #"\benabl\w*|\bturn(?:ing)?\b(?=.{0,14}\bon\b)|\bactivat\w*|\baktivier\w*|\bactive[rz]? l[ea]\b|启用|啟用|开启|開啟|有効|オンに|켜"#
     private static let joining =
         #"(?<!\b(?:all|everything|anything|nothing) )\bbut\b"#
         + #"|\b(?:and|then|und|aber|et|mais|y|pero|e|mas)\b|并且|並且|而且|然后|然後|并|並"#

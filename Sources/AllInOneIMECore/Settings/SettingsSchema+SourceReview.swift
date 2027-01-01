@@ -54,6 +54,14 @@ enum SourceText {
 
     static var busy: String { tr("这个来源正在处理别的事，稍后再试。", "This source is busy with something else; try again in a moment.") }
 
+    static var changedMeanwhile: String {
+        tr("扩展包里的文件在这期间改过，所以没有动它；请再试一次。", "Its files changed meanwhile, so nothing was touched; try again.")
+    }
+
+    static var notItsOwnClone: String {
+        tr("它的文件夹不是独立的克隆，不能直接更新：请重新克隆。", "Its folder isn't a clone of its own, so it can't simply update: re-clone it.")
+    }
+
     static func unsigned(_ url: String) -> String {
         tr("这个来源没有签名：会运行来自 \(url) 的程序", "This source isn't signed: it will run programs from \(url).")
     }

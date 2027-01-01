@@ -186,7 +186,7 @@ public enum ExtensionSources {
     public static let firstCheckDelay: TimeInterval = 30
     public static let checkInterval: TimeInterval = 24 * 3600
     public static let fetchDepth = 100
-    public static let noHooks = ["core.hooksPath=/dev/null", "merge.autostash=false", "apply.whitespace=nowarn"].flatMap { ["-c", $0] }
+    public static let noHooks = ["core.hooksPath=/dev/null", "merge.autostash=false"].flatMap { ["-c", $0] }
 
     public static func validate(_ text: String) throws -> String {
         let url = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -678,7 +678,6 @@ public struct ExtensionSourceManager: Sendable {
     public var git: any GitRunning
     public var now: @Sendable () -> Date
     public var trashItem: @Sendable (URL) throws -> Void
-    var beforeMoving: (@Sendable (Checkout) -> Void)?
 
     public init(
         root: URL = ExtensionSources.directory, git: any GitRunning,
@@ -743,7 +742,7 @@ public struct ExtensionSourceManager: Sendable {
         guard ExtensionSources.isInside(staged.folder, stagingFolder),
             staged.folder.standardizedFileURL != stagingFolder.standardizedFileURL
         else { return }
-        try? FileManager.default.removeItem(at: staged.folder)
+        Self.removeAll(at: staged.folder)
         removeStagingIfEmpty()
     }
 
@@ -804,7 +803,7 @@ public struct ExtensionSourceManager: Sendable {
                 status.fastForward = false
                 throw ExtensionSourceError.notFastForward
             }
-            try await move(["merge", "-q", "--ff-only"], to: remote, in: folder)
+            try await move(["merge", "-q", "--ff-only", "--no-overwrite-ignore"], to: remote, in: folder)
         }
         (status.commit, status.commitDate) = try await currentCommit(of: folder)
         status.updates = []

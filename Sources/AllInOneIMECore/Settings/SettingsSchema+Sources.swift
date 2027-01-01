@@ -3,6 +3,10 @@ import Foundation
 extension SettingsSchema {
     static let sourcesField = "extensions.sources", sourceDraftField = "extensions.source"
 
+    static func sourceField(_ kind: String, _ url: String) -> String {
+        "extensions.source.\(kind).\(PluginLibrary.sha256(Data(url.utf8)).prefix(16))"
+    }
+
     enum SourceAction {
         static let check = "source.check", update = "source.update", review = "source.review", enable = "source.enable"
         static let reclone = "source.reclone", pin = "source.pin", reveal = "source.reveal", choose = "source.choose"
@@ -143,12 +147,12 @@ extension SettingsSchema {
             "更新以后，它的扩展给的建议照常运行；只对你信任的来源打开，比如你团队的仓库。",
             "Its extensions' suggestions keep running after its updates; turn on only for a source you trust, such as your team's repository."
         )
-        add(toggle("extensions.source.trust." + url, tr("信任它的更新", "Trust its updates"), trust, source.trustUpdates), to: &fields) {
+        add(toggle(Self.sourceField("trust", url), tr("信任它的更新", "Trust its updates"), trust, source.trustUpdates), to: &fields) {
             store.config.setTrustUpdates(Self.bool($0), of: url, extensions: commands, root: root, sha256: digests)
         }
         if source.pin == nil {
             add(
-                toggle("extensions.source.autoCheck." + url, tr("自动检查更新", "Check for Updates Automatically"), nil, source.autoCheck),
+                toggle(Self.sourceField("autoCheck", url), tr("自动检查更新", "Check for Updates Automatically"), nil, source.autoCheck),
                 to: &fields
             ) {
                 value in change { $0.autoCheck = Self.bool(value) }
@@ -156,7 +160,7 @@ extension SettingsSchema {
         }
         let pinned = tr("固定后停在这个版本，不再检查更新。", "It stays at that version and isn't checked for updates.")
         let pin = text(
-            "extensions.source.pin." + url, tr("固定到标签或提交", "Pin to a tag or commit"), pinned, value: source.pin,
+            Self.sourceField("pin", url), tr("固定到标签或提交", "Pin to a tag or commit"), pinned, value: source.pin,
             placeholder: tr("不固定：跟随分支", "none: follow the branch"))
         add(pin, to: &fields) { value in
             let typed = value.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""

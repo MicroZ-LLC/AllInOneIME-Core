@@ -113,13 +113,16 @@ extension AIConfig {
             _ language: Language?, _ verbs: LanguageVerbs, gone: [Language], isMove: Bool, from inUse: [Language]
         ) -> Bool {
             guard let language, let first = inUse.first else { return true }
-            guard inUse.contains(language) else { return gone.contains(first) && verbs.verb(of: language) != .adds }
+            guard inUse.contains(language) else {
+                return gone.contains(first) && verbs.verb(of: language) != .adds && !verbs.enables(language)
+            }
             return isMove
-                && !Language.allCases.contains { verbs.names($0) && [.adds, .keeps].contains(verbs.verb(of: $0)) }
+                && !Language.allCases.contains { verbs.names($0) && (verbs.enables($0) || [.adds, .keeps].contains(verbs.verb(of: $0))) }
         }
 
         private func becomesTheDefault(_ language: Language, insteadOf former: Language) -> Bool {
             let verbs = LanguageVerbs(sentence)
+            guard !verbs.enables(language) else { return false }
             switch verbs.verb(of: language) {
             case .adds, .keeps: return false
             case .removes: return verbs.names(former) || !Language.allCases.contains { $0 != language && verbs.names($0) }

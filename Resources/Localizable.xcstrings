@@ -2306,6 +2306,100 @@
         }
       }
     },
+    "Its files changed meanwhile, so nothing was touched; try again." : {
+      "comment" : "扩展包里的文件在这期间改过，所以没有动它；请再试一次。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Dateien wurden inzwischen geändert, deshalb wurde nichts angerührt; versuch es noch einmal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sus archivos cambiaron mientras tanto, así que no se tocó nada; vuelve a intentarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ses fichiers ont changé entre-temps, rien n’a donc été touché ; réessayez."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "その間にファイルが変更されたため、何も変更していません。もう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "그사이 파일이 변경되어 아무것도 건드리지 않았습니다. 다시 시도하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os arquivos mudaram nesse meio-tempo, por isso nada foi alterado; tente de novo."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "擴充套件裡的檔案在這段期間改過，所以沒有動它；請再試一次。"
+          }
+        }
+      }
+    },
+    "Its folder isn't a clone of its own, so it can't simply update: re-clone it." : {
+      "comment" : "它的文件夹不是独立的克隆，不能直接更新：请重新克隆。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Ordner ist kein eigenständiger Klon und lässt sich nicht einfach aktualisieren: Klone ihn neu."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su carpeta no es un clon independiente y no se puede actualizar sin más: vuelve a clonarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Son dossier n’est pas un clone indépendant et ne peut pas être simplement mis à jour : clonez-le à nouveau."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このフォルダは独立したクローンではないため、そのまま更新できません。クローンし直してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 폴더는 독립된 클론이 아니어서 바로 업데이트할 수 없습니다. 다시 클론하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A pasta não é um clone independente e não pode ser simplesmente atualizada: clone de novo."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它的資料夾不是獨立的複製，不能直接更新：請重新複製。"
+          }
+        }
+      }
+    },
     "“%@” can't be used any more. Type another symbol, for example %@." : {
       "comment" : "「%@」不能再用了。请输入别的符号，如 %@。",
       "localizations" : {

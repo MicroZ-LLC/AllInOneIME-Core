@@ -216,7 +216,7 @@ struct AIConfigLanguagesAskedTests {
                 == [.english, .chinese, .french])
     }
 
-    @Test(arguments: ["add French", "加上法语", "keep French", "保留法语"])
+    @Test(arguments: ["add French", "加上法语", "keep French", "保留法语", "enable French", "启用法语"])
     func aLanguageInUseIsNotMovedByAddingOrKeepingIt(_ sentence: String) async throws {
         let inUse: [Language] = [.english, .chinese, .french]
         #expect(try await inputs(sentence, answered: [.french, .english, .chinese], inUse: inUse) == nil)
@@ -250,7 +250,7 @@ struct AIConfigLanguagesAskedTests {
         #expect(try await inputs(sentence, answered: [.french], inUse: [.english, .chinese]) == [.english, .chinese, .french])
     }
 
-    @Test(arguments: ["keep Chinese", "add Chinese", "保留中文", "replace Korean with Chinese"])
+    @Test(arguments: ["keep Chinese", "add Chinese", "保留中文", "replace Korean with Chinese", "enable Chinese", "启用中文"])
     func keepingOrAddingALanguageDoesNotMakeItTheDefault(_ sentence: String) async throws {
         #expect(try await keys(sentence, #"{"key": "defaultInput", "value": "zh"}"#).isEmpty)
     }
@@ -258,6 +258,23 @@ struct AIConfigLanguagesAskedTests {
     @Test(arguments: ["keep Chinese and make it the default", "把英语换成中文", "换成中文", "输入法改为中文", "switch from English to Chinese"])
     func theDefaultLanguageChangesWhenAnotherTakesItsPlace(_ sentence: String) async throws {
         #expect(try await keys(sentence, #"{"key": "defaultInput", "value": "zh"}"#) == ["defaultInput"])
+    }
+
+    @Test(arguments: ["关闭英语，启用法语", "turn English off, turn on French", "deactivate English and activate French"])
+    func enablingOneLanguageKeepsNoOther(_ sentence: String) async throws {
+        #expect(try await inputs(sentence, answered: [.chinese, .french], inUse: [.english, .chinese]) == [.chinese, .french])
+        #expect(try await inputs(sentence, answered: [.french, .chinese], inUse: [.english, .chinese]) == [.chinese, .french])
+    }
+
+    @Test(arguments: ["make Chinese the active language", "turn on autocomplete and use Chinese", "开启自动补全，输入语言用中文"])
+    func enablingSomethingElseLeavesTheLanguageToTheSentence(_ sentence: String) async throws {
+        let autocomplete = sentence.hasPrefix("make") ? "" : #"{"key": "autocomplete", "value": true}, "#
+        let (result, line) = try await outcome(sentence, autocomplete + #"{"key": "defaultInput", "value": "zh"}"#)
+        guard case let .success(preview) = result else {
+            Issue.record("\(result) \(line ?? "")")
+            return
+        }
+        #expect(preview.rows.map(\.key).contains("defaultInput"), "\(preview.rows.map(\.key))")
     }
 
     @Test func onlyTheseNamesTheLanguagesBefore() async throws {
