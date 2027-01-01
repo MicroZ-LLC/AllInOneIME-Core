@@ -1,7 +1,7 @@
 import Foundation
 
 public enum AIConfigPrompt {
-    public static let version = 7
+    public static let version = 6
 
     public struct Context: Equatable, Sendable {
         public var config: Config
@@ -89,7 +89,7 @@ public enum AIConfigPrompt {
         var text = """
             You change the settings of AllInOneIME, an input method on a \(Platform.current.terms.computer), as the user describes them. Reply with JSON \
             only, no Markdown and nothing else, in exactly this shape:
-            {"changes": [{"key": "<setting>", "value": <JSON value>}], "note": "<optional: what you left out and why, one short sentence in the user's language>"}
+            {"changes": [{"key": "<setting>", "value": <JSON value>}], "note": "<optional, one short sentence in the user's language>"}
 
             Rules:
             - Use only the settings listed below, with the values they allow. Anything else (custom commands, plugins, \
@@ -109,7 +109,6 @@ public enum AIConfigPrompt {
             - Choosing a provider ("use Claude", "switch to Gemini") is provider, with its model only if the user names one.
             - A switch (true or false) takes what the user asks for, whatever it is now: "on", "turn on", "enable", "打开", \
             "开启" are true; "off", "turn off", "disable", "关闭", "关掉" are false.
-            - The user applies the changes after you reply: never say in the note that one is done.
             - If nothing can be changed, reply {"changes": [], "note": "<why>"}.
 
             Examples:
