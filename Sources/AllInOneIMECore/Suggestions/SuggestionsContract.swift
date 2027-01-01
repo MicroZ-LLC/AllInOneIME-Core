@@ -351,29 +351,29 @@ public struct CodingLanguagePack: Codable, Equatable, Sendable {
 }
 
 public struct SuggestionsServices {
-    public var store: SuggestionsStore
-    public var runtime: any CompletionRuntime
+    @Wired public var store: SuggestionsStore
+    @Wired public var runtime: any CompletionRuntime
     public var commandRuntime: any CommandCompletionRuntime
     public var extensionRuntime: any ExtensionCompletionRuntime
-    public var settings: () -> SuggestionsSettings
-    public var settingsValid: () -> Bool
+    @Wired public var settings: () -> SuggestionsSettings
+    @Wired public var settingsValid: () -> Bool
     public var now: @Sendable () -> Date
-    public var cacheFolder: URL?
-    public var preferences: @Sendable (InstalledPlugin) -> [String: String]
-    public var codingPacks: () -> [CodingLanguagePack]
-    public var translateAsYouType: () -> Bool
-    public var setTranslateAsYouType: (Bool) -> Void
-    public var loadPicks: () -> [SuggestionPick]
-    public var recordPick: (SuggestionPick) -> Void
-    public var reportStatus: @Sendable (CompletionSourceStatus) -> Void
-    public var approvalsLapsed: ([CompletionSourceApproval]) -> Void
-    public var approvalsFollowed: ([CompletionSourceApproval]) -> Void
-    public var extensionSourcesFolder: URL
-    public var pointer: () -> CGPoint
-    public var stickyKeys: () -> Bool
-    public var shiftHeld: () -> Bool
-    public var shiftDown: () -> Bool
-    public var holdHint: () -> String?
+    @Wired public var cacheFolder: URL?
+    @Wired public var preferences: @Sendable (InstalledPlugin) -> [String: String]
+    @Wired public var codingPacks: () -> [CodingLanguagePack]
+    @Wired public var translateAsYouType: () -> Bool
+    @Wired public var setTranslateAsYouType: (Bool) -> Void
+    @Wired public var loadPicks: () -> [SuggestionPick]
+    @Wired public var recordPick: (SuggestionPick) -> Void
+    @Wired public var reportStatus: @Sendable (CompletionSourceStatus) -> Void
+    @Wired public var approvalsLapsed: ([CompletionSourceApproval]) -> Void
+    @Wired public var approvalsFollowed: ([CompletionSourceApproval]) -> Void
+    @Wired public var extensionSourcesFolder: URL
+    @Wired public var pointer: () -> CGPoint
+    @Wired public var stickyKeys: () -> Bool
+    @Wired public var shiftHeld: () -> Bool
+    @Wired public var shiftDown: () -> Bool
+    @Wired public var holdHint: () -> String?
 
     public init() {
         store = SuggestionsStore()
