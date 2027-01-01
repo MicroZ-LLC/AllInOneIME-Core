@@ -157,6 +157,7 @@ enum SourceText {
     static func describe(_ trouble: SourceSettings.Trouble) -> String {
         switch trouble {
         case let .pin(error): return tr("没有改固定：", "The pin wasn't changed: ") + describe(error)
+        case let .status(error): return tr("没能保存来源的状态：", "The source's state couldn't be saved: ") + describe(error)
         case let .trash(why, folder):
             return tr(
                 "来源已移除，但克隆没能删掉（\(why)），它还在 \(folder)",
@@ -167,6 +168,7 @@ enum SourceText {
 
 extension SourceText {
     static func describe(_ error: any Error) -> String {
+        if let problem = error as? SettingsProblem { return problem.message }
         guard let error = error as? ExtensionSourceError else { return error.localizedDescription }
         switch error {
         case let .invalidURL(url):

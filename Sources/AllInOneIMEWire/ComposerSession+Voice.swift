@@ -9,7 +9,7 @@ public struct VoiceKeyProbe: Sendable {
 
     public init(
         isHeld: @escaping @Sendable () -> Bool = { true }, typed: @escaping @Sendable () -> Bool = { false },
-        clicked: @escaping @Sendable () -> Bool = { false }, pointer: @escaping @Sendable () -> CGPoint = { .zero }
+        clicked: @escaping @Sendable () -> Bool = { false }, pointer: @escaping @Sendable () -> CGPoint = { CGPoint() }
     ) {
         (self.isHeld, self.typed, self.clicked, self.pointer) = (isHeld, typed, clicked, pointer)
     }
@@ -56,22 +56,36 @@ extension ComposerSession {
     private var talks: Bool { composer.voiceEnabled || composer.voice != .off }
 
     func watchVoiceKey() {
-        composer.keyPressedWithin = { [unowned self] _ in voicing.wasTyped(host.voiceKey) }
-        composer.pointerUsedWithin = { [unowned self] _ in voicing.wasClicked(host.voiceKey) }
-        composer.pointerMovedWithin = { [unowned self] _ in voicing.moved(host.voiceKey) }
+        composer.keyPressedWithin = { [weak self] _ in self.map { $0.voicing.wasTyped($0.host.voiceKey) } ?? false }
+        composer.pointerUsedWithin = { [weak self] _ in self.map { $0.voicing.wasClicked($0.host.voiceKey) } ?? false }
+        composer.pointerMovedWithin = { [weak self] _ in self.map { $0.voicing.moved($0.host.voiceKey) } ?? false }
     }
 
     func voiceKeyMoved(_ change: ModifierChange) {
         let roles = composer.modifierRoles
         guard talks, change.key == roles.voiceHold || change.key.modifierKind == roles.voiceToggle else { return voicing.ends() }
-        let held = [roles.voiceHold.modifierKind, roles.voiceToggle].compactMap { $0 }.map(Modifiers.kind)
-        if held.contains(where: change.modifiers.contains) { voicing.begins(host.voiceKey) }
+        if holdsVoiceKey(change) { voicing.begins(host.voiceKey) }
+    }
+
+    func voiceKeyFollowed(_ change: ModifierChange) {
+        if !holdsVoiceKey(change) { voicing.ends() }
+    }
+
+    private func holdsVoiceKey(_ change: ModifierChange) -> Bool {
+        let roles = composer.modifierRoles
+        return [roles.voiceHold.modifierKind, roles.voiceToggle].compactMap { $0 }.map(Modifiers.kind)
+            .contains(where: change.modifiers.contains)
+    }
+
+    func voiceKeyForgotten() {
+        voicing.arm += 1
+        voicing.ends()
     }
 
     func armingUnheard(_ effects: [Composer.Effect]) -> [Composer.Effect] {
         effects.filter { effect in
             guard case let .armVoice(delay) = effect, refusal(of: effect, from: .key) != nil else { return true }
-            armVoice(after: delay)
+            if !peer.trusted { armVoice(after: delay) }
             return false
         }
     }
@@ -82,7 +96,7 @@ extension ComposerSession {
         host.later(delay) { [weak self] in
             self?.whenAlive { [weak self] in
                 guard let self, arm == voicing.arm, isFocused, !field.secure, keptDraft == nil else { return }
-                let held = host.voiceKey.isHeld()
+                let held = host.voiceKey.isHeld() && (!peer.trusted || host.ownsForeground(peer))
                 run(from: .async) { $0.voiceHoldElapsed(stillHeld: held, pointerMoved: { [self] _ in voicing.moved(host.voiceKey) }) }
             }
         }

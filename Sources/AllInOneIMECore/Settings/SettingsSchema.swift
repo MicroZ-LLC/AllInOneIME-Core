@@ -593,7 +593,7 @@ struct SettingsSchema {
         var fields: [Field] = []
         var list = Field(id: "commands.custom", kind: .items, label: triggered(tr("自定义 @ 命令", "Custom @ Commands")))
         list.actions = [SettingsAction.save]
-        (list.schema, list.choices) = (Self.commandSchema(terms, glyph: commandGlyph).filter { on($0.platforms) }, commandExamples)
+        (list.schema, list.choices) = (Self.commandSchema(terms, icon: commandGlyph).filter { on($0.platforms) }, commandExamples)
         let trials = platform == .mac
         list.textActions = [SettingsAction.test]
         list.placeholder = tr("样例输入", "Sample input", key: "commandTrial.sample")
@@ -622,7 +622,7 @@ struct SettingsSchema {
         return fields + commandShelfFields()
     }
 
-    static func commandSchema(_ terms: PlatformTerms, glyph: CommandGlyph? = nil) -> [Field] {
+    static func commandSchema(_ terms: PlatformTerms) -> [Field] {
         let mac = terms.terminal == .terminalApp
         let types = ["prompt", "run", "terminal", "link", "snippet", "suggestions"].map(JSON.string)
         func only(_ values: String...) -> [String: [JSON]] { ["type": values.map(JSON.string)] }
@@ -699,7 +699,7 @@ struct SettingsSchema {
                         "Programs run on this PC: add only commands you wrote and trust. They run only when you press the action key, never in password fields."
                     )))
         programs.when = only("run", "terminal")
-        return [name, type, summary] + commandIconFields(glyph) + [prompt, text, url]
+        return [name, type, summary, prompt, text, url]
             + suggestionsSchema(terms, only: only("suggestions"), first: true) + [argv, stdin, timeout, ascii, programs]
             + suggestionsSchema(terms, only: only("suggestions"), first: false)
     }

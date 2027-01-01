@@ -47,8 +47,49 @@ struct MCPServerSettingsTests {
         try await wait { rig.field("ai.mcp")?.items != nil }
         #expect(rig.set("ai.mcp.slow", .bool(true)) == nil && rig.set("ai.mcp.slow", .bool(false)) == nil)
         go.yield()
-        try await wait { rig.field("ai.mcp")?.items?.first?.detail == "1 read-only tools (of 1)" }
-        #expect(try rig.config().sessionMCP.isEmpty)
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(try rig.config().sessionMCP.isEmpty && rig.field("ai.mcp")?.items?.first?.detail == "Check it to list its tools")
+    }
+
+    @Test func theAnswerOfTheLastCheckCountsEvenWhenAnEarlierOneComesLater() async throws {
+        let rig = try SettingsRig(#""questionBackend": "codexSession""#)
+        let (asked, (late, go)) = (Locked(initialState: 0), AsyncStream.makeStream(of: Void.self))
+        rig.service.mcpServers = MCPServerSettings(
+            found: { _ in [Self.server("slow")] },
+            list: { _ in
+                let turn = asked.withLock { count in
+                    count += 1
+                    return count
+                }
+                if turn == 1 { for await _ in late { break } }
+                return [MCPTool(name: turn == 1 ? "old" : "new", readOnly: true)]
+            })
+        try await wait { rig.field("ai.mcp")?.items != nil }
+        #expect(rig.set("ai.mcp.slow", .bool(true)) == nil)
+        try await wait { asked.withLock { $0 } == 1 }
+        #expect(rig.set("ai.mcp.slow", .bool(false)) == nil && rig.set("ai.mcp.slow", .bool(true)) == nil)
+        try await wait { (try? rig.config().sessionMCP["codex"]?["slow"]) == ["new"] }
+        go.yield()
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(try rig.config().sessionMCP["codex"]?["slow"] == ["new"])
+    }
+
+    @Test func aServerDefinedAnewListsItsToolsAnew() async throws {
+        let rig = try SettingsRig(#""questionBackend": "codexSession""#)
+        let (command, time) = (Locked(initialState: "one"), Locked(initialState: Date(timeIntervalSince1970: 0)))
+        rig.service.mcpServers = MCPServerSettings(
+            found: { _ in [MCPServer(name: "tools", transport: .stdio(command: command.withLock { $0 }, args: [], env: [:]))] },
+            list: { server in
+                guard case let .stdio(command, _, _) = server.transport else { return [] }
+                return [MCPTool(name: command, readOnly: true)]
+            }, now: { time.withLock { $0 } })
+        try await wait { rig.field("ai.mcp")?.items != nil }
+        #expect(rig.set("ai.mcp.tools", .bool(true)) == nil)
+        try await wait { (try? rig.config().sessionMCP["codex"]?["tools"]) == ["one"] }
+        command.withLock { $0 = "two" }
+        time.withLock { $0 += 60 }
+        try await wait { _ = rig.field("ai.mcp"); return (try? rig.config().sessionMCP["codex"]?["tools"]) == ["two"] }
+        #expect(try rig.config().sessionMCP["codex"]?["tools"] == ["two"])
     }
 
     @Test func noneAndUnsupportedAreSaid() async throws {

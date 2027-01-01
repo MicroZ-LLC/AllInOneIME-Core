@@ -94,4 +94,14 @@ struct TranslateModeWireTests {
         #expect(client.send(.focus(sid: 1, focus: 2, field: nil)).contains { "\($0)".contains("panel(shown: true)") })
         #expect(session.composer.translateMode?.target == .english)
     }
+
+    @Test(arguments: [0.5, 1.5])
+    func switchedOffDuringTheHoldItTurnsNothingOn(_ after: Double) {
+        let client = client()
+        shift(client, down: true)
+        wait(client, after)
+        client.engine.host.holdsToTranslate = false
+        wait(client, 3)
+        #expect(held(client) == (after < 1 ? [] : ["shift held: hint", "shift hold ended"]))
+    }
 }

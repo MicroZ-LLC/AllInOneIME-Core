@@ -275,33 +275,8 @@ extension ClientFrame: Codable {
                 re: try c.decode(UInt32.self, forKey: .re), ok: try c.decode(Bool.self, forKey: .ok),
                 reason: try c.decodeIfPresent(String.self, forKey: .reason),
                 ctx: try c.decodeIfPresent(WireContext.self, forKey: .ctx))
-        case "settingsGet":
-            message = .settingsGet
-        case "settingsSet":
-            guard c.contains(.value) else {
-                throw DecodingError.keyNotFound(CodingKeys.value, .init(codingPath: c.codingPath, debugDescription: "no value"))
-            }
-            let value = try c.decodeNil(forKey: .value) ? AIConfig.JSONValue.null : try c.decode(AIConfig.JSONValue.self, forKey: .value)
-            message = .settingsSet(
-                field: try c.decode(String.self, forKey: .field), value: value,
-                revision: try c.decodeIfPresent(UInt64.self, forKey: .revision),
-                shown: try c.decodeIfPresent(AIConfig.JSONValue.self, forKey: .shown))
-        case "settingsAction":
-            message = .settingsAction(
-                SettingsAction(
-                    field: try c.decode(String.self, forKey: .field), name: try c.decode(String.self, forKey: .action),
-                    item: try c.decodeIfPresent(String.self, forKey: .item),
-                    value: try c.decodeIfPresent(AIConfig.JSONValue.self, forKey: .value),
-                    key: try c.decodeIfPresent(String.self, forKey: .key)))
-        case "panelGet":
-            message = .panelGet
-        case "panelAction":
-            message = .panelAction(
-                PanelAction(
-                    try c.decode(String.self, forKey: .action), item: try c.decodeIfPresent(String.self, forKey: .item),
-                    value: try c.decodeIfPresent(AIConfig.JSONValue.self, forKey: .value)))
         default:
-            message = .unknown(type: type)
+            message = try Self.settingsMessage(type, c) ?? .unknown(type: type)
         }
     }
 

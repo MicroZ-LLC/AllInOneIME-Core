@@ -10,7 +10,7 @@ public struct ShiftHoldProbe: Sendable {
 
     public init(
         now: @escaping @Sendable () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
-        pointer: @escaping @Sendable () -> CGPoint = { .zero }, isHeld: @escaping @Sendable () -> Bool = { true },
+        pointer: @escaping @Sendable () -> CGPoint = { CGPoint() }, isHeld: @escaping @Sendable () -> Bool = { true },
         clicked: @escaping @Sendable () -> Bool = { false }, stickyKeys: @escaping @Sendable () -> Bool = { false }
     ) {
         (self.now, self.pointer, self.isHeld, self.clicked, self.stickyKeys) = (now, pointer, isHeld, clicked, stickyKeys)
@@ -72,7 +72,7 @@ extension ComposerSession {
 
     private func shiftStillHeld(_ press: Int) {
         guard press == holding.press, holding.hold.held != nil else { return }
-        guard isFocused, !field.secure, host.shiftHold.isHeld() else { return shiftHoldEnds() }
+        guard isFocused, !field.secure, host.shiftHold.isHeld(), host.holdingShiftTranslates(in: self) else { return shiftHoldEnds() }
         switch holding.hold.poll(pointerUsed: host.shiftHold.clicked()) {
         case .hint?:
             hintsAtShiftHold = true

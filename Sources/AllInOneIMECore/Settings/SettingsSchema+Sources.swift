@@ -74,10 +74,11 @@ extension SettingsSchema {
             if action.name == SourceAction.enable {
                 ExtensionSources.enable(source, in: &store.config, root: sources.root)
             } else {
-                sources.remove(source, from: &store.config)
+                ExtensionSources.remove(source, from: &store.config, root: sources.root)
             }
             store.save()
-            return store.saveError.map(failed) ?? .success(SettingsActionOutcome())
+            if let error = store.saveError { return failed(error) }
+            if action.name == SettingsAction.delete { sources.forget(source) }
         default: return .failure(SettingsProblem(.notChangeable, field: action.field, message: SettingsService.notChangeable))
         }
         return .success(SettingsActionOutcome())

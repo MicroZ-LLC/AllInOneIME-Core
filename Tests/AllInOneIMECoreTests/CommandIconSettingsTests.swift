@@ -5,7 +5,7 @@ import Testing
 
 struct CommandIconSettingsTests {
     private func icon(_ glyph: CommandGlyph?) throws -> [SettingsSchema.Field] {
-        let fields = SettingsSchema.commandSchema(glyph == nil ? .mac : .windows, glyph: glyph)
+        let fields = SettingsSchema.commandSchema(glyph == nil ? .mac : .windows, icon: glyph)
         return [try #require(fields.first { $0.id == "icon" }), try #require(fields.first { $0.id == "color" })]
     }
 

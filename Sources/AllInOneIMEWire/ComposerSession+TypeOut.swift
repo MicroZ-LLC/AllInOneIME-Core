@@ -94,6 +94,8 @@ extension ComposerSession {
         return field.outputs + (rest.isEmpty ? [] : put(rest))
     }
 
+    func typingForgotten() { typingOut = nil }
+
     func typingOutBeforeKey(_ key: ReadKey) -> (handled: Bool, outputs: [Output]) {
         guard typingOut != nil else { return (false, []) }
         let stops = key.key == .escape

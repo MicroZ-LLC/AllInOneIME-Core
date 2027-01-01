@@ -206,4 +206,47 @@ struct VoiceWireTests {
         #expect(client.count("startVoice") == 0 && client.session.composer.voice == .off)
         #expect(client.said.contains("notice " + ComposerSession.backgroundNotice))
     }
+
+    @Test func holdingTheKeyInAnAppInTheBackgroundHearsNothing() {
+        let client = Client()
+        client.host.foreground = false
+        client.key(.control, down: true)
+        client.host.foreground = true
+        client.wait(1)
+        #expect(client.count("startVoice") == 0, "pressed in the background")
+        client.key(.control, down: false)
+
+        client.key(.control, down: true)
+        client.host.foreground = false
+        client.wait(1)
+        #expect(client.count("startVoice") == 0 && client.session.composer.voice == .off, "in the background when long enough")
+    }
+
+    @Test func anInterruptedHoldDoesNotSpoilTheNextOne() throws {
+        for spoil in [{ $0.typed.withLock { $0 = true } }, { $0.clicked.withLock { $0 = true } }] as [(Client) -> Void] {
+            let client = Client()
+            client.key(.control, down: true)
+            spoil(client)
+            client.wait(0.6)
+            client.key(.control, down: false)
+            #expect(client.count("startVoice") == 0)
+            client.pointer.withLock { $0 = CGPoint(x: 300, y: 200) }
+            _ = try client.hold()
+            #expect(client.count("startVoice") == 1)
+            client.key(.control, down: false)
+            #expect(client.count("stopVoice") == 1 && client.count("cancelVoice") == 0)
+        }
+    }
+
+    @Test func aHoldLeftWithItsFieldDoesNotSpoilTheNextOne() throws {
+        let client = Client()
+        client.key(.control, down: true)
+        client.typed.withLock { $0 = true }
+        client.wait(0.6)
+        client.base.send(.blur(sid: 1))
+        client.modifiers = []
+        client.base.send(.focus(sid: 1, focus: 2, field: nil))
+        _ = try client.hold()
+        #expect(client.count("startVoice") == 1)
+    }
 }

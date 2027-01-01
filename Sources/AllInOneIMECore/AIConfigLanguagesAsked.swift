@@ -7,7 +7,9 @@ extension AIConfigService {
     ) async throws -> Answer {
         var answer = try await modelsAnswer(sentence, turns: turns, context: context, tools: tools, sendingInstead: sendingInstead)
         let said = ([sentence] + turns.map(\.instruction)).joined(separator: "\n")
-        answer.text = AIConfig.LanguagesAsked(said, followsUp: !turns.isEmpty).keeping(answer.text, context: context)
+        let before = turns.last?.answer.versions.first.flatMap { try? AIConfig.parse($0.text).changes } ?? []
+        let latest = AIConfig.LanguagesAsked(turns.last?.instruction ?? sentence)
+        answer.text = AIConfig.LanguagesAsked(said).keeping(answer.text, context: context, latest: latest, proposed: before)
         return answer
     }
 }
@@ -17,19 +19,22 @@ extension AIConfig {
         let sentence: String
         let words: AIConfigFit.Words
         let plainWords: AIConfigFit.Words
-        let followsUp: Bool
 
-        init(_ sentence: String, followsUp: Bool = false) {
+        init(_ sentence: String) {
             self.sentence = sentence
-            self.followsUp = followsUp
             words = AIConfigFit.Words(sentence)
             plainWords = AIConfigFit.Words(Self.withoutAccents(sentence))
         }
 
-        func keeping(_ answer: String, context: AIConfigPrompt.Context) -> String {
+        func keeping(_ answer: String, context: AIConfigPrompt.Context, latest: LanguagesAsked, proposed: [Change]) -> String {
             guard let proposal = try? AIConfig.parse(answer) else { return answer }
-            let allowed = proposal.changes.filter { allows($0, config: context.config) }
-            let changes = allowed.map { keepingInputLanguages($0, config: context.config) }
+            let typed = proposed.last { $0.key == .setting(.inputLanguages) }?.value.strings?.compactMap(AIConfig.inputLanguage)
+            let changes = proposal.changes.compactMap { change -> Change? in
+                let before = proposed.last { $0.key == change.key }
+                if change == before { return change }
+                guard latest.allows(change, config: context.config) else { return before }
+                return latest.keepingInputLanguages(change, inUse: typed ?? context.config.inputLanguages)
+            }
             guard changes != proposal.changes else { return answer }
             let kept = namesAnySetting(context) ? changes : []
             let list = kept.map { #"{"key": \#(JSONValue.string($0.key.path).json), "value": \#($0.value.json)}"# }
@@ -37,28 +42,36 @@ extension AIConfig {
         }
 
         private func namesAnySetting(_ context: AIConfigPrompt.Context) -> Bool {
-            namesLanguages || !AIConfigFit.relevance([sentence], context: context).parts.isEmpty
+            namesLanguages || translates || !AIConfigFit.relevance([sentence], context: context).parts.isEmpty
         }
 
         private func allows(_ change: Change, config: Config) -> Bool {
             switch change.key {
             case .setting(.outputLanguages):
-                return namesLanguages || change.value.strings?.compactMap(AIConfig.outputLanguage) == config.outputLanguages
+                return namesLanguages || translates || change.value.strings?.compactMap(AIConfig.outputLanguage) == config.outputLanguages
             case .setting(.defaultInput):
                 return namesLanguages || change.value == .string(config.defaultInput.rawValue)
+                    || change.value.string.flatMap(AIConfig.inputLanguage).map(namesScript) == true
             case .setting(.inputLanguages):
                 return namesLanguages && !onlyTranslates
-                    || change.value.strings?.compactMap(AIConfig.inputLanguage) == config.inputLanguages
+                    || addsNamedScripts(change.value.strings?.compactMap(AIConfig.inputLanguage), to: config.inputLanguages)
             default: return true
             }
         }
 
-        private func keepingInputLanguages(_ change: Change, config: Config) -> Change {
+        private func addsNamedScripts(_ asked: [Language]?, to inUse: [Language]) -> Bool {
+            guard let asked else { return false }
+            return asked == inUse || inUse.allSatisfy(asked.contains) && asked.allSatisfy { inUse.contains($0) || namesScript($0) }
+        }
+
+        private func namesScript(_ language: Language) -> Bool { says(Self.scripts[language]) }
+
+        private func keepingInputLanguages(_ change: Change, inUse: [Language]) -> Change {
             guard change.key == .setting(.inputLanguages), adds, let codes = change.value.strings else { return change }
             let asked = codes.compactMap(AIConfig.inputLanguage)
-            let lost = config.inputLanguages.filter { !asked.contains($0) }
+            let lost = inUse.filter { !asked.contains($0) }
             guard asked.count == codes.count, !lost.isEmpty, keeps || !lost.contains(where: names) else { return change }
-            let whole = config.inputLanguages + asked.filter { !config.inputLanguages.contains($0) }
+            let whole = inUse + asked.filter { !inUse.contains($0) }
             return Change(key: change.key, value: .array(whole.map { .string($0.rawValue) }))
         }
 
@@ -68,16 +81,17 @@ extension AIConfig {
         }
 
         private var namesLanguages: Bool {
-            says(Self.names) || says(Self.languageWords) || says(AIConfigFit.words[.outputLanguages])
-                || says(AIConfigFit.words[.inputLanguages])
+            says(Self.names) || says(Self.languageWords)
                 || [Self.hanNames, Self.shortNames, Self.codes, Self.codeList].contains(where: matches)
         }
+
+        private var translates: Bool { says(Self.translatingWords) }
 
         private var onlyTranslates: Bool {
             says(AIConfigFit.words[.outputLanguages]) && !says(AIConfigFit.words[.inputLanguages]) && !says(Self.typingWords)
         }
 
-        private var adds: Bool { !followsUp && (says(Self.addingWords) || matches(Self.addingHan)) }
+        private var adds: Bool { says(Self.addingWords) || matches(Self.addingHan) }
 
         private var keeps: Bool { says(Self.keepingWords) }
 
@@ -99,6 +113,12 @@ extension AIConfig {
             "普通话", "普通話", "华语", "華語", "简体", "簡體", "繁体", "繁體",
             "言語", "バイリンガル", "언어", "sprache", "langue", "idioma", "lengua", "língua", "linguagem",
         ]
+
+        static let translatingWords = [
+            "translat", "翻译", "翻譯", "译成", "譯成", "译为", "譯為", "翻訳", "번역", "übersetz", "tradu",
+        ]
+
+        static let scripts: [Language: [String]] = [.chinese: ["pinyin", "拼音"], .korean: ["hangul", "한글"]]
 
         static let typingWords = [
             "type", "types", "typing", "打字", "打中", "打英", "打法", "打韩", "打韓", "tippe", "schreibe", "j'écris", "escribo", "escrevo",

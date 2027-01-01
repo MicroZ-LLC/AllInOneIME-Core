@@ -3,6 +3,11 @@ import Foundation
 public typealias CommandGlyph = @Sendable (_ symbol: String) -> String?
 
 extension SettingsSchema {
+    static func commandSchema(_ terms: PlatformTerms, icon glyph: CommandGlyph?) -> [Field] {
+        let fields = commandSchema(terms), about = fields.prefix { $0.id != "prompt" }
+        return about + commandIconFields(glyph) + fields.dropFirst(about.count)
+    }
+
     static func commandIconFields(_ glyph: CommandGlyph?) -> [Field] {
         let byDefault = Choice(value: .null, label: tr("默认", "Default", key: "choice.default"))
         var icon = Field(

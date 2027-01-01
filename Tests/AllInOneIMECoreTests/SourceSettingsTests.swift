@@ -157,4 +157,43 @@ struct SourceSettingsTests {
         #expect(ExtensionSourceFolders().folders(try rig.config(), root: root).isEmpty)
         #expect(source(rig)?.actions == ["source.review", "delete"])
     }
+
+    private struct GitThatWaits: GitRunning {
+        let held: Locked<Bool>
+
+        func run(_ arguments: [String], in directory: URL?) async throws -> GitResult {
+            while held.withLock({ $0 }) { try await Task.sleep(for: .milliseconds(10)) }
+            return try await GitProgram().run(arguments, in: directory)
+        }
+    }
+
+    @Test func pinningWhileSomethingElseRunsIsSaidAndChangesNothing() async throws {
+        let (rig, repository) = try await rig()
+        try await addTrusted(rig, repository)
+        let held = Locked(initialState: true)
+        let sources = SourceSettings(
+            root: rig.service.extensionSourcesFolder, git: { _ in GitThatWaits(held: held) }, reveal: { _ in nil })
+        rig.service.sources = sources
+        let source = try #require(try rig.config().extensionSources.first)
+        sources.check(source)
+        try await wait("checking") { sources.isBusy(source) }
+        sources.pin(source, to: "main")
+        try await wait("said") { sources.trouble != nil }
+        #expect(rig.field("extensions.sources")?.status?.contains("busy") == true)
+        held.withLock { $0 = false }
+        try await wait("checked") { !sources.isBusy(source) }
+        #expect(try rig.config().extensionSources.first?.pin == nil)
+    }
+
+    #if !os(Windows)
+    @Test func trustThatCannotBeSavedIsSaidAndNothingIsAdded() async throws {
+        let (rig, repository) = try await rig()
+        #expect(await add(rig, ["url": .string(repository.url)]) == nil)
+        try await wait("reviewed") { draft(rig)?.actions == ["source.enable", "dismiss"] }
+        let status = rig.service.extensionSourcesFolder.appendingPathComponent(ExtensionSources.statusFileName)
+        try FileManager.default.createDirectory(at: status.appendingPathComponent("in the way"), withIntermediateDirectories: true)
+        #expect(await send(rig, "source.enable", field: "extensions.source") != nil)
+        #expect(try rig.config().extensionSources.isEmpty && rig.config().extensionFolders.isEmpty)
+    }
+    #endif
 }

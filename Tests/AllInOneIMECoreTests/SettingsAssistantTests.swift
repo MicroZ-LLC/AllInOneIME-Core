@@ -132,4 +132,24 @@ struct SettingsAssistantTests {
         }
         #expect(await send(rig, "assistant.ask", "ask", "candidates in a column") != nil, "nothing is changed in a file that can't be read")
     }
+
+    #if !os(Windows)
+    @Test func aRepairThatCannotBeSavedSaysSoAndStaysOffered() async throws {
+        let (rig, _) = try rig(#""outputLanguages": ["en", "ja", "en"]"#)
+        #expect(await send(rig, "check.findings", "probe") == nil)
+        try await wait { rig.field("check.findings")?.items?.contains { $0.actions == ["fix.repairConfig"] } == true }
+        let item = try #require(rig.field("check.findings")?.items?.first { $0.actions == ["fix.repairConfig"] })
+        #expect(await send(rig, "check.findings", "fix.repairConfig", item: item.id) == nil)
+        try await wait { rig.field("assistant.changes")?.actions == ["apply", "dismiss"] }
+
+        let (before, folder) = (try Data(contentsOf: rig.url), rig.url.deletingLastPathComponent().path)
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder)
+        let problem = await send(rig, "assistant.changes", "apply")
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder)
+        #expect(problem?.message.hasPrefix("Not saved: ") == true)
+        #expect(try Data(contentsOf: rig.url) == before && rig.field("assistant.outcome") == nil)
+        #expect(await send(rig, "assistant.changes", "apply") == nil)
+        #expect(try String(contentsOf: rig.url, encoding: .utf8).components(separatedBy: #""en""#).count == 3)
+    }
+    #endif
 }

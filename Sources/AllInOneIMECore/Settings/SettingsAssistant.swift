@@ -151,12 +151,11 @@ public final class SettingsAssistant: Sendable {
         let signsIn = preview.edits.contains(.autocomplete(true)) && !signedIn(.hosted, current, access)
         let edits = preview.edits.filter { !signsIn || $0 != .autocomplete(true) }
         var applied: AIConfig.Applied?
-        if !edits.isEmpty {
-            do { applied = try AIConfig.applying(edits, at: access.url, now: now()) } catch {
-                return tr("没有保存：", "Not saved: ") + UIText.describe(error)
-            }
-        }
-        for action in preview.actions { act(action, access) }
+        do {
+            if preview.actions.contains(.resaveConfig) { try Doctor.removeRepeatedLanguages(at: access.url) }
+            if !edits.isEmpty { applied = try AIConfig.applying(edits, at: access.url, now: now()) }
+        } catch { return tr("没有保存：", "Not saved: ") + UIText.describe(error) }
+        for action in preview.actions where action != .resaveConfig { host.perform(action) }
         let done = preview.rows.filter { $0.action != nil }.map(\.label).joined(separator: tr("；", "; "))
         let said = [
             edits.isEmpty ? nil : AIConfig.Text(language: UIText.language).applied(edits.count),
@@ -172,10 +171,6 @@ public final class SettingsAssistant: Sendable {
         if preview.changesProvider { testConnection(access) }
         probe()
         return nil
-    }
-
-    private func act(_ action: AIConfig.Action, _ access: Access) {
-        if action == .resaveConfig { try? Doctor.removeRepeatedLanguages(at: access.url) } else { host.perform(action) }
     }
 
     private func testConnection(_ access: Access) {

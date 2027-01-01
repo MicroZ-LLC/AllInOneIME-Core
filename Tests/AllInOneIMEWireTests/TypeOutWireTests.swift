@@ -128,4 +128,19 @@ import Testing
         field.run()
         #expect(field.host.performed.contains { $0.contains("moveCaret") })
     }
+
+    @Test(arguments: [false, true])
+    func thePasswordFieldThatComesGetsNothingOfTheRest(_ leaves: Bool) {
+        let field = Field()
+        field.typeOut("Hello there")
+        field.run { $0.text == "Hel" }
+        field.apply(outputs(field.base.send(.focus(sid: 1, focus: 1, field: WireField(app: "win:notepad.exe", secure: true)))))
+        field.apply(leaves ? outputs(field.base.send(.blur(sid: 1))) : field.base.type("x"))
+        field.run(5) { _ in false }
+        #expect(field.text == "Hel" && field.session.typingOut == nil)
+    }
+
+    private func outputs(_ answers: [EngineMessage]) -> [Output] {
+        answers.flatMap { if case let .result(_, _, outputs) = $0 { outputs } else { [Output]() } }
+    }
 }

@@ -10,7 +10,7 @@ public final class ComposerSession: @unchecked Sendable {
     public private(set) var focusSerial: UInt32 = 0
     public private(set) var isFocused = false
     public private(set) var context: WireContext?
-    public private(set) var caret: (rect: [Int], hwnd: UInt64?, exact: Bool, font: String?)?
+    public private(set) var caret: WireCaret?
     public let allowsForeground: Bool
 
     let host: WireHost
@@ -92,6 +92,8 @@ public final class ComposerSession: @unchecked Sendable {
             if isFocused { outputs += autocompleteFocused() }
             if newField.secure, !wasSecure, isFocused {
                 keptResult?.forgets()
+                typingForgotten()
+                voiceKeyForgotten()
                 outputs += clipboardLeft()
                 if composer.isComposing { outputs += map(composer.passwordFieldTakesOver(), from: .async) }
             }
@@ -123,7 +125,7 @@ public final class ComposerSession: @unchecked Sendable {
         defer { leaving = false }
         shiftHoldEnds()
         capsLockUp()
-        voicing.arm += 1
+        voiceKeyForgotten()
         typingLeft()
         deadKey = nil
         let heard = keptDraft == nil ? map(composer.leftWhileListening(.focusLost), from: .async) : []
@@ -172,7 +174,7 @@ public final class ComposerSession: @unchecked Sendable {
     }
 
     func caretReported(rect: [Int], hwnd: UInt64?, exact: Bool, font: String?) {
-        caret = (rect, hwnd, exact, font)
+        caret = WireCaret(rect: rect, hwnd: hwnd, exact: exact, font: font)
         host.caretMoved(in: self)
         autocompleteCaretMoved()
     }
@@ -262,6 +264,7 @@ public final class ComposerSession: @unchecked Sendable {
             composer.handleFlagsChanged(key: change.key, modifiers: change.modifiers, timestamp: change.timestamp))
         let outputs = map(effects, from: .key)
         typingFollows(effects, from: .click)
+        voiceKeyFollowed(change)
         if composer.input != input { inputSwitched(from: input) }
         return outputs
     }

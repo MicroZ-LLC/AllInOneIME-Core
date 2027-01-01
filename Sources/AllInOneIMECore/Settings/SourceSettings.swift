@@ -18,6 +18,11 @@ public final class SourceSettings: Sendable {
     enum Trouble: Sendable {
         case pin(any Error)
         case trash(String, folder: String)
+        case status(any Error)
+    }
+
+    struct Busy: LocalizedError {
+        var errorDescription: String? { SourceText.busy }
     }
 
     struct Draft: Sendable {
@@ -27,7 +32,7 @@ public final class SourceSettings: Sendable {
 
     struct Access: Sendable {
         var config: @Sendable () -> Config
-        var change: @Sendable (@Sendable (inout Config) -> Void) -> Void
+        var change: @Sendable (@Sendable (inout Config) -> Void) -> SettingsProblem?
         var changed: @Sendable () -> Void
         var plugins: @Sendable () -> [InstalledPlugin]
     }
@@ -69,11 +74,11 @@ public final class SourceSettings: Sendable {
             .reduce(0) { $0 + (statuses[$1.url]?.updates.count ?? 0) }
     }
 
-    func keep(_ status: ExtensionSourceStatus?, for url: String) {
-        files.withLock { _ in
+    func keep(_ status: ExtensionSourceStatus?, for url: String) throws {
+        try files.withLock { _ in
             var all = statuses()
             all[url] = status
-            try? manager().save(all)
+            try manager().save(all)
         }
     }
 
@@ -93,7 +98,7 @@ public final class SourceSettings: Sendable {
 
     private func takeOutUnreviewed() {
         let (statuses, root) = (statuses(), root)
-        access?.change { ExtensionSources.quarantine(&$0, statuses: statuses, root: root) }
+        _ = access?.change { ExtensionSources.quarantine(&$0, statuses: statuses, root: root) }
     }
 
     func checkAll() async {
@@ -108,7 +113,7 @@ public final class SourceSettings: Sendable {
 
     @discardableResult
     private func perform(_ source: ExtensionSource, quiet: Bool = false, _ work: Work) async -> (any Error)? {
-        guard state.withLock({ $0.busy.insert(source.url).inserted }) else { return nil }
+        guard state.withLock({ $0.busy.insert(source.url).inserted }) else { return Busy() }
         access?.changed()
         defer {
             _ = state.withLock { $0.busy.remove(source.url) }
@@ -116,13 +121,13 @@ public final class SourceSettings: Sendable {
         }
         guard let status = statuses()[source.url] else { return ExtensionSourceError.notTrusted }
         do {
-            keep(try await work(manager(quiet: quiet), status), for: source.url)
+            try keep(try await work(manager(quiet: quiet), status), for: source.url)
             return nil
         } catch {
             var failed = statuses()[source.url] ?? status
             failed.error = error.localizedDescription
             if case ExtensionSourceError.notFastForward = error { failed.fastForward = false }
-            keep(failed, for: source.url)
+            try? keep(failed, for: source.url)
             return error
         }
     }
@@ -130,6 +135,11 @@ public final class SourceSettings: Sendable {
     func check(_ source: ExtensionSource) { Task.detached { [self] in await perform(source) { try await $0.check(source, $1) } } }
 
     func update(_ source: ExtensionSource) { Task.detached { [self] in await perform(source) { try await $0.update(source, $1) } } }
+
+    private static func pin(_ url: String, to pin: String?, in config: inout Config) {
+        guard let index = config.extensionSources.firstIndex(where: { $0.url == url }) else { return }
+        config.extensionSources[index].pin = pin
+    }
 
     func pin(_ source: ExtensionSource, to pin: String?) {
         guard pin != source.pin else { return }
@@ -143,15 +153,8 @@ public final class SourceSettings: Sendable {
                 return try await manager.update(following, status)
             }
             if pin == nil, case ExtensionSourceError.notFastForward? = error { return review(following) }
-            if let error {
-                state.withLock { $0.trouble = .pin(error) }
-                access?.changed()
-                return
-            }
-            access?.change { config in
-                guard let index = config.extensionSources.firstIndex(where: { $0.url == source.url }) else { return }
-                config.extensionSources[index].pin = pin
-            }
+            let unsaved = error == nil ? access?.change { Self.pin(source.url, to: pin, in: &$0) } : nil
+            if let error = error ?? unsaved { state.withLock { $0.trouble = .pin(error) } }
             access?.changed()
         }
     }
@@ -225,7 +228,7 @@ extension SourceSettings {
             let before = statuses()
             var status = try manager().install(clone).status
             status.trusted = true
-            keep(status, for: status.url)
+            try keep(status, for: status.url)
             ExtensionSources.quarantine(&config, statuses: before.merging([status.url: status]) { $1 }, root: root)
         } catch { return error }
         ExtensionSources.enable(source, in: &config, root: root)
@@ -236,15 +239,14 @@ extension SourceSettings {
         return nil
     }
 
-    func remove(_ source: ExtensionSource, from config: inout Config) {
+    func forget(_ source: ExtensionSource) {
         var trouble: Trouble?
         do { try manager().trash(source) } catch {
             let folder = ExtensionStore.abbreviated(ExtensionSources.cloneFolder(for: source.url, root: root).path)
             trouble = .trash(error.localizedDescription, folder: folder)
         }
+        do { try keep(nil, for: source.url) } catch { trouble = trouble ?? .status(error) }
         state.withLock { $0.trouble = trouble }
-        keep(nil, for: source.url)
-        ExtensionSources.remove(source, from: &config, root: root)
     }
 }
 
@@ -255,7 +257,7 @@ extension SettingsService {
             newValue?.attach(
                 SourceSettings.Access(
                     config: { [weak self] in self.map { service in service.locked { service.store.config } } ?? .default },
-                    change: { [weak self] body in self?.changeSources(body) }, changed: { [weak self] in self?.statusesChanged() },
+                    change: { [weak self] body in self?.changeSources(body) ?? nil }, changed: { [weak self] in self?.statusesChanged() },
                     plugins: { [weak self] in self.map { PluginStore.load(from: $0.library.directory).plugins } ?? [] }))
             hooks.withLock { $0.sources = newValue }
         }
@@ -270,15 +272,17 @@ extension SettingsService {
         return ExtensionStore.load(folders, cache: extensionCache)
     }
 
-    private func changeSources(_ body: (inout Config) -> Void) {
+    private func changeSources(_ body: (inout Config) -> Void) -> SettingsProblem? {
         changing {
             var config = store.config
             body(&config)
-            guard config != store.config else { return }
-            _ = saving(nil) {
+            guard config != store.config else { return nil }
+            let saved = saving(nil) {
                 store.config = config
                 return nil
             }
+            guard case let .failure(problem) = saved else { return nil }
+            return problem
         }
     }
 }

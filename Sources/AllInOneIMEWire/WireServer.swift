@@ -231,22 +231,7 @@ public final class WireServer: @unchecked Sendable {
             return []
 
         case let .focus(sid, serial, field):
-            guard let record = connection.sessions[sid] else { return error(.noSession, "no session \(sid)") }
-            if let field {
-                if let problem = Self.check(field) { return error(.badMessage, problem) }
-                record.field = field
-            }
-            if let other = connection.focused, other != sid, let session = connection.sessions[other]?.session {
-                environment.log("connection \(connection.id): session \(sid) focused without a blur of \(other)")
-                _ = session.blur()
-                connection.held[other] = nil
-            }
-            let session = record.session ?? makeSession(sid, record, on: connection)
-            record.session = session
-            connection.focused = sid
-            let outputs = session.tellingInputMode(session.focus(serial: serial, field: field), to: connection.capabilities)
-            if !outputs.isEmpty { pushApply(outputs, for: session, on: connection) }
-            return []
+            return focused(sid, serial, field, on: connection).map { error($0.0, $0.1) } ?? []
 
         case let .blur(sid):
             guard let record = connection.sessions[sid] else { return error(.noSession, "no session \(sid)") }
@@ -284,7 +269,7 @@ public final class WireServer: @unchecked Sendable {
             return result(false, held + (record.session?.endComposition(reason: reason) ?? []))
 
         case .secureField:
-            environment.host.keptResults?.clear()
+            passwordFieldFocused()
             return []
 
         case .ping:
@@ -444,7 +429,7 @@ public final class WireServer: @unchecked Sendable {
         }
     }
 
-    private func makeSession(_ sid: UInt32, _ record: SessionRecord, on connection: Connection) -> ComposerSession {
+    func makeSession(_ sid: UInt32, _ record: SessionRecord, on connection: Connection) -> ComposerSession {
         let composer = environment.makeComposer(record.field, connection.peer)
         let queue = connection.queue
         let session = ComposerSession(
@@ -462,7 +447,7 @@ public final class WireServer: @unchecked Sendable {
         return session
     }
 
-    private func pushApply(_ outputs: [Output], for session: ComposerSession, on connection: Connection) {
+    func pushApply(_ outputs: [Output], for session: ComposerSession, on connection: Connection) {
         guard connection.isOpen, connection.focused == session.sid, session.isFocused else { return }
         let compositionsOnly = outputs.allSatisfy { if case .composition = $0 { return true } else { return false } }
         if compositionsOnly, connection.unacked.values.contains(where: { $0.sid == session.sid }) {

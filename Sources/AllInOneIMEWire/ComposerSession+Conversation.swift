@@ -16,7 +16,7 @@ struct ConversationInput {
 
 extension ComposerSession {
     private var followsConversation: Bool {
-        isFocused && !field.secure && !host.runsWhatIsTyped(self) && !textStaysHere && !composer.coding
+        isFocused && !field.keepsNothing && !host.runsWhatIsTyped(self) && !textStaysHere && !composer.coding
             && composer.inputLanguages.count > 1 && host.learnedHabits != nil
     }
 
@@ -103,8 +103,9 @@ extension ComposerSession {
     }
 
     private func rememberInput() {
+        guard !field.keepsNothing else { return }
         guard !conversation.rereads else { return conversation.held = true }
-        guard conversation.remembers, let key = conversation.key, !field.secure, let language = composer.input.language else { return }
+        guard conversation.remembers, let key = conversation.key, let language = composer.input.language else { return }
         host.learnedHabits?.conversationTyped(key, in: language)
     }
 }

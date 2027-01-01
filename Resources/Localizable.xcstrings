@@ -87644,7 +87644,6 @@
     },
     "Extension Sources" : {
       "comment" : "扩展来源",
-      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -91082,7 +91081,6 @@
     },
     "Report an Issue" : {
       "comment" : "报告问题",
-      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -92581,6 +92579,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "或者一個 emoji"
+          }
+        }
+      }
+    },
+    "The source's state couldn't be saved: " : {
+      "comment" : "没能保存来源的状态：",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Zustand der Quelle konnte nicht gespeichert werden: "
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo guardar el estado de la fuente: "
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’état de la source n’a pas pu être enregistré : "
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ソースの状態を保存できませんでした："
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "소스의 상태를 저장하지 못했습니다: "
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível salvar o estado da fonte: "
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒能儲存來源的狀態："
           }
         }
       }

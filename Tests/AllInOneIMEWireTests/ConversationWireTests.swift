@@ -58,6 +58,22 @@ import Testing
         }
     }
 
+    @Test func aPrivateFieldRemembersNoInput() {
+        let field = Field()
+        var hidden = field.session.field
+        hidden.scopes = [WireField.privateScope]
+        field.base.send(.focus(sid: 1, focus: 1, field: hidden))
+        field.comeBack(title: "Ann - Slack", focus: 2)
+        field.switchTo(.chinese)
+        field.base.send(.blur(sid: 1))
+        hidden.scopes = []
+        field.base.send(.focus(sid: 1, focus: 3, field: hidden))
+        field.switchTo(.english)
+        field.comeBack(title: "Bob - Slack", focus: 4)
+        field.comeBack(title: "Ann - Slack", focus: 5)
+        #expect(field.input == .language(.english))
+    }
+
     @Test func eachConversationComesBackInItsOwnInput() {
         let field = Field()
         field.comeBack(title: "Ann - Slack", focus: 2)

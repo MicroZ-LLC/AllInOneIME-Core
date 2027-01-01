@@ -12,9 +12,12 @@ public final class MCPServerSettings: Sendable {
         var reading: Set<SessionAgent> = []
         var read: [SessionAgent: Date] = [:]
         var listings: [String: Listing] = [:]
+        var turns: [String: Int] = [:]
         var changed: @Sendable () -> Void = {}
-        var keep: @Sendable (SessionAgent, String, [String]) -> Void = { _, _, _ in }
+        var keep: Keep = { _, _, _, _ in }
     }
+
+    typealias Keep = @Sendable (SessionAgent, String, [String], _ isLatest: () -> Bool) -> Void
 
     static let rereadAfter: TimeInterval = 10
 
@@ -31,7 +34,7 @@ public final class MCPServerSettings: Sendable {
         (self.found, self.list, self.now) = (found, list, now)
     }
 
-    func attach(changed: @escaping @Sendable () -> Void, keep: @escaping @Sendable (SessionAgent, String, [String]) -> Void) {
+    func attach(changed: @escaping @Sendable () -> Void, keep: @escaping Keep) {
         state.withLock { ($0.changed, $0.keep) = (changed, keep) }
     }
 
@@ -47,13 +50,26 @@ public final class MCPServerSettings: Sendable {
 
     private func look(_ agent: SessionAgent, checked: [String: [String]], isFirst: Bool) {
         let servers = found(agent)
-        let (moved, changed) = state.withLock { state -> (Bool, @Sendable () -> Void) in
+        let (before, changed) = state.withLock { state -> ([MCPServer]?, @Sendable () -> Void) in
             defer { (state.servers[agent], state.read[agent]) = (servers, now()) }
             state.reading.remove(agent)
-            return (state.servers[agent] != servers, state.changed)
+            return (state.servers[agent], state.changed)
         }
-        if moved { changed() }
-        if isFirst { for server in servers where checked[server.name] != nil { listTools(of: server, agent) } }
+        let redefined = (before ?? []).filter { !servers.contains($0) }.map(\.name)
+        for name in redefined { drop(name, agent) }
+        if before != servers { changed() }
+        let relists = { (server: MCPServer) in checked[server.name] != nil && (isFirst || redefined.contains(server.name)) }
+        servers.filter(relists).forEach { listTools(of: $0, agent) }
+    }
+
+    @discardableResult
+    func drop(_ name: String, _ agent: SessionAgent) -> Int {
+        let key = Self.key(name, agent)
+        return state.withLock { state in
+            let turn = (state.turns[key] ?? 0) + 1
+            (state.turns[key], state.listings[key]) = (turn, nil)
+            return turn
+        }
     }
 
     func check(_ name: String, _ agent: SessionAgent) {
@@ -64,24 +80,30 @@ public final class MCPServerSettings: Sendable {
     private static func key(_ name: String, _ agent: SessionAgent) -> String { agent.rawValue + "/" + name }
 
     private func listTools(of server: MCPServer, _ agent: SessionAgent) {
-        show(.listing, server.name, agent)
+        let key = Self.key(server.name, agent)
+        let turn = drop(server.name, agent)
+        show(.listing, key, turn)
         Task.detached { [self] in
             do {
                 let tools = try await list(server)
                 let readOnly = tools.filter(\.readOnly).map(\.name)
-                state.withLock { $0.keep }(agent, server.name, readOnly)
-                show(.listed(readOnly: readOnly.count, total: tools.count), server.name, agent)
+                state.withLock { $0.keep }(agent, server.name, readOnly) { isLatest(key, turn) }
+                show(.listed(readOnly: readOnly.count, total: tools.count), key, turn)
             } catch {
-                show(.failed(error as? MCPToolListError ?? .failed), server.name, agent)
+                show(.failed(error as? MCPToolListError ?? .failed), key, turn)
             }
         }
     }
 
-    private func show(_ listing: Listing, _ name: String, _ agent: SessionAgent) {
-        state.withLock { state in
-            state.listings[Self.key(name, agent)] = listing
+    private func isLatest(_ key: String, _ turn: Int) -> Bool { state.withLock { $0.turns[key] == turn } }
+
+    private func show(_ listing: Listing, _ key: String, _ turn: Int) {
+        let changed = state.withLock { state -> (@Sendable () -> Void)? in
+            guard state.turns[key] == turn else { return nil }
+            state.listings[key] = listing
             return state.changed
-        }()
+        }
+        changed?()
     }
 
     func note(_ name: String, _ agent: SessionAgent, checked: Bool) -> String {
@@ -137,7 +159,7 @@ extension SettingsSchema {
         setters[on.id] = { value in
             let isOn = Self.bool(value)
             store.config.check(isOn ? [] : nil, mcp: name, agent)
-            if isOn { servers.check(name, agent) }
+            if isOn { servers.check(name, agent) } else { servers.drop(name, agent) }
         }
         var item = SettingsDocument.Item(id: name, title: name, detail: servers.note(name, agent, checked: isOn), actions: [])
         item.fields = [on]
@@ -157,14 +179,16 @@ extension SettingsService {
     public var mcpServers: MCPServerSettings? {
         get { hooks.withLock { $0.mcpServers } }
         set {
-            newValue?.attach(changed: { [weak self] in self?.statusesChanged() }, keep: { [weak self] in self?.keepTools($0, $1, $2) })
+            newValue?.attach(
+                changed: { [weak self] in self?.statusesChanged() },
+                keep: { [weak self] in self?.keepTools($0, $1, $2, isLatest: $3) })
             hooks.withLock { $0.mcpServers = newValue }
         }
     }
 
-    private func keepTools(_ agent: SessionAgent, _ name: String, _ tools: [String]) {
+    private func keepTools(_ agent: SessionAgent, _ name: String, _ tools: [String], isLatest: () -> Bool) {
         changing {
-            guard let now = store.config.sessionMCP[agent.rawValue]?[name], now != tools else { return }
+            guard isLatest(), let now = store.config.sessionMCP[agent.rawValue]?[name], now != tools else { return }
             _ = saving(nil) {
                 store.config.check(tools, mcp: name, agent)
                 return nil

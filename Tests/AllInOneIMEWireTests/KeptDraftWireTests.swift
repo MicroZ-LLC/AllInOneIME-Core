@@ -147,4 +147,30 @@ struct KeptDraftWireTests {
         try leave(app)
         #expect(!session.composer.wantsPanel && session.keptDraft == nil)
     }
+
+    @Test func aPrivateFieldKeepsNoDraft() throws {
+        var field = GoldenWriter.notepad
+        field.scopes = [WireField.privateScope]
+        let (app, session) = try half(field: field)
+        try leave(app)
+        #expect(session.keptDraft == nil && !session.composer.wantsPanel)
+    }
+
+    @Test func aFieldThatTurnsPrivateGetsNoDraftBack() throws {
+        let (app, session) = try half()
+        try leave(app)
+        #expect(session.keptDraft != nil)
+        var field = GoldenWriter.notepad
+        field.scopes = [WireField.privateScope]
+        try app.focus(field)
+        #expect(session.keptDraft == nil && !session.composer.wantsPanel && app.commits.isEmpty)
+    }
+
+    @Test func aPasswordFieldWithoutASessionDropsTheDraft() throws {
+        let (app, session) = try half()
+        try leave(app)
+        #expect(session.keptDraft != nil)
+        try app.send(.secureField)
+        #expect(session.keptDraft == nil && !session.composer.wantsPanel && app.commits.isEmpty)
+    }
 }

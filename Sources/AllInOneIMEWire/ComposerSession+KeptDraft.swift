@@ -38,11 +38,16 @@ struct KeptDraft {
 
 extension WireServer {
     public func dropKeptDraft() { environment.drafts.dropAll() }
+
+    func passwordFieldFocused() {
+        environment.host.keptResults?.clear()
+        dropKeptDraft()
+    }
 }
 
 extension ComposerSession {
     func keepDraft() -> Bool {
-        guard !field.secure, !textStaysHere, context?.after != nil, composer.keepsDraftForField() else { return false }
+        guard !field.keepsNothing, !textStaysHere, context?.after != nil, composer.keepsDraftForField() else { return false }
         keptDrafts += 1
         keptDraft = KeptDraft(field: field, context: context, asked: nil, number: keptDrafts)
         drafts?.keeps(self)
@@ -57,7 +62,7 @@ extension ComposerSession {
     func draftFocused() {
         drafts?.focused(self)
         guard let keptDraft else { return }
-        guard keptDraft.field == field, !field.secure, !textStaysHere else { return dropKeptDraft() }
+        guard keptDraft.field == field, !field.keepsNothing, !textStaysHere else { return dropKeptDraft() }
         self.keptDraft?.asked = askField()
     }
 
