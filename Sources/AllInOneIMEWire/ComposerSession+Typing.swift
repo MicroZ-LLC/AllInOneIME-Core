@@ -28,7 +28,7 @@ extension ComposerSession {
                 app: field.app.isEmpty ? nil : field.app, field: host.learningField(in: self), program: "win:" + field.process,
                 learned: learned, config: { [host] in host.typingConfig })
         }
-        typing.focused(field.secure ? nil : place)
+        typing.focused(field.secure ? nil : place, learns: !field.keepsNothing)
         if typingUnsure != nil { host.later(0) { [weak self] in self?.whenAlive { [weak self] in self?.typingAsksAgain() } } }
     }
 

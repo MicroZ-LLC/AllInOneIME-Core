@@ -183,10 +183,10 @@ import Testing
         #expect(commits.count == 2)
     }
 
-    private func held(_ field: Field, at typed: String) throws -> UInt32 {
+    private func held(_ field: Field, at typed: String, of words: String = "Hello there") throws -> UInt32 {
         _ = field.session.askField()
         field.run(0.1) { _ in false }
-        field.typeOut("Hello there")
+        field.typeOut(words)
         field.run { $0.text == typed }
         for _ in 0..<50 {
             field.base.engine.clock.advance(by: 0.01)
@@ -230,6 +230,28 @@ import Testing
         field.apply(field.base.type("x"))
         answer(push, field, ok: true)
         #expect(field.text == "Hello there" && field.session.typingUnsure == nil)
+    }
+
+    @Test(arguments: ["", "so: "], [false, true])
+    func aResultOfOneCharacterRefusedIsPutInAfterAll(_ before: String, _ leaves: Bool) throws {
+        let field = Field(before), push = try held(field, at: before, of: "é")
+        field.apply(leaves ? outputs(field.base.send(.blur(sid: 1))) : field.base.type("x"))
+        #expect(field.text == before)
+        if !leaves { field.text += "x" }
+        field.answer(push, ok: false)
+        if leaves { _ = field.base.send(.focus(sid: 1, focus: 2, field: nil)) }
+        field.run(5) { _ in false }
+        #expect(field.text == before + "é" + (leaves ? "" : "x"))
+    }
+
+    @Test func textChangedWhereTheFieldDoesNotTellIsLeftAlone() throws {
+        let words = "Hello there, this is a result longer than what the field tells of itself"
+        let field = Field(), push = try held(field, at: "Hel", of: words)
+        field.apply(field.base.type("x"))
+        field.text = "HEl" + field.text.dropFirst(3)
+        let changed = field.text
+        answer(push, field, ok: false)
+        #expect(field.text == changed)
     }
 
     @Test func textThatChangedMeanwhileIsLeftAlone() throws {

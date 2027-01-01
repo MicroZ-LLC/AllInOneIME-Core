@@ -6,6 +6,7 @@ struct TypingUnsure {
 
     let push: UInt32
     let start: Int
+    let ahead: String
     let shown: String
     let wanted: String
     var isRefused = false
@@ -14,6 +15,8 @@ struct TypingUnsure {
     init?(_ out: TypingOut, told: String, in context: WireContext?, then outputs: [Output]) {
         guard let push = out.push, let start = out.start(in: context) else { return nil }
         (self.push, self.start) = (push, start)
+        let typed = (context?.selection?.lowerBound).map { $0 - start } ?? -1
+        ahead = typed < 0 ? "" : String(decoding: (context?.before ?? "").utf16.dropLast(typed), as: UTF16.self)
         (shown, wanted) = (Self.applied(outputs, to: out.typed(at: out.beforePush)), Self.applied(outputs, to: told))
     }
 
@@ -21,10 +24,10 @@ struct TypingUnsure {
         guard shown != wanted, context.comp == nil, context.selText.isEmpty, let caret = context.selection?.lowerBound else { return nil }
         let (before, same) = (Array(context.before.utf16), shown.commonPrefix(with: wanted, options: .literal).utf16.count)
         let after = caret - start - shown.utf16.count
-        guard after >= 0, after < before.count else { return nil }
+        guard after >= 0, before.count >= caret - start - same else { return nil }
         let (typed, since) = (before.dropLast(after), String(decoding: before.suffix(after), as: UTF16.self))
-        let expected = shown.utf16.suffix(typed.count)
-        guard !expected.isEmpty, typed.suffix(expected.count).elementsEqual(expected) else { return nil }
+        let expected = (ahead + shown).utf16.suffix(typed.count)
+        guard !expected.isEmpty || start == 0, typed.suffix(expected.count).elementsEqual(expected) else { return nil }
         return .commit(text: String(decoding: wanted.utf16.dropFirst(same), as: UTF16.self) + since, deleteBefore: caret - start - same)
     }
 

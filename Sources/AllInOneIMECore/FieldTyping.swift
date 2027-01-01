@@ -39,10 +39,10 @@ package final class FieldTyping {
         (self.composer, self.now) = (composer, now)
     }
 
-    package func focused(_ place: Place?) {
+    package func focused(_ place: Place?, learns: Bool = true) {
         self.place = place
-        let learns = place.map { $0.learns && $0.app?.isEmpty == false } ?? false
-        start = StartingCorrection(started: learns ? composer.input : nil)
+        let corrects = learns && place.map { $0.learns && $0.app?.isEmpty == false } ?? false
+        start = StartingCorrection(started: corrects ? composer.input : nil)
         hintToken += 1
         hintFrom = nil
         (text, mixed, words, before) = (CaretText(), MixedSpacingTracker(), EnglishModeWords(), nil)

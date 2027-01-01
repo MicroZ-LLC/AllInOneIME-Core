@@ -92629,6 +92629,53 @@
           }
         }
       }
+    },
+    "The new version did not type on this PC; the installed one stays in use" : {
+      "comment" : "新版本在这台电脑上打不出字，继续用装着的版本",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit der neuen Version ließ sich auf diesem PC nicht tippen; die installierte bleibt in Gebrauch"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con la versión nueva no se podía escribir en este PC; la instalada se sigue usando"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La nouvelle version ne permettait pas de taper sur ce PC ; celle qui est installée reste utilisée"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しいバージョンではこの PC で入力できませんでした。インストール済みのものをそのまま使います"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "새 버전으로는 이 PC에서 입력되지 않음. 설치된 버전을 계속 사용함"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A nova versão não digitou neste PC; a instalada continua em uso"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新版本在這台電腦上打不出字，繼續用裝著的版本"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

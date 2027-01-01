@@ -46,11 +46,11 @@ public final class MCPServerSettings: Sendable {
             let looks = isOld && state.reading.insert(agent).inserted
             return (state.servers[agent], looks)
         }
-        if looks { Task.detached { [self] in look(agent, isFirst: servers == nil) } }
+        if looks { Task.detached { [self] in look(agent) } }
         return servers
     }
 
-    private func look(_ agent: SessionAgent, isFirst: Bool) {
+    private func look(_ agent: SessionAgent) {
         let servers = found(agent)
         let (before, changed) = state.withLock { state -> ([MCPServer]?, @Sendable () -> Void) in
             defer { (state.servers[agent], state.read[agent]) = (servers, now()) }
@@ -59,7 +59,9 @@ public final class MCPServerSettings: Sendable {
         }
         let redefined = (before ?? []).filter { !servers.contains($0) }.map(\.name)
         var turns = redefined.reduce(into: [String: Int]()) { $0[$1] = drop($1, agent) }
-        if isFirst { for server in servers where turns[server.name] == nil { turns[server.name] = turn(of: server.name, agent) } }
+        for server in servers where before?.contains(where: { $0.name == server.name }) != true {
+            turns[server.name] = turn(of: server.name, agent)
+        }
         if before != servers { changed() }
         let isChecked = state.withLock { $0.isChecked }
         for server in servers {

@@ -92,6 +92,26 @@ struct MCPServerSettingsTests {
         #expect(try rig.config().sessionMCP["codex"]?["tools"] == ["two"])
     }
 
+    @Test func aServerThatComesBackListsItsToolsAnew() async throws {
+        let rig = try SettingsRig(#""questionBackend": "codexSession""#)
+        let (tool, time) = (Locked<String?>(initialState: "one"), Locked(initialState: Date(timeIntervalSince1970: 0)))
+        rig.service.mcpServers = MCPServerSettings(
+            found: { _ in tool.withLock { $0 } == nil ? [] : [Self.server("tools")] },
+            list: { _ in [MCPTool(name: tool.withLock { $0 } ?? "", readOnly: true)] }, now: { time.withLock { $0 } })
+        try await wait { rig.field("ai.mcp")?.items != nil }
+        #expect(rig.set("ai.mcp.tools", .bool(true)) == nil)
+        try await wait { (try? rig.config().sessionMCP["codex"]?["tools"]) == ["one"] }
+        tool.withLock { $0 = nil }
+        time.withLock { $0 += 60 }
+        try await wait { rig.field("ai.mcp")?.items == nil }
+        tool.withLock { $0 = "two" }
+        time.withLock { $0 += 60 }
+        try await wait { _ = rig.field("ai.mcp"); return (try? rig.config().sessionMCP["codex"]?["tools"]) == ["two"] }
+        #expect(try rig.config().sessionMCP["codex"]?["tools"] == ["two"])
+        try await wait { rig.field("ai.mcp")?.items?.first?.detail == "1 read-only tools (of 1)" }
+        #expect(rig.field("ai.mcp")?.items?.first?.detail == "1 read-only tools (of 1)")
+    }
+
     @Test func aServerTurnedOffWhileTheyAreLookedForListsNothing() async throws {
         let rig = try SettingsRig(#""questionBackend": "codexSession""#)
         let (command, time) = (Locked(initialState: "one"), Locked(initialState: Date(timeIntervalSince1970: 0)))
