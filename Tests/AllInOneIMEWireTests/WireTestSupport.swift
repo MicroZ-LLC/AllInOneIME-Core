@@ -54,6 +54,7 @@ final class TestHost: WireHost, @unchecked Sendable {
     var title = ""
     let conversationAsked = Locked<(@Sendable () -> Void)?>(initialState: nil)
     var capsLockCanGoOff = false
+    var reportTrace: ReportTraceRecorder?
     private(set) var capsLockTurnedOff = 0
     let conversationSalt: Data? = Data("salt".utf8)
     private let lock = NSLock()

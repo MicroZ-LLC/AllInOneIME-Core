@@ -673,7 +673,7 @@ public final class SettingsService: @unchecked Sendable {
             builder.hosted?.loadOnce { [weak self] in self?.statusesChanged() }
         }
         (builder.addedApps, builder.commandShelf, builder.autocomplete) = (addedApps, commandShelf, autocomplete)
-        builder.extensions = loadedExtensions()
+        (builder.commandGlyph, builder.extensions) = (commandGlyph, loadedExtensions())
         (builder.extensionSourcesFolder, builder.sha256) = (extensionSourcesFolder, hashes.sha256(of:))
         (builder.suggestionStatuses, builder.refreshSuggestions) = (suggestionStatuses(), refreshSuggestions)
         (builder.codingPacks, builder.codingEntries, builder.agentInstalled) = (codingLibrary.store, codingEntries, agentInstalled)

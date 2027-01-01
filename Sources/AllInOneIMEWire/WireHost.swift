@@ -48,11 +48,13 @@ public protocol WireHost: AnyObject, Sendable {
     func canTurnCapsLockOff(for session: ComposerSession) -> Bool
     func turnCapsLockOff(for session: ComposerSession)
     func frenchLayout(in session: ComposerSession) -> TypingLayout?
+    var reportTrace: ReportTraceRecorder? { get }
 }
 
 extension WireHost {
     public func caretMoved(in session: ComposerSession) {}
     public func frenchLayout(in session: ComposerSession) -> TypingLayout? { nil }
+    public var reportTrace: ReportTraceRecorder? { nil }
     public func ownsForeground(_ peer: WirePeer) -> Bool { true }
     public func sessionClosed(_ session: ComposerSession) {}
     public func sessionFocused(_ session: ComposerSession) {}

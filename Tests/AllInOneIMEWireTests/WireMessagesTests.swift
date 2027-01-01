@@ -70,7 +70,7 @@ struct WireMessagesTests {
                               ctx: WireContext(sel: [1, 4], before: "x", selText: "abc", selTruncated: true, comp: 2))),
             .keyUp(KeyFrame(sid: 1, t: 10, key: WireKey(key: .modifier(.shift, .left), usage: 0xE1))),
             .endComposition(sid: 1, reason: "terminated"),
-            .caret(sid: 1, rect: [1, 2, 3, 4], hwnd: 7, exact: true),
+            .caret(sid: 1, rect: [1, 2, 3, 4], hwnd: 7, exact: true), .caret(sid: 1, rect: [1, 2, 3, 4], hwnd: 7, exact: true, font: "Consolas"),
             .applied(re: 3, ok: true, reason: nil, ctx: WireContext(sel: [9, 9], before: "hi Hello.")),
         ]
         for (i, message) in frames.enumerated() {

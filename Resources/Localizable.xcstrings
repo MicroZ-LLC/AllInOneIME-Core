@@ -83853,7 +83853,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Supprimer « {name} » ? Sa langue est aussi retirée de vos langues de saisie ; si vous la rajoutez, il sera téléchargé à nouveau."
+            "value" : "Supprimer « {name} » ? Sa langue est aussi retirée de vos langues de saisie ; si vous la rajoutez, il sera téléchargé à nouveau."
           }
         },
         "ja" : {
@@ -83900,7 +83900,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Module linguistique : %@"
+            "value" : "Module linguistique : %@"
           }
         },
         "ja" : {
@@ -83947,7 +83947,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Une version plus récente est prête : elle sera mise en place au prochain démarrage"
+            "value" : "Une version plus récente est prête : elle sera mise en place au prochain démarrage"
           }
         },
         "ja" : {
@@ -84041,7 +84041,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Importez votre vocabulaire pinyin (un .dict.yaml Rime en UTF-8, 32 Mio au plus) ; le même nom le met à jour. Les copies restent sur ce PC, jamais synchronisées ni envoyées à l’IA ; les mots appris sont conservés si vous en supprimez un. Chaque changement recompile le dictionnaire pinyin et suspend la saisie du chinois environ une minute."
+            "value" : "Importez votre vocabulaire pinyin (un .dict.yaml Rime en UTF-8, 32 Mio au plus) ; le même nom le met à jour. Les copies restent sur ce PC, jamais synchronisées ni envoyées à l’IA ; les mots appris sont conservés si vous en supprimez un. Chaque changement recompile le dictionnaire pinyin et suspend la saisie du chinois environ une minute."
           }
         },
         "ja" : {
@@ -84276,7 +84276,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ou appuyez ensemble sur Ctrl droite et Alt puis relâchez pour parler sans rien maintenir ; encore une fois pour arrêter."
+            "value" : "Ou appuyez ensemble sur Ctrl droite et Alt puis relâchez pour parler sans rien maintenir ; encore une fois pour arrêter."
           }
         },
         "ja" : {
@@ -84446,7 +84446,7 @@
         }
       }
     },
-    "right %1$@+%2$@" : {
+    "right %@+%@" : {
       "comment" : "右 %@+%@",
       "localizations" : {
         "de" : {
@@ -84746,7 +84746,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Une touche seule ne convient pas : ajoutez %@."
+            "value" : "Une touche seule ne convient pas : ajoutez %@."
           }
         },
         "ja" : {
@@ -87237,7 +87237,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dites ce qu'il faut changer, par exemple « traduis en anglais et en français ». La phrase et vos réglages vont à l'IA choisie, jamais une clé ; rien ne change avant Appliquer."
+            "value" : "Dites ce qu'il faut changer, par exemple « traduis en anglais et en français ». La phrase et vos réglages vont à l'IA choisie, jamais une clé ; rien ne change avant Appliquer."
           }
         },
         "ja" : {
@@ -87519,7 +87519,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les réglages ont changé entre-temps : redemandez"
+            "value" : "Les réglages ont changé entre-temps : redemandez"
           }
         },
         "ja" : {
@@ -87613,7 +87613,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : " : à ajouter dans IA"
+            "value" : " : à ajouter dans IA"
           }
         },
         "ja" : {
@@ -90863,7 +90863,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Une source est un lot d’extensions dans un dépôt Git : cloné avec vos propres réglages git et SSH, et activé seulement après votre vérification. Les nouveaux commits s’affichent ici une fois par jour ; rien n’est mis à jour tant que vous ne cliquez pas sur Mettre à jour."
+            "value" : "Une source est un lot d’extensions dans un dépôt Git : cloné avec vos propres réglages git et SSH, et activé seulement après votre vérification. Les nouveaux commits s’affichent ici une fois par jour ; rien n’est mis à jour tant que vous ne cliquez pas sur Mettre à jour."
           }
         },
         "ja" : {
@@ -90892,7 +90892,7 @@
         }
       }
     },
-    "The source is removed, but its clone couldn't be deleted (%1$@); it's still at %2$@" : {
+    "The source is removed, but its clone couldn't be deleted (%@); it's still at %@" : {
       "comment" : "来源已移除，但克隆没能删掉（%@），它还在 %@",
       "localizations" : {
         "de" : {
@@ -90910,7 +90910,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La source est supprimée, mais son clone n’a pas pu être effacé (%1$@) ; il est toujours dans %2$@"
+            "value" : "La source est supprimée, mais son clone n’a pas pu être effacé (%1$@) ; il est toujours dans %2$@"
           }
         },
         "ja" : {
@@ -90957,7 +90957,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "git n’est pas installé : téléchargez-le d’abord sur git-scm.com."
+            "value" : "git n’est pas installé : téléchargez-le d’abord sur git-scm.com."
           }
         },
         "ja" : {
@@ -92133,7 +92133,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Clavier actuel : "
+            "value" : "Clavier actuel : "
           }
         },
         "ja" : {
@@ -92415,7 +92415,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aucune commande à retenir. Une fois que vous avez tapé, il liste ce qu’il peut faire ; ↑↓ pour choisir, Entrée pour le faire. Essayez ci-dessous."
+            "value" : "Aucune commande à retenir. Une fois que vous avez tapé, il liste ce qu’il peut faire ; ↑↓ pour choisir, Entrée pour le faire. Essayez ci-dessous."
           }
         },
         "ja" : {
@@ -92534,6 +92534,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "稍後再說"
+          }
+        }
+      }
+    },
+    "or one emoji" : {
+      "comment" : "或者一个 emoji",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "oder ein Emoji"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "o un emoji"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ou un emoji"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "または絵文字 1 つ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "또는 이모지 하나"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ou um emoji"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "或者一個 emoji"
           }
         }
       }

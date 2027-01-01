@@ -11,7 +11,7 @@ public enum ClientMessage: Equatable, Sendable {
     case endComposition(sid: UInt32, reason: String)
     case secureField
     case ping
-    case caret(sid: UInt32, rect: [Int], hwnd: UInt64?, exact: Bool)
+    case caret(sid: UInt32, rect: [Int], hwnd: UInt64?, exact: Bool, font: String? = nil)
     case applied(re: UInt32, ok: Bool, reason: String?, ctx: WireContext?)
     case settingsGet
     case settingsSet(field: String, value: AIConfig.JSONValue, revision: UInt64? = nil, shown: AIConfig.JSONValue? = nil)
@@ -46,7 +46,7 @@ public enum ClientMessage: Equatable, Sendable {
     public var sid: UInt32? {
         switch self {
         case let .open(sid, _), let .focus(sid, _, _), let .blur(sid), let .close(sid), let .endComposition(sid, _),
-            let .caret(sid, _, _, _):
+            let .caret(sid, _, _, _, _):
             return sid
         case let .keyDown(frame), let .keyUp(frame):
             return frame.sid

@@ -290,10 +290,10 @@ public final class WireServer: @unchecked Sendable {
         case .ping:
             return [connection.frame(.pong(re: id))]
 
-        case let .caret(sid, rect, hwnd, exact):
+        case let .caret(sid, rect, hwnd, exact, font):
             guard rect.count == 4 else { return error(.badMessage, "rect isn't [x, y, width, height]") }
             guard let record = connection.sessions[sid] else { return error(.noSession, "no session \(sid)") }
-            record.session?.caretReported(rect: rect, hwnd: hwnd, exact: exact)
+            record.session?.caretReported(rect: rect, hwnd: hwnd, exact: exact, font: font)
             return []
 
         case let .applied(re, ok, reason, ctx):

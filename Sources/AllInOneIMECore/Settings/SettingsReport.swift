@@ -3,17 +3,19 @@ import Foundation
 public final class SettingsReport: Sendable {
     public struct Host: Sendable {
         public var diagnostics: @Sendable (Config) -> IssueReport.Diagnostics
+        public var context: @Sendable () -> IssueDraft.Context
         public var deliver: @Sendable (IssueReport) async -> ReportOutcome
         public var copy: @Sendable (String) -> Bool
         public var post: @Sendable (URL) -> String?
 
         public init(
             diagnostics: @escaping @Sendable (Config) -> IssueReport.Diagnostics,
+            context: @escaping @Sendable () -> IssueDraft.Context = { IssueDraft.Context() },
             deliver: @escaping @Sendable (IssueReport) async -> ReportOutcome,
             copy: @escaping @Sendable (String) -> Bool,
             post: @escaping @Sendable (URL) -> String?
         ) {
-            (self.diagnostics, self.deliver, self.copy, self.post) = (diagnostics, deliver, copy, post)
+            (self.diagnostics, self.context, self.deliver, self.copy, self.post) = (diagnostics, context, deliver, copy, post)
         }
     }
 
@@ -39,7 +41,7 @@ public final class SettingsReport: Sendable {
 
     func report(_ config: Config, words: String? = nil) -> IssueReport {
         let words = (words ?? state.withLock { $0.words }).trimmingCharacters(in: .whitespacesAndNewlines)
-        return IssueDraft.template(sentence: words, context: IssueDraft.Context(), diagnostics: host.diagnostics(config))
+        return IssueDraft.template(sentence: words, context: host.context(), diagnostics: host.diagnostics(config))
     }
 
     func send(_ words: String, config: Config) {

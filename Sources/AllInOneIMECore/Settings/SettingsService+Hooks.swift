@@ -27,6 +27,7 @@ extension SettingsService {
         var assistant: SettingsAssistant?
         var report: SettingsReport?
         var start: StartSettings?
+        var commandGlyph: CommandGlyph?
         var openInTerminal: (@Sendable ([String]) -> String?)?
         var agentInstalled: (@Sendable (AgentKind, _ custom: [String]) -> Bool)?
         var trial: Running?

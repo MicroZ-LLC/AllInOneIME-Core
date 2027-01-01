@@ -232,7 +232,7 @@ public struct ClientFrame: Equatable, Sendable {
 
 extension ClientFrame: Codable {
     enum CodingKeys: String, CodingKey {
-        case v, id, type, sid, re, field, focus, t, key, ctx, reason, rect, hwnd, exact, ok, value, action, item, revision, shown
+        case v, id, type, sid, re, field, focus, t, key, ctx, reason, rect, hwnd, exact, font, ok, value, action, item, revision, shown
     }
 
     public init(from decoder: Decoder) throws {
@@ -268,9 +268,8 @@ extension ClientFrame: Codable {
             message = .ping
         case "caret":
             message = .caret(
-                sid: try sid(), rect: try c.decode([Int].self, forKey: .rect),
-                hwnd: try c.decodeIfPresent(UInt64.self, forKey: .hwnd),
-                exact: try c.decodeIfPresent(Bool.self, forKey: .exact) ?? true)
+                sid: try sid(), rect: try c.decode([Int].self, forKey: .rect), hwnd: try c.decodeIfPresent(UInt64.self, forKey: .hwnd),
+                exact: try c.decodeIfPresent(Bool.self, forKey: .exact) ?? true, font: try c.decodeIfPresent(String.self, forKey: .font))
         case "applied":
             message = .applied(
                 re: try c.decode(UInt32.self, forKey: .re), ok: try c.decode(Bool.self, forKey: .ok),
@@ -326,10 +325,11 @@ extension ClientFrame: Codable {
             try c.encodeIfPresent(frame.ctx, forKey: .ctx)
         case let .endComposition(_, reason):
             try c.encode(reason, forKey: .reason)
-        case let .caret(_, rect, hwnd, exact):
+        case let .caret(_, rect, hwnd, exact, font):
             try c.encode(rect, forKey: .rect)
             try c.encodeIfPresent(hwnd, forKey: .hwnd)
-            if !exact { try c.encode(false, forKey: .exact) }
+            try c.encodeIfPresent(exact ? nil : false, forKey: .exact)
+            try c.encodeIfPresent(font, forKey: .font)
         case let .applied(re, ok, reason, ctx):
             try c.encode(re, forKey: .re)
             try c.encode(ok, forKey: .ok)

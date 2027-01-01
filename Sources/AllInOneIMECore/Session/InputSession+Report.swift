@@ -48,40 +48,21 @@ extension InputSession {
         perform(composer.reportTimedOut(id: id))
     }
 
-    struct TraceState {
-        var drafting = false
-        var composing = false
-        var command: Command?
-        var candidates = 0
-        var highlighted = 0
-        var levelTwo = false
-        var asking = false
-    }
+    var traceState: ReportTraceState { ReportTraceState(composer) }
 
-    var traceState: TraceState {
-        var asking = false
-        if case .translating = composer.phase {
-            asking = composer.activeCommand.map { $0.usesAI || ($0.kind == .report && composer.report.progress != .sending) } ?? true
-        }
-        return TraceState(
-            drafting: !composer.draft.isEmpty, composing: composer.isComposing, command: composer.draftCommand,
-            candidates: composer.isLevelTwo ? 0 : composer.engineState.candidates.count,
-            highlighted: composer.engineState.highlighted, levelTwo: composer.isLevelTwo, asking: asking)
-    }
-
-    func traced(_ event: SessionEvent, _ before: TraceState, _ outputs: [SessionOutput]) -> [SessionOutput] {
+    func traced(_ event: SessionEvent, _ before: ReportTraceState, _ outputs: [SessionOutput]) -> [SessionOutput] {
         let trace = services.reportTrace, now = services.uptime()
         let paused = tracePaused(event)
         let after = traceState
         var outputs = outputs
         if paused { trace.record(.paused, at: now) }
-        if !before.drafting, composer.draft == composer.commandTrigger, trace.triggered(at: now, paused: paused) {
+        if trace.triggered(before, after, at: now, paused: paused) {
             outputs.insert(.platform(.reportPicture(.keepPanel)), at: 0)
         }
         switch event {
         case let .key(key, _):
             trace.keyDown()
-            if !paused { recordKey(key, before, at: now) }
+            if !paused { trace.typed(key, before, at: now) }
         case let .modifiers(change, _):
             trace.modifiers(change.key, down: change.modifiers, at: now, paused: paused)
         case let .focus(info):
@@ -95,7 +76,7 @@ extension InputSession {
         default:
             break
         }
-        if !paused { recordChanges(before, after, outputs, at: now) }
+        if !paused { trace.changed(before, after, commits: outputs.compactMap(Self.committed), at: now) }
         for case let .panel(model) in outputs { trace.panel(shown: model != nil, at: now, paused: paused) }
         return outputs
     }
@@ -108,50 +89,10 @@ extension InputSession {
         return !aiAllowedNow(in: (told?.field ?? keyField ?? field).app)
     }
 
-    private func recordKey(_ key: KeyEvent, _ before: TraceState, at now: TimeInterval) {
-        let trace = services.reportTrace
-        let keyClass = ReportTrace.KeyClass(key)
-        trace.record(.key(keyClass), at: now)
-        guard before.candidates > 0, !before.levelTwo else { return }
-        if keyClass == .space {
-            trace.record(.candidatePicked(before.highlighted), at: now)
-        } else if keyClass == .digit, let digit = key.characters.first?.wholeNumberValue, (1...before.candidates).contains(digit) {
-            trace.record(.candidatePicked(digit - 1), at: now)
-        }
-    }
-
-    private func recordChanges(_ before: TraceState, _ after: TraceState, _ outputs: [SessionOutput], at now: TimeInterval) {
-        let trace = services.reportTrace
-        if !before.composing, after.composing { trace.record(.draftOpened, at: now) }
-        if before.command == nil, let command = after.command { trace.record(.commandPicked(Self.kindName(command.kind)), at: now) }
-        if !before.asking, after.asking { trace.record(.aiStarted, at: now) }
-        if after.candidates > 0, after.candidates != before.candidates { trace.record(.candidatesShown(after.candidates), at: now) }
-        for output in outputs {
-            switch output {
-            case let .commit(text), let .commitAfterKey(text), let .typeOut(text), let .replace(text, _):
-                trace.record(.commit(text.count), at: now)
-            default:
-                break
-            }
-        }
-        if before.composing, !after.composing { trace.record(.draftClosed, at: now) }
-    }
-
-    static func kindName(_ kind: Command.Kind) -> String {
-        switch kind {
-        case .convert: return "convert"
-        case .generate: return "generate"
-        case .terminal: return "terminal"
-        case .search: return "search"
-        case .run: return "run"
-        case .agents: return "agents"
-        case .settings: return "settings"
-        case .note: return "note"
-        case .reminder: return "reminder"
-        case .link: return "link"
-        case .message: return "message"
-        case .report: return "report"
-        case .snippet: return "snippet"
+    private static func committed(_ output: SessionOutput) -> Int? {
+        switch output {
+        case let .commit(text), let .commitAfterKey(text), let .typeOut(text), let .replace(text, _): text.count
+        default: nil
         }
     }
 }

@@ -27,7 +27,7 @@ struct SettingsSchema {
         (autocomplete, lettersAsTyped, voiceInput): (AutocompleteSettings?, LettersAsTypedSettings?, VoiceInputSettings?)
     var (mcpServers, openInTerminal): (MCPServerSettings?, (@Sendable ([String]) -> String?)?), files: SettingsFiles?,
         assistant: SettingsAssistant?, sources: SourceSettings?, report: SettingsReport?, start: StartSettings?
-    var notesFolder: URL?, agentInstalled: ((AgentKind, _ custom: [String]) -> Bool)?
+    var notesFolder: URL?, commandGlyph: CommandGlyph?, agentInstalled: ((AgentKind, _ custom: [String]) -> Bool)?
     var addedApps = AddedApps()
     var extensions = ExtensionIndex.empty
     var extensionSourcesFolder = ExtensionSources.directory
@@ -593,7 +593,7 @@ struct SettingsSchema {
         var fields: [Field] = []
         var list = Field(id: "commands.custom", kind: .items, label: triggered(tr("自定义 @ 命令", "Custom @ Commands")))
         list.actions = [SettingsAction.save]
-        (list.schema, list.choices) = (Self.commandSchema(terms).filter { on($0.platforms) }, commandExamples)
+        (list.schema, list.choices) = (Self.commandSchema(terms, glyph: commandGlyph).filter { on($0.platforms) }, commandExamples)
         let trials = platform == .mac
         list.textActions = [SettingsAction.test]
         list.placeholder = tr("样例输入", "Sample input", key: "commandTrial.sample")
@@ -622,7 +622,7 @@ struct SettingsSchema {
         return fields + commandShelfFields()
     }
 
-    static func commandSchema(_ terms: PlatformTerms) -> [Field] {
+    static func commandSchema(_ terms: PlatformTerms, glyph: CommandGlyph? = nil) -> [Field] {
         let mac = terms.terminal == .terminalApp
         let types = ["prompt", "run", "terminal", "link", "snippet", "suggestions"].map(JSON.string)
         func only(_ values: String...) -> [String: [JSON]] { ["type": values.map(JSON.string)] }
@@ -640,21 +640,6 @@ struct SettingsSchema {
         .map { Choice(value: $0, label: $1) }
         var summary = Field(id: "summary", kind: .text, label: tr("说明", "Description"))
         (summary.placeholder, summary.optional) = (tr("命令列表里显示，可以不填", "Shown in the command list (optional)"), true)
-        let byDefault = Choice(value: .null, label: tr("默认", "Default", key: "choice.default"))
-        var icon = Field(
-            id: "icon", kind: .text, label: tr("图标", "Icon", key: "commandIcon.icon"),
-            help: tr(
-                "SF Symbols 里的名字（比如 terminal、globe），或者一个 emoji；不填就是这类命令的图标。",
-                "An SF Symbols name (terminal, globe …) or one emoji; empty, the icon of its kind."))
-        (icon.optional, icon.platforms) = (true, [.mac])
-        icon.choices = [byDefault] + IconToken.commandSymbols.map { Choice(value: .string($0), label: $0) }
-        var color = Field(id: "color", kind: .choice, label: tr("颜色", "Color", key: "commandIcon.color"))
-        (color.optional, color.platforms) = (true, [.mac])
-        color.choices =
-            [byDefault]
-            + IconToken.Color.names.compactMap { name in
-                IconToken.Color.named(name).map { Choice(value: .string(name), label: UIText.name($0)) }
-            }
         var prompt = Field(
             id: "prompt", kind: .text, label: tr("AI 指令", "AI instruction"),
             help: terms.keyStyle == .symbols
@@ -714,8 +699,9 @@ struct SettingsSchema {
                         "Programs run on this PC: add only commands you wrote and trust. They run only when you press the action key, never in password fields."
                     )))
         programs.when = only("run", "terminal")
-        return [name, type, summary, icon, color, prompt, text, url] + suggestionsSchema(terms, only: only("suggestions"), first: true)
-            + [argv, stdin, timeout, ascii, programs] + suggestionsSchema(terms, only: only("suggestions"), first: false)
+        return [name, type, summary] + commandIconFields(glyph) + [prompt, text, url]
+            + suggestionsSchema(terms, only: only("suggestions"), first: true) + [argv, stdin, timeout, ascii, programs]
+            + suggestionsSchema(terms, only: only("suggestions"), first: false)
     }
 
     static func suggestionsSchema(_ terms: PlatformTerms, only: [String: [JSON]], first: Bool) -> [Field] {

@@ -25,18 +25,18 @@ struct SettingsStartTests {
         let field = try #require(rig.field("start.chinese"))
         #expect(field.value == .string("full simplified") && field.status?.hasSuffix("✓") == true && field.actions == nil)
         #expect(field.choices?.count == PinyinScheme.allCases.count)
-        #expect(rig.set("start.chinese", .string("zhuyin taiwan")) == nil)
-        #expect(rig.field("start.chinese")?.value == .string("zhuyin taiwan"))
-        #expect(rig.field("pinyinScheme")?.value == .string("zhuyin"))
+        #expect(rig.set("start.chinese", .string("bopomofo taiwan")) == nil)
+        #expect(rig.field("start.chinese")?.value == .string("bopomofo taiwan"))
+        #expect(rig.field("pinyinScheme")?.value == .string("bopomofo"))
     }
 
     @Test func severalWaysFoundAreAskedAbout() throws {
         let typings = [ChineseTyping(scheme: .full, characters: .simplified), ChineseTyping(scheme: .wubi, characters: .simplified)]
         let rig = try rig(.ask(typings))
         #expect(rig.field("start.chinese")?.value == nil)
-        #expect(rig.field("start.chinese")?.choices?.map(\.value) == [.string("full simplified"), .string("wubi simplified")])
-        #expect(rig.set("start.chinese", .string("wubi simplified")) == nil)
-        #expect(rig.field("start.chinese")?.value == .string("wubi simplified"))
+        #expect(rig.field("start.chinese")?.choices?.map(\.value) == [.string("full simplified"), .string("wubi86 simplified")])
+        #expect(rig.set("start.chinese", .string("wubi86 simplified")) == nil)
+        #expect(rig.field("start.chinese")?.value == .string("wubi86 simplified"))
     }
 
     @Test func aFailedDownloadIsTriedAgainFromTheLine() async throws {

@@ -92,6 +92,28 @@ struct ComposerSessionTests {
         #expect(session.caret?.rect == [900, 440, 9, 20])
     }
 
+    @Test func whatWasDoneLastIsKeptForAReportWithoutWhatWasTyped() throws {
+        let client = Client(), trace = ReportTraceRecorder()
+        client.engine.host.reportTrace = trace
+        client.type("hi")
+        client.type("@im")
+        client.press(vk: 0x1B, scan: 0x01, text: "\u{1B}")
+        let lines = trace.trace.lines(at: .infinity).map { $0.split(separator: " ", maxSplits: 1).last.map(String.init) ?? "" }
+        #expect(lines.contains("letter ×2"), "\(lines)")
+        for name in ["trigger typed", "draft opened", "panel shown", "Esc", "panel hidden"] { #expect(lines.contains(name), "\(name): \(lines)") }
+        #expect(!lines.contains { $0.contains("im") && $0 != "trigger typed" }, "\(lines)")
+    }
+
+    @Test func nothingIsKeptOfAPasswordField() {
+        let client = Client(), trace = ReportTraceRecorder()
+        client.engine.host.reportTrace = trace
+        var field = GoldenWriter.notepad
+        field.secure = true
+        client.send(.focus(sid: 1, focus: 2, field: field))
+        client.type("hunter2")
+        #expect(!trace.trace.lines(at: .infinity).contains { $0.contains("letter") || $0.contains("digit") })
+    }
+
     @Test func refocusingKeepsTheDraftAndTheSerial() throws {
         let client = Client()
         client.type("@imp")

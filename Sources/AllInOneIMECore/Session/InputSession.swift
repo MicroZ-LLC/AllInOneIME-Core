@@ -99,7 +99,7 @@ public final class InputSession {
     private var depth = 0
     private var turn = 0
     private var aiAllowedRead: (turn: Int, app: String?, allowed: Bool)?
-    private var traceBefore = TraceState()
+    private var traceBefore = ReportTraceState()
 
     public init(composer: Composer = Composer(), services: SessionServices, deliver: @escaping @Sendable (SessionEvent) -> Void) {
         self.composer = composer

@@ -10,7 +10,7 @@ public final class ComposerSession: @unchecked Sendable {
     public private(set) var focusSerial: UInt32 = 0
     public private(set) var isFocused = false
     public private(set) var context: WireContext?
-    public private(set) var caret: (rect: [Int], hwnd: UInt64?, exact: Bool)?
+    public private(set) var caret: (rect: [Int], hwnd: UInt64?, exact: Bool, font: String?)?
     public let allowsForeground: Bool
 
     let host: WireHost
@@ -43,6 +43,7 @@ public final class ComposerSession: @unchecked Sendable {
     lazy var keptResult = makeKeptResult()
     public private(set) var keysTyped = 0
     private var secureNoticeShown = false
+    var tracedCommits: [Int]?
     var drafts: DraftKeeper?
     var keptDraft: KeptDraft?
     var keptDrafts = 0
@@ -106,6 +107,7 @@ public final class ComposerSession: @unchecked Sendable {
             secureNoticeShown = false
             context = nil
             host.sessionFocused(self)
+            tracedFocus()
             typingFocused()
             if field.secure { keptResult?.forgets() }
             outputs += autocompleteFocused() + translateModeFocused()
@@ -169,13 +171,17 @@ public final class ComposerSession: @unchecked Sendable {
         if let read { autocompleteRead(context, answering: read) }
     }
 
-    func caretReported(rect: [Int], hwnd: UInt64?, exact: Bool) {
-        caret = (rect, hwnd, exact)
+    func caretReported(rect: [Int], hwnd: UInt64?, exact: Bool, font: String?) {
+        caret = (rect, hwnd, exact, font)
         host.caretMoved(in: self)
         autocompleteCaretMoved()
     }
 
     func keyDown(_ frame: KeyFrame) -> (handled: Bool, outputs: [Output]) {
+        traced(Self.read(frame.key)) { keyDownNow(frame) }
+    }
+
+    private func keyDownNow(_ frame: KeyFrame) -> (handled: Bool, outputs: [Output]) {
         if let context = frame.ctx { self.context = context }
         keyInForeground = nil
         defer { keyInForeground = nil }
@@ -246,6 +252,7 @@ public final class ComposerSession: @unchecked Sendable {
     private func flagsChanged(_ key: ReadKey, t: UInt64) -> [Output] {
         guard !field.secure, keptDraft == nil else { return [] }
         let change = ModifierChange(key: key.key, modifiers: key.modifiers, timestamp: Double(t) / 1000)
+        tracedModifiers(change)
         if let outputs = clipboardModifiers(change) { return outputs }
         shiftMoved(change)
         voiceKeyMoved(change)
@@ -273,6 +280,10 @@ public final class ComposerSession: @unchecked Sendable {
     }
 
     func run(from origin: Origin, _ body: (Composer) -> [Composer.Effect]) {
+        traced { runNow(from: origin, body) }
+    }
+
+    private func runNow(from origin: Origin, _ body: (Composer) -> [Composer.Effect]) {
         let effects = body(composer)
         let mapped = map(effects, from: origin)
         typingFollows(effects, from: origin)
@@ -287,6 +298,7 @@ public final class ComposerSession: @unchecked Sendable {
 
     func map(_ effects: [Composer.Effect], from origin: Origin) -> [Output] {
         var outputs: [Output] = []
+        tracedCommits? += effects.compactMap(Self.committedLength)
         for effect in effects {
             switch effect {
             case .updateMarkedText:
@@ -378,14 +390,6 @@ public final class ComposerSession: @unchecked Sendable {
         composer.appTakesKeysAfterInsert = !terminal
         composer.pastesIntoDraft = !terminal
     }
-
-    static let terminals: Set<String> = [
-        "windowsterminal.exe", "wt.exe", "openconsole.exe", "conhost.exe", "cmd.exe", "powershell.exe", "pwsh.exe",
-        "mintty.exe", "alacritty.exe", "wezterm-gui.exe", "putty.exe", "kitty.exe", "tabby.exe", "hyper.exe",
-        "conemu.exe", "conemu64.exe", "windterm.exe", "mobaxterm.exe", "warp.exe",
-    ]
-
-    public static func isTerminal(_ process: String) -> Bool { terminals.contains(process.lowercased()) }
 
     public var textStaysHere: Bool {
         FieldInfo(app: field.app, terminal: Self.isTerminal(field.process)).textStaysHere
