@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 import Testing
 @testable import AllInOneIMECore
 import AllInOneIMETestSupport
@@ -482,16 +485,45 @@ struct TypingFixSecondPassAcceptanceTests {
         }
     }
 
-    @Test(arguments: [false, true]) func aFinishedAnswerCountsThoughTheStreamBreaksOffBehindIt(on: Bool) async {
-        await T.english {
-            let r = T.rig("", on: on)
-            r.model.hold = true
+    #if canImport(Darwin)
+    static let countsWhatArrives = true
+    #else
+    static let countsWhatArrives = false
+    #endif
+
+    static func hold(_ r: T.Rig) -> Locked<StubURLProtocol?> {
+        let held = Locked<StubURLProtocol?>(initialState: nil)
+        r.model.http.answers { request, loading in
+            guard request.url?.host == HostedService.host else { return false }
+            held.withLock { $0 = loading }
+            return true
+        }
+        return held
+    }
+
+    static func send(_ text: String, on loading: StubURLProtocol, _ r: T.Rig) throws {
+        let chunk = Data("data: {\"text\":\"\(text)\"}\n\n".utf8), url = try #require(loading.request.url)
+        let head = try #require(HTTPURLResponse(
+            url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "text/event-stream"]))
+        loading.client?.urlProtocol(loading, didReceive: head, cacheStoragePolicy: .notAllowed)
+        loading.client?.urlProtocol(loading, didLoad: chunk)
+        guard countsWhatArrives else { return }
+        r.host.settle(timeout: 5) {
+            r.host.session.autocomplete.asked == nil || (loading.task?.countOfBytesReceived ?? 0) >= Int64(chunk.count)
+        }
+    }
+
+    @Test(arguments: [false, true]) func aFinishedAnswerCountsThoughTheStreamBreaksOffBehindIt(on: Bool) async throws {
+        try await T.english {
+            let r = T.rig("", on: on), held = Self.hold(r)
             r.start("We should mee")
             r.host.type("t")
             r.clock.advance(1)
             r.host.fireTimers { if case .autocomplete = $0 { true } else { false } }
-            r.host.settle(timeout: 5) { r.model.waiting == 1 }
-            r.model.release(CloudAutocomplete.fails(.networkConnectionLost, after: "<continuation> at noon.</continuation>"))
+            r.host.settle(timeout: 5) { held.withLock { $0 } != nil }
+            let loading = try #require(held.withLock { $0 })
+            try Self.send("<continuation> at noon.</continuation>", on: loading, r)
+            if loading.isOpen { loading.client?.urlProtocol(loading, didFailWithError: URLError(.networkConnectionLost)) }
             r.host.settle(timeout: 5) { r.host.session.autocomplete.asked == nil }
             #expect(r.host.ghost == " at noon.")
         }
