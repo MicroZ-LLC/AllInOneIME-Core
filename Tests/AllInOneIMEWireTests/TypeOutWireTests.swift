@@ -7,7 +7,7 @@ import Testing
     final class Field {
         let base = ComposerSessionTests.Client()
         var text: String
-        var answers = true, takesFixes = true
+        var answers = true, takesFixes = true, selected = 0
         var refuses: (Field) -> Bool = { _ in false }
         let clicked = Locked(initialState: false)
         private(set) var commits = 0
@@ -25,7 +25,7 @@ import Testing
         }
 
         var context: WireContext {
-            WireContext(sel: [text.utf16.count, text.utf16.count], before: String(text.suffix(32)))
+            WireContext(sel: [text.utf16.count, text.utf16.count + selected], before: String(text.suffix(32)))
         }
 
         func apply(_ outputs: [Output]) {
@@ -95,6 +95,19 @@ import Testing
         field.typeOut(words)
         field.run(300)
         #expect(field.host.learned.typosOff(in: field.session.field.app) == true && field.text != words)
+    }
+
+    @Test(arguments: [300, 2.0])
+    func aPrivateFieldTeachesNothingAboutTypos(_ seconds: Double) {
+        let field = Field { ($0.typeOutRate, $0.typeOutMistakes) = (40, true) }
+        field.takesFixes = false
+        field.typeOut(String(repeating: "the quick brown fox jumps over the lazy dog and runs away again. ", count: 12))
+        var hidden = field.session.field
+        hidden.scopes = [WireField.privateScope]
+        field.base.send(.focus(sid: 1, focus: 1, field: hidden))
+        field.run(seconds)
+        _ = field.session.typingStops(insertingRest: false)
+        #expect(field.commits > 20 && !field.host.learned.typosOff(in: hidden.app))
     }
 
     @Test func escStopsItAndAnyOtherKeyPutsInTheRest() {
@@ -239,12 +252,12 @@ import Testing
     }
 
     @Test func aCharacterRefusedIsNotPutOverASelection() throws {
-        let field = Field("so: ")
-        _ = try held(field, at: "so: Hel")
+        let field = Field("so: "), push = try held(field, at: "so: Hel")
         field.apply(field.base.type("x"))
-        let unsure = try #require(field.session.typingUnsure), end = field.text.utf16.count
-        #expect(unsure.repair(WireContext(sel: [end, end], before: field.text)) != nil)
-        #expect(unsure.repair(WireContext(sel: [end, end + 2], before: field.text)) == nil)
+        field.text += "x"
+        field.selected = 3
+        answer(push, field, ok: false)
+        #expect(field.text == "so: Helo therex")
     }
 
     @Test func aCharacterTakenBeforeTheAnswerComesIsNotPutInTwice() throws {

@@ -73,15 +73,37 @@ import Testing
         #expect(field.input == .language(.english))
     }
 
-    @Test func aSwitchBeforeTheChatIsReadIsItsOwnToo() {
+    @Test func aFieldThatTurnedPrivateIsNotReadForItsChat() throws {
+        for turnsPrivate in [false, true] {
+            let field = Field()
+            field.base.send(.blur(sid: 1))
+            field.base.send(.focus(sid: 1, focus: 2, field: nil))
+            let answer = try #require(field.host.conversationAsked.withLock { $0 })
+            var now = field.session.field
+            now.scopes = [turnsPrivate ? WireField.privateScope : 0]
+            field.base.send(.focus(sid: 1, focus: 2, field: now))
+            field.base.engine.runUntilIdle()
+            _ = field.base.engine.takePushes(for: field.base.connection)
+            answer()
+            field.base.engine.runUntilIdle()
+            #expect(field.base.engine.takePushes(for: field.base.connection).isEmpty == turnsPrivate)
+        }
+    }
+
+    @Test func aFieldThatChangesAfterTypingBelongsToTheChatItShowsNow() {
         let field = Field()
-        field.base.send(.blur(sid: 1))
-        field.base.send(.focus(sid: 1, focus: 2, field: nil))
+        field.comeBack(title: "Ann - Slack", focus: 2)
+        field.switchTo(.english)
+        field.base.send(.keyDown(KeyFrame(sid: 1, t: 9000, key: WireKey(vk: 0x41, scan: 0x1E, text: "a", textIgnoringModifiers: "a"), ctx: field.context)))
+        field.host.title = "Bob - Slack"
+        var changed = field.session.field
+        changed.readOnly = true
+        field.base.send(.focus(sid: 1, focus: 2, field: changed))
         field.switchTo(.chinese)
         field.answer()
-        field.comeBack(title: "Bob - Slack", focus: 3)
-        field.switchTo(.english)
-        field.comeBack(title: "Ann - Slack", focus: 4)
+        field.comeBack(title: "Ann - Slack", focus: 3)
+        #expect(field.input == .language(.english))
+        field.comeBack(title: "Bob - Slack", focus: 4)
         #expect(field.input == .language(.chinese))
     }
 
@@ -107,6 +129,19 @@ import Testing
         #expect(field.input == .language(.chinese))
         field.comeBack(title: "Bob - Slack", focus: 5)
         #expect(field.input == .language(.english))
+    }
+
+    @Test func aSwitchBeforeTheChatIsReadIsItsOwnToo() {
+        let field = Field()
+        field.host.title = "Ann - Slack"
+        field.base.send(.blur(sid: 1))
+        field.base.send(.focus(sid: 1, focus: 2, field: nil))
+        field.switchTo(.chinese)
+        field.answer()
+        field.comeBack(title: "Bob - Slack", focus: 3)
+        field.switchTo(.english)
+        field.comeBack(title: "Ann - Slack", focus: 4)
+        #expect(field.input == .language(.chinese))
     }
 
     @Test func theTextBeforeTheCaretSaysWhichLanguage() {

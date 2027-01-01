@@ -81,12 +81,13 @@ public final class ComposerSession: @unchecked Sendable {
         let old = field
         if let newField {
             field = newField
-            if newField.keepsNothing {
+            let leavesPrivate = old.keepsNothing && !newField.keepsNothing
+            if newField.keepsNothing || leavesPrivate {
                 context = nil
                 if newField != old { typingUnsure = nil }
             }
             applyIdentity()
-            if isFocused, newField.secure, !old.secure { outputs += passwordFieldTakesOver() }
+            if isFocused, newField.secure && !old.secure || leavesPrivate { outputs += typedGoesIn() }
         }
         if serial != focusSerial { context = nil }
         focusSerial = serial
@@ -123,7 +124,7 @@ public final class ComposerSession: @unchecked Sendable {
         return outputs + translateChipBack()
     }
 
-    private func passwordFieldTakesOver() -> [Output] {
+    private func typedGoesIn() -> [Output] {
         typingForgotten()
         holding.ends()
         return outputs { input.apply(composer.passwordFieldTakesOver()) }

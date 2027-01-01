@@ -59,7 +59,7 @@ public final class MCPServerSettings: Sendable {
             return (state.servers[agent], state.changed)
         }
         let redefined = (before ?? []).filter { !servers.contains($0) }.map(\.name)
-        var turns = redefined.reduce(into: [String: Int]()) { $0[$1] = drop($1, agent) }
+        var turns = redefined.reduce(into: [String: Int]()) { $0[$1] = forgetTools(of: $1, agent) }
         for server in servers where before?.contains(where: { $0.name == server.name }) != true {
             turns[server.name] = turn(of: server.name, agent)
         }
@@ -68,6 +68,12 @@ public final class MCPServerSettings: Sendable {
         for server in servers {
             if let turn = turns[server.name], isChecked(agent, server.name) { listTools(of: server, agent, ifStill: turn) }
         }
+    }
+
+    private func forgetTools(of name: String, _ agent: SessionAgent) -> Int {
+        let turn = drop(name, agent)
+        _ = state.withLock { $0.keep }(agent, name, []) { isLatest(Self.key(name, agent), turn) }
+        return turn
     }
 
     private func turn(of name: String, _ agent: SessionAgent) -> Int { state.withLock { $0.turns[Self.key(name, agent)] ?? 0 } }

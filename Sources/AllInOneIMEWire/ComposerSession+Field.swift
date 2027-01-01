@@ -82,9 +82,10 @@ extension ComposerSession {
     }
 
     func readConversation(focus: Int, parts: ConversationRead.Parts) {
+        let asked = focusSerial
         host.readConversation(in: self, parts: parts) { [weak self] read in
             self?.whenAlive { [weak self] in
-                guard let self, isFocused else { return }
+                guard let self, isFocused, focusSerial == asked, !textStaysHere else { return }
                 guard parts.contains(.text) else { return deliver(.conversation(read, focus: focus)) }
                 askField { [weak self] context in
                     var read = read

@@ -290,6 +290,19 @@ struct OneAtZhuyinFluencyTests {
         #expect(c.oneAtFileQuery == "報告", "\(String(describing: c.oneAtFileQuery))")
     }
 
+    @Test func oncePickedInTheFieldTheFooterSaysWhatReturnDoes() {
+        let (c, engine) = composer()
+        type("su3cl3", c)
+        let en = PanelPresenter(config: .default, language: "en")
+        #expect(en.model(for: c).footer == "Space picks · type @ first for commands", "\(en.model(for: c).footer)")
+        _ = c.handleKeyDown(spaceKey)
+        #expect(c.engineState.isComposing && c.markedText == "你好" && engine.rawInput == "su3cl3")
+        #expect(en.model(for: c).footer == "⏎ puts it in", "\(en.model(for: c).footer)")
+        _ = c.handleKeyDown(spaceKey)
+        #expect(en.model(for: c).footer == "Space picks · type @ first for commands" || !c.engineState.isComposing)
+        #expect(!c.engineState.isComposing || !c.engineState.candidates.isEmpty)
+    }
+
     @Test func noSpacePicksOnceAllIsPicked() async {
         await withInterfaceLanguage("en") {
             let (c, engine) = composer()

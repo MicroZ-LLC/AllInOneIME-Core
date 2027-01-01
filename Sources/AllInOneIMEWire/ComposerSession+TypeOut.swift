@@ -186,7 +186,9 @@ extension ComposerSession {
     }
 
     private func remembersTypos(_ out: TypingOut) {
-        guard let typist = out.typist, typist.fieldFailed, input.services.learned.turnTyposOff(in: field.app) else { return }
+        guard !textStaysHere, let typist = out.typist, typist.fieldFailed, input.services.learned.turnTyposOff(in: field.app) else {
+            return
+        }
         log("session \(sid): typing out: the field didn't take a typo's fix (\(typist.failure ?? "")); no typos there again")
     }
 }

@@ -146,7 +146,8 @@ extension SettingsSchema {
     }
 
     static func appName(_ app: String) -> String {
-        app.lowercased().hasPrefix(windowsPrefix) ? String(app.dropFirst(windowsPrefix.count)) : app
+        guard app.lowercased().hasPrefix(windowsPrefix) else { return app }
+        return WindowsAppNames.name(of: app) ?? String(app.dropFirst(windowsPrefix.count))
     }
 
     static let windowsPrefix = "win:"

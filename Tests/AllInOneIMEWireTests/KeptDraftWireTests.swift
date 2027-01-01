@@ -160,10 +160,23 @@ struct KeptDraftWireTests {
 
     @Test func aFieldThatTellsNoTextKeepsNothing() throws {
         let app = try WireAutocompleteApp(offers: false)
-        app.after = nil
+        (app.before, app.after) = ("Hi ", nil)
         try app.type("@improve helo")
         try leave(app)
         #expect(app.host.session?.composer.wantsPanel == false)
+    }
+
+    @Test(arguments: [("", true), ("typed since", false)])
+    func anEmptyBoxKeepsItWithoutKnowingWhatFollows(_ before: String, _ comesBack: Bool) throws {
+        let app = try WireAutocompleteApp(offers: false)
+        (app.before, app.after) = ("", nil)
+        try app.type("@improve helo")
+        let session = try #require(app.host.session)
+        try leave(app)
+        #expect(session.composer.wantsPanel && app.commits.isEmpty)
+        app.before = before
+        try app.focus()
+        #expect(app.panelShown == comesBack && session.composer.wantsPanel == comesBack && app.commits.isEmpty)
     }
 
     @Test func aCommandAlreadySentIsNotKept() throws {
@@ -179,6 +192,16 @@ struct KeptDraftWireTests {
         let (app, session) = try half(field: field)
         try leave(app)
         #expect(session.draftPlace == nil && !session.composer.wantsPanel)
+    }
+
+    @Test func whatWasTypedInAPrivateFieldIsNotKeptOnceItTurnsOrdinary() throws {
+        var field = GoldenWriter.notepad
+        field.scopes = [WireField.privateScope]
+        let (app, session) = try half(field: field)
+        try app.focus(GoldenWriter.notepad)
+        #expect(!session.composer.wantsPanel)
+        try leave(app)
+        #expect(session.draftPlace == nil && !session.input.keepsDraft)
     }
 
     @Test func aFieldThatTurnsPrivateGetsNoDraftBack() throws {
