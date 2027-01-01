@@ -99,6 +99,14 @@ struct SettingsAssistantTests {
         #expect(rig.field("assistant.changes")?.status?.contains("wasn't sent") == true)
     }
 
+    @Test func nothingIsAskedOfAnAIWhileTheSettingsCannotBeRead() async throws {
+        let (rig, model) = try rig()
+        try Data("{ not json".utf8).write(to: rig.url)
+        #expect(await send(rig, "check.run", "check.run", "nothing happens as I type") == nil)
+        try await wait { rig.field("check.run")?.status?.hasPrefix("Couldn't ask the AI: ") == true }
+        #expect(model.prompts.isEmpty && rig.field("check.findings")?.items?.isEmpty == false)
+    }
+
     @Test func iCloudSyncIsRefusedWhereThereIsNone() async throws {
         let (rig, _) = try rig(answer: #"{"changes": [{"key": "iCloudSync", "value": true}]}"#)
         #expect(await send(rig, "assistant.ask", "ask", "sync with iCloud") == nil)

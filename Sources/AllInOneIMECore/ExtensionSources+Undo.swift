@@ -26,22 +26,47 @@ extension ExtensionSourceManager {
     struct Checkout: Equatable {
         let head: String
         let changes: String
+        var edits = ""
     }
 
     func checkout(of source: ExtensionSource) async throws -> Checkout {
-        let head = try await run(["rev-parse", "--verify", "-q", "HEAD"], on: source).trimmingCharacters(in: .whitespacesAndNewlines)
-        return Checkout(head: head, changes: try await run(["status", "--porcelain", "--untracked-files=no"], on: source))
+        var now = try await state(of: source)
+        if !now.changes.isEmpty { now.edits = try await run(["stash", "create"], on: source) }
+        return now
     }
 
     func goesBack(to checkout: Checkout, _ source: ExtensionSource) async throws {
-        guard try await self.checkout(of: source) != checkout else { return }
-        try await move(["reset", "-q", "--hard"], to: checkout.head, in: ExtensionSources.cloneFolder(for: source.url, root: root))
+        guard try await !isStill(checkout, source) else { return }
+        let folder = ExtensionSources.cloneFolder(for: source.url, root: root)
+        try await move(["reset", "-q", "--hard"], to: checkout.head, in: folder)
+        if !checkout.edits.isEmpty { _ = try await run(["stash", "apply", "-q", checkout.edits], on: source) }
     }
+
+    func setAside(_ source: ExtensionSource) {
+        let folder = ExtensionSources.cloneFolder(for: source.url, root: root)
+        let aside = root.appendingPathComponent(folder.lastPathComponent + ".unsure-" + UUID().uuidString.prefix(8))
+        try? FileManager.default.moveItem(at: folder, to: aside)
+    }
+
+    private func state(of source: ExtensionSource) async throws -> Checkout {
+        let head = try await run(["rev-parse", "--verify", "-q", "HEAD"], on: source)
+        return Checkout(head: head, changes: try await run(["status", "--porcelain", "--untracked-files=no"], on: source))
+    }
+
+    private func isStill(_ checkout: Checkout, _ source: ExtensionSource) async throws -> Bool {
+        let now = try await state(of: source)
+        guard now.head == checkout.head, now.changes == checkout.changes else { return false }
+        guard !checkout.edits.isEmpty else { return true }
+        let folder = ExtensionSources.cloneFolder(for: source.url, root: root)
+        return try await git.run(ExtensionSources.noHooks + ["diff", "--quiet", checkout.edits], in: folder).status == 0
+    }
+
+    private static let own = ["-c", "user.name=AllInOneIME", "-c", "user.email=extensions@localhost"]
 
     private func run(_ arguments: [String], on source: ExtensionSource) async throws -> String {
         let folder = ExtensionSources.cloneFolder(for: source.url, root: root)
-        let result = try await git.run(ExtensionSources.noHooks + arguments, in: folder)
+        let result = try await git.run(ExtensionSources.noHooks + Self.own + arguments, in: folder)
         guard result.status == 0 else { throw ExtensionSourceError.git(ExtensionSources.gitMessage(result)) }
-        return result.output
+        return result.output.trimmingCharacters(in: .newlines)
     }
 }

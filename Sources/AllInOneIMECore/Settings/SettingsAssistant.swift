@@ -332,12 +332,17 @@ public final class SettingsAssistant: Sendable {
 
     private func explain(_ question: String, _ facts: Doctor.Facts, _ number: Int) async {
         let english = Doctor.findings(facts, chinese: false)
-        let said: (String, [Doctor.Fix])
+        let said: (String, [Doctor.Fix]), failed = tr("没能问 AI：", "Couldn't ask the AI: ")
         do {
-            let answer = try await doctor.ask(question, findings: english, config: facts.config ?? .default)
+            guard let config = facts.config else { return tell((failed + (facts.configError ?? ""), []), number) }
+            let answer = try await doctor.ask(question, findings: english, config: config)
             let note = answer.onDevice ? "" : tr("（由你选的 AI 服务回答）", " (answered by your AI provider)")
             said = (answer.explanation + note, answer.fixes.compactMap { english.indices.contains($0) ? english[$0].fix : nil })
-        } catch { said = (tr("没能问 AI：", "Couldn't ask the AI: ") + UIText.describe(error), []) }
+        } catch { said = (failed + UIText.describe(error), []) }
+        tell(said, number)
+    }
+
+    private func tell(_ said: (String, [Doctor.Fix]), _ number: Int) {
         change { state in
             guard state.checks == number else { return false }
             (state.explanation, state.recommended) = said

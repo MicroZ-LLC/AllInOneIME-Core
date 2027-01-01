@@ -246,6 +246,71 @@ struct SourceSettingsTests {
         }
     }
 
+    private struct GitThatFails: GitRunning {
+        let command: String
+        let first: @Sendable (URL) throws -> Void
+
+        func run(_ arguments: [String], in directory: URL?) async throws -> GitResult {
+            guard let directory, arguments.contains(command) else { return try await GitProgram().run(arguments, in: directory) }
+            try first(directory)
+            return GitResult(status: 128, errors: "fatal: no memory")
+        }
+    }
+
+    private static func manifest(in folder: URL) -> URL { folder.appendingPathComponent(ExtensionBundle.manifestName) }
+
+    @Test func whatIsEditedDuringACheckThatFailsStays() async throws {
+        let (rig, _, added) = try await addedBeforeAnotherCommand()
+        let clone = ExtensionSources.cloneFolder(for: added.url, root: rig.service.extensionSourcesFolder), edit = Data("{}".utf8)
+        let git = GitThatFails(command: "fetch") { try edit.write(to: Self.manifest(in: $0)) }
+        let sources = SourceSettings(root: rig.service.extensionSourcesFolder, git: { _ in git }, reveal: { _ in nil })
+        rig.service.sources = sources
+        sources.check(added)
+        try await wait("failed") { sources.statuses()[added.url]?.error != nil && !sources.isBusy(added) }
+        #expect(try Data(contentsOf: Self.manifest(in: clone)) == edit && sources.statuses()[added.url]?.trusted == true)
+    }
+
+    @Test(arguments: [nil, "new"])
+    func whatWasEditedBeforeComesBackAfterAGitThatFailed(_ pin: String?) async throws {
+        let (rig, _, added) = try await addedBeforeAnotherCommand()
+        let clone = ExtensionSources.cloneFolder(for: added.url, root: rig.service.extensionSourcesFolder)
+        let edit = try Data(contentsOf: Self.manifest(in: clone)) + Data("\n\n".utf8)
+        try edit.write(to: Self.manifest(in: clone))
+        let sources = SourceSettings(root: rig.service.extensionSourcesFolder, git: { _ in GitThatStopsHalfway() }, reveal: { _ in nil })
+        rig.service.sources = sources
+        if let pin { sources.pin(added, to: pin) } else { sources.update(added) }
+        try await wait("failed") { sources.statuses()[added.url]?.error?.contains("unlink") == true && !sources.isBusy(added) }
+        #expect(try Data(contentsOf: Self.manifest(in: clone)) == edit && sources.statuses()[added.url]?.trusted == true)
+    }
+
+    @Test func whatCanNeitherBePutBackNorMarkedIsNotLoaded() async throws {
+        let (rig, _, added) = try await addedBeforeAnotherCommand()
+        let root = rig.service.extensionSourcesFolder, record = root.appendingPathComponent(ExtensionSources.statusFileName)
+        let aside = record.appendingPathExtension("aside")
+        let git = GitThatFails(command: "show") { _ in
+            guard !FileManager.default.fileExists(atPath: aside.path) else { return }
+            try FileManager.default.moveItem(at: record, to: aside)
+            try FileManager.default.createDirectory(at: record, withIntermediateDirectories: false)
+        }
+        let sources = SourceSettings(root: root, git: { _ in GitThatCannotReset(git: git) }, reveal: { _ in nil })
+        rig.service.sources = sources
+        sources.pin(added, to: "new")
+        try await wait("failed") { sources.trouble != nil && !sources.isBusy(added) }
+        try FileManager.default.removeItem(at: record)
+        try FileManager.default.moveItem(at: aside, to: record)
+        #expect(sources.statuses()[added.url]?.trusted == true)
+        #expect(!FileManager.default.fileExists(atPath: ExtensionSources.cloneFolder(for: added.url, root: root).path))
+    }
+
+    private struct GitThatCannotReset: GitRunning {
+        let git: any GitRunning
+
+        func run(_ arguments: [String], in directory: URL?) async throws -> GitResult {
+            if arguments.contains("reset") { return GitResult(status: 128, errors: "fatal: no memory") }
+            return try await git.run(arguments, in: directory)
+        }
+    }
+
     @Test func aRecordThatCannotBeReadForAMomentTakesNothingAway() async throws {
         let (rig, repository) = try await rig()
         try await addTrusted(rig, repository)
@@ -254,12 +319,16 @@ struct SourceSettingsTests {
         #expect(!folders.isEmpty && sources.statuses()[repository.url]?.trusted == true)
         try FileManager.default.moveItem(at: file, to: aside)
         try FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
+        let date = try #require(try FileManager.default.attributesOfItem(atPath: aside.path)[.modificationDate] as? Date)
+        try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: file.path)
+        let loaded = ExtensionSourceFolders(), config = try rig.config()
+        #expect(loaded.folders(config, root: sources.root).isEmpty)
         sources.takeOutUnreviewed()
         #expect(throws: (any Error).self) { try sources.keep(nil, for: "https://example.com/other.git") }
         #expect(try rig.config().extensionFolders == folders)
         try FileManager.default.removeItem(at: file)
         try FileManager.default.moveItem(at: aside, to: file)
-        #expect(sources.statuses()[repository.url]?.trusted == true)
+        #expect(sources.statuses()[repository.url]?.trusted == true && !loaded.folders(config, root: sources.root).isEmpty)
     }
 
     @Test(arguments: [nil, "new"])

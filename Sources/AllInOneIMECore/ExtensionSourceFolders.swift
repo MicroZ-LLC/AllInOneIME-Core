@@ -31,7 +31,9 @@ public final class ExtensionSourceFolders: Sendable {
             root: root, statuses: date, findRaycastScripts: config.findRaycastScripts, added: config.extensionFolders,
             hidden: config.hiddenExtensionFolders, found: found, sources: config.extensionSources.map { $0.url + "\n" + ($0.path ?? "") })
         if let last = last.withLock({ $0 }), last.key == key { return last.folders }
-        let statuses = ExtensionSourceStatus.load(from: file)
+        guard let statuses = try? ExtensionSourceStatus.read(from: file) else {
+            return ExtensionSources.loadFolders(config, found: found, statuses: [:], root: root)
+        }
         let folders = ExtensionSources.loadFolders(config, found: found, statuses: statuses, root: root)
         last.withLock { $0 = (key, folders) }
         return folders
