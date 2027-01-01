@@ -76,7 +76,7 @@ public final class SourceSettings: Sendable {
 
     func keep(_ status: ExtensionSourceStatus?, for url: String) throws {
         try files.withLock { _ in
-            var all = statuses()
+            var all = try ExtensionSourceStatus.read(from: manager().statusFile)
             all[url] = status
             try manager().save(all)
         }
@@ -96,8 +96,8 @@ public final class SourceSettings: Sendable {
         }
     }
 
-    private func takeOutUnreviewed() {
-        let (statuses, root) = (statuses(), root)
+    func takeOutUnreviewed() {
+        guard let statuses = try? ExtensionSourceStatus.read(from: manager().statusFile) else { return }
         _ = access?.change { ExtensionSources.quarantine(&$0, statuses: statuses, root: root) }
     }
 

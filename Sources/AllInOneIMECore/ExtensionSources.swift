@@ -111,29 +111,6 @@ public struct ExtensionSourceStatus: Codable, Equatable, Sendable {
 
     public var shortCommit: String? { commit.map { String($0.prefix(7)) } }
 
-    public static func load(from file: URL) -> [String: ExtensionSourceStatus] {
-        guard let data = try? Data(contentsOf: file) else { return [:] }
-        guard let object = try? OutsideJSON.object(with: data) as? [String: Any] else {
-            let formatter = DateFormatter()
-            formatter.locale = Locale(identifier: "en_US_POSIX")
-            formatter.dateFormat = "yyyyMMdd-HHmmss"
-            let aside = file.deletingLastPathComponent()
-                .appendingPathComponent(file.lastPathComponent + ".bad-" + formatter.string(from: Platform.current.clock.now))
-            try? FileManager.default.moveItem(at: file, to: aside)
-            return [:]
-        }
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        var statuses: [String: ExtensionSourceStatus] = [:]
-        for (url, entry) in object {
-            guard JSONSerialization.isValidJSONObject(entry), let entryData = try? JSONSerialization.data(withJSONObject: entry),
-                let status = try? decoder.decode(ExtensionSourceStatus.self, from: entryData)
-            else { continue }
-            statuses[url] = status
-        }
-        return statuses
-    }
-
     public static func save(_ statuses: [String: ExtensionSourceStatus], to file: URL) throws {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601

@@ -246,6 +246,22 @@ struct SourceSettingsTests {
         }
     }
 
+    @Test func aRecordThatCannotBeReadForAMomentTakesNothingAway() async throws {
+        let (rig, repository) = try await rig()
+        try await addTrusted(rig, repository)
+        let sources = try #require(rig.service.sources), folders = try rig.config().extensionFolders
+        let file = sources.manager().statusFile, aside = file.appendingPathExtension("aside")
+        #expect(!folders.isEmpty && sources.statuses()[repository.url]?.trusted == true)
+        try FileManager.default.moveItem(at: file, to: aside)
+        try FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
+        sources.takeOutUnreviewed()
+        #expect(throws: (any Error).self) { try sources.keep(nil, for: "https://example.com/other.git") }
+        #expect(try rig.config().extensionFolders == folders)
+        try FileManager.default.removeItem(at: file)
+        try FileManager.default.moveItem(at: aside, to: file)
+        #expect(sources.statuses()[repository.url]?.trusted == true)
+    }
+
     @Test(arguments: [nil, "new"])
     func filesChangedByAGitThatFailedArePutBack(_ pin: String?) async throws {
         let (rig, _, added) = try await addedBeforeAnotherCommand()
