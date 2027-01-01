@@ -26,20 +26,24 @@ extension ExtensionSourceManager {
     struct Checkout: Equatable {
         let head: String
         let changes: String
+        let untracked: Set<String>
         var edits = ""
     }
 
-    func checkout(of source: ExtensionSource) async throws -> Checkout {
-        var now = try await state(of: source)
-        if !now.changes.isEmpty { now.edits = try await run(["stash", "create"], on: source) }
+    func checkout(in folder: URL) async throws -> Checkout {
+        var now = try await state(of: folder)
+        if !now.changes.isEmpty { now.edits = try await run(["stash", "create"], in: folder) }
         return now
     }
 
     func goesBack(to checkout: Checkout, _ source: ExtensionSource) async throws {
-        guard try await !isStill(checkout, source) else { return }
         let folder = ExtensionSources.cloneFolder(for: source.url, root: root)
+        guard try await !isStill(checkout, folder) else { return }
         try await move(["reset", "-q", "--hard"], to: checkout.head, in: folder)
-        if !checkout.edits.isEmpty { _ = try await run(["stash", "apply", "-q", checkout.edits], on: source) }
+        for name in try await untracked(in: folder).subtracting(checkout.untracked) {
+            try FileManager.default.removeItem(at: folder.appendingPathComponent(name))
+        }
+        if !checkout.edits.isEmpty { _ = try await run(["stash", "apply", "-q", "--index", checkout.edits], in: folder) }
     }
 
     func setAside(_ source: ExtensionSource) {
@@ -48,25 +52,28 @@ extension ExtensionSourceManager {
         try? FileManager.default.moveItem(at: folder, to: aside)
     }
 
-    private func state(of source: ExtensionSource) async throws -> Checkout {
-        let head = try await run(["rev-parse", "--verify", "-q", "HEAD"], on: source)
-        return Checkout(head: head, changes: try await run(["status", "--porcelain", "--untracked-files=no"], on: source))
+    private func state(of folder: URL) async throws -> Checkout {
+        let head = try await run(["rev-parse", "--verify", "-q", "HEAD"], in: folder)
+        let changes = try await run(["status", "--porcelain", "--untracked-files=no"], in: folder)
+        return Checkout(head: head, changes: changes, untracked: try await untracked(in: folder))
     }
 
-    private func isStill(_ checkout: Checkout, _ source: ExtensionSource) async throws -> Bool {
-        let now = try await state(of: source)
-        guard now.head == checkout.head, now.changes == checkout.changes else { return false }
+    private func untracked(in folder: URL) async throws -> Set<String> {
+        Set(try await run(["ls-files", "-z", "--others", "--exclude-standard"], in: folder).split(separator: "\0").map(String.init))
+    }
+
+    private func isStill(_ checkout: Checkout, _ folder: URL) async throws -> Bool {
+        let now = try await state(of: folder)
+        guard now.head == checkout.head, now.changes == checkout.changes, now.untracked.isSubset(of: checkout.untracked) else {
+            return false
+        }
         guard !checkout.edits.isEmpty else { return true }
-        let folder = ExtensionSources.cloneFolder(for: source.url, root: root)
         return try await git.run(ExtensionSources.noHooks + ["diff", "--quiet", checkout.edits], in: folder).status == 0
     }
 
     private static let own = ["-c", "user.name=AllInOneIME", "-c", "user.email=extensions@localhost"]
 
-    private func run(_ arguments: [String], on source: ExtensionSource) async throws -> String {
-        let folder = ExtensionSources.cloneFolder(for: source.url, root: root)
-        let result = try await git.run(ExtensionSources.noHooks + Self.own + arguments, in: folder)
-        guard result.status == 0 else { throw ExtensionSourceError.git(ExtensionSources.gitMessage(result)) }
-        return result.output.trimmingCharacters(in: .newlines)
+    private func run(_ arguments: [String], in folder: URL) async throws -> String {
+        try await call(ExtensionSources.noHooks + Self.own + arguments, in: folder).output.trimmingCharacters(in: .newlines)
     }
 }

@@ -107,7 +107,7 @@ public final class SourceSettings: Sendable {
         let statuses = statuses()
         for source in access?.config().extensionSources ?? []
         where ExtensionSources.shouldCheck(source, status: statuses[source.url], automatic: true) {
-            await perform(source, quiet: true, moves: false) { try await $0.check(source, $1) }
+            await perform(source, quiet: true) { try await $0.check(source, $1) }
         }
     }
 
@@ -115,7 +115,7 @@ public final class SourceSettings: Sendable {
 
     @discardableResult
     private func perform(
-        _ source: ExtensionSource, quiet: Bool = false, moves: Bool = true, thenSaving save: @Sendable () -> (any Error)? = { nil },
+        _ source: ExtensionSource, quiet: Bool = false, thenSaving save: @Sendable () -> (any Error)? = { nil },
         _ work: Work
     ) async -> (any Error)? {
         guard state.withLock({ $0.busy.insert(source.url).inserted }) else { return Busy() }
@@ -126,15 +126,16 @@ public final class SourceSettings: Sendable {
         }
         guard let status = statuses()[source.url] else { return ExtensionSourceError.notTrusted }
         let manager = manager(quiet: quiet)
-        var before: ExtensionSourceManager.Checkout?
+        let before = Locked<ExtensionSourceManager.Checkout?>(initialState: nil)
+        var moving = manager
+        moving.beforeMoving = { now in before.withLock { $0 = $0 ?? now } }
         do {
-            before = moves ? try await manager.checkout(of: source) : nil
-            try keep(try await work(manager, status), for: source.url)
+            try keep(try await work(moving, status), for: source.url)
             guard let unsaved = save() else { return nil }
-            try? keep(await wentBack(to: before, source, manager, status), after: status, source, manager)
+            try? keep(await wentBack(to: before.withLock { $0 }, source, manager, status), after: status, source, manager)
             return unsaved
         } catch {
-            var failed = await wentBack(to: before, source, manager, statuses()[source.url] ?? status)
+            var failed = await wentBack(to: before.withLock { $0 }, source, manager, statuses()[source.url] ?? status)
             failed.error = error.localizedDescription
             if case ExtensionSourceError.notFastForward = error { failed.fastForward = false }
             do { try keep(failed, after: status, source, manager) } catch let unsaved {
@@ -166,13 +167,13 @@ public final class SourceSettings: Sendable {
         return status
     }
 
-    func check(_ source: ExtensionSource) { looks(at: source, moves: false) { try await $0.check(source, $1) } }
+    func check(_ source: ExtensionSource) { looks(at: source) { try await $0.check(source, $1) } }
 
     func update(_ source: ExtensionSource) { looks(at: source) { try await $0.update(source, $1) } }
 
-    private func looks(at source: ExtensionSource, moves: Bool = true, _ work: @escaping Work) {
+    private func looks(at source: ExtensionSource, _ work: @escaping Work) {
         state.withLock { $0.trouble = nil }
-        Task.detached { [self] in await perform(source, moves: moves, work) }
+        Task.detached { [self] in await perform(source, work) }
     }
 
     private static func pin(_ url: String, to pin: String?, in config: inout Config) {

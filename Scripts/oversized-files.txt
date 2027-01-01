@@ -14,7 +14,7 @@
 555 Sources/AllInOneIMECore/Config.swift
 803 Sources/AllInOneIMECore/Doctor.swift
 478 Sources/AllInOneIMECore/EnglishWords.swift
-818 Sources/AllInOneIMECore/ExtensionSources.swift
+808 Sources/AllInOneIMECore/ExtensionSources.swift
 584 Sources/AllInOneIMECore/ExtensionStore.swift
 654 Sources/AllInOneIMECore/ICloudSync.swift
 684 Sources/AllInOneIMECore/PersonalDictionary.swift

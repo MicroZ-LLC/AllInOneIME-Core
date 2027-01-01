@@ -8,11 +8,13 @@ extension AIConfig {
 
         private let sentence: String
         private let restricting: String
+        private let limits: String
         private let verbs: [Found]
 
         init(_ sentence: String) {
             self.sentence = sentence
             restricting = sentence.replacingOccurrences(of: Self.onlyRemoves, with: " ", options: LanguagesAsked.anyCase)
+            limits = Self.clauses(of: restricting).filter { !LanguagesAsked($0).isAboutSomethingElse() }.joined(separator: "\n")
             let found = Self.patterns.enumerated().flatMap { order, pattern in
                 Self.ranges(of: pattern.words, in: sentence).map { (order: order, verb: pattern.verb, range: $0) }
             }
@@ -34,10 +36,10 @@ extension AIConfig {
             return named + short.flatMap { Self.ranges(of: $0, in: sentence, .regularExpression) }
         }
 
-        var onlyTheNamedStay: Bool { removesTheOthers || !Self.ranges(of: Self.onlyStay, in: restricting).isEmpty }
+        var onlyTheNamedStay: Bool { removesTheOthers || !Self.ranges(of: Self.onlyStay, in: limits).isEmpty }
 
         private var removesTheOthers: Bool {
-            !Self.ranges(of: Self.onlyThese, in: restricting).isEmpty
+            !Self.ranges(of: Self.onlyThese, in: limits).isEmpty
                 || restricting == sentence && Self.ranges(of: Self.others, in: sentence).contains { verb(at: $0) == .removes }
         }
 
@@ -56,6 +58,12 @@ extension AIConfig {
             let inBetween = { (text: Substring) in !Self.ranges(of: Self.clauseEnd, in: String(text)).isEmpty }
             return sentence[mention].unicodeScalars.contains { $0.value >= 0x2E80 } && inBetween(between[...])
                 && !inBetween(sentence[mention.upperBound..<after.range.lowerBound])
+        }
+
+        private static func clauses(of text: String) -> [String] {
+            let ends = ranges(of: clauseEnd + "|" + joining, in: text)
+            let starts = [text.startIndex] + ends.map(\.upperBound)
+            return zip(starts, ends.map(\.lowerBound) + [text.endIndex]).map { String(text[$0..<$1]) }
         }
 
         private static func ranges(
@@ -108,6 +116,9 @@ extension AIConfig.LanguageVerbs {
         + #"|(?<!加)[只仅僅](?!是?[想要]?(?:再|多)?加)|就(?:用|留|打)|除了|以外|だけ|のみ|[어글]만|\bnur\b|\bseulement\b|\buniquement\b"#
         + #"|\bs[oó]lo\b|\bsolamente\b|\bapenas\b|\bsomente\b|\bsó\b"#
     private static let verbLast = #"[ぁ-ヿ가-힣]|entfernen|l[oö]schen|hinzuf|behalten"#
+    private static let joining =
+        #"(?<!\b(?:all|everything|anything|nothing) )\bbut\b"#
+        + #"|\b(?:and|then|und|aber|et|mais|y|pero|e|mas)\b|并且|並且|而且|然后|然後|并|並"#
     private static let clauseEnd = #"[,，;；.。!！?？\n]"#
     private static let codes: [Language: String] = [.english: "EN", .chinese: "ZH|CN", .french: "FR", .korean: "KO|KR"]
         .mapValues { "(?<![A-Za-z0-9])(?:\($0))(?![A-Za-z0-9])" }

@@ -66,8 +66,9 @@ extension AIConfig {
                 return namesLanguages || translates || change.value.strings?.compactMap(AIConfig.outputLanguage) == config.outputLanguages
             case .setting(.defaultInput):
                 guard let language = change.value.string.flatMap(AIConfig.inputLanguage) else { return namesLanguages }
-                return LanguageVerbs(sentence).names(language) && (!onlyTranslates || asksForDefault) || language == config.defaultInput
-                    || namesScript(language)
+                return language == config.defaultInput || namesScript(language)
+                    || LanguageVerbs(sentence).names(language) && (!onlyTranslates || asksForDefault)
+                        && (asksForOrder || becomesTheDefault(language, insteadOf: config.defaultInput))
             case .setting(.inputLanguages):
                 return namesLanguages && !onlyTranslates
                     || addsNamedScripts(change.value.strings?.compactMap(AIConfig.inputLanguage), to: config.inputLanguages)
@@ -115,6 +116,21 @@ extension AIConfig {
             guard inUse.contains(language) else { return gone.contains(first) && verbs.verb(of: language) != .adds }
             return isMove
                 && !Language.allCases.contains { verbs.names($0) && [.adds, .keeps].contains(verbs.verb(of: $0)) }
+        }
+
+        private func becomesTheDefault(_ language: Language, insteadOf former: Language) -> Bool {
+            let verbs = LanguageVerbs(sentence)
+            switch verbs.verb(of: language) {
+            case .adds, .keeps: return false
+            case .removes: return verbs.names(former) || !Language.allCases.contains { $0 != language && verbs.names($0) }
+            case nil: return true
+            }
+        }
+
+        func isAboutSomethingElse() -> Bool {
+            guard !namesLanguages, !matches(Self.theseLanguages) else { return false }
+            return matches(Self.countedThings)
+                || AIConfigFit.words.contains { ![.inputLanguages, .outputLanguages].contains($0.key) && says($0.value) }
         }
 
         private var asksForOrder: Bool {
@@ -184,6 +200,8 @@ extension AIConfig {
             "primer", "último", "orden", "principio", "al final", "primeir", "ordem", "início", "topo", "no fim",
         ]
 
+        static let theseLanguages = #"(?i)\b(?:these|those|them|both)\b|[这這那][两兩些几幾二三]|它们|它們"#
+        static let countedThings = #"(?i)\b(?:per|a|each) page\b|每[页頁行]|[0-9一二两兩三四五六七八九十] ?[个個行条條]"#
         static let oneAfterAnother = #"先[^,，。;；]{1,8}[后後]"#
 
         static let anyCase: String.CompareOptions = [.regularExpression, .caseInsensitive]

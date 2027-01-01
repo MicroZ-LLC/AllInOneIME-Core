@@ -11,7 +11,7 @@ struct OlderGitTests {
         func run(_ arguments: [String], in directory: URL?) async throws -> GitResult {
             let command = arguments.dropFirst(ExtensionSources.noHooks.count)
             switch command.first {
-            case "reset", "checkout":
+            case "reset", "merge", "checkout":
                 if command.contains("--end-of-options") {
                     return GitResult(status: 128, errors: "fatal: option '--end-of-options' must come before non-option arguments")
                 }

@@ -4,11 +4,7 @@ extension ExtensionSourceStatus {
     public static func load(from file: URL) -> [String: ExtensionSourceStatus] { (try? read(from: file)) ?? [:] }
 
     static func read(from file: URL) throws -> [String: ExtensionSourceStatus] {
-        let data: Data
-        do { data = try Data(contentsOf: file) } catch {
-            guard FileManager.default.fileExists(atPath: file.path) else { return [:] }
-            throw error
-        }
+        guard let data = try Data.ifThere(at: file) else { return [:] }
         guard let object = try? OutsideJSON.object(with: data) as? [String: Any] else {
             let formatter = DateFormatter()
             formatter.locale = Locale(identifier: "en_US_POSIX")

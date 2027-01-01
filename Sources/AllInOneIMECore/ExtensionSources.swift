@@ -186,7 +186,7 @@ public enum ExtensionSources {
     public static let firstCheckDelay: TimeInterval = 30
     public static let checkInterval: TimeInterval = 24 * 3600
     public static let fetchDepth = 100
-    public static let noHooks = ["-c", "core.hooksPath=/dev/null"]
+    public static let noHooks = ["core.hooksPath=/dev/null", "merge.autostash=false", "apply.whitespace=nowarn"].flatMap { ["-c", $0] }
 
     public static func validate(_ text: String) throws -> String {
         let url = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -678,6 +678,7 @@ public struct ExtensionSourceManager: Sendable {
     public var git: any GitRunning
     public var now: @Sendable () -> Date
     public var trashItem: @Sendable (URL) throws -> Void
+    var beforeMoving: (@Sendable (Checkout) -> Void)?
 
     public init(
         root: URL = ExtensionSources.directory, git: any GitRunning,
@@ -803,7 +804,7 @@ public struct ExtensionSourceManager: Sendable {
                 status.fastForward = false
                 throw ExtensionSourceError.notFastForward
             }
-            try await move(["reset", "-q", "--keep"], to: remote, in: folder)
+            try await move(["merge", "-q", "--ff-only"], to: remote, in: folder)
         }
         (status.commit, status.commitDate) = try await currentCommit(of: folder)
         status.updates = []
@@ -866,18 +867,6 @@ public struct ExtensionSourceManager: Sendable {
         let remote = try await revision("FETCH_HEAD^{commit}", in: folder)
         let head = try await revision("HEAD", in: folder)
         return (remote, head)
-    }
-
-    private func checkout(_ ref: String, in folder: URL) async throws {
-        try await checkRef(ref)
-        do {
-            try await call(ExtensionSources.fetchArguments(ref, depth: 1), in: folder)
-            try await move(["checkout", "-q", "--detach"], to: "FETCH_HEAD^{commit}", in: folder)
-        } catch let error as ExtensionSourceError where ref.count >= 7 && ref.allSatisfy(\.isHexDigit) {
-            guard case .git = error else { throw error }
-            try await fetchWhole(for: ref, in: folder)
-            try await move(["checkout", "-q", "--detach"], to: ref + "^{commit}", in: folder)
-        }
     }
 
     private func currentCommit(of folder: URL) async throws -> (String, Date?) {

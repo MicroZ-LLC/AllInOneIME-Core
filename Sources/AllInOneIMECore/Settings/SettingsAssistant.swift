@@ -92,12 +92,13 @@ public final class SettingsAssistant: Sendable {
         }
         let number = state.withLock { $0.asked }
         let task = Task { [self] in
-            let config = config(access), env = await environment(keys.text, config, access)
-            let aws = AIConfig.mentionsAWS(keys.text)
-            let context = AIConfigPrompt.Context(
-                config: config, knownModels: models(env), awsProfiles: aws ? env.awsProfiles() : [], offeredProviders: env.offeredProviders,
-                installedPacks: Set(Language.allCases.filter(env.packInstalled)), showsAWSProfile: aws, apps: env.apps)
             do {
+                let config = try Config.orNew(from: access.url), env = await environment(keys.text, config, access)
+                let aws = AIConfig.mentionsAWS(keys.text)
+                let context = AIConfigPrompt.Context(
+                    config: config, knownModels: models(env), awsProfiles: aws ? env.awsProfiles() : [],
+                    offeredProviders: env.offeredProviders, installedPacks: Set(Language.allCases.filter(env.packInstalled)),
+                    showsAWSProfile: aws, apps: env.apps)
                 let answer = try await service.ask(keys.text, context: context)
                 show(answer.text, env, config: config, keys: (keys.dropped, keys.provider), number)
             } catch {
@@ -296,8 +297,7 @@ public final class SettingsAssistant: Sendable {
         facts.unchecked = [.inputMethod, .appleIntelligence, .secureInput, .iCloudSync]
         facts.configData = try? Data(contentsOf: access.url)
         do {
-            let isNew = facts.configData == nil && !FileManager.default.fileExists(atPath: access.url.path)
-            let config = try isNew ? Config.default : Config.load(from: access.url)
+            let config = try Config.orNew(from: access.url)
             facts.config = config
             for provider in Provider.allCases where provider != .bedrock && provider != .apple {
                 facts.keySaved[provider] = signedIn(provider, config, access)

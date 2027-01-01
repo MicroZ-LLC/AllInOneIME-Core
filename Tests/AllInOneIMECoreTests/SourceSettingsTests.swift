@@ -236,12 +236,13 @@ struct SourceSettingsTests {
 
     private struct GitThatStopsHalfway: GitRunning {
         func run(_ arguments: [String], in directory: URL?) async throws -> GitResult {
-            let commit = arguments.contains("reset") ? arguments.last : nil
+            let commit = arguments.contains("reset") || arguments.contains("merge") ? arguments.last : nil
             let head = try await GitProgram().run(["rev-parse", "HEAD"], in: directory).output.trimmingCharacters(in: .whitespacesAndNewlines)
             guard let directory, arguments.contains("checkout") || (commit != nil && commit != head) else {
                 return try await GitProgram().run(arguments, in: directory)
             }
             try Data("{}".utf8).write(to: directory.appendingPathComponent(ExtensionBundle.manifestName))
+            try Data("new".utf8).write(to: directory.appendingPathComponent("só nova.txt"))
             return GitResult(status: 128, errors: "fatal: unable to unlink old file")
         }
     }
@@ -269,6 +270,60 @@ struct SourceSettingsTests {
         try await wait("failed") { sources.statuses()[added.url]?.error != nil && !sources.isBusy(added) }
         #expect(try Data(contentsOf: Self.manifest(in: clone)) == edit && sources.statuses()[added.url]?.trusted == true)
     }
+
+    @Test(arguments: [nil, "new"])
+    func whatIsEditedDuringAFetchThatFailsStays(_ pin: String?) async throws {
+        let (rig, _, added) = try await addedBeforeAnotherCommand()
+        let clone = ExtensionSources.cloneFolder(for: added.url, root: rig.service.extensionSourcesFolder), edit = Data("{}".utf8)
+        let git = GitThatFails(command: "fetch") { try edit.write(to: Self.manifest(in: $0)) }
+        let sources = SourceSettings(root: rig.service.extensionSourcesFolder, git: { _ in git }, reveal: { _ in nil })
+        rig.service.sources = sources
+        if let pin { sources.pin(added, to: pin) } else { sources.update(added) }
+        try await wait("failed") { sources.statuses()[added.url]?.error != nil && !sources.isBusy(added) }
+        #expect(try Data(contentsOf: Self.manifest(in: clone)) == edit && sources.statuses()[added.url]?.trusted == true)
+    }
+
+    private func staged(_ name: String, in clone: URL) async throws -> String {
+        try await GitProgram().run(["show", ":" + name], in: clone).output
+    }
+
+    @Test(arguments: [false, true])
+    func whatWasStagedStaysStaged(_ fails: Bool) async throws {
+        let (rig, repository) = try await rig()
+        try Data("theirs".utf8).write(to: repository.folder.appendingPathComponent("notes.txt"))
+        try await repository.commit("Notes")
+        try await addTrusted(rig, repository)
+        try repository.write("", command: "goodbye")
+        try await repository.commit("Another command")
+        let added = try #require(try rig.config().extensionSources.first)
+        let git: any GitRunning = fails ? GitWithout(commands: ["show"]) : GitProgram()
+        let sources = SourceSettings(root: rig.service.extensionSourcesFolder, git: { _ in git }, reveal: { _ in nil })
+        rig.service.sources = sources
+        let clone = ExtensionSources.cloneFolder(for: added.url, root: sources.root), notes = clone.appendingPathComponent("notes.txt")
+        try Data("staged".utf8).write(to: notes)
+        #expect(try await GitProgram().run(["add", "notes.txt"], in: clone).status == 0)
+        try Data("edited".utf8).write(to: notes)
+        let before = try #require(sources.statuses()[added.url])
+        sources.update(added)
+        try await wait("ended") { sources.statuses()[added.url] != before && !sources.isBusy(added) }
+        let now = try #require(sources.statuses()[added.url])
+        #expect(now.trusted && (now.error != nil) == fails && (now.commit == before.commit) == fails)
+        #expect(try String(contentsOf: notes, encoding: .utf8) == "edited")
+        #expect(try await staged("notes.txt", in: clone) == "staged")
+    }
+
+    #if !os(Windows)
+        @Test func aRecordInAFolderThatCannotBeOpenedTakesNothingAway() async throws {
+            let (rig, repository) = try await rig()
+            try await addTrusted(rig, repository)
+            let sources = try #require(rig.service.sources), folders = try rig.config().extensionFolders
+            try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: sources.root.path)
+            defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: sources.root.path) }
+            #expect(throws: (any Error).self) { try ExtensionSourceStatus.read(from: sources.manager().statusFile) }
+            sources.takeOutUnreviewed()
+            #expect(try !folders.isEmpty && rig.config().extensionFolders == folders)
+        }
+    #endif
 
     @Test(arguments: [nil, "new"])
     func whatWasEditedBeforeComesBackAfterAGitThatFailed(_ pin: String?) async throws {
@@ -300,6 +355,8 @@ struct SourceSettingsTests {
 
     @Test func anUpdateThatWouldReplaceWhatWasEditedIsRefused() async throws {
         let (rig, _, added) = try await addedBeforeAnotherCommand()
+        let clone = ExtensionSources.cloneFolder(for: added.url, root: rig.service.extensionSourcesFolder)
+        #expect(try await GitProgram().run(["config", "merge.autostash", "true"], in: clone).status == 0)
         let sources = try #require(rig.service.sources), before = sources.statuses()[added.url]?.commit
         let manifest = Self.manifest(in: ExtensionSources.cloneFolder(for: added.url, root: sources.root))
         let edit = try Data(contentsOf: manifest) + Data("\n\n".utf8)
@@ -333,7 +390,7 @@ struct SourceSettingsTests {
         let git: any GitRunning
 
         func run(_ arguments: [String], in directory: URL?) async throws -> GitResult {
-            if arguments.contains("reset") { return GitResult(status: 128, errors: "fatal: no memory") }
+            if arguments.contains("reset") || arguments.contains("merge") { return GitResult(status: 128, errors: "fatal: no memory") }
             return try await git.run(arguments, in: directory)
         }
     }
@@ -366,6 +423,8 @@ struct SourceSettingsTests {
         if let pin { sources.pin(added, to: pin) } else { sources.update(added) }
         try await wait("failed") { sources.statuses()[added.url]?.error?.contains("unlink") == true && !sources.isBusy(added) }
         #expect(source(rig)?.detail?.contains("Loaded: @hello") == true && sources.statuses()[added.url]?.trusted == true)
+        let clone = ExtensionSources.cloneFolder(for: added.url, root: sources.root)
+        #expect(!FileManager.default.fileExists(atPath: clone.appendingPathComponent("só nova.txt").path))
     }
 
     private struct Git243: GitRunning {

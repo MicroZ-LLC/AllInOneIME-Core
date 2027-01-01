@@ -244,6 +244,27 @@ struct AIConfigLanguagesAskedTests {
         #expect(try await inputs(sentence, answered: [.french, .english, .chinese], inUse: inUse) == [.english, .chinese, .french])
     }
 
+    @Test(arguments: ["add French and only show three candidates", "加上法语，候选只显示三个", "add French, and type only slowly",
+                      "加上法语，每页只显示五个", "add French and just 5 per page"])
+    func onlyAboutAnotherSettingTakesNoLanguageAway(_ sentence: String) async throws {
+        #expect(try await inputs(sentence, answered: [.french], inUse: [.english, .chinese]) == [.english, .chinese, .french])
+    }
+
+    @Test(arguments: ["keep Chinese", "add Chinese", "保留中文", "replace Korean with Chinese"])
+    func keepingOrAddingALanguageDoesNotMakeItTheDefault(_ sentence: String) async throws {
+        #expect(try await keys(sentence, #"{"key": "defaultInput", "value": "zh"}"#).isEmpty)
+    }
+
+    @Test(arguments: ["keep Chinese and make it the default", "把英语换成中文", "换成中文", "输入法改为中文", "switch from English to Chinese"])
+    func theDefaultLanguageChangesWhenAnotherTakesItsPlace(_ sentence: String) async throws {
+        #expect(try await keys(sentence, #"{"key": "defaultInput", "value": "zh"}"#) == ["defaultInput"])
+    }
+
+    @Test func onlyTheseNamesTheLanguagesBefore() async throws {
+        let inUse: [Language] = [.english, .chinese, .korean]
+        #expect(try await inputs("中文和英文，打字只用这两种", answered: [.english, .chinese], inUse: inUse) == [.english, .chinese])
+    }
+
     @Test(arguments: ["put English last", "把英语放到最后", "Chinese first"])
     func theOrderChangesWhenTheSentenceAsks(_ sentence: String) async throws {
         #expect(try await inputs(sentence, answered: [.chinese, .english], inUse: [.english, .chinese]) == [.chinese, .english])
