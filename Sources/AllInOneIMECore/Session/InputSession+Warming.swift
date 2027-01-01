@@ -1,20 +1,7 @@
 import Foundation
 
 extension InputSession {
-    var modelAhead: String? {
-        if let command = composer.draftCommand, Self.asksTheModel(command) { return command.name }
-        if let (text, letters) = composer.oneAt {
-            guard !text.isEmpty || letters != nil || composer.selection != nil else { return nil }
-            let (rows, row) = (composer.oneAtRows, composer.oneAtHighlighted)
-            guard rows.indices.contains(row), let command = Self.asksTheModel(rows[row]) else { return nil }
-            return command.name
-        }
-        if composer.paletteQuery != nil {
-            let (matches, row) = (composer.paletteMatches, composer.paletteHighlighted)
-            if matches.indices.contains(row), Self.asksTheModel(matches[row]) { return matches[row].name }
-        }
-        return composer.translateMode != nil ? Self.translateAsYouType : nil
-    }
+    var modelAhead: String? { composer.modelAhead }
 
     static let translateAsYouType = "\u{0}translate as you type"
 
@@ -70,9 +57,7 @@ extension InputSession {
     }
 
     func prewarmQuestionSession() {
-        let typed = composer.oneAtHighlighted == 0 ? composer.oneAt?.text : nil
-        guard !composer.isLevelTwo, modelAhead == Command.question.name, Self.questionAhead(typed, selected: composer.selection != nil)
-        else {
+        guard composer.questionAhead else {
             if questionSessionWarmed { tasks.cancel(.questionPrewarm) }
             questionSessionWarmed = false
             return

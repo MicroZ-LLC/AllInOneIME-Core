@@ -33,6 +33,8 @@ public final class ComposerSession: @unchecked Sendable {
     private(set) var leaving = false
     lazy var holding = ShiftHolding(host.shiftHold)
     var hintsAtShiftHold = false
+    lazy var typing = FieldTyping(composer: composer)
+    var hintShown = false
     private var secureNoticeShown = false
     private var alive = true
     private var keyInForeground: Bool?
@@ -69,7 +71,7 @@ public final class ComposerSession: @unchecked Sendable {
     func focus(serial: UInt32, field newField: WireField?) -> [Output] {
         var outputs: [Output] = []
         if let newField {
-            let wasSecure = field.secure
+            let old = field, wasSecure = old.secure
             field = newField
             if newField.keepsNothing { context = nil }
             applyIdentity()
@@ -78,7 +80,10 @@ public final class ComposerSession: @unchecked Sendable {
                 outputs += clipboardLeft()
                 if composer.isComposing { outputs += map(composer.passwordFieldTakesOver(), from: .async) }
             }
-            if isFocused { host.fieldChanged(in: self) }
+            if isFocused {
+                host.fieldChanged(in: self)
+                if field != old { typingFocused() }
+            }
         }
         if serial != focusSerial { context = nil }
         focusSerial = serial
@@ -87,6 +92,7 @@ public final class ComposerSession: @unchecked Sendable {
             secureNoticeShown = false
             context = nil
             host.sessionFocused(self)
+            typingFocused()
             outputs += autocompleteFocused() + translateModeFocused()
         }
         return outputs
@@ -97,6 +103,7 @@ public final class ComposerSession: @unchecked Sendable {
         leaving = true
         defer { leaving = false }
         shiftHoldEnds()
+        typingLeft()
         let outputs = clipboardLeft() + autocompleteLeft() + map(composer.leaveField(), from: .async) + hidePanel()
         (isFocused, context) = (false, nil)
         host.fieldLeft(in: self)
@@ -169,8 +176,11 @@ public final class ComposerSession: @unchecked Sendable {
         let suggestion = autocompleteBeforeKey(event)
         gate += suggestion.outputs
         if suggestion.handled { return (true, gate) }
+        let (learned, input) = (typingBeforeKey(event, frame.ctx), composer.input)
         let response = composer.handleKeyDown(event)
         gate += map(response.effects, from: .key)
+        typingAfterKey(event, response, learned: learned)
+        if composer.input != input { inputSwitched(from: input) }
         return (response.handled, gate + autocompleteAfterKey(event, response) + translateChipBack())
     }
 
@@ -185,7 +195,12 @@ public final class ComposerSession: @unchecked Sendable {
         let change = ModifierChange(key: key.key, modifiers: key.modifiers, timestamp: Double(t) / 1000)
         if let outputs = clipboardModifiers(change) { return outputs }
         shiftMoved(change)
-        return map(composer.handleFlagsChanged(key: change.key, modifiers: change.modifiers, timestamp: change.timestamp), from: .key)
+        let input = composer.input
+        let effects = composer.handleFlagsChanged(key: change.key, modifiers: change.modifiers, timestamp: change.timestamp)
+        let outputs = map(effects, from: .key)
+        typingFollows(effects, from: .click)
+        if composer.input != input { inputSwitched(from: input) }
+        return outputs
     }
 
     public enum Origin: Sendable { case key, click, async }
@@ -202,7 +217,9 @@ public final class ComposerSession: @unchecked Sendable {
     }
 
     func run(from origin: Origin, _ body: (Composer) -> [Composer.Effect]) {
-        let outputs = map(body(composer), from: origin)
+        let effects = body(composer)
+        let outputs = map(effects, from: origin)
+        typingFollows(effects, from: origin)
         guard !outputs.isEmpty else { return }
         guard isFocused else {
             log("session \(sid): \(outputs.count) outputs for a field no longer focused: dropped")

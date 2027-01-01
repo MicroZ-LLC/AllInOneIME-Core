@@ -294,7 +294,7 @@ struct SettingsSchema {
         add(languages, to: &fields) { value in
             store.config.setOrder(Self.strings(value).compactMap(Language.init(rawValue:)))
         }
-        fields += chinesePackFields() + lettersAsTypedFields()
+        fields += chinesePackFields() + lettersAsTypedFields() + learnedHabitFields()
         code(&fields)
         add(
             choice(

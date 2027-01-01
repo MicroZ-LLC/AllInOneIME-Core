@@ -27,6 +27,12 @@ public protocol WireHost: AnyObject, Sendable {
     func shiftHoldEnded(in session: ComposerSession)
     func translateSession(in session: ComposerSession) -> TranslateMode.Session?
     func typedWhileTranslating(in session: ComposerSession)
+    var learned: LearnedStore? { get }
+    var typingConfig: Config { get }
+    func learningField(in session: ComposerSession) -> FieldInfo?
+    func typedInEnglish(_ words: [String], in session: ComposerSession)
+    func endNotice(in session: ComposerSession)
+    func followed(in session: ComposerSession)
     func later(_ seconds: TimeInterval, _ work: @escaping @Sendable () -> Void)
 }
 
@@ -56,6 +62,12 @@ extension WireHost {
     public func shiftHoldEnded(in session: ComposerSession) {}
     public func translateSession(in session: ComposerSession) -> TranslateMode.Session? { nil }
     public func typedWhileTranslating(in session: ComposerSession) {}
+    public var learned: LearnedStore? { nil }
+    public var typingConfig: Config { .default }
+    public func learningField(in session: ComposerSession) -> FieldInfo? { nil }
+    public func typedInEnglish(_ words: [String], in session: ComposerSession) {}
+    public func endNotice(in session: ComposerSession) {}
+    public func followed(in session: ComposerSession) {}
     public func later(_ seconds: TimeInterval, _ work: @escaping @Sendable () -> Void) { SystemClock().after(seconds, work) }
 }
 

@@ -72,7 +72,7 @@ let package = Package(
                     exclude: ["Acceptance/ICloudSyncAppLevelCases.md", "Acceptance/SettingsV2-API.md",
                               "Acceptance/ExtensionCompletions-API.md"],
                     resources: [.copy("Fixtures")]),
-        .testTarget(name: "AllInOneIMEWireTests", dependencies: ["AllInOneIMEWire", "AllInOneIMECore"],
+        .testTarget(name: "AllInOneIMEWireTests", dependencies: ["AllInOneIMEWire", "AllInOneIMECore", "AllInOneIMETestSupport"],
                     resources: [.copy("WireGoldens")]),
         .testTarget(name: "AllInOneIMEHostTests", dependencies: ["AllInOneIMECore", "AllInOneIMETestSupport"]),
     ]
