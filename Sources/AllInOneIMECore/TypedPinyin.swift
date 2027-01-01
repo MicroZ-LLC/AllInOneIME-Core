@@ -23,7 +23,7 @@ public struct TypedPinyin: Equatable, Sendable {
     public mutating func moved() { self = TypedPinyin() }
 
     public func standing(in textBefore: String) -> TypedPinyin? {
-        guard !letters.isEmpty, Self.plain(textBefore.suffix(letters.count)).lowercased() == letters else { return nil }
+        guard !letters.isEmpty, Self.plain(textBefore.suffix(letters.count)).lowercased() == letters.lowercased() else { return nil }
         var standing = self
         standing.before = Self.kind(of: textBefore.dropLast(letters.count).last)
         return standing.before == .text ? nil : standing
@@ -36,10 +36,28 @@ public struct TypedPinyin: Equatable, Sendable {
         return last.isWhitespace || Composer.isCJK(last) ? .blank : .text
     }
 
+    public var sinceEnglish: TypedPinyin {
+        let pinyin = words.reversed().prefix { Self.syllables(in: $0) != nil }.count
+        guard pinyin < words.count else { return self }
+        var run = TypedPinyin()
+        (run.letters, run.before) = (words.suffix(pinyin).joined(separator: " ") + (pinyin > 0 ? blank : ""), .blank)
+        return run
+    }
+
+    var blank: String { letters.last == " " ? " " : "" }
+    var words: [String] {
+        letters.dropLast(blank.count).split(separator: " ", omittingEmptySubsequences: false).map { String($0) }
+    }
+
+    public func isWholePinyin(isEnglish: (String) -> Bool) -> Bool { before != .blank && Self.isOneSentence(words, isEnglish) }
+
     public func pinyin(isEnglish: (String) -> Bool) -> String? {
-        let blank = letters.last == " " ? " " : ""
-        let words = letters.dropLast(blank.count).split(separator: " ", omittingEmptySubsequences: false).map { String($0) }
-        let whole = before != .blank && Self.isOneSentence(words, isEnglish)
+        let run = sinceEnglish
+        return run == self ? pinyinAlone(isEnglish) : run.pinyinAlone(isEnglish)
+    }
+
+    private func pinyinAlone(_ isEnglish: (String) -> Bool) -> String? {
+        let whole = isWholePinyin(isEnglish: isEnglish)
         let tail = whole ? words : Array(words.reversed().prefix { Self.isPinyinAlone($0, isEnglish) }.reversed())
         let run = tail.joined(separator: " ")
         guard !tail.isEmpty, !Self.isDrawnOut(tail), let found = PinyinSelection(run, isEnglish: isEnglish),
@@ -52,31 +70,44 @@ public struct TypedPinyin: Equatable, Sendable {
         let everyday = words.filter { Autocomplete.everydayWords.contains($0) }
         var pinyin = 0, doubtful = 0
         for word in words {
-            guard let syllables = PinyinSelection.syllables(in: word) else { return false }
+            guard let syllables = syllables(in: word) else { return false }
             guard syllables.lowerBound > 1, !everydayPinyin.contains(word) else { continue }
+            guard !isClearlyEnglish(word, syllables.lowerBound, isEnglish) else { return false }
             if isEnglish(word) { doubtful += syllables.lowerBound } else { pinyin += syllables.lowerBound }
         }
         return everyday.count * 2 <= words.count && (doubtful == 0 || doubtful < pinyin)
     }
 
-    private static func isPinyinAlone(_ word: String, _ isEnglish: (String) -> Bool) -> Bool {
-        guard let syllables = PinyinSelection.syllables(in: word), !everydayPinyin.contains(word),
-            !Autocomplete.everydayWords.contains(word)
-        else { return false }
-        return syllables.lowerBound == 1 || !isEnglish(word)
+    static func isClearlyEnglish(_ word: String, _ syllables: Int, _ isEnglish: (String) -> Bool) -> Bool {
+        usuallyEnglish.contains(word) || syllables >= fewestSyllables && isEnglish(word)
     }
 
-    private static func isDrawnOut(_ words: [String]) -> Bool {
+    private static func isPinyinAlone(_ word: String, _ isEnglish: (String) -> Bool) -> Bool {
+        guard let syllables = syllables(in: word), !everydayPinyin.contains(word),
+            !Autocomplete.everydayWords.contains(word)
+        else { return false }
+        return !usuallyEnglish.contains(word) && (syllables.lowerBound == 1 || !isEnglish(word))
+    }
+
+    static func syllables(in word: String) -> ClosedRange<Int>? {
+        hasDrawnOutVowels(word) ? nil : PinyinSelection.syllables(in: word)
+    }
+
+    private static func hasDrawnOutVowels(_ word: String) -> Bool {
+        word.contains("ee") && !word.contains("eer") || word.contains("oo") || word.contains("aaa")
+    }
+
+    static func isDrawnOut(_ words: [String]) -> Bool {
         let letters = words.joined()
-        return words.contains { $0.contains("ee") && !$0.contains("eer") || $0.contains("oo") || $0.contains("aaa") }
+        return words.contains(where: hasDrawnOutVowels)
             || (1...2).contains { size in zip(letters, letters.dropFirst(size)).allSatisfy { $0 == $1 } }
     }
 
     private mutating func add(_ character: Character) {
-        if ("a"..."z").contains(character) || character == "'" && letters.last.map({ $0 != " " && $0 != "'" }) == true {
+        if Self.isOfAWord(character) || character == "'" && letters.last.map({ $0 != " " && $0 != "'" }) == true {
             guard before != .text else { return }
             letters.append(character)
-            if letters.count > PinyinSelection.maxLetters { (letters, before) = ("", .text) }
+            if letters.count > PinyinSelection.maxLetters { forgetTheFirstWords() }
         } else if character == " " {
             endWord()
         } else {
@@ -84,12 +115,24 @@ public struct TypedPinyin: Equatable, Sendable {
         }
     }
 
+    private static func isOfAWord(_ character: Character) -> Bool {
+        character.isASCII && (character.isLetter || character.isNumber)
+    }
+
+    private mutating func forgetTheFirstWords() {
+        let kept = letters.suffix(PinyinSelection.maxLetters)
+        guard let space = kept.firstIndex(of: " "), kept.index(after: space) < kept.endIndex else {
+            (letters, before) = ("", .text)
+            return
+        }
+        (letters, before) = (String(kept[kept.index(after: space)...]), .blank)
+    }
+
     private mutating func endWord() {
-        let word = letters.last == " " ? "" : letters.split(separator: " ").last.map { String($0) } ?? ""
-        if !word.isEmpty, PinyinSelection.syllables(in: word) != nil {
-            letters.append(" ")
-        } else {
+        if letters.isEmpty || letters.last == " " {
             (letters, before) = ("", .blank)
+        } else {
+            letters.append(" ")
         }
     }
 }

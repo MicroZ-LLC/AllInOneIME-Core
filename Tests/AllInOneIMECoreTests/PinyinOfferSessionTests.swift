@@ -45,7 +45,8 @@ struct PinyinOfferSessionTests {
         var services = SessionServices(converter: model.converter { fixed }, loadSettings: { fixed })
         services.levelOne = {
             let engine = FakeEngine()
-            engine.dictionary.merge([Self.letters: [Self.chinese], "womenmingtiandao": ["我们明天到"]]) { $1 }
+            engine.dictionary.merge([Self.letters: [Self.chinese], "womenmingtiandao": ["我们明天到"],
+                                     "womenmingtiankai": ["我们明天开"], "women": ["我们"], "ba": ["吧"]]) { $1 }
             return .engine(engine)
         }
         services.uptime = { clock.now }
@@ -86,6 +87,29 @@ struct PinyinOfferSessionTests {
             r.write(typed)
             #expect(r.host.offer != nil && r.take())
             #expect(r.host.document == chinese)
+        }
+    }
+
+    @Test(arguments: [
+        ("women mingtian kai meeting", "我们明天开 meeting"), ("women mingtian kai meeting ", "我们明天开 meeting "),
+        ("women mingtian kai meeting ba", "我们明天开 meeting 吧"), ("women mingtian kai Zoom meeting ba ", "我们明天开 Zoom meeting 吧"),
+    ])
+    func englishAmongPinyinStays(typed: String, written: String) async {
+        await inEnglish {
+            let r = rig("Sure. ")
+            r.write(typed)
+            #expect(r.host.offer?.text == "Turn into Chinese: \(written)" && r.host.document == "Sure. " + typed)
+            #expect(r.take() && r.host.document == "Sure. " + written && r.input == .language(.chinese))
+        }
+    }
+
+    @Test func anEarlierWordTheAppCorrectedKeepsTheLastPinyin() async {
+        await inEnglish {
+            let r = rig()
+            r.host.type("teh " + Self.letters)
+            r.host.document = "the " + Self.letters
+            r.pauseEnds()
+            #expect(r.host.offer != nil && r.take() && r.host.document == "the " + Self.chinese)
         }
     }
 

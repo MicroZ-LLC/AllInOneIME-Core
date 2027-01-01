@@ -23,10 +23,21 @@ public final class SelectionConverter {
     }
 
     public func chinese(typed: TypedPinyin, config: Config) -> (letters: String, chinese: String)? {
-        guard let letters = typed.pinyin(isEnglish: isEnglish(config)), let chinese = chinese(for: letters, config: config) else {
+        let isEnglish = isEnglish(config)
+        if let mixed = typed.mixed(isEnglish: isEnglish), let chinese = chinese(for: mixed, config: config) {
+            return (mixed.letters, chinese)
+        }
+        guard let letters = typed.pinyin(isEnglish: isEnglish), let chinese = chinese(for: letters, config: config) else {
             return nil
         }
         return (letters, chinese)
+    }
+
+    private func chinese(for mixed: MixedPinyin, config: Config) -> String? {
+        guard config.inputLanguages.contains(.chinese), config.typedPinyin == .full, let engine = readyEngine() else { return nil }
+        return mixed.written { run in
+            PinyinSelection(run: run).flatMap { Self.convert($0, with: engine, removed: config.removedCandidates) }
+        }
     }
 
     private func isEnglish(_ config: Config) -> (String) -> Bool {

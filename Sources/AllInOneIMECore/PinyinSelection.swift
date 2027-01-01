@@ -29,6 +29,13 @@ public struct PinyinSelection: Equatable, Sendable {
         syllables = fewest...most
     }
 
+    init?(run: [String]) {
+        let counts = run.compactMap { Self.syllables(in: $0) }
+        guard !run.isEmpty, counts.count == run.count else { return nil }
+        typed = run.joined(separator: "'")
+        syllables = counts.reduce(0) { $0 + $1.lowerBound }...counts.reduce(0) { $0 + $1.upperBound }
+    }
+
     public func accepts(_ candidate: String) -> Bool {
         syllables.contains(candidate.count) && candidate.unicodeScalars.count == candidate.count
             && candidate.unicodeScalars.allSatisfy(\.properties.isIdeographic)

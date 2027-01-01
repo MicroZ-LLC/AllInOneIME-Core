@@ -41,6 +41,45 @@ import Testing
         #expect(found(text) == nil, "\(text)")
     }
 
+    private func mixed(_ text: String, before: String = "") -> MixedPinyin? {
+        var typed = TypedPinyin()
+        typed.typed(before + text)
+        return typed.standing(in: before + text)?.mixed { PinyinSelection.isEnglish($0, dictionary: nil) }
+    }
+
+    @Test(arguments: [
+        ("women mingtian kai meeting", "[women mingtian kai] meeting"), ("women mingtian kai meeting ba", "[women mingtian kai] meeting [ba]"),
+        ("wo yao fa email gei ta", "[wo yao fa] email [gei ta]"), ("zhege bug wo lai xiu", "[zhege] bug [wo lai xiu]"),
+        ("womenmingtian kai meeting ", "[womenmingtian kai] meeting "), ("wo xiang he coffee", "[wo xiang he] coffee"),
+        ("zhege API bu neng yong", "[zhege] API [bu neng yong]"), ("mingtian 3 dian kai meeting", "[mingtian] 3 [dian kai] meeting"),
+        ("jintian de meeting quxiao le", "[jintian de] meeting [quxiao le]"), ("na ge demo zenme yang", "[na ge] demo [zenme yang]"),
+        ("zhege database hen da", "[zhege] database [hen da]"), ("women team zuijin hen mang", "[women] team [zuijin hen mang]"),
+        ("wo men company hen da", "[wo men] company [hen da]"), ("wo wangle fa email", "[wo wangle fa] email"),
+        ("ba zhege file fa gei wo", "[ba zhege] file [fa gei wo]"), ("bang wo review yixia PR", "[bang wo] review [yixia] PR"),
+    ])
+    func englishStaysAmongPinyin(text: String, expected: String) {
+        let found = mixed(text)
+        #expect(found?.letters == text && found?.written { "[" + $0.joined(separator: " ") + "]" } == expected)
+    }
+
+    @Test func englishBeforeTheFirstPinyinIsOutside() {
+        #expect(mixed("meeting women mingtian kai")?.letters == "women mingtian kai")
+        #expect(mixed("deadline shi mingtian ma")?.letters == "shi mingtian ma")
+    }
+
+    @Test(arguments: [
+        "we can go to the meeting", "can you come to xiaoming home", "can you ask zhangwei about mingming", "are you xiaoming",
+        "please make a change and send it", "the database is down again", "xiaoming can you help", "women mingtian kaih", "the women are here with xiaoming",
+        "long song fan pen release", "ask zhangwei to send lihua the report",
+    ])
+    func mostlyEnglishIsNotMixed(text: String) {
+        #expect(mixed(text) == nil && mixed(text + " x") == nil, "\(text)")
+    }
+
+    @Test func aRunThatCannotBeConvertedWritesNothing() {
+        #expect(mixed("women mingtian kai meeting ba")?.written { $0 == ["ba"] ? nil : "x" } == nil)
+    }
+
     @Test func whatIsBeforeTheCaretDecides() {
         #expect(found("womingtiandao", before: "a") == nil)
         #expect(found("womingtiandao", before: "你") == "womingtiandao")

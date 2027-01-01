@@ -18,7 +18,11 @@ struct PinyinOfferField {
     var declined: Set<String> = []
     var convert: (TypedPinyin) -> (letters: String, chinese: String)? = { _ in nil }
 
-    var runs: [TypedPinyin] { [typed, sinceDeletion].filter { $0.letters.count > TypedPinyin.fewestSyllables } }
+    var runs: [TypedPinyin] {
+        [typed, typed.sinceEnglish, sinceDeletion, sinceDeletion.sinceEnglish].reduce(into: []) { runs, run in
+            if run.letters.count > TypedPinyin.fewestSyllables, !runs.contains(run) { runs.append(run) }
+        }
+    }
 
     mutating func inserted(_ text: String) {
         typed.typed(text)
