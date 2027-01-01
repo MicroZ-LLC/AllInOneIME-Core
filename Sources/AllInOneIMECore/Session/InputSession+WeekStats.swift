@@ -1,16 +1,37 @@
 import Foundation
 
-struct WeekStatsRuns {
-    struct Run {
-        var id: String
-        var source: WeekStats.CommandSource
-        var app: String?
-        var ai: Bool
-        var era: Int
+public struct WeekStatsRuns: Sendable {
+    public struct Run: Equatable, Sendable {
+        public var id: String
+        public var source: WeekStats.CommandSource
+        public var app: String?
+        public var ai: Bool
+        public var era: Int
+
+        public init(id: String, source: WeekStats.CommandSource, app: String?, ai: Bool, era: Int) {
+            (self.id, self.source, self.app, self.ai, self.era) = (id, source, app, ai, era)
+        }
     }
 
     var pending: [Int: [Run]] = [:]
     static let limit = 16
+
+    public init() {}
+
+    public mutating func start(_ run: Run, among effects: [Composer.Effect]) -> Run? {
+        guard let request = effects.lazy.compactMap(\.startedRequest).first else { return run }
+        pending[request, default: []].append(run)
+        if pending.count > Self.limit, let oldest = pending.keys.min() { pending[oldest] = nil }
+        return nil
+    }
+
+    public mutating func answered(_ request: Int) -> [Run] { pending.removeValue(forKey: request) ?? [] }
+
+    public mutating func failed(_ request: Int) { pending[request] = nil }
+
+    public static func characters(in text: String) -> Int {
+        text.reduce(0) { $1.isWhitespace || $1.isNewline ? $0 : $0 + 1 }
+    }
 }
 
 extension Composer.Effect {
@@ -33,18 +54,12 @@ extension InputSession {
             id: name, source: command.map(WeekStats.CommandSource.init) ?? .own, app: app,
             ai: command.map { $0.kind == .convert || $0.kind == .generate } ?? false,
             era: services.weekStats.era)
-        guard let request = effects.lazy.compactMap(\.startedRequest).first else {
-            record(run, fromCache: false)
-            return
-        }
-        weekStatsRuns.pending[request, default: []].append(run)
-        if weekStatsRuns.pending.count > WeekStatsRuns.limit, let oldest = weekStatsRuns.pending.keys.min() {
-            weekStatsRuns.pending[oldest] = nil
-        }
+        if let now = weekStatsRuns.start(run, among: effects) { record(now, fromCache: false) }
     }
 
     func runAnswered(_ request: Int, fromCache: Bool) {
-        guard let runs = weekStatsRuns.pending.removeValue(forKey: request), !nothingLeavesDevice() else { return }
+        let runs = weekStatsRuns.answered(request)
+        guard !nothingLeavesDevice() else { return }
         for run in runs where stillThere(run) { record(run, fromCache: fromCache) }
     }
 
@@ -67,7 +82,7 @@ extension InputSession {
     }
 
     func runFailed(_ request: Int) {
-        weekStatsRuns.pending[request] = nil
+        weekStatsRuns.failed(request)
     }
 
     private func record(_ run: WeekStatsRuns.Run, fromCache: Bool) {
@@ -88,10 +103,6 @@ extension InputSession {
 
     func countTyped(_ text: String) {
         guard !nothingLeavesDevice() else { return }
-        services.weekStats.recordTypedCharacters(Self.typedCharacters(in: text))
-    }
-
-    static func typedCharacters(in text: String) -> Int {
-        text.reduce(0) { $1.isWhitespace || $1.isNewline ? $0 : $0 + 1 }
+        services.weekStats.recordTypedCharacters(WeekStatsRuns.characters(in: text))
     }
 }

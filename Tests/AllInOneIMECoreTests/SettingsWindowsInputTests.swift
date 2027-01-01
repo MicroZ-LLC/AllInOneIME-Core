@@ -154,6 +154,17 @@ struct SettingsWindowsInputTests {
         #expect(store.lettersAsTypedCount == 0 && !rig.ids.contains("lettersAsTyped"))
     }
 
+    @Test func theWeekCountedIsForgottenWhereWhatIsLearnedIs() async throws {
+        let rig = try SettingsRig(), counted = Locked(initialState: true)
+        var letters = LettersAsTypedSettings(LettersAsTypedTests.store())
+        letters.countsWeek = { counted.withLock { $0 } }
+        letters.forgetWeek = { counted.withLock { $0 = false } }
+        rig.service.lettersAsTyped = letters
+        #expect(rig.field("learnedHabit.week")?.actions == ["remove"])
+        #expect(await rig.perform("learnedHabit.week", "remove") == nil)
+        #expect(!rig.ids.contains("learnedHabit.week"))
+    }
+
     @Test(arguments: [SettingsPlatform.windows, .mac])
     func windowsHasThePinyinSchemesOnly(platform: SettingsPlatform) throws {
         let rig = try SettingsRig(#""inputLanguages": ["zh"]"#, platform: platform)

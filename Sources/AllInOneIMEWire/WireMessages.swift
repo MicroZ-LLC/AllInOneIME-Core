@@ -218,72 +218,6 @@ public struct KeyFrame: Codable, Equatable, Sendable {
     }
 }
 
-public enum ClientMessage: Equatable, Sendable {
-    case hello(Hello)
-    case open(sid: UInt32, field: WireField)
-    case focus(sid: UInt32, focus: UInt32, field: WireField?)
-    case blur(sid: UInt32)
-    case close(sid: UInt32)
-    case keyDown(KeyFrame)
-    case keyUp(KeyFrame)
-    case endComposition(sid: UInt32, reason: String)
-    case secureField
-    case ping
-    case caret(sid: UInt32, rect: [Int], hwnd: UInt64?, exact: Bool)
-    case applied(re: UInt32, ok: Bool, reason: String?, ctx: WireContext?)
-    case settingsGet
-    case settingsSet(field: String, value: AIConfig.JSONValue, revision: UInt64? = nil, shown: AIConfig.JSONValue? = nil)
-    case settingsAction(SettingsAction)
-    case unknown(type: String)
-
-    public var type: String {
-        switch self {
-        case .hello: return "hello"
-        case .open: return "open"
-        case .focus: return "focus"
-        case .blur: return "blur"
-        case .close: return "close"
-        case .keyDown: return "keyDown"
-        case .keyUp: return "keyUp"
-        case .endComposition: return "endComposition"
-        case .secureField: return "secureField"
-        case .ping: return "ping"
-        case .caret: return "caret"
-        case .applied: return "applied"
-        case .settingsGet: return "settingsGet"
-        case .settingsSet: return "settingsSet"
-        case .settingsAction: return "settingsAction"
-        case let .unknown(type): return type
-        }
-    }
-
-    public var sid: UInt32? {
-        switch self {
-        case let .open(sid, _), let .focus(sid, _, _), let .blur(sid), let .close(sid), let .endComposition(sid, _),
-            let .caret(sid, _, _, _):
-            return sid
-        case let .keyDown(frame), let .keyUp(frame):
-            return frame.sid
-        case .hello, .secureField, .ping, .applied, .settingsGet, .settingsSet, .settingsAction, .unknown:
-            return nil
-        }
-    }
-
-    public var isSettings: Bool {
-        switch self {
-        case .settingsGet, .settingsSet, .settingsAction: return true
-        default: return false
-        }
-    }
-
-    public var isRequest: Bool {
-        switch self {
-        case .hello, .keyDown, .keyUp, .blur, .endComposition, .ping, .settingsGet, .settingsSet, .settingsAction: return true
-        case .open, .focus, .close, .secureField, .caret, .applied, .unknown: return false
-        }
-    }
-}
-
 public struct ClientFrame: Equatable, Sendable {
     public var v: Int
     public var id: UInt32
@@ -360,6 +294,13 @@ extension ClientFrame: Codable {
                     item: try c.decodeIfPresent(String.self, forKey: .item),
                     value: try c.decodeIfPresent(AIConfig.JSONValue.self, forKey: .value),
                     key: try c.decodeIfPresent(String.self, forKey: .key)))
+        case "panelGet":
+            message = .panelGet
+        case "panelAction":
+            message = .panelAction(
+                PanelAction(
+                    try c.decode(String.self, forKey: .action), item: try c.decodeIfPresent(String.self, forKey: .item),
+                    value: try c.decodeIfPresent(AIConfig.JSONValue.self, forKey: .value)))
         default:
             message = .unknown(type: type)
         }
@@ -405,7 +346,11 @@ extension ClientFrame: Codable {
             try c.encodeIfPresent(action.item, forKey: .item)
             try c.encodeIfPresent(action.value, forKey: .value)
             try c.encodeIfPresent(action.key, forKey: .key)
-        case .blur, .close, .secureField, .ping, .settingsGet, .unknown:
+        case let .panelAction(action):
+            try c.encode(action.name, forKey: .action)
+            try c.encodeIfPresent(action.item, forKey: .item)
+            try c.encodeIfPresent(action.value, forKey: .value)
+        case .blur, .close, .secureField, .ping, .settingsGet, .panelGet, .unknown:
             break
         }
     }
@@ -441,13 +386,15 @@ public enum EngineMessage: Equatable, Sendable {
     case bye(reason: String, retryMs: Int)
     case settings(re: UInt32, SettingsAnswer)
     case settingsChanged(revision: UInt64)
+    case panel(re: UInt32, PanelAnswer)
+    case panelChanged
     case unknown(type: String)
 
     public var re: UInt32? {
         switch self {
-        case let .welcome(re, _), let .result(re, _, _), let .pong(re), let .settings(re, _): return re
+        case let .welcome(re, _), let .result(re, _, _), let .pong(re), let .settings(re, _), let .panel(re, _): return re
         case let .error(re, _, _, _): return re
-        case .apply, .bye, .settingsChanged, .unknown: return nil
+        case .apply, .bye, .settingsChanged, .panelChanged, .unknown: return nil
         }
     }
 
@@ -461,6 +408,8 @@ public enum EngineMessage: Equatable, Sendable {
         case .bye: return "bye"
         case .settings: return "settings"
         case .settingsChanged: return "settingsChanged"
+        case .panel: return "panel"
+        case .panelChanged: return "panelChanged"
         case let .unknown(type): return type
         }
     }
@@ -521,6 +470,10 @@ extension EngineFrame: Codable {
                     message: try c.decodeIfPresent(String.self, forKey: .message)))
         case "settingsChanged":
             message = .settingsChanged(revision: try c.decodeIfPresent(UInt64.self, forKey: .revision) ?? 0)
+        case "panel":
+            message = .panel(re: try re(), try PanelAnswer(from: decoder))
+        case "panelChanged":
+            message = .panelChanged
         default:
             message = .unknown(type: type)
         }
@@ -558,7 +511,9 @@ extension EngineFrame: Codable {
             try c.encodeIfPresent(answer.message, forKey: .message)
         case let .settingsChanged(revision):
             try c.encode(revision, forKey: .revision)
-        case .unknown:
+        case let .panel(_, answer):
+            try answer.encode(to: encoder)
+        case .panelChanged, .unknown:
             break
         }
     }

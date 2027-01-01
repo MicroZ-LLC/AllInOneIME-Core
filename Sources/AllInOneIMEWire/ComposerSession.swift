@@ -271,6 +271,7 @@ public final class ComposerSession: @unchecked Sendable {
                     if allowsForeground, Self.takesForeground(effect), !outputs.contains(.allowForeground) {
                         outputs.append(.allowForeground)
                     }
+                    if case let .commandUsed(name) = effect { host.commandUsed(name, among: effects, in: self) }
                     host.perform(effect, in: self)
                 }
             }

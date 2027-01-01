@@ -25,7 +25,7 @@ struct SettingsServiceTests {
         let engine = try service(#"{"provider": "anthropic"}"#).0
         let windows = engine.document()
         let mac = try service(#"{"provider": "anthropic"}"#, platform: .mac).0.document()
-        let macOnly: Set = ["iCloudSync", "menuBarIcon", "notifiesUpdates"], updates: Set = ["checkForUpdates", "installsUpdates"]
+        let macOnly: Set = ["iCloudSync", "notifiesUpdates"], updates: Set = ["checkForUpdates", "installsUpdates"]
         #expect(ids(windows).isDisjoint(with: macOnly.union(updates)))
         #expect(macOnly.union(updates).isSubset(of: ids(mac)))
         #expect(ids(windows).contains("agentPageContext") && ids(mac).contains("agentPageContext"))
@@ -153,7 +153,7 @@ struct SettingsServiceTests {
         #expect(problem("maxTokens", .string("2000"))?.code == .badValue)
         #expect(problem("typeOut", .number(1))?.code == .badValue)
         #expect(problem("noSuchSetting", .bool(true))?.code == .unknownField)
-        #expect(problem("menuBarIcon", .bool(false))?.code == .unknownField)
+        #expect(problem("iCloudSync", .bool(false))?.code == .unknownField)
         #expect(problem("configFile", .string("/tmp/x"))?.code == .notChangeable)
         #expect(problem("inputLanguages", .array([]))?.code == .badValue)
         #expect(problem("inputLanguages", .array([.string("klingon")]))?.code == .badValue)

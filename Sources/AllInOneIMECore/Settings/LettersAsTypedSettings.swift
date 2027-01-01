@@ -5,6 +5,8 @@ public struct LettersAsTypedSettings: Sendable {
     var forget: @Sendable () -> Void
     var habits: @Sendable (Config) -> [LearnedItem] = { _ in [] }
     var forgetHabit: @Sendable (LearnedItem) -> Void = { _ in }
+    public var countsWeek: @Sendable () -> Bool = { false }
+    public var forgetWeek: @Sendable () -> Void = {}
 
     public init(count: @escaping @Sendable () -> Int, forget: @escaping @Sendable () -> Void) {
         (self.count, self.forget) = (count, forget)
@@ -35,15 +37,23 @@ extension SettingsSchema {
 
     mutating func learnedHabitFields() -> [Field] {
         guard let lettersAsTyped else { return [] }
-        return lettersAsTyped.habits(config).map { item in
-            var field = Field(id: Self.learnedHabitField + item.kind.settingsID, kind: .button, label: item.text)
-            field.actions = [SettingsAction.remove]
-            handlers[field.id] = { _ in
-                lettersAsTyped.forgetHabit(item)
-                return .success(SettingsActionOutcome())
-            }
-            return field
+        var fields = lettersAsTyped.habits(config).map { item in
+            forgettable(item.kind.settingsID, item.text) { lettersAsTyped.forgetHabit(item) }
         }
+        if lettersAsTyped.countsWeek() {
+            fields.append(forgettable("week", WeekStatsText.learnedRow(language: UIText.language), forget: lettersAsTyped.forgetWeek))
+        }
+        return fields
+    }
+
+    private mutating func forgettable(_ id: String, _ text: String, forget: @escaping @Sendable () -> Void) -> Field {
+        var field = Field(id: Self.learnedHabitField + id, kind: .button, label: text)
+        field.actions = [SettingsAction.remove]
+        handlers[field.id] = { _ in
+            forget()
+            return .success(SettingsActionOutcome())
+        }
+        return field
     }
 }
 

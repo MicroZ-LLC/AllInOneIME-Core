@@ -39,6 +39,9 @@ public protocol WireHost: AnyObject, Sendable {
     func resultSaid(in session: ComposerSession) -> KeptResult.Said
     func resultReopened(_ said: KeptResult.Said, in session: ComposerSession)
     func later(_ seconds: TimeInterval, _ work: @escaping @Sendable () -> Void)
+    func commandUsed(_ name: String, among effects: [Composer.Effect], in session: ComposerSession)
+    func typed(_ text: String, in session: ComposerSession)
+    func pasted(in session: ComposerSession)
 }
 
 extension WireHost {
@@ -79,6 +82,9 @@ extension WireHost {
     public func resultSaid(in session: ComposerSession) -> KeptResult.Said { KeptResult.Said() }
     public func resultReopened(_ said: KeptResult.Said, in session: ComposerSession) {}
     public func later(_ seconds: TimeInterval, _ work: @escaping @Sendable () -> Void) { SystemClock().after(seconds, work) }
+    public func commandUsed(_ name: String, among effects: [Composer.Effect], in session: ComposerSession) {}
+    public func typed(_ text: String, in session: ComposerSession) {}
+    public func pasted(in session: ComposerSession) {}
 }
 
 public struct WirePeer: Equatable, Sendable {

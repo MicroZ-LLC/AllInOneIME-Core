@@ -98,6 +98,7 @@ extension ComposerSession {
         var outputs: [Output] = []
         let typedOn = actions.contains { if case .key = $0 { true } else { false } }
         for action in actions {
+            if Self.pastes(action) { host.pasted(in: self) }
             switch action {
             case let .read(id):
                 clipboardAsked = (id, host.clipboardVersion())
@@ -112,6 +113,7 @@ extension ComposerSession {
                     outputs += clipboardActions(clipboardList?.opensAgain(inCommand: clipboardGoesInCommand) ?? [], from: origin)
                     continue
                 }
+                host.pasted(in: self)
                 if clipboardGoesInCommand, let effects = composer.pasteAnywhere(nil) {
                     outputs += map(effects, from: origin)
                 } else {
@@ -129,6 +131,13 @@ extension ComposerSession {
         }
         if clipboardList?.active != true { (clipboardNow, clipboardAsked, clipboardVersion) = (nil, nil, nil) }
         return actions.contains(.redraw) ? outputs + panelNow() : outputs
+    }
+
+    private static func pastes(_ action: ClipboardList.Action) -> Bool {
+        switch action {
+        case .put, .putImage, .pasteItself: true
+        case .pasteIntoApp, .read, .notice, .key, .redraw: false
+        }
     }
 
     private func clipboardPutImage(_ id: String, from origin: Origin) -> [Output] {

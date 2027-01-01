@@ -559,6 +559,21 @@ given and sends back what the user did. It opens no sessions.
 - An `error` frame instead of `settings` means the frame itself is wrong: `badMessage` (a field missing, `value`
   missing: null is a value, no value isn't), `notAllowed`, `unknownType`.
 
+**The panel.** The same client can also show what the icon in the taskbar's corner opens (the Mac's menu bar panel):
+
+| Client → engine (request) | Fields | Engine → client |
+|---|---|---|
+| `panelGet` | — | `panel` |
+| `panelAction` | `action`; optional: `item`, `value` | `panel`, once the action is done |
+
+| Engine → client (notification) | Fields |
+|---|---|
+| `panelChanged` | — |
+
+- **`panel`:** `document`, all there is to draw, with its text in the interface language; `message`, what went wrong, for
+  the user. `document` is the engine's own (Windows' `PanelDocument`): this protocol only carries it.
+- Without the `settings` capability, or from an engine without a panel: `error`, as for the settings (§12.1).
+
 ### 12.3 The document
 
 ```json

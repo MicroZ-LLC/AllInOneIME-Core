@@ -256,12 +256,7 @@ struct SettingsSchema {
                 store.config.clipboardHistoryLimit = kept == Config.defaultClipboardHistoryLimit ? nil : kept
             }
         }
-        add(
-            toggle(
-                "menuBarIcon", tr("在菜单栏显示图标", "Show in Menu Bar"),
-                tr("笔记、提醒和后台的 Claude 任务，点一下就下拉出来", "Your notes, reminders and Claude tasks, a click away"),
-                config.menuBarIcon, platforms: [.mac]), to: &fields
-        ) { store.setMenuBarIcon(Self.bool($0)) }
+        add(iconField, to: &fields) { store.setMenuBarIcon(Self.bool($0)) }
         let shipped = UIText.shipped
         add(
             choice(

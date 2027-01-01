@@ -63,6 +63,14 @@ public final class WireServer: @unchecked Sendable {
     private var testSettingsFolder: RemovedWhenReleased?
     private var settingsQueueMade: WireQueue?
     private var settingsCheckQueued = false
+    private var panelShown: (any WirePanel)?
+
+    public var panel: (any WirePanel)? {
+        get { lock.guarded { panelShown } }
+        set { lock.guarded { panelShown = newValue } }
+    }
+
+    var openConnections: [Connection] { lock.guarded { Array(connections.values) } }
 
     public var settings: SettingsService? {
         get { lock.guarded { settingsService } }
@@ -337,6 +345,9 @@ public final class WireServer: @unchecked Sendable {
             }
             return settingsAnswers(message, id: id, service: service, on: connection).map(connection.frame)
 
+        case .panelGet: return panelAnswer(nil, re: id, on: connection).map(connection.frame)
+        case let .panelAction(action): return panelAnswer(action, re: id, on: connection).map(connection.frame)
+
         case let .unknown(type):
             environment.log("connection \(connection.id): unknown type (\(type.count) chars)")
             return error(.unknownType, "unknown type")
@@ -398,10 +409,7 @@ public final class WireServer: @unchecked Sendable {
                     case let .success(outcome): message = Self.settingsAnswer(service, re: id, message: outcome.message)
                     case let .failure(problem): message = Self.settingsAnswer(service, re: id, problem: problem)
                     }
-                    connection.queue.async {
-                        guard connection.isOpen, let data = self.encode(connection.frame(message)) else { return }
-                        self.push(connection.id, data)
-                    }
+                    self.push(message, to: connection)
                 }
             }
             return []
@@ -421,12 +429,7 @@ public final class WireServer: @unchecked Sendable {
     private func settingsChanged(_ revision: UInt64) {
         settingsQueue.async { [weak self] in
             guard let self else { return }
-            for connection in lock.guarded({ Array(connections.values) }) where connection.settings {
-                connection.queue.async {
-                    guard connection.isOpen, let data = self.encode(connection.frame(.settingsChanged(revision: revision))) else { return }
-                    self.push(connection.id, data)
-                }
-            }
+            for connection in openConnections where connection.settings { push(.settingsChanged(revision: revision), to: connection) }
         }
     }
 
@@ -525,7 +528,7 @@ public final class WireServer: @unchecked Sendable {
         frames.compactMap(encode)
     }
 
-    private func encode(_ frame: EngineFrame) -> Data? {
+    func encode(_ frame: EngineFrame) -> Data? {
         do {
             let data = try WireJSON.encode(frame)
             guard data.count <= WireFrame.engineLimit else {
