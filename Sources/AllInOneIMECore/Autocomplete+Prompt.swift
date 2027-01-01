@@ -110,11 +110,12 @@ extension Prompt {
                     ConverseRequest.Message(role: "assistant", text: example.answer),
                 ]
             } : []
-        let note = context.messages.isEmpty ? "" : "\n\n" + autocompleteConversationNote
+        let fixes = context.takesFixes && !onDevice
+        let note = (fixes ? typingFixNote : "") + (context.messages.isEmpty ? "" : "\n\n" + autocompleteConversationNote)
         return ConverseRequest(
             system: [.init(autocompleteSystem(app: app, spaced: spaced, onDevice: onDevice) + note)],
             messages: examples + [.init(role: "user", text: autocompleteMessage(context))],
-            inferenceConfig: .init(maxTokens: Autocomplete.maxTokens, temperature: 0.2))
+            inferenceConfig: .init(maxTokens: fixes ? Autocomplete.maxTokensWithFixes : Autocomplete.maxTokens, temperature: 0.2))
     }
 
     static func autocompleteMessage(_ context: Autocomplete.Context) -> String {

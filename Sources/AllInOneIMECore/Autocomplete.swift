@@ -55,9 +55,9 @@ public enum Autocomplete {
     }
 
     public struct Context: Equatable, Sendable {
-        public var before: String
-        public var after: String
+        public var before: String, after: String
         public var messages: [ChatTranscript.Message]
+        var takesFixes = false
 
         public init(before: String, after: String = "", messages: [ChatTranscript.Message] = []) {
             self.before = before
@@ -617,26 +617,6 @@ public final class AutocompleteStore: @unchecked Sendable {
 }
 
 extension Autocomplete {
-    public struct Answer: Equatable, Sendable {
-        public var text: String?
-        public var before: String
-        public var route: Route
-        public var inputTokens: Int?
-        public var outputTokens: Int?
-        public var messages: Int
-
-        public init(text: String?, before: String, route: Route, inputTokens: Int? = nil, outputTokens: Int? = nil, messages: Int = 0) {
-            self.text = text
-            self.before = before
-            self.route = route
-            self.inputTokens = inputTokens
-            self.outputTokens = outputTokens
-            self.messages = messages
-        }
-    }
-}
-
-extension Autocomplete {
     enum Thinking: Equatable, Sendable {
         case disabled
         case betweenTools
@@ -716,32 +696,41 @@ extension Converter {
             config.provider = .apple
         }
         config.timeoutSeconds = Autocomplete.timeout
-        let (sent, redaction) = Autocomplete.outgoing(context, config: config)
+        var (sent, redaction) = Autocomplete.outgoing(context, config: config)
+        sent.takesFixes = context.takesFixes && route != .onDevice
         var request = Prompt.autocompleteRequest(sent, app: app, onDevice: route == .onDevice, chinese: config.typedChinese)
         if route != .onDevice { Autocomplete.quick(&request, config: &config) }
         let body = redaction?.protect(request, sent: Prompt.autocompleteMessage(sent)) ?? request
         var text = "", inputTokens: Int?, outputTokens: Int?
         try Task.checkCancellation()
-        for try await event in client.stream(body, config: config, hostedPath: .complete, loadCredentials: credentials, loadKey: key) {
-            switch event {
-            case let .textDelta(delta): text += delta
-            case let .textReplaced(whole): text = whole
-            case let .metadata(_, input, output): (inputTokens, outputTokens) = (input ?? inputTokens, output ?? outputTokens)
-            case .messageStop: break
+        let isEnough = { Autocomplete.isEnough($0, inForm: route != .onDevice, before: sent.before) }
+        do {
+            for try await event in client.stream(body, config: config, hostedPath: .complete, loadCredentials: credentials, loadKey: key) {
+                switch event {
+                case let .textDelta(delta): text += delta
+                case let .textReplaced(whole): text = whole
+                case let .metadata(_, input, output): (inputTokens, outputTokens) = (input ?? inputTokens, output ?? outputTokens)
+                case .messageStop: break
+                }
+                if !sent.takesFixes, isEnough(text) { break }
             }
-            if Autocomplete.isEnough(text, inForm: route != .onDevice, before: sent.before) { break }
+        } catch {
+            guard sent.takesFixes, isEnough(TypingFixText(text).rest) else { throw error }
         }
         try Task.checkCancellation()
-        let restored = Autocomplete.suggestion(text, for: sent, typed: context.before, onDevice: route == .onDevice) {
+        let told = sent.takesFixes || route != .onDevice && TypingFixText.startsWithAFix(text) ? TypingFixText(text) : nil
+        let restored = Autocomplete.suggestion(told?.rest ?? text, for: sent, typed: context.before, onDevice: route == .onDevice) {
             redaction?.restore($0) ?? $0
         }
         let shown = restored.flatMap {
             AppleModel.placeholder.firstMatch(in: $0, range: NSRange(location: 0, length: ($0 as NSString).length)) == nil ? $0 : nil
         }
-        return Autocomplete.Answer(
+        var answer = Autocomplete.Answer(
             text: shown, before: context.before, route: route,
             inputTokens: route == .onDevice ? nil : inputTokens, outputTokens: route == .onDevice ? nil : outputTokens,
             messages: sent.messages.count)
+        (answer.fixes, answer.value) = (told?.fixes ?? [], sent.takesFixes ? told?.value : nil)
+        return answer
     }
 
     public var onDeviceAvailability: AppleModelAvailability { client.apple.availability }

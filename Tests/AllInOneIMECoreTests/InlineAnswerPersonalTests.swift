@@ -68,6 +68,7 @@ import AllInOneIMETestSupport
                 r.start(String("my email is".dropLast(typed.count)))
                 r.host.type(typed)
                 r.pauseEnds()
+                if r.host.ghost == nil { r.pauseEnds() }
                 #expect(r.host.ghost == " and more.")
                 gate.yield()
                 let comes = r.host.settle(timeout: found ? 10 : 0.3) { r.host.ghost == " li@example.com" }
@@ -128,7 +129,10 @@ import AllInOneIMETestSupport
         }
     }
 
-    @Test(arguments: ["my email is", "link:"], [true, false]) func aClickAfterWhatAsksForItLooksUpNothing(there: String, clicks: Bool) async {
+    static let moves = [(typed: "there", clicks: true, comes: false), ("there", false, false), ("there, everyone", true, false), ("there, everyone", false, true)]
+
+    @Test(arguments: ["my email is", "link:"], moves)
+    func afterAClickOrAFewKeysNotInTheTextItIsNotAnswered(there: String, _ move: (typed: String, clicks: Bool, comes: Bool)) async {
         await withInterfaceLanguage("en") {
             let lookedUp = Locked(initialState: 0), clickedAt = Locked<TimeInterval?>(initialState: nil)
             let r = InlineAnswerSessionTests().rig(
@@ -150,13 +154,14 @@ import AllInOneIMETestSupport
             r.host.document = there + "\nHello "
             r.host.caretOffset = r.host.document.utf16.count
             r.host.focus()
-            r.host.type("there")
+            r.host.type(move.typed)
             clock.advance(0.1)
-            if clicks { clickedAt.withLock { $0 = clock.now } }
+            if move.clicks { clickedAt.withLock { $0 = clock.now } }
             r.host.caretOffset = there.utf16.count
-            r.pauseEnds()
+            for _ in 0..<(move.comes ? 1 : 5) { r.pauseEnds() }
             r.host.settle(timeout: 0.3) { false }
-            #expect((lookedUp.withLock { $0 } == 0) == clicks && r.host.ghost?.contains("example") != clicks, "\(r.host.ghost ?? "nothing")")
+            #expect((lookedUp.withLock { $0 } > 0) == move.comes, "looked up")
+            #expect((r.host.ghost?.contains("example") == true) == move.comes, "\(r.host.ghost ?? "nothing")")
         }
     }
 
@@ -263,6 +268,97 @@ import AllInOneIMETestSupport
             if !routeComesFirst { known() }
             #expect(r.host.settle(timeout: 10) { r.host.ghost == asked.1 }, "\(r.host.ghost ?? "nothing")")
         }
+    }
+
+    static let spaced = [
+        ("my email is", "li@example.com"), ("My email address is", "li@example.com"), ("我的邮箱是", "li@example.com"), ("link:", "https://example.com/a"),
+        ("链接：", "https://example.com/a"),
+    ]
+
+    @Test(arguments: spaced, [" ", "\u{A0}"]) func aSpaceTypedAfterTheWordsStillGetsTheAnswer(_ asked: (String, String), space: String) async {
+        await withInterfaceLanguage("en") {
+            let r = Self.rigWithBoth()
+            r.start()
+            r.host.type(asked.0 + space)
+            #expect(r.host.ghost == asked.1)
+            r.take()
+            #expect(r.host.document == asked.0 + space + asked.1)
+            r.start()
+            r.host.type(asked.0 + space)
+            #expect(r.host.press(InlineAnswerSessionTests.escape) && r.host.ghost == nil)
+            for again in [asked.0, asked.0 + space] {
+                r.start()
+                r.host.type(again)
+                #expect(r.host.ghost == nil, "\(again): turned down once")
+            }
+        }
+    }
+
+    @Test(arguments: spaced + [("3+5=", "8"), ("we walked 5 miles", "(8 km)")], [true, false]) func aSpaceTypedWhileTheAnswerIsUpIsNotANo(_ asked: (String, String), toldLate: Bool) async throws {
+        try await withInterfaceLanguage("en") {
+            let r = Self.rigWithBoth()
+            r.start()
+            r.host.type(asked.0)
+            let kind = try #require(r.host.session.autocomplete.suggestion?.answer)
+            r.clock.advance(1)
+            var context = r.host.context(wantedFor: FakeHost.space)
+            if toldLate { context.text = context.text.map { FieldText(before: String($0.before.dropLast()), after: $0.after) } }
+            r.host.press(FakeHost.space, with: context)
+            #expect(r.store.learning.answersNotTaken(kind, in: "com.example.editor") == 0)
+            if r.host.ghost == nil { r.pauseEnds() }
+            #expect(r.host.ghost == asked.1)
+            r.clock.advance(0.05)
+            #expect(r.host.press(InlineAnswerSessionTests.tab) && r.host.document == asked.0 + " " + asked.1, "Tab right after the space")
+        }
+    }
+
+    @Test(arguments: ["my email is  ", "我的邮箱 ", "what my email is ", "my email is a", "没有链接： ", "link:\n"])
+    func nothingElseAfterTheWordsGetsIt(typed: String) async {
+        await withInterfaceLanguage("en") {
+            let r = Self.rigWithBoth()
+            r.start()
+            r.host.type(typed)
+            #expect(r.host.ghost == nil)
+        }
+    }
+
+    @Test(arguments: [("my emai", "l is"), ("lin", "k:"), ("my email i", "s ")])
+    func typedThroughASuggestionTheyLookUpNothingBeforeTheFieldIsRead(_ typed: (first: String, rest: String)) async {
+        await withInterfaceLanguage("en") {
+            let lookedUp = Locked(initialState: 0)
+            let looks: @Sendable () -> Void = { lookedUp.withLock { $0 += 1 } }
+            let r = InlineAnswerSessionTests().rig(wantedOnly: true, suggests: typed.rest + " here", services: {
+                $0.accountMail = {
+                    looks()
+                    return nil
+                }
+                $0.clipboardHistory = ClipboardHistoryServices(state: { .recording }, items: {
+                    looks()
+                    return []
+                })
+            })
+            r.start()
+            r.host.type(typed.first)
+            r.pauseEnds()
+            #expect(r.host.ghost == typed.rest + " here")
+            r.clock.advance(4)
+            for character in typed.rest {
+                let key = character == " " ? FakeHost.space : KeyEvent(keyCode: 0, characters: String(character))
+                var context = r.host.context(wantedFor: key)
+                context.text = nil
+                r.host.press(key, with: context)
+            }
+            #expect(r.host.document == typed.first + typed.rest && lookedUp.withLock { $0 } == 0)
+            r.pauseEnds()
+            #expect(r.host.ghost == " here", "nothing to put in: the suggestion stays")
+        }
+    }
+
+    @Test(arguments: [("我的邮箱", true), ("我的邮箱 ", false), ("我的邮箱是 ", true), ("my email is ", true), ("my email is\t", false)])
+    func wordsAreAskedAboutOnlyWhereAnAnswerCanCome(typed: String, asks: Bool) {
+        let setting = InlineAnswer.Setting(
+            now: Date(timeIntervalSince1970: 0), timeZone: .gmt, region: "US", interfaceLanguage: "en", writesChinese: true)
+        #expect(InlineAnswer.asks(for: InlineAnswer.mail, before: typed, in: setting) == asks)
     }
 
     enum Gone: CaseIterable { case cleared, stopped, old, fromTheFuture, nothing }

@@ -112,6 +112,7 @@ public struct SessionServices {
     public var inlineAnswerPlace: () -> InlineAnswer.Place = { .current }
     public var accountMail: () -> String? = { nil }
     public var currencyRates = CurrencyRatesStore(file: nil) { throw SessionServicesError.unsupported }
+    public var fixesTypedSlips = false
     public var systemAnswersSums: (_ app: String?) -> Bool = { _ in false }
     public var keptResults = KeptResultStore()
     public var resultCounts = ResultCountStore()
