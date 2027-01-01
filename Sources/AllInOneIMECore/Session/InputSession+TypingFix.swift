@@ -30,6 +30,11 @@ extension AutocompleteField {
         var kind: InlineAnswer.Kind
         var askedWith: String
         var text: String
+
+        init?(_ answer: InlineAnswer.Answer, askedWith: String) {
+            guard answer.kind == .mail || answer.kind == .link else { return nil }
+            (kind, text, self.askedWith) = (answer.kind, answer.text, askedWith)
+        }
     }
 
     struct Put {
@@ -49,22 +54,20 @@ extension InputSession {
     }
 
     func typingFixPut(_ answer: Autocomplete.Answer) -> AutocompleteField.Put? {
-        guard let context = autocomplete.request, let place = autocomplete.place else { return nil }
-        guard !answer.fixes.isEmpty else {
-            return answer.value.flatMap { typingFixValue($0, behind: context.before) }.map {
-                AutocompleteField.Put(shown: $0.text, kept: $0.kept, place: place, personal: $0.personal)
-            }
-        }
-        guard let correction = TypingCorrection(answer.fixes, in: context.before) else { return nil }
+        guard let context = autocomplete.request, let place = autocomplete.place,
+            let correction = TypingCorrection(answer.fixes, in: context.before)
+        else { return nil }
         let corrected = correction.corrected
-        let found = answer.value == nil ? inlineAnswerFound(before: corrected)?.answer : nil
-        let known = answer.value.map { typingFixValue($0, behind: corrected) } ?? typingFixKnown(found, behind: corrected)
-        let added = known?.text ?? (answer.value == nil && found == nil ? answer.text : nil) ?? ""
+        let found = inlineAnswerFound(before: corrected)?.answer
+        let goesOn = answer.value == nil && found == nil ? answer.text : nil
+        let added = found.flatMap { Self.isADayOrATime($0.kind) ? nil : $0.text } ?? goesOn ?? ""
         guard let replacement = correction.replacement(adding: added, caret: place.caret) else { return nil }
         return AutocompleteField.Put(
             shown: TypingFixLine.shown(correction.fixes, then: added), kept: TypingFixLine.shown(correction.fixes, then: ""),
-            place: place, fix: .init(replacement: replacement), personal: known?.personal)
+            place: place, fix: .init(replacement: replacement), personal: found.flatMap { .init($0, askedWith: corrected) })
     }
+
+    private static func isADayOrATime(_ kind: InlineAnswer.Kind) -> Bool { [.date, .timeZone, .duration, .timestamp].contains(kind) }
 
     func typingFixMayReadAgain(given context: FieldContext) -> Bool {
         guard autocomplete.suggestion?.place != nil, !secureInputActive(), !context.secure, context.field?.secure != true else {
@@ -75,7 +78,7 @@ extension InputSession {
 
     func typingFixStillStands(_ suggestion: AutocompleteField.Suggestion) -> Bool {
         if let personal = suggestion.personal,
-            inlineAnswerFound(before: personal.askedWith).map({ ToldValue.bare($0.answer) }) != personal.text
+            inlineAnswerFound(before: personal.askedWith)?.answer.text != personal.text
         {
             return false
         }
@@ -98,35 +101,5 @@ extension InputSession {
         log.notice("autocomplete: a slip fixed (\(replacement.expected.count) characters put again)")
         if suggestion.personal == nil { autocompleteSchedulePause() }
         return true
-    }
-
-    private struct Value {
-        var text: String
-        var kept: String
-        var personal: AutocompleteField.Personal?
-
-        init(_ answer: InlineAnswer.Answer, askedWith: String, text: String) {
-            self.text = text
-            personal =
-                ToldValue.isPersonal(answer.kind)
-                ? .init(kind: answer.kind, askedWith: askedWith, text: ToldValue.bare(answer)) : nil
-            kept = personal == nil ? text : "\(answer.kind) \(text.hashValue)"
-        }
-    }
-
-    private func typingFixKnown(_ found: InlineAnswer.Answer?, behind before: String) -> Value? {
-        guard let found, ![.date, .timeZone, .duration, .timestamp].contains(found.kind) else { return nil }
-        return Value(found, askedWith: before, text: found.text)
-    }
-
-    private func typingFixValue(_ asked: String, behind before: String) -> Value? {
-        let own = InlineAnswer.currency(ofRegion: services.inlineAnswerPlace().region)
-        let told = ToldValue(asked: asked, line: Autocomplete.caretLine(before), ownCurrency: own)
-        guard let answer = inlineAnswerFound(before: told.form)?.answer else {
-            if currencyWaitsForRates(before: told.form) { services.currencyRates.wanted(mayDownload: autocompleteShowsOn()) {} }
-            return nil
-        }
-        guard let text = told.text(answer), !text.isEmpty else { return nil }
-        return Value(answer, askedWith: told.form, text: told.joint(answer.kind) + text)
     }
 }

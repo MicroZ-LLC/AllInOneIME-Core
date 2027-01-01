@@ -50,7 +50,7 @@ extension InlineAnswer {
         }
     }
 
-    struct TypedMoney {
+    private struct TypedMoney {
         var amount: Double
         var source: String
         var target: String?
@@ -66,7 +66,7 @@ extension InlineAnswer {
         return target == typed.source || typed.amount <= 0 ? nil : target
     }
 
-    static func typedMoney(_ typed: InlineAnswerLine, codes: (String) -> Bool) -> TypedMoney? {
+    private static func typedMoney(_ typed: InlineAnswerLine, codes: (String) -> Bool) -> TypedMoney? {
         var line = typed
         guard let last = line.takeCurrency(codes) else { return nil }
         var named = line
