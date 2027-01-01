@@ -18,6 +18,7 @@ struct AIConfigSaidPlainlyTests {
 
     @Test(arguments: [
         ("键盘快一点", 24), ("type faster", 24), ("打字慢一点", 8), ("太快了，慢一点", 8), ("too fast, type slower", 8), ("别那么快", 8), ("type 12 letters a second", 12),
+        ("no faster than 10 letters a second", 10),
     ])
     func aSpeedTheRightWayStays(_ sentence: String, _ value: Int) async throws {
         #expect(try await rate(sentence, value) == 1)
