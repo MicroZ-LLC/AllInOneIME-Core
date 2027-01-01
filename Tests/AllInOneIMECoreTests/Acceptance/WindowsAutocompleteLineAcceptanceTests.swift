@@ -71,12 +71,26 @@ struct WindowsAutocompleteLineAcceptanceTests {
         #expect(!rig.press(Rig.escape), "the next Escape too")
     }
 
-    @Test(arguments: ["8", " ", "7", "x"])
+    @Test(arguments: ["8", "  ", " x", "7", "x"])
     func typingOnRemovesIt(typed: String) {
         let rig = withASum()
         rig.type(typed)
         #expect(rig.ghost == nil && rig.shown == nil && rig.before == "3+5=" + typed)
         #expect(!rig.pressTab() && rig.before == "3+5=" + typed, "\(rig.actions)")
+    }
+
+    @Test func oneSpaceKeepsItAndASecondRemovesIt() {
+        let rig = withASum()
+        rig.type(" ")
+        #expect(rig.ghost == "8" && rig.shown == "8" && rig.before == "3+5= ", "\(rig.actions)")
+        #expect(rig.pressTab() && rig.before == "3+5= 8" && rig.ghost == nil && rig.shown == nil)
+        #expect(rig.actions.filter { $0 == .put("8") }.count == 1, "\(rig.actions)")
+        let twice = withASum()
+        twice.type(" ")
+        #expect(twice.ghost == "8")
+        twice.type(" ")
+        #expect(twice.ghost == nil && twice.shown == nil)
+        #expect(!twice.pressTab() && twice.before == "3+5=  " && !twice.actions.contains(.put("8")), "\(twice.actions)")
     }
 
     enum Elsewhere: CaseIterable { case earlierInTheLine, otherText, selected }

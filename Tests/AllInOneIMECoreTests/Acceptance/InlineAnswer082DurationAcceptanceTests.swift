@@ -52,70 +52,30 @@ import Testing
     }
 }
 
-@Suite struct InlineAnswer082CountdownAcceptanceTests {
+@Suite struct InlineAnswer082DaysLeftAcceptanceTests {
     typealias Answers = InlineAnswer082
 
-    static func on(_ year: Int, _ month: Int, _ day: Int, _ hour: Int = 12, ui: String = "en") -> InlineAnswer.Setting {
-        Answers.setting(now: InlineAnswer079.date(year, month, day, hour), ui: ui)
-    }
-
-    @Test(arguments: [
-        ("离春节还有", 39), ("距离国庆还有", 276), ("距中秋还有", 260), ("离6月1日还有", 154), ("離春節還有", 39), ("距離中秋節還有", 260), ("離聖誕節還有", 361),
-        ("今天距离春节还有", 39), ("離6月1日還有", 154), ("离12月30日还有", 1), ("距12月28日还有", 364),
-    ])
-    func theSpecsOwnWords(_ before: String, _ days: Int) {
-        for ui in ["en", "zh-Hans", "zh-Hant"] {
-            Answers.expect(before, .countdown, " \(days) 天", Answers.knowingAll(ui: ui))
-        }
-    }
-
-    static let named: [([String], Int)] = [
-        (["元旦"], 3), (["春节"], 39), (["除夕"], 38), (["元宵节", "元宵"], 53), (["情人节"], 47), (["劳动节", "五一"], 123), (["儿童节"], 154),
-        (["端午节", "端午"], 162), (["七夕"], 222), (["中秋节", "中秋"], 260), (["国庆节", "国庆", "十一"], 276), (["重阳节", "重阳"], 283),
-        (["平安夜"], 360), (["圣诞节", "圣诞"], 361), (["年底"], 2),
+    static let asked = [
+        "离春节还有", "距离国庆还有", "距中秋还有", "离6月1日还有", "离12月30日还有", "离清明还有", "离母亲节还有", "离父亲节还有", "离感恩节还有",
+        "离元旦还有", "离除夕还有", "离圣诞节还有", "离年底还有", "今天距离春节还有",
+        "離春節還有", "距離國慶還有", "距離中秋節還有", "離6月1日還有", "離清明還有", "離母親節還有", "離父親節還有", "離感恩節還有", "離聖誕節還有", "離年底還有",
+        "days until Christmas", "Days until Christmas", "how many days until Halloween", "How many days until Christmas",
+        "How many more days until Christmas", "Number of days until Christmas", "days until New Year's Day",
+        "days until Mother's Day", "days until Father\u{2019}s Day", "days until Thanksgiving", "days until Thanksgiving Day",
     ]
 
-    @Test(arguments: named)
-    func theDaysWithAName(_ names: [String], _ days: Int) {
-        for name in names {
-            for words in ["离\(name)还有", "距离\(name)还有", "距\(name)还有"] {
-                Answers.expect(words, .countdown, " \(days) 天")
+    @Test(arguments: asked)
+    func nothingAfterWordsAskingForTheDaysLeft(_ words: String) {
+        let days = [(2026, 2, 10), (2026, 12, 24), (2026, 12, 25), (2026, 12, 29), (2027, 6, 1), (2028, 4, 3)]
+        for before in [words, words + " ", words + "\u{A0}", words + "\u{3000}"] {
+            Answers.nothingInAnySetting(before)
+            for (year, month, day) in days {
+                for region in ["CN", "TW", "US", "CA", "GB", ""] {
+                    let setting = Answers.setting(now: InlineAnswer079.date(year, month, day), region: region)
+                    #expect(Answers.answer(before, setting) == nil, "\(before.debugDescription) \(region) \(year)-\(month)-\(day)")
+                }
             }
         }
-    }
-
-    @Test(arguments: [
-        ("days until Christmas", 361), ("How many days until Christmas", 361), ("days until New Year's Day", 3),
-        ("days until Valentine's Day", 47), ("days until Halloween", 306),
-    ])
-    func inEnglish(_ before: String, _ days: Int) {
-        Answers.expect(before, .countdown, " = \(days)")
-    }
-
-    @Test func theNextOneFromTodayOnAndNothingOnTheDay() {
-        #expect(Answers.answer("离圣诞节还有", Self.on(2026, 12, 24, 23))?.text == " 1 天")
-        #expect(Answers.answer("离圣诞节还有", Self.on(2026, 12, 25, 0)) == nil)
-        #expect(Answers.answer("离圣诞节还有", Self.on(2026, 12, 25, 23)) == nil)
-        #expect(Answers.answer("days until Christmas", Self.on(2026, 12, 25)) == nil)
-        #expect(Answers.answer("离圣诞节还有", Self.on(2026, 12, 26, 0))?.text == " 364 天")
-        #expect(Answers.answer("离12月29日还有") == nil)
-        #expect(Answers.answer("离年底还有", Self.on(2026, 12, 31)) == nil)
-        #expect(Answers.answer("离元旦还有", Self.on(2026, 12, 31, 23))?.text == " 1 天")
-        #expect(Answers.answer("离元旦还有", Self.on(2027, 1, 1)) == nil)
-    }
-
-    @Test func theLunarNewYearOfTheYearAfter() {
-        #expect(Answers.answer("离春节还有", Self.on(2027, 2, 5))?.text == " 1 天")
-        #expect(Answers.answer("离除夕还有", Self.on(2027, 2, 5)) == nil)
-        #expect(Answers.answer("离春节还有", Self.on(2027, 2, 6)) == nil)
-        #expect(Answers.answer("离春节还有", Self.on(2027, 2, 7))?.text == " 353 天")
-        #expect(Answers.answer("离春节还有", Self.on(2026, 2, 10))?.text == " 7 天")
-    }
-
-    @Test func todayIsTheDayInTheMacsZone() {
-        let now = InlineAnswer079.date(2026, 12, 29, 20, in: "UTC")
-        #expect(Answers.answer("离元旦还有", Answers.setting(now: now))?.text == " 2 天")
-        #expect(Answers.answer("离元旦还有", Answers.setting(now: now, zone: InlineAnswer079.losAngeles))?.text == " 3 天")
     }
 
     @Test(arguments: [
