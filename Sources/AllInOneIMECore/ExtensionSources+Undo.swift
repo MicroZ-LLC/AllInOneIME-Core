@@ -14,6 +14,16 @@ extension ExtensionSourceManager {
         discard(staged)
     }
 
+    func fetchWhole(for ref: String, in folder: URL) async throws {
+        func git(_ arguments: [String]) async throws -> GitResult {
+            try await self.git.run(ExtensionSources.noHooks + arguments, in: folder)
+        }
+        guard try await git(["rev-parse", "--verify", "-q", ref + "^{commit}"]).status != 0 else { return }
+        let shallow = try await git(["rev-parse", "--is-shallow-repository"]).output.contains("true")
+        let fetched = try await git(["fetch"] + (shallow ? ["--unshallow"] : []) + ["--no-tags", "--end-of-options", "origin"])
+        guard fetched.status == 0 else { throw ExtensionSourceError.git(ExtensionSources.gitMessage(fetched)) }
+    }
+
     struct Checkout: Equatable {
         let head: String
         let changes: String

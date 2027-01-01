@@ -899,7 +899,7 @@ public struct ExtensionSourceManager: Sendable {
                 ExtensionSources.noHooks + ["checkout", "-q", "--detach", "FETCH_HEAD^{commit}"], in: folder)
         } catch let error as ExtensionSourceError where ref.count >= 7 && ref.allSatisfy(\.isHexDigit) {
             guard case .git = error else { throw error }
-            try await call(ExtensionSources.noHooks + ["fetch", "--unshallow", "--no-tags", "--end-of-options", "origin"], in: folder)
+            try await fetchWhole(for: ref, in: folder)
             try await call(ExtensionSources.noHooks + ["checkout", "-q", "--detach", ref + "^{commit}"], in: folder)
         }
     }

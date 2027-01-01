@@ -126,6 +126,21 @@ struct SourceSettingsTests {
         #expect(!FileManager.default.fileExists(atPath: clone.path))
     }
 
+    @Test func aCheckedSourceIsPinnedToWhereItIsAndToAnOlderCommit() async throws {
+        let (rig, repository, added) = try await addedBeforeAnotherCommand()
+        let first = try #require(rig.service.sources?.statuses()[added.url]?.commit)
+        for step in ["source.check", "source.update", "source.check"] {
+            #expect(await send(rig, step, repository.url) == nil)
+            try await wait("\(step)") { rig.service.sources?.isBusy(added) == false }
+        }
+        try await wait("updated") { source(rig)?.detail?.contains("Loaded: @goodbye") == true }
+        #expect(await send(rig, "source.pin", repository.url) == nil)
+        try await wait("pinned") { (try? rig.config().extensionSources.first?.pin) != nil }
+        #expect(rig.set("extensions.source.pin." + repository.url, .string(String(first.prefix(12)))) == nil)
+        try await wait("older") { source(rig)?.detail?.contains("Loaded: @hello") == true }
+        #expect(rig.field("extensions.sources")?.status == nil)
+    }
+
     @Test func oneOfSeveralBundlesIsPicked() async throws {
         let (rig, repository) = try await rig(["one", "two"])
         #expect(await add(rig, ["url": .string(repository.url)]) == nil)
