@@ -24,6 +24,7 @@ public final class ComposerSession: @unchecked Sendable {
     var clipboardNow: String?
     var clipboardAsked: (id: Int, version: UInt32?)?
     var clipboardVersion: UInt32?
+    var deadKey: String?
     var imagePaste: (number: Int, focus: UInt32) = (0, 0)
     var pastePassesUntil: TimeInterval = 0
 
@@ -43,7 +44,7 @@ public final class ComposerSession: @unchecked Sendable {
     var drafts: DraftKeeper?
     var keptDraft: KeptDraft?
     var keptDrafts = 0
-    private var alive = true
+    var alive = true
     private var keyInForeground: Bool?
 
     public init(
@@ -114,6 +115,7 @@ public final class ComposerSession: @unchecked Sendable {
         defer { leaving = false }
         shiftHoldEnds()
         typingLeft()
+        deadKey = nil
         let left = clipboardLeft() + autocompleteLeft()
         let draft = keptDraft != nil || keepDraft() ? [] : map(composer.leaveField(), from: .async)
         let outputs = left + draft + hidePanel()
@@ -174,13 +176,13 @@ public final class ComposerSession: @unchecked Sendable {
         drafts?.typedIn(self)
         let back = settleKeptDraft(frame.ctx)
         if !back.isEmpty {
-            let (handled, outputs) = keyPressed(frame, key)
+            let (handled, outputs) = typedOnLayout(frame, key)
             return (handled, back + outputs)
         }
-        return keyPressed(frame, key)
+        return typedOnLayout(frame, key)
     }
 
-    private func keyPressed(_ frame: KeyFrame, _ key: ReadKey) -> (handled: Bool, outputs: [Output]) {
+    func keyPressed(_ frame: KeyFrame, _ key: ReadKey) -> (handled: Bool, outputs: [Output]) {
         shiftHoldEnds()
         keysTyped += 1
         var gate: [Output] = []
@@ -260,13 +262,6 @@ public final class ComposerSession: @unchecked Sendable {
         pushOutputs(outputs)
     }
 
-    public func choose(row: Int) {
-        enqueue { [self] in
-            guard alive else { return }
-            if !clipboardPicked(row) { run(from: .click) { $0.pickClicked(row) } }
-        }
-    }
-
     func map(_ effects: [Composer.Effect], from origin: Origin) -> [Output] {
         var outputs: [Output] = []
         for effect in effects {
@@ -282,7 +277,7 @@ public final class ComposerSession: @unchecked Sendable {
             case .showPanel:
                 outputs += panel(shown: true)
             case .hidePanel:
-                outputs += panel(shown: composing || clipboardShown)
+                outputs += panel(shown: composing || clipboardShown || rowsShown)
             default:
                 if let refusal = refusal(of: effect, from: origin) {
                     outputs += refuse(effect, refusal, from: origin)
@@ -298,7 +293,7 @@ public final class ComposerSession: @unchecked Sendable {
         return outputs
     }
 
-    func panelNow() -> [Output] { panel(shown: composer.wantsPanel || composing || clipboardShown) }
+    func panelNow() -> [Output] { panel(shown: composer.wantsPanel || composing || clipboardShown || rowsShown) }
 
     func send(_ outputs: [Output]) {
         guard !outputs.isEmpty, isFocused else { return }

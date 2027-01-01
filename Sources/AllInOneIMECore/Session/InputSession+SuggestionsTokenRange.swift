@@ -1,6 +1,8 @@
 import Foundation
 
 extension InputSession {
+    var typedOn: Composer { suggesting.composer ?? composer }
+
     var suggestionsReplace: Bool { suggesting.ranges && !terminal }
 
     func suggestionsTokenRange() -> Range<Int>? {

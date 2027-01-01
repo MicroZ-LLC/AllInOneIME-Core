@@ -32,7 +32,7 @@ extension ComposerSession {
     }
 
     func typingLeft() {
-        host.typedInEnglish(typing.left(), in: self)
+        host.typedInEnglish(worthLearning(typing.left()), in: self)
     }
 
     func typingBeforeKey(_ key: KeyEvent, _ now: WireContext?) -> String? {
@@ -62,7 +62,7 @@ extension ComposerSession {
 
     func inputSwitched(from before: Input) {
         let switched = typing.switched(from: before)
-        host.typedInEnglish(switched.words, in: self)
+        host.typedInEnglish(worthLearning(switched.words), in: self)
         guard let hint = switched.hintAfter else { return }
         host.later(hint.seconds) { [weak self] in
             self?.whenAlive { [weak self] in self?.hintDue(hint.token) }
@@ -76,7 +76,7 @@ extension ComposerSession {
     }
 
     private func tell(_ told: FieldTyping.Told) {
-        host.typedInEnglish(told.words, in: self)
+        host.typedInEnglish(worthLearning(told.words), in: self)
         if let notice = told.notice { host.perform(.notice(notice), in: self) }
     }
 

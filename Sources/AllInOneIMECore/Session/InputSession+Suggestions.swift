@@ -1,6 +1,7 @@
 import Foundation
 
 struct SuggestionsField {
+    var composer: Composer?
     var token = ""
     var tokenAt: TimeInterval = 0
     var unasked = false
@@ -169,7 +170,7 @@ extension InputSession {
 
     func suggestionsMayShow() -> Bool {
         let settings = services.suggestions.settings()
-        return (composer.coding || suggestionsSourcesMayBeOn(settings)) && suggestionsOn(settings)
+        return (typedOn.coding || suggestionsSourcesMayBeOn(settings)) && suggestionsOn(settings)
     }
 
     func suggestionsSourcesMayBeOn(_ settings: SuggestionsSettings) -> Bool {
@@ -190,26 +191,26 @@ extension InputSession {
     }
 
     func codeReadsTheField() -> Bool {
-        composer.coding && !terminal && !fieldIsPrivate(unknown: true)
+        typedOn.coding && !terminal && !fieldIsPrivate(unknown: true)
             && SuggestionsAppClass(app: app, terminal: terminal) != .none && suggestionsOn(services.suggestions.settings())
     }
 
     func codeHoldsTheWord() -> Bool { codeReadsTheField() }
 
-    var composesBesidesCodeWord: Bool { composer.isComposing && composer.codeWord == nil }
+    var composesBesidesCodeWord: Bool { typedOn.isComposing && typedOn.codeWord == nil }
 
     func suggestionsWantPasswordField() -> Bool {
         passwordField == nil && suggestionsMayShow()
     }
 
     var suggestionsHoldTheCaret: Bool {
-        suggesting.shown || composer.coding || agentResult != nil
+        suggesting.shown || typedOn.coding || agentResult != nil
     }
 
     func suggestionsFocused() {
         shiftHold.resync(shiftDown: services.suggestions.shiftDown())
-        let (refresh, shift) = (suggesting.refresh, suggesting.shift)
-        suggesting = SuggestionsField()
+        let (refresh, shift, composer) = (suggesting.refresh, suggesting.shift, suggesting.composer)
+        suggesting = SuggestionsField(composer: composer)
         (suggesting.refresh, suggesting.shift) = (refresh, shift + 1)
         services.suggestions.store.listen(ObjectIdentifier(self), tasks.deliver)
         suggestionsMaintain(prune: true)
@@ -218,7 +219,7 @@ extension InputSession {
     func suggestionsLeft() {
         let shown = suggesting.shown
         let (refresh, shift, notLearned) = (suggesting.refresh, suggesting.shift, suggesting.notLearned)
-        suggesting = SuggestionsField()
+        suggesting = SuggestionsField(composer: suggesting.composer)
         (suggesting.refresh, suggesting.shift, suggesting.notLearned) = (refresh, shift + 1, notLearned)
         services.suggestions.store.listen(ObjectIdentifier(self), nil)
         if shown { emit(.panel(nil)) }
@@ -234,10 +235,7 @@ extension InputSession {
         suggestionsUpdate()
     }
 
-    func suggestionsSecure() {
-        suggestionsBoundary()
-        suggestionsUpdate()
-    }
+    func suggestionsSecure() { suggestionsClicked() }
 
     func suggestionsPick(_ index: Int) -> Bool {
         guard suggesting.shown, index >= 0, suggesting.rows.indices.contains(suggesting.top + index) else { return false }
@@ -280,7 +278,7 @@ extension InputSession {
     func suggestionsTimer(_ timer: SuggestionsTimer) {
         switch timer {
         case let .holdHint(press), let .hold(press):
-            guard press == suggesting.shift, let held = shiftHold.held, !secureInputActive(), composer.voice == .off else { return }
+            guard press == suggesting.shift, let held = shiftHold.held, !secureInputActive(), typedOn.voice == .off else { return }
             guard services.suggestions.shiftHeld() else { return suggestionsModifiersMissed(shiftDown: false) }
             switch shiftHold.poll(pointerUsed: services.pointerUsedWithin(held)) {
             case .toggle?:
@@ -288,7 +286,7 @@ extension InputSession {
                 holdHintEnds()
                 shiftHoldToggles()
             case .hint?:
-                if !composer.coding, shiftHoldTranslates, let hint = services.suggestions.holdHint() {
+                if !typedOn.coding, shiftHoldTranslates, let hint = services.suggestions.holdHint() {
                     suggesting.hint = hint
                     say(hint, lasting: TranslateMode.ShiftHold.toggleAfter - TranslateMode.ShiftHold.hintAfter + 0.3)
                 }
@@ -423,8 +421,8 @@ extension InputSession {
         case .arrow(.right), .escape:
             emit(.rowsTookKey)
             suggesting.hiddenFor = suggesting.token
-            if let word = composer.codeWord {
-                perform(composer.endCodeWord())
+            if let word = typedOn.codeWord {
+                perform(typedOn.endCodeWord())
                 lastTyped.typedIn(word, at: ProcessInfo.processInfo.systemUptime)
             }
             suggestionsUpdate()
@@ -558,8 +556,8 @@ extension InputSession {
     func suggestionsInsert(_ row: SuggestionRow, key: KeyEvent?) {
         if key != nil { emit(.rowByKey) }
         if row.replaces, suggesting.ranges, let range = suggestionsTokenRange() {
-            let word = composer.codeWord ?? ""
-            if !word.isEmpty { perform(composer.endCodeWord(inserting: "")) }
+            let word = typedOn.codeWord ?? ""
+            if !word.isEmpty { perform(typedOn.endCodeWord(inserting: "")) }
             let end = max(range.lowerBound, range.upperBound - word.utf16.count)
             let token = suggesting.token
             let expected = !word.isEmpty && token.hasSuffix(word) ? String(token.dropLast(word.count)) : token
@@ -576,9 +574,9 @@ extension InputSession {
             return
         }
         let rest = row.rest(ranges: suggesting.ranges && !row.replaces)
-        let text = (composer.codeWord ?? "") + rest
-        if composer.codeWord != nil {
-            perform(composer.endCodeWord(inserting: text))
+        let text = (typedOn.codeWord ?? "") + rest
+        if typedOn.codeWord != nil {
+            perform(typedOn.endCodeWord(inserting: text))
         } else if !rest.isEmpty {
             emit(.commit(intoField(rest)))
             lastTypedPutIn(intoField(rest), byKey: key != nil)
@@ -634,13 +632,13 @@ extension InputSession {
             if let panel = suggestionsPanel() { emit(.panel(panel)) }
         } else if suggesting.shown {
             suggesting.shown = false
-            emit(.panel(composer.wantsPanel ? panelModel() : nil))
+            emit(.panel(typedOn.wantsPanel ? panelModel() : nil))
         }
     }
 
     func suggestionsRows(askAgain: Bool) -> [SuggestionRow] {
         guard !suggesting.token.isEmpty, !suggesting.dead, suggesting.hiddenFor != suggesting.token,
-            !composesBesidesCodeWord, !composer.wantsPanel, !fieldIsPrivate(unknown: true)
+            !composesBesidesCodeWord, !typedOn.wantsPanel, !fieldIsPrivate(unknown: true)
         else { return [] }
         let appClass = SuggestionsAppClass(app: app, terminal: terminal)
         let s = services.suggestions
@@ -672,7 +670,7 @@ extension InputSession {
             }
         }
         rows = Frecency.ordered(rows, scores: scores)
-        if composer.coding {
+        if typedOn.coding {
             let identifier = SuggestionsToken.identifier(endingAt: SuggestionsToken.normalized(token))
             rows += Frecency.ordered(
                 CodingRows.rows(
@@ -883,7 +881,7 @@ extension InputSession {
     func shiftHoldToggles() {
         guard !secureInputActive(), shiftHoldTranslates else { return }
         let s = services.suggestions
-        guard !composer.coding else {
+        guard !typedOn.coding else {
             log.notice("a long press of Shift in Code: Translate as You Type isn't available there")
             say(InterfaceWords(language: UIText.language).tr("代码输入里不能边打边译", "Translate as You Type isn't available in Code"))
             return

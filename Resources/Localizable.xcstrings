@@ -42682,6 +42682,53 @@
         }
       }
     },
+    "Not loaded yet: it loads the first time you use it." : {
+      "comment" : "还没加载过：第一次用到时加载。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch nicht geladen: Es lädt beim ersten Gebrauch."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no se ha cargado: se carga la primera vez que lo uses."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas encore chargé : il se charge à la première utilisation."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "まだ読み込んでいません。初めて使うときに読み込みます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아직 불러오지 않았습니다. 처음 사용할 때 불러옵니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ainda não carregado: carrega na primeira vez que você usar."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還沒載入過：第一次用到時載入。"
+          }
+        }
+      }
+    },
     "Not loaded yet: it loads when a text field next gets the focus." : {
       "comment" : "还没加载过：下次有输入框获得焦点时加载。",
       "localizations" : {
@@ -52602,6 +52649,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重新整理"
+          }
+        }
+      }
+    },
+    "Refresh Now" : {
+      "comment" : "立即刷新",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jetzt aktualisieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizar ahora"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualiser"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今すぐ更新"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금 새로 고침"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atualizar Agora"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "立即更新"
           }
         }
       }
@@ -76489,53 +76583,6 @@
         }
       }
     },
-    "Windows doesn't type in Code yet: what you set here is kept for when it does." : {
-      "comment" : "Windows 上还不能切到代码输入：这里的设置先保存着。",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unter Windows gibt es die Eingabe Code noch nicht: Was du hier einstellst, bleibt dafür gespeichert."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Windows todavía no escribe en Código: lo que configures aquí se guarda para cuando lo haga."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Windows ne saisit pas encore en Code : ce que vous réglez ici est conservé pour plus tard."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Windows ではまだコード入力に切り替えられません。ここでの設定はそのときのために保存されます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Windows에서는 아직 코드 입력으로 전환할 수 없습니다. 여기서 정한 설정은 그때를 위해 저장됩니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O Windows ainda não digita em Código: o que você definir aqui fica guardado para quando digitar."
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Windows 上還不能切到程式碼輸入：這裡的設定先儲存著。"
-          }
-        }
-      }
-    },
     "With a CLI chosen and no faster AI, autocomplete doesn't run (Settings → AI)" : {
       "comment" : "选了 CLI、又没有更快的 AI 时，续写不会运行（设置 →「AI」）",
       "localizations" : {
@@ -83502,6 +83549,664 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "單獨按住 Shift 2 秒開始，再按住 2 秒停止。打的字按 %1$@ 就譯好輸入，按 %2$@ 輸入原文。翻譯成哪些語言，在「AI 指令」的「翻譯成」裡選。關掉後，按住 Shift 什麼都不做。"
+          }
+        }
+      }
+    },
+    "Retry" : {
+      "comment" : "重试",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erneut versuchen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reintentar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réessayer"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再試行"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "재시도"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tentar Novamente"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重試"
+          }
+        }
+      }
+    },
+    "Dubeolsik (2-set): keys give jamo, composed into syllables as you type, e.g. g k s → 한. Shift for ㄲ ㄸ ㅃ ㅆ ㅉ and ㅒ ㅖ." : {
+      "comment" : "두벌식（两套式）：按键位打字母，自动组成音节，比如 g k s → 한。Shift 打紧音（ㄲ ㄸ ㅃ ㅆ ㅉ）和 ㅒ ㅖ。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dubeolsik (2er-Satz): Tasten ergeben Jamo, die beim Tippen zu Silben zusammengesetzt werden, z. B. g k s → 한. Umschalttaste für ㄲ ㄸ ㅃ ㅆ ㅉ und ㅒ ㅖ."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dubeolsik (2 grupos): las teclas dan jamo, que se combinan en sílabas al escribir, p. ej., g k s → 한. Mayúsculas para ㄲ ㄸ ㅃ ㅆ ㅉ y ㅒ ㅖ."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dubeolsik (2 séries) : les touches donnent des jamos, assemblés en syllabes au fil de la frappe, p. ex. g k s → 한. Maj pour ㄲ ㄸ ㅃ ㅆ ㅉ et ㅒ ㅖ."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2ボル式（두벌식）：キーで字母を入力すると、入力しながら音節に組み立てられます（例：g k s → 한）。Shiftでㄲ ㄸ ㅃ ㅆ ㅉとㅒ ㅖを入力します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "두벌식: 각 키로 자모를 입력하면 바로 음절로 조합됩니다. 예: g k s → 한. ㄲ ㄸ ㅃ ㅆ ㅉ과 ㅒ ㅖ는 Shift를 눌러 입력합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dubeolsik (2 conjuntos): as teclas geram jamo, compostos em sílabas enquanto você digita, por exemplo, g k s → 한. Shift para ㄲ ㄸ ㅃ ㅆ ㅉ e ㅒ ㅖ."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "두벌식（兩套式）：按鍵輸入字母（자모），打字時自動組成音節，例如 g k s → 한。按 Shift 輸入 ㄲ ㄸ ㅃ ㅆ ㅉ 和 ㅒ ㅖ。"
+          }
+        }
+      }
+    },
+    "Type it as it sounds in Latin letters for Devanagari (namaste → नमस्ते): Space puts in the first spelling, a digit another." : {
+      "comment" : "用拉丁字母按发音打出天城文（namaste → नमस्ते）：空格上屏第一种写法，数字选别的。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tippe es, wie es klingt, in lateinischen Buchstaben für Devanagari (namaste → नमस्ते): Leertaste setzt die erste Schreibweise ein, eine Ziffer eine andere."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escríbelo como suena en letras latinas para obtener devanagari (namaste → नमस्ते): Espacio pone la primera forma, un dígito otra."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tapez-le comme il se prononce en lettres latines pour obtenir du devanagari (namaste → नमस्ते) : Espace insère la première graphie, un chiffre une autre."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "発音どおりにラテン文字で入力するとデーヴァナーガリーになります（namaste → नमस्ते）。スペースで最初の綴りを、数字でほかの綴りを入れます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "소리 나는 대로 라틴 문자로 입력하면 데바나가리가 됩니다(namaste → नमस्ते). 스페이스는 첫 번째 표기를, 숫자는 다른 표기를 넣습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Digite como soa em letras latinas para obter devanágari (namaste → नमस्ते): Espaço insere a primeira grafia, um dígito outra."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用拉丁字母按發音打出天城文（namaste → नमस्ते）：空白鍵插入第一種寫法，數字選別的。"
+          }
+        }
+      }
+    },
+    "Personal Dictionaries" : {
+      "comment" : "个人词库",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Persönliche Wörterbücher"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diccionarios personales"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dictionnaires personnels"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "個人辞書"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "개인 사전"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dicionários pessoais"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "個人詞庫"
+          }
+        }
+      }
+    },
+    "%@ · %@ entries" : {
+      "comment" : "%@ · %@ 条",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %@ Einträge"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %@ entradas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %@ entrées"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %@項目"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %@개 항목"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %@ entradas"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %@ 條"
+          }
+        }
+      }
+    },
+    "%@ more copies in the dictionaries folder aren't listed: their list was lost, and they don't say which dictionary they are. They're kept as they are, and not used; to use one, import its source file again, then delete these copies from the folder." : {
+      "comment" : "词库文件夹里还有 %@ 个副本没列出：它们的清单丢了，也看不出是哪个词库。没有删掉，也不会用；需要的话请重新导入原文件，再从文件夹里删掉这些副本。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ weitere Kopien im Wörterbuchordner sind nicht aufgeführt: Ihre Liste ging verloren, und sie sagen nicht, welches Wörterbuch sie sind. Sie bleiben unverändert erhalten und werden nicht verwendet; um eines zu nutzen, importiere seine Quelldatei erneut und lösche dann diese Kopien aus dem Ordner."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hay %@ copias más en la carpeta de diccionarios que no aparecen: se perdió su lista y no indican de qué diccionario son. Se conservan tal cual y no se usan; para usar uno, vuelve a importar su archivo original y luego elimina estas copias de la carpeta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ autres copies du dossier des dictionnaires ne sont pas listées : leur liste a été perdue, et elles n’indiquent pas de quel dictionnaire il s’agit. Elles sont conservées telles quelles et ne sont pas utilisées ; pour en utiliser un, importez à nouveau son fichier source, puis supprimez ces copies du dossier."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "辞書フォルダに一覧にないコピーがあと%@個あります。一覧が失われ、どの辞書かもわかりません。そのまま残し、使いません。使うには元のファイルをもう一度読み込み、フォルダからこれらのコピーを削除してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사전 폴더에 목록에 없는 사본이 %@개 더 있습니다. 목록이 사라졌고 어느 사전인지도 알 수 없습니다. 그대로 두며 사용하지 않습니다. 사용하려면 원본 파일을 다시 가져온 뒤 폴더에서 이 사본들을 삭제하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Há mais %@ cópias na pasta de dicionários que não estão listadas: a lista delas se perdeu, e elas não dizem de qual dicionário são. Elas ficam como estão e não são usadas; para usar uma, importe de novo o arquivo original e depois apague essas cópias da pasta."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "詞庫資料夾裡還有 %@ 個副本沒有列出：它們的清單遺失了，也看不出是哪個詞庫。沒有刪除，也不會使用；需要的話請重新匯入原檔案，再從資料夾中刪除這些副本。"
+          }
+        }
+      }
+    },
+    "Remove “{name}”? Its language is removed from your input languages too; adding it back downloads it again." : {
+      "comment" : "移除「{name}」？也会从输入语言里移除；以后加回来时要重新下载。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„{name}“ entfernen? Die Sprache wird auch aus deinen Eingabesprachen entfernt; fügst du sie wieder hinzu, wird das Paket erneut geladen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Quitar «{name}»? También se quita su idioma de tus idiomas de entrada; si lo vuelves a añadir, se descarga de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer « {name} » ? Sa langue est aussi retirée de vos langues de saisie ; si vous la rajoutez, il sera téléchargé à nouveau."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「{name}」を削除しますか？入力言語からも外れます。もう一度追加すると再びダウンロードされます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“{name}”을(를) 제거할까요? 입력 언어에서도 빠지며, 다시 추가하면 새로 다운로드합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remover “{name}”? O idioma também sai dos seus idiomas de entrada; ao adicioná-lo de novo, o pacote é baixado outra vez."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除「{name}」？也會從輸入語言裡移除；以後加回來時要重新下載。"
+          }
+        }
+      }
+    },
+    "%@ language pack" : {
+      "comment" : "%@语言包",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprachpaket %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paquete de idioma: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Module linguistique : %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@言語パック"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 언어 팩"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pacote de idioma: %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@語言套件"
+          }
+        }
+      }
+    },
+    "A newer version is here: it's put in at the next start" : {
+      "comment" : "新版本已经下好，下次启动时换上",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine neuere Version ist da: Sie wird beim nächsten Start eingesetzt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hay una versión más reciente: se pondrá en el próximo inicio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une version plus récente est prête : elle sera mise en place au prochain démarrage"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しいバージョンをダウンロードしました。次回起動時に切り替わります"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "새 버전을 받았습니다. 다음 시작 때 적용됩니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Há uma versão mais nova: ela entra no próximo início"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新版本已經下載好，下次啟動時換上"
+          }
+        }
+      }
+    },
+    "The language pack needs an update" : {
+      "comment" : "需要更新语言包",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Sprachpaket muss aktualisiert werden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El paquete de idioma necesita una actualización"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le module linguistique doit être mis à jour"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "言語パックの更新が必要です"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "언어 팩을 업데이트해야 합니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O pacote de idioma precisa de atualização"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要更新語言套件"
+          }
+        }
+      }
+    },
+    "Import your pinyin vocabulary (a UTF-8 Rime .dict.yaml, up to 32 MiB); the same name again updates it. Copies stay on this PC, never synced or sent to the AI; removing one keeps the words learned. Each change compiles pinyin's dictionary again, pausing Chinese input for a minute or so." : {
+      "comment" : "导入你的拼音词库（UTF-8 的 Rime .dict.yaml，最多 32 MiB）；再导入同名的会更新。副本只留在这台电脑上，不同步也不发给 AI；移除词库后，学到的词保留。每次改动都会重新编译拼音词库，中文输入暂停一分钟左右。",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importiere dein Pinyin-Vokabular (eine Rime-.dict.yaml in UTF-8, bis 32 MiB); derselbe Name aktualisiert es. Kopien bleiben auf diesem PC und werden nie synchronisiert oder an die KI gesendet; gelernte Wörter bleiben beim Entfernen erhalten. Jede Änderung kompiliert das Pinyin-Wörterbuch neu und pausiert die chinesische Eingabe etwa eine Minute."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importa tu vocabulario pinyin (un .dict.yaml de Rime en UTF-8, hasta 32 MiB); con el mismo nombre se actualiza. Las copias se quedan en este PC, nunca se sincronizan ni se envían a la IA; al quitar uno se conservan las palabras aprendidas. Cada cambio vuelve a compilar el diccionario pinyin y pausa la escritura en chino alrededor de un minuto."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importez votre vocabulaire pinyin (un .dict.yaml Rime en UTF-8, 32 Mio au plus) ; le même nom le met à jour. Les copies restent sur ce PC, jamais synchronisées ni envoyées à l’IA ; les mots appris sont conservés si vous en supprimez un. Chaque changement recompile le dictionnaire pinyin et suspend la saisie du chinois environ une minute."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ピンイン辞書（UTF-8のRime .dict.yaml、32 MiBまで）を読み込みます。同じ名前でもう一度読み込むと更新されます。コピーはこのPCだけに置かれ、同期もAIへの送信もされません。削除しても学習した単語は残ります。変更のたびに辞書を再コンパイルするため、中国語入力が1分ほど止まります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "병음 사전(UTF-8 Rime .dict.yaml, 최대 32MiB)을 가져옵니다. 같은 이름으로 다시 가져오면 업데이트됩니다. 사본은 이 PC에만 있으며 동기화하거나 AI로 보내지 않습니다. 제거해도 학습한 단어는 남습니다. 바꿀 때마다 병음 사전을 다시 컴파일하므로 중국어 입력이 1분 정도 멈춥니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importe seu vocabulário pinyin (um .dict.yaml do Rime em UTF-8, até 32 MiB); o mesmo nome de novo o atualiza. As cópias ficam neste PC, nunca são sincronizadas nem enviadas à IA; ao remover um, as palavras aprendidas ficam. Cada mudança recompila o dicionário pinyin e pausa a digitação em chinês por cerca de um minuto."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "匯入你的拼音詞庫（UTF-8 的 Rime .dict.yaml，最多 32 MiB）；再匯入同名的會更新。副本只留在這台電腦上，不同步也不傳給 AI；移除詞庫後，學到的詞保留。每次改動都會重新編譯拼音詞庫，中文輸入暫停一分鐘左右。"
+          }
+        }
+      }
+    },
+    "After the pinyin, press `, then type the shape code to narrow the candidates" : {
+      "comment" : "拼音后按 `，再打形码，筛出想要的字",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach dem Pinyin ` drücken, dann den Formcode tippen, um die Kandidaten einzugrenzen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tras el pinyin, pulsa ` y escribe el código de forma para acotar los candidatos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Après le pinyin, appuyez sur `, puis tapez le code de forme pour affiner les candidats"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ピンインの後に ` を押して字形コードを入力すると、候補を絞り込めます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "병음 뒤에 `를 누르고 자형 코드를 입력하면 후보가 좁혀짐"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Depois do pinyin, pressione ` e digite o código de forma para filtrar os candidatos"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拼音後按 `，再打形碼，篩出想要的字"
+          }
+        }
+      }
+    },
+    "French keyboard layout" : {
+      "comment" : "法语的键盘布局",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tastaturbelegung für Französisch"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distribución de teclado para francés"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disposition du clavier pour le français"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フランス語のキーボード配列"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "프랑스어 키보드 배열"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Layout de teclado do francês"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "法語的鍵盤配置"
+          }
+        }
+      }
+    },
+    "French types with this layout, its dead keys (^, ¨, ´) too" : {
+      "comment" : "切到法语时按这个布局打字；死键（^、¨、´）也按它组合",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Französisch verwendet diese Tastaturbelegung, auch für Tottasten (^, ¨, ´)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El francés se escribe con esta distribución, incluidas sus teclas muertas (^, ¨, ´)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le français se tape avec cette disposition, y compris ses touches mortes (^, ¨, ´)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フランス語はこの配列で入力します（デッドキー^、¨、´も同様）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "프랑스어는 이 키보드 배열로 입력하며, 데드 키(^, ¨, ´)도 이 배열을 따릅니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O francês é digitado com este layout, inclusive as teclas mortas (^, ¨, ´)"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "法文會以這個配置輸入，死鍵（^、¨、´）也是"
           }
         }
       }

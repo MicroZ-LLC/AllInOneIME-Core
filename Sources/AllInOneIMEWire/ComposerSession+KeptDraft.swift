@@ -36,6 +36,10 @@ struct KeptDraft {
     var number: Int
 }
 
+extension WireServer {
+    public func dropKeptDraft() { environment.drafts.dropAll() }
+}
+
 extension ComposerSession {
     func keepDraft() -> Bool {
         guard !field.secure, !textStaysHere, context?.after != nil, composer.keepsDraftForField() else { return false }

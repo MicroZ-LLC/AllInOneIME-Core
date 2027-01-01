@@ -658,7 +658,8 @@ given and sends back what the user did. It opens no sessions.
   aren't in Windows' document: `iCloudSync`, `notifiesUpdates`, `voiceInput` (while voice input is
   on: off for now, `Features.voiceInput`, so in neither). What only an engine can do is there once it says so
   (`SettingsService`): updates (`update`, `checkForUpdates`, `installsUpdates`, `sendsInstallID`), the sign-in to
-  AllInOneIME Cloud (`hosted.*`), the Chinese pack's download (`chinesePack`). Nor are the Mac's choices: the action keys `optionTap` and `optionSpace`, Apple Notes
+  AllInOneIME Cloud (`hosted.*`), the language packs (`chinesePack`, `koreanPack`, `hindiPack`), the user's own
+  pinyin dictionaries (`personalDictionaries`), French's keyboard layout (`keyboardLayout.fr`). Nor are the Mac's choices: the action keys `optionTap` and `optionSpace`, Apple Notes
   (`notes.destination` `notes`), the provider `apple` (Apple Intelligence), and
   `hosted` for an engine without its sign-in. A choice only the other platform has is shown, `disabled`, when it is the value now (Apple Notes, a new user's
   default). Messages (`@imessage`) has no setting. A field's `platforms`, when present, says where it applies. Its
@@ -673,7 +674,7 @@ given and sends back what the user did. It opens no sessions.
 | Section | Fields |
 |---|---|
 | `general` | `actionKey`, `commandTrigger` (the magic key), `typeOut`, `typeOutRate`, `typeOutVaries`, `typeOutMistakes`, `useSelection`, `rememberQuestions`, `clipboardHistory` (what was copied lately, listed by the paste keys), `clipboardHistoryLimit` (how many, while it is on), `suggestions`, `suggestionsInsert` (what a suggestion row inserts, under the Suggestions switch), `menuBarIcon` (the icon in the menu bar; on Windows, by the clock), `uiLanguage`, `checkForUpdates`, `installsUpdates` (install a new version by itself, while `checkForUpdates` is on); the Mac's: `iCloudSync`, `notifiesUpdates` (reminders of a new version that isn't installed automatically, while `checkForUpdates` is on); Windows': `magicChord` (a key combination as the magic key: `off`, or one of its `choices`), `update` (the version, and a newer one: `check`, `update`), `sendsInstallID` |
-| `input` | `inputLanguages`, `codingLanguage` (Code), `code.installed`, `code.library` (the coding packs), `candidateLayout`, `chineseCharacters`, `pinyinScheme`, `fuzzyPinyin`, `learnsEnglishWords`, `englishWords`; the Mac's: `voiceInput` (while voice input is on); Windows': `chinesePack` (while Chinese is typed and its data isn't there: `install`) |
+| `input` | `inputLanguages`, `codingLanguage` (Code), `code.installed`, `code.library` (the coding packs), `candidateLayout`, `chineseCharacters`, `pinyinScheme`, `shapeCode`, `fuzzyPinyin`, `learnsEnglishWords`, `englishWords`; the Mac's: `voiceInput` (while voice input is on); Windows': `chinesePack`, `koreanPack`, `hindiPack` (while the language is typed: `install` while its pack isn't there; then its version and size, `update` when it needs one, `removePack`; `retry` while Chinese is off), `personalDictionaries` (an item each: `add` with a file's path, `remove`), `keyboardLayout.fr` (while French is typed: the layout it is typed on) |
 | `writing` | `ai.commands` (the AI commands: an item per preset, `preset:improve` and `preset:translate`, marked Preset, then per prompt command by its name; each item's `value` is `{"name", "summary", "prompt"}`, the list's `schema` those three fields; `save` and `delete` on an item, `restore` on an edited preset, `add` on a deleted preset to add it back, or on the list with a `value` for a new prompt command), `outputLanguages`, `improveTranslates`, `jargonFile` |
 | `provider` | `provider`; `<p>.model`, `<p>.key`, `<p>.baseURL`, `<p>.effort` for `anthropic`, `gemini`, `openai`; `bedrock.modelId`, `bedrock.awsProfile`, `bedrock.region`; `hosted.account` (`signIn`, `signOut`), `hosted.usage` (`refresh`), `hosted.subscription`; `provider.test` |
 | `request` | `maxTokens`, `temperature` (Bedrock), `timeoutSeconds` |
@@ -755,7 +756,11 @@ given and sends back what the user did. It opens no sessions.
 | `test` | `provider.test`, `search.key`, `notes.notion` | `value`: the link, for `notes.notion` (none: the page kept) | Test Connection, a web search, the Notion link (found: @note saves there) |
 | `browse` | `plugins.library` | — | downloads the library's signed index; the field's `items` are then what it offers |
 | `install` | `plugins.library` | `item` (a plugin's name) | installs or updates it |
-| `install` | `chinesePack` | — | downloads the data Chinese is typed with |
+| `install`, `update` | `chinesePack`, `koreanPack`, `hindiPack` | — | downloads the language's pack, or a newer one |
+| `retry` | `chinesePack` | — | starts Chinese again after it didn't start |
+| `removePack` | `chinesePack`, `koreanPack`, `hindiPack` | — | deletes the pack and takes its language out of `inputLanguages` |
+| `add`, `remove` | `personalDictionaries` | `value`: a `.dict.yaml` file's path; `item`: a dictionary's name | copies the dictionary in, or deletes the copy; pinyin's dictionary is then compiled again, its state the field's `status` |
+| `reload` | a completion source's switch (`plugins.completion.…`, `extensions.completion.…`) | — | its list asked for again |
 | `signIn`, `refresh` | `hosted.account`, `hosted.usage` | — | signs in to AllInOneIME Cloud in the browser; asks it for the account and what is used |
 | `signIn` | `autocomplete`, while it needs the sign-in (its `status` says so; `settingsSet` to `true` is then `failed`) | — | signs in as `hosted.account`'s does, then switches autocomplete on |
 | `signOut` | `hosted.account` | — | signs out |
@@ -773,8 +778,8 @@ given and sends back what the user did. It opens no sessions.
 
 - An action must be in the field's `actions` (or its item's).
 - **Done at once:** `setKey`, `removeKey`, `remove`, `save`, `delete`, `add`, `restore`, `hide`, `show`,
-  `signOut`, `cancel`: the answer comes as any other.
-- **Takes a while:** `test`, `browse`, `install`, `signIn`, `refresh`, `check`, `update` (a request to an AI provider, a download): the answer comes when it is
+  `removePack`, `reload`, `signOut`, `cancel`: the answer comes as any other.
+- **Takes a while:** `test`, `browse`, `install`, `signIn`, `refresh`, `check`, `update`, `retry` (a request to an AI provider, a download): the answer comes when it is
   done, perhaps after other frames; match it by `re`. The connection goes on meanwhile. A failed test is a `problem`
   (`failed`, "✗ …"); a test that passed says so in `message` ("✓ …"). Either is also the field's `status` from then on.
   - **While it runs** the document says so: the field (an install: its item) has `running: true` and `cancel` among

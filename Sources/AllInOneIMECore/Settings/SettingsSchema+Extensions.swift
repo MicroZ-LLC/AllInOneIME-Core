@@ -177,8 +177,8 @@ extension SettingsSchema {
                 field.status = tr(
                     "建议关着，这些补全不会出现：在「命令」→「脚本、来源和建议」里打开。",
                     "Suggestions are off, so these completions don't show: turn them on in Commands → Scripts, Sources and Suggestions.")
-            } else if holds, let status = suggestionStatuses.first(where: { $0.plugin == key.plugin && $0.source == key.source }) {
-                field.status = status.summary()
+            } else if holds {
+                listState(of: source, key, on: &field)
             }
             let id = field.id
             add(field, to: &fields) { value in

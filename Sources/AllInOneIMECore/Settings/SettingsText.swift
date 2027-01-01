@@ -88,11 +88,17 @@ extension UIText {
             "action.signIn": tr("登录", "Sign In"),
             "action.signOut": tr("退出", "Sign Out"),
             "action.refresh": tr("刷新", "Refresh"),
+            "action.reload": tr("立即刷新", "Refresh Now"),
+            "action.retry": tr("重试", "Retry"),
+            "action.removePack": tr("移除…", "Remove…", key: "action.removeKey"),
             "action.subscribe": tr("订阅：$3/月 3000 次", "Subscribe: $3/month for 3000"),
             "action.manageSubscription": tr("管理订阅", "Manage Subscription"),
             "confirm.removeKey": tr("移除「{name}」？", "Remove “{name}”?"),
             "confirm.delete": tr("移除「{name}」？", "Remove “{name}”?"),
             "confirm.removeItem": tr("移除「{name}」？", "Remove “{name}”?", key: "confirm.removeItem"),
+            "confirm.removePack": tr(
+                "移除「{name}」？也会从输入语言里移除；以后加回来时要重新下载。",
+                "Remove “{name}”? Its language is removed from your input languages too; adding it back downloads it again."),
             "save": tr("保存", "Save"),
             "cancel": tr("取消", "Cancel"),
             "choose": tr("选择…", "Choose…"),
@@ -274,6 +280,9 @@ extension UIText {
         tr(
             "拼音后按 ` 或单击右 ⌥，再打形码，筛出想要的字",
             "After the pinyin, press ` or tap right ⌥, then type the shape code to narrow the candidates")
+    }
+    static var shapeCodeHelpWithoutTap: String {
+        tr("拼音后按 `，再打形码，筛出想要的字", "After the pinyin, press `, then type the shape code to narrow the candidates")
     }
     public static var shapeCodeOff: String { tr("关闭", "Off", key: "shapeCode.off") }
 

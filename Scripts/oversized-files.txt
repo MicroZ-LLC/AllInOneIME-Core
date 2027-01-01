@@ -21,11 +21,11 @@
 416 Sources/AllInOneIMECore/Redaction.swift
 1211 Sources/AllInOneIMECore/Reminder.swift
 492 Sources/AllInOneIMECore/ScriptCommand.swift
-831 Sources/AllInOneIMECore/Session/InputSession+Suggestions.swift
+829 Sources/AllInOneIMECore/Session/InputSession+Suggestions.swift
 1178 Sources/AllInOneIMECore/Session/InputSession.swift
 515 Sources/AllInOneIMECore/Session/PanelPresenter.swift
 495 Sources/AllInOneIMECore/Session/SessionTasks.swift
-804 Sources/AllInOneIMECore/Settings/SettingsSchema.swift
+800 Sources/AllInOneIMECore/Settings/SettingsSchema.swift
 733 Sources/AllInOneIMECore/Settings/SettingsService.swift
 424 Sources/AllInOneIMECore/Settings/SettingsStore.swift
 646 Sources/AllInOneIMECore/Suggestions/ExtensionCompletions.swift
@@ -36,4 +36,4 @@
 609 Sources/AllInOneIMECore/WeekStatsText.swift
 452 Sources/AllInOneIMERime/Rime.swift
 501 Sources/AllInOneIMEWire/WireMessages.swift
-577 Sources/AllInOneIMEWire/WireServer.swift
+553 Sources/AllInOneIMEWire/WireServer.swift

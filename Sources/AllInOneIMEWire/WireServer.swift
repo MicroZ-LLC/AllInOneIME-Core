@@ -3,33 +3,6 @@ import Foundation
 
 public typealias ConnectionID = UInt64
 
-public struct WireEnvironment: Sendable {
-    public var host: WireHost
-    public var clock: WireClock
-    public var makeQueue: @Sendable (_ label: String) -> WireQueue
-    public var makeComposer: @Sendable (_ field: WireField, _ peer: WirePeer) -> Composer
-    public var log: @Sendable (String) -> Void
-
-    public init(
-        host: WireHost, clock: WireClock = SystemClock(),
-        makeQueue: @escaping @Sendable (String) -> WireQueue = { DispatchWireQueue(label: $0) },
-        makeComposer: @escaping @Sendable (WireField, WirePeer) -> Composer = WireEnvironment.latinComposer,
-        log: @escaping @Sendable (String) -> Void = { _ in }
-    ) {
-        self.host = host
-        self.clock = clock
-        self.makeQueue = makeQueue
-        self.makeComposer = makeComposer
-        self.log = log
-    }
-
-    public static let latinComposer: @Sendable (WireField, WirePeer) -> Composer = { _, _ in
-        let composer = Composer(engine: LatinEngine())
-        composer.setInputMode(.english)
-        return composer
-    }
-}
-
 public final class WireServer: @unchecked Sendable {
     public struct Configuration: Sendable {
         public var engineVersion = AppVersion.string
@@ -64,14 +37,11 @@ public final class WireServer: @unchecked Sendable {
     private var settingsQueueMade: WireQueue?
     private var settingsCheckQueued = false
     private var panelShown: (any WirePanel)?
-    let drafts = DraftKeeper()
 
     public var panel: (any WirePanel)? {
         get { lock.guarded { panelShown } }
         set { lock.guarded { panelShown = newValue } }
     }
-
-    public func dropKeptDraft() { drafts.dropAll() }
 
     var openConnections: [Connection] { lock.guarded { Array(connections.values) } }
 
@@ -481,8 +451,7 @@ public final class WireServer: @unchecked Sendable {
             sid: sid, field: record.field, peer: connection.peer, composer: composer, host: environment.host,
             allowsForeground: connection.capabilities.contains(Hello.allowForeground),
             enqueue: { queue.async($0) }, log: environment.log)
-        session.thread = connection.thread
-        session.drafts = drafts
+        (session.thread, session.drafts) = (connection.thread, environment.drafts)
         session.pushOutputs = { [unowned self, unowned session, unowned connection] outputs in
             self.pushApply(outputs, for: session, on: connection)
         }

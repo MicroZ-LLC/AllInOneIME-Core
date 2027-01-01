@@ -213,7 +213,7 @@ public final class SettingsService: @unchecked Sendable {
 
     public static let longActions = [
         SettingsAction.test, SettingsAction.browse, SettingsAction.install, SettingsAction.signIn, SettingsAction.refresh,
-        SettingsAction.check, SettingsAction.update,
+        SettingsAction.check, SettingsAction.update, SettingsAction.retry,
     ]
 
     public static func takesAWhile(_ action: SettingsAction) -> Bool {
@@ -718,16 +718,16 @@ public final class SettingsService: @unchecked Sendable {
             store: store, platform: platform, keySource: keySource, tests: tests,
             libraryEntries: libraryEntries, library: library)
         (builder.recentApps, builder.sessionAvailability, builder.lettersAsTyped) = (recentApps(), sessionAvailability(), lettersAsTyped)
-        (builder.hosted, builder.chinesePack, builder.updates, builder.notesFolder) = (hosted, chinesePack, updates, notesFolder)
+        (builder.hosted, builder.updates, builder.personalDictionaries) = (hosted, updates, personalDictionaries)
+        (builder.languagePacks, builder.keyboardLayouts, builder.notesFolder) = (languagePacks, keyboardLayouts, notesFolder)
         if store.config.ai == .provider(.hosted), keySource(.hosted) != .none {
             builder.hosted?.loadOnce { [weak self] in self?.statusesChanged() }
         }
         (builder.addedApps, builder.commandShelf, builder.autocomplete) = (addedApps, commandShelf, autocomplete)
         builder.extensions = ExtensionStore.load(ExtensionStore.folders(store.config, found: []), cache: extensionCache)
         (builder.extensionSourcesFolder, builder.sha256) = (extensionSourcesFolder, hashes.sha256(of:))
-        (builder.suggestionStatuses, builder.codingPacks, builder.codingEntries) = (
-            suggestionStatuses(), codingLibrary.store, codingEntries
-        )
+        (builder.suggestionStatuses, builder.refreshSuggestions) = (suggestionStatuses(), refreshSuggestions)
+        (builder.codingPacks, builder.codingEntries) = (codingLibrary.store, codingEntries)
         let sections = UIText.withMagicKey(of: store.config) { builder.sections() }
         var document = SettingsDocument(
             language: UIText.language, platform: platform, loadError: loadError,

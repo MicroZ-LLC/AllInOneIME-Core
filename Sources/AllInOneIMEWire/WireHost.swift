@@ -42,10 +42,12 @@ public protocol WireHost: AnyObject, Sendable {
     func commandUsed(_ name: String, among effects: [Composer.Effect], in session: ComposerSession)
     func typed(_ text: String, in session: ComposerSession)
     func pasted(in session: ComposerSession)
+    func frenchLayout(in session: ComposerSession) -> TypingLayout?
 }
 
 extension WireHost {
     public func caretMoved(in session: ComposerSession) {}
+    public func frenchLayout(in session: ComposerSession) -> TypingLayout? { nil }
     public func ownsForeground(_ peer: WirePeer) -> Bool { true }
     public func sessionClosed(_ session: ComposerSession) {}
     public func sessionFocused(_ session: ComposerSession) {}

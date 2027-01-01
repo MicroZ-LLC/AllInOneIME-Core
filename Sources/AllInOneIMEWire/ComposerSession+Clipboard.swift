@@ -20,7 +20,10 @@ extension ComposerSession {
 
     public func scroll(by steps: Int) {
         whenAlive { [self] in
-            guard let list = clipboardList, list.shown else { return run(from: .click) { $0.wheel(by: steps) } }
+            guard let list = clipboardList, list.shown else {
+                if !rowsScrolled(steps) { run(from: .click) { $0.wheel(by: steps) } }
+                return
+            }
             send(clipboardActions(list.scroll(steps), from: .click))
         }
     }

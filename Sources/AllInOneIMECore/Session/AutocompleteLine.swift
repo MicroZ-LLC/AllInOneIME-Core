@@ -3,11 +3,19 @@ import Foundation
 public final class AutocompleteLine {
     public enum Action: Equatable, Sendable {
         case show(String)
+        case offer(String)
         case hide
         case put(String)
         case read(id: Int)
         case wait(token: Int, seconds: TimeInterval)
         case notice(String)
+    }
+
+    public enum RowAction: Equatable, Sendable {
+        case show
+        case wait(SuggestionsTimer, seconds: TimeInterval)
+        case replace(String, ReplacementCheck)
+        case moveCaret(back: Int, after: String?)
     }
 
     public struct Field: Equatable, Sendable {
@@ -37,33 +45,38 @@ public final class AutocompleteLine {
         case elsewhere
     }
 
-    private final class Held {
+    final class Held {
         var moved = false
+        var text: String?
+        var word = ""
         var secure = false
+        var rowActions: [RowAction] = []
     }
 
     static let comparedUnits = 200
 
-    private let session: InputSession
-    private let held = Held()
+    let session: InputSession
+    let held = Held()
     private var place: Field?
     private var earlier: Field?
 
     public init(
         store: AutocompleteStore, converter: Converter, loadSettings: @escaping () -> Config,
         appName: @escaping (String) -> String? = { _ in nil }, uptime: (() -> TimeInterval)? = nil,
-        inlineAnswerPlace: @escaping () -> InlineAnswer.Place = { .current },
-        deliver: @escaping @Sendable (SessionEvent) -> Void
+        inlineAnswerPlace: @escaping () -> InlineAnswer.Place = { .current }, rows: RowsServices? = nil,
+        addReminder: (@Sendable (ReminderDraft) async throws -> Void)? = nil, deliver: @escaping @Sendable (SessionEvent) -> Void
     ) {
         var services = SessionServices(converter: converter, loadSettings: loadSettings)
         services.autocomplete = store
         services.appName = appName
         services.inlineAnswerPlace = inlineAnswerPlace
-        services.parseReminder = { ReminderDraft(title: $0) }
+        if let addReminder { services.addReminder = addReminder } else { services.parseReminder = { ReminderDraft(title: $0) } }
         services.buttonUsedWithin = { [held] _ in held.moved }
         services.secureInputActive = { [held] in held.secure }
         if let uptime { services.uptime = uptime }
+        rows?.offer(&services)
         session = InputSession(services: services, deliver: deliver)
+        session.suggesting.composer = rows?.composer
     }
 
     public var shown: String? {
@@ -79,6 +92,7 @@ public final class AutocompleteLine {
             (session.keyContext, session.keyField, session.passwordField) = (nil, field, .no)
             session.services.autocomplete.saw(switch: session.services.loadSettings().autocomplete)
             session.autocompleteFocused()
+            session.suggestionsFocused()
         }
     }
 
@@ -92,6 +106,7 @@ public final class AutocompleteLine {
 
     public func close() {
         session.autocompleteLeft(.unseen)
+        session.services.suggestions.store.listen(ObjectIdentifier(session), nil)
         session.tasks.close()
     }
 
@@ -100,6 +115,7 @@ public final class AutocompleteLine {
             let config = session.services.loadSettings()
             session.services.autocomplete.saw(switch: config.autocomplete)
             session.autocompleteTakeSettings(config)
+            session.suggestionsSettingsChanged()
             session.autocompleteSettle()
         }
     }
@@ -111,7 +127,8 @@ public final class AutocompleteLine {
             session.keyContext = field.context
             held.moved = field.selects || place.map { !Self.same($0, field) } ?? false
             taken = session.autocompleteBeforeKey(event)
-            held.moved = false
+            held.moved = tokenLeft(in: field)
+            taken = taken ?? session.suggestionsBeforeKey(event, field.context)
             (earlier, place) = (field, taken == true && event.key == .escape ? field : nil)
         }
         if taken == true, case let .put(text)? = actions.first(where: { if case .put = $0 { true } else { false } }) {
@@ -122,6 +139,10 @@ public final class AutocompleteLine {
 
     public func typed(_ event: KeyEvent, handled: Bool, inserted: String, composing: Bool) -> [Action] {
         collect {
+            session.suggestionsAfterKey(
+                event, handled: handled, inserted: inserted, held: (held.word, session.typedOn.codeWord ?? ""),
+                context: session.keyContext ?? FieldContext())
+            held.moved = false
             guard !composing else {
                 session.autocomplete.keyOpen = false
                 return session.autocompleteHeldBack(.dismissed)
@@ -165,19 +186,23 @@ public final class AutocompleteLine {
 
     private static func restOfLine(_ after: String) -> String { String(plain(after).prefix { $0 != "\n" }) }
 
-    private func collect(_ body: () -> Void) -> [Action] { actions(session.collect(body)) }
+    func collect(_ body: () -> Void) -> [Action] { actions(session.collect(body)) }
 
     private func actions(_ outputs: [SessionOutput]) -> [Action] {
-        outputs.compactMap { output in
-            switch output {
-            case let .ghost(text?): .show(text)
-            case .ghost(nil): .hide
-            case let .commit(text): .put(text)
-            case let .readField(id, _): .read(id: id)
-            case let .startTimer(.autocomplete(token), after): .wait(token: token, seconds: after)
-            case let .notice(text): .notice(text)
-            default: nil
-            }
+        held.rowActions += rowActions(outputs)
+        return outputs.compactMap(action)
+    }
+
+    private func action(_ output: SessionOutput) -> Action? {
+        switch output {
+        case let .ghost(text?): .show(text)
+        case let .offer(offer?): .offer(offer.text)
+        case .ghost(nil), .offer(nil): .hide
+        case let .commit(text): .put(text)
+        case let .readField(id, _): .read(id: id)
+        case let .startTimer(.autocomplete(token), after): .wait(token: token, seconds: after)
+        case let .notice(text): .notice(text)
+        default: nil
         }
     }
 }

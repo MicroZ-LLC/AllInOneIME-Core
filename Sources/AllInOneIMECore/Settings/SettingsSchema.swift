@@ -22,14 +22,15 @@ struct SettingsSchema {
     var recentApps: [String] = []
     var sessionAvailability: [SessionAgent: ClaudeSession.Availability]?
     var hosted: HostedSettings?
-    var (chinesePack, updates, commandShelf): (LanguagePackSettings?, UpdateSettings?, CommandShelfSettings?),
+    var languagePacks: [Language: LanguagePackSettings] = [:], keyboardLayouts: () -> [KeyboardLayoutChoice] = { [] }
+    var (updates, commandShelf, personalDictionaries): (UpdateSettings?, CommandShelfSettings?, PersonalDictionarySettings?),
         (autocomplete, lettersAsTyped): (AutocompleteSettings?, LettersAsTypedSettings?)
     var notesFolder: URL?
     var addedApps = AddedApps()
     var extensions = ExtensionIndex.empty
     var extensionSourcesFolder = ExtensionSources.directory
     var sha256: (URL) -> String? = PluginStore.sha256(of:)
-    var suggestionStatuses: [CompletionSourceStatus] = []
+    var suggestionStatuses: [CompletionSourceStatus] = [], refreshSuggestions: (@Sendable (CompletionSourceKey) -> Void)?
     var codingPacks = CodingPackStore()
     var codingEntries: [CodingPackIndex.Entry]?
 
@@ -289,16 +290,11 @@ struct SettingsSchema {
         add(languages, to: &fields) { value in
             store.config.setOrder(Self.strings(value).compactMap(Language.init(rawValue:)))
         }
-        fields += chinesePackFields() + lettersAsTypedFields() + learnedHabitFields()
+        languagePackFields(&fields)
+        frenchKeyboardLayout(&fields)
+        fields += lettersAsTypedFields() + learnedHabitFields()
         code(&fields)
-        add(
-            choice(
-                "switchKey", UIText.switchKeyLabel, UIText.switchKeyHelp(config.switchKey), value: .string(config.switchKey.rawValue),
-                choices: SwitchKey.allCases.map { (Choice($0.rawValue, UIText.name($0)), nil) }, platforms: [.mac]),
-            to: &fields
-        ) { value in
-            store.config.switchKey = value.string.flatMap(SwitchKey.init(rawValue:)) ?? store.config.switchKey
-        }
+        switchKey(&fields)
         panel(&fields)
         if config.inputLanguages.contains(.chinese) {
             chineseTyping(&fields, characters: chinese)

@@ -62,6 +62,9 @@ extension LanguagePackAutoUpdate {
                 if kept != nil { store.keepAutoUpdate(pack, nil) }
                 return .stop(.upToDate)
             }
+            if shell.atNextStart, let prepared = store.preparedForNextStart(pack), prepared.version == entry.version {
+                return .stop(.prepared(prepared))
+            }
             return hasRoom(for: entry) ? .take(Offer(entry: entry, installed: installed)) : .stop(.waiting)
         }
 
@@ -115,6 +118,10 @@ extension LanguagePackAutoUpdate {
             return try await LanguagePackTurn.take(pack, in: store) {
                 if store.autoUpdateRecord(pack)?.refuses(offer.entry.version) == true { return .upToDate }
                 guard shell.hasRoom(toSwitchTo: ready, in: store.directory) else { return .waiting }
+                if shell.atNextStart {
+                    try store.keepForNextStart(ready, pack: pack)
+                    return .prepared(ready.record)
+                }
                 let record = try await LanguagePackSwitch(pack: pack, store: store, shell: shell)
                     .putInPlace(ready, asUpgrade: true, now: now)
                 store.keepAutoUpdate(pack, nil)

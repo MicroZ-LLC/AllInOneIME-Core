@@ -5,16 +5,20 @@ struct Suggesting {
     var line: AutocompleteLine?
     var text: String?
     var up = false
+    var offers = false
     var confirming = 0
     var turn = 0
     var reading: Int?
     var asked: UInt32?
+    var wordsAsked: (ask: UInt32, id: Int)?
 
     static let looks: [TimeInterval] = [0.015, 0.02, 0.03, 0.05, 0.08, 0.12]
 }
 
 extension ComposerSession {
     public var ghost: String? { suggesting.up ? suggesting.text : nil }
+
+    public var ghostIsOffer: Bool { suggesting.up && suggesting.offers }
 
     public func autocompleteSettingsChanged() {
         whenAlive { [self] in
@@ -35,7 +39,10 @@ extension ComposerSession {
     }
 
     func autocompleteFocused() -> [Output] {
-        if suggesting.line == nil { suggesting.line = makeAutocomplete?(self) }
+        if suggesting.line == nil {
+            suggesting.line = makeAutocomplete?(self)
+            suggesting.line.map(rowsConnected)
+        }
         guard let line = suggesting.line else { return [] }
         suggesting.turn += 1
         let app = field.app.isEmpty ? "win:" + field.process.lowercased() : field.app
@@ -47,8 +54,8 @@ extension ComposerSession {
     func autocompleteLeft() -> [Output] {
         guard let line = suggesting.line else { return [] }
         suggesting.turn += 1
-        (suggesting.reading, suggesting.asked) = (nil, nil)
-        return autocompleteActions(line.leave())
+        (suggesting.reading, suggesting.asked, suggesting.wordsAsked) = (nil, nil, nil)
+        return autocompleteActions(line.leave() + (leaving ? line.rowsLeft() : line.rowsEnded()))
     }
 
     func autocompleteClosed() {
@@ -80,22 +87,24 @@ extension ComposerSession {
             }
         }
         if !response.handled, event.modifiers.isDisjoint(with: [.command, .control]), let text = event.printableText { inserted += text }
-        return autocompleteActions(line.typed(event, handled: response.handled, inserted: inserted, composing: composer.isComposing))
+        let outputs = autocompleteActions(line.typed(event, handled: response.handled, inserted: inserted, composing: composer.isComposing))
+        return outputs + (panelShown && composer.coding && composer.codeWord == nil ? panelNow() : [])
     }
 
     func autocompleteCaretMoved() {
-        guard suggesting.up else { return }
+        guard suggesting.up || rowsShown else { return }
         lookAtField()
     }
 
     func autocompleteRead(_ context: WireContext?, answering ask: UInt32) {
-        guard ask == suggesting.asked, let line = suggesting.line else { return }
+        guard !wordsRead(context, answering: ask), ask == suggesting.asked, let line = suggesting.line else { return }
         suggesting.asked = nil
         let field = context.flatMap { _ in autocompleteField() }
         if let id = suggesting.reading {
             suggesting.reading = nil
             return send(autocompleteActions(line.read(field, id: id), confirmed: true))
         }
+        if rowsShown, let field, !line.rowsStand(in: field) { send(rowsEnded()) }
         guard suggesting.text != nil else { return }
         switch field.map(line.standing) {
         case .here?: send(autocompleteStands())
@@ -104,7 +113,7 @@ extension ComposerSession {
         }
     }
 
-    private func autocompleteField() -> AutocompleteLine.Field? {
+    func autocompleteField() -> AutocompleteLine.Field? {
         guard let context, !field.keepsNothing else { return nil }
         return AutocompleteLine.Field(
             before: context.before, after: context.after, selection: context.selection,
@@ -134,28 +143,32 @@ extension ComposerSession {
         suggesting.asked = askField()
     }
 
-    private func autocompleteActions(_ actions: [AutocompleteLine.Action], confirmed: Bool = false, asksNow: Bool = false) -> [Output] {
+    private func suggested(_ text: String, offers: Bool, confirmed: Bool, asksNow: Bool) -> [Output] {
+        (suggesting.text, suggesting.offers, suggesting.confirming) = (text, offers, 0)
+        if confirmed || asksNow && suggesting.up { return autocompleteStands() }
+        if asksNow { lookAtField() } else { lookAgain() }
+        return []
+    }
+
+    func autocompleteActions(_ actions: [AutocompleteLine.Action], confirmed: Bool = false, asksNow: Bool = false) -> [Output] {
         var outputs: [Output] = []
         for action in actions {
             switch action {
             case let .show(text):
-                suggesting.text = text
-                suggesting.confirming = 0
-                if confirmed || asksNow && suggesting.up {
-                    outputs += autocompleteStands()
-                } else if asksNow {
-                    lookAtField()
-                } else {
-                    lookAgain()
-                }
+                outputs += suggested(text, offers: false, confirmed: confirmed, asksNow: asksNow)
+            case let .offer(text):
+                outputs += suggested(text, offers: true, confirmed: confirmed, asksNow: asksNow)
             case .hide:
                 suggesting.text = nil
                 guard suggesting.up else { continue }
                 suggesting.up = false
                 host.ghostChanged(in: self)
-                outputs += tellPanel(composer.wantsPanel || SessionText.panelInput(composer) != nil || clipboardShown || showsTranslateChip)
+                let typed = composer.wantsPanel || SessionText.panelInput(composer) != nil
+                outputs += tellPanel(typed || clipboardShown || rowsShown || showsTranslateChip)
             case let .put(text):
                 outputs += put(text)
+            case let .read(id) where id < 0:
+                suggesting.wordsAsked = askField().map { ($0, id) }
             case let .read(id):
                 suggesting.reading = id
                 suggesting.confirming = 0
@@ -166,6 +179,6 @@ extension ComposerSession {
                 host.perform(.notice(text), in: self)
             }
         }
-        return outputs
+        return outputs + rowActions()
     }
 }

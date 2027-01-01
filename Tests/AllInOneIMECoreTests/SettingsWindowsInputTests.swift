@@ -166,16 +166,13 @@ struct SettingsWindowsInputTests {
     }
 
     @Test(arguments: [SettingsPlatform.windows, .mac])
-    func windowsHasThePinyinSchemesOnly(platform: SettingsPlatform) throws {
+    func everyPinyinSchemeIsOffered(platform: SettingsPlatform) throws {
         let rig = try SettingsRig(#""inputLanguages": ["zh"]"#, platform: platform)
-        let schemes = PinyinScheme.allCases.filter { platform == .mac || $0.isPinyin }
-        #expect(rig.offered("pinyinScheme") == schemes.map(\.rawValue))
-        #expect(rig.set("pinyinScheme", .string(PinyinScheme.xiaohe.rawValue)) == nil)
-        #expect(try rig.config().typedPinyin == .xiaohe)
-        for scheme in PinyinScheme.allCases where !schemes.contains(scheme) {
-            #expect(rig.set("pinyinScheme", .string(scheme.rawValue))?.code == .badValue, "\(scheme)")
+        #expect(rig.offered("pinyinScheme") == PinyinScheme.allCases.map(\.rawValue))
+        for scheme in PinyinScheme.allCases {
+            #expect(rig.set("pinyinScheme", .string(scheme.rawValue)) == nil)
+            #expect(try rig.config().typedPinyin == scheme)
         }
-        #expect(try rig.config().typedPinyin == .xiaohe)
     }
 
     @Test(arguments: [("  Alex Chen, alexc \t", "Alex Chen, alexc"), ("张伟\n", "张伟"), ("   ", "")])
