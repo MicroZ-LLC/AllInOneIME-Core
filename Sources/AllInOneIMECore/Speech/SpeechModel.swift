@@ -19,7 +19,8 @@ public struct SpeechModel: Sendable {
         sha256: "05c9e10cecb37f6fc0cac0e786195dba82f12c15021f0b8a09473dbf3b6f090d")
 
     static let engine = File(
-        name: "AllInOneIMESpeech", bytes: 0, sha256: "",
+        name: "AllInOneIMESpeech", bytes: 12_328_192,
+        sha256: "cd62baf22f0c99a3c00e15279b15b84941e5b8923e1d68c24ba38579dd9d237e",
         source: "https://github.com/MicroZ-LLC/AllInOneIME-languages/releases/download/speech-engine-1/", runs: true)
 
     let folder: URL
