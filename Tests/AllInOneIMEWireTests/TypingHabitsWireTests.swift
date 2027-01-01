@@ -9,6 +9,10 @@ private final class HabitsHost: WireHost, @unchecked Sendable {
     let typingConfig: Config
     let engine = FakeEngine()
     var notices: [String] = []
+    var clicked = false
+    var heldKeys: HeldKeyProbe {
+        HeldKeyProbe(clicked: { [unowned self] in defer { clicked = false }; return clicked })
+    }
     var words: [String] = []
     let clock = AllInOneIMEWire.ManualClock()
 
@@ -38,7 +42,7 @@ private final class HabitsHost: WireHost, @unchecked Sendable {
 
 private final class Desk {
     let host: HabitsHost
-    let session: ComposerSession
+    private(set) var session: ComposerSession
     var document = ""
     var readable = true
     private var focus: UInt32 = 0
@@ -49,9 +53,20 @@ private final class Desk {
         config.uiLanguage = "en"
         (config.inputLanguages, config.defaultInput) = ([.chinese, .english], start)
         host = HabitsHost(config)
-        session = ComposerSession(
+        session = Self.session(host, app: app, process: process)
+        refocus()
+    }
+
+    private static func session(_ host: HabitsHost, app: String, process: String) -> ComposerSession {
+        ComposerSession(
             sid: 1, field: WireField(app: app, process: process, scopes: [0], layout: "00000409"), peer: .trustedClient,
             composer: Composer(), keepsComposer: false, host: host, allowsForeground: false, enqueue: { $0() })
+    }
+
+    func openAnew() {
+        _ = session.blur()
+        session.close()
+        session = Self.session(host, app: session.field.app, process: session.field.process)
         refocus()
     }
 
@@ -123,7 +138,9 @@ struct TypingHabitsWireTests {
         let desk = Desk()
         for _ in 0..<3 { desk.host.learned.mixedSpacing(.spacedByUser) }
         desk.readable = false
-        desk.pick("women", "bedrock")
+        desk.type("women ")
+        desk.host.clicked = true
+        desk.pick("bedrock")
         #expect(desk.document == "我们Bedrock")
         let editor = Desk(app: "win:code.exe", process: "code.exe")
         for _ in 0..<3 { editor.host.learned.mixedSpacing(.spacedByUser) }
@@ -134,13 +151,13 @@ struct TypingHabitsWireTests {
     @Test func anAppSwitchedTwiceStartsInThatInput() {
         let desk = Desk()
         for round in 1...2 {
-            desk.refocus()
+            desk.openAnew()
             #expect(desk.session.composer.inputLanguage == .chinese)
             desk.shift()
             desk.type("hi")
             #expect(desk.said("from now on") == (round == 2 ? 1 : 0))
         }
-        desk.refocus()
+        desk.openAnew()
         #expect(desk.session.composer.inputLanguage == .english)
     }
 
@@ -156,7 +173,7 @@ struct TypingHabitsWireTests {
 
     @Test func englishWordsTypedInEnglishAreToldAndOnesClickedIntoArent() {
         let desk = Desk(start: .english)
-        desk.type("use terraform now ")
+        desk.type("use terraform now terraform then ")
         #expect(desk.host.words.contains("terraform"))
         desk.refocus()
         desk.host.words = []
@@ -182,7 +199,7 @@ struct TypingHabitsWireTests {
             let (open, desk) = (Desk(start: .english), Desk(start: .english))
             _ = desk.session.focus(serial: 1, field: field)
             for desk in [open, desk] {
-                desk.type("use terraform ")
+                desk.type("use terraform for terraform ")
                 ends(desk)
             }
             #expect(open.host.words.contains("terraform") && desk.host.words.isEmpty, "\(desk.host.words)")

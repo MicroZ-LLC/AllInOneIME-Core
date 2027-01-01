@@ -166,7 +166,7 @@ struct SuggestionRowsWireTests {
         #expect(try app.press(Self.down) && app.press(Self.enter))
         #expect(app.before == "const" && session.composer.codeWord == nil && !app.panelShown, "\(app.before)")
         try app.type(" ab")
-        #expect(app.panelShown && session.input.shownPanel()?.input != nil && app.before == "const ")
+        #expect(app.panelShown && session.input.panelUp()?.input != nil && app.before == "const ")
         try app.type(" ")
         _ = try await app.settle(0.5) { !app.panelShown }
         #expect(app.before == "const ab " && !app.panelShown, "\(app.before)")

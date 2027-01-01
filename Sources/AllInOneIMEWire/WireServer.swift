@@ -533,7 +533,7 @@ public final class WireServer: @unchecked Sendable {
             guard let row = Int(words[2]), let connection = lock.guarded({ connections[id] }) else { return false }
             connection.queue.sync {
                 guard let sid = connection.focused, let session = connection.sessions[sid]?.session else { return }
-                session.deliver(.pick(row), from: .click)
+                session.choose(row)
             }
             drainAll()
             return true

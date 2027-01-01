@@ -108,6 +108,8 @@ extension InputSession {
 
     public var clipboardShown: Bool { clipboard.shown }
     public var clipboardReading: Bool { clipboard.reading != nil }
+    public var clipboardPutsOnFound: Bool { clipboard.putOnFound }
+    public var clipboardHoldsKeys: Bool { !clipboard.held.isEmpty }
 
     func clipboardTookKey() {
         shiftHold.keyDown()

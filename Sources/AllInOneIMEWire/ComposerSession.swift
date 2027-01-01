@@ -108,6 +108,7 @@ public final class ComposerSession: @unchecked Sendable {
         if textStaysHere { _ = input.fieldTold(nil) }
         outputs += self.outputs { input.apply(composer.setTranslateMode(host.translateSession(in: self))) }
         draftFocused()
+        if panelShown { outputs += panelNow() }
         return outputs + translateChipBack()
     }
 
@@ -185,8 +186,11 @@ public final class ComposerSession: @unchecked Sendable {
         if event.isRepeat, input.isPasteAnywhere(event) { return (clipboardActive, []) }
         if clipboardActive { event = Self.withoutHeldControl(event) }
         clipboardMayOpen(event)
+        if frame.ctx == nil { clickedUnseen() }
         let gone = ghostBeforeKey(event, frame.ctx)
         var response = SessionResponse()
+        pasting.keysFollow = input.clipboardPutsOnFound
+        defer { pasting.keysFollow = false }
         let listed = clipboardShown, composing = composer.isComposing
         _ = acting(from: .key) {
             response = input.handle(.key(event, told(frame.ctx)))

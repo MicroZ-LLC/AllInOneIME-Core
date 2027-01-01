@@ -139,6 +139,8 @@ import Testing
         let field = ConversationWireTests.Field(title: "")
         field.context = WireContext(sel: [0, 5], before: "", selText: "hello")
         let selection = Composer.Selection(text: "hello", range: 0..<5)
+        let shift = WireKey(vk: 0x10, scan: 0x2A, text: "", modifiers: [])
+        field.base.send(.keyUp(KeyFrame(sid: 1, t: field.base.t, key: shift, ctx: field.context)))
         field.session.feed { _ in [.replaceSelection("HELLO", selection)] }
         if replaced { field.context = WireContext(sel: [5, 5], before: "HELLO") }
         for _ in 0..<4 {

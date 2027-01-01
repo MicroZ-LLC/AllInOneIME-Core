@@ -16,6 +16,13 @@ extension ComposerSession {
         whenAlive { [self] in deliver(event, from: origin) }
     }
 
+    public func choose(_ choice: Int) {
+        whenAlive { [self] in
+            guard let row = input.panelUp()?.shown.rows.firstIndex(where: { $0.choice == choice }) else { return }
+            deliver(.pick(row), from: .click)
+        }
+    }
+
     public func ask(_ body: @escaping @Sendable (InputSession) -> [SessionOutput]) {
         whenAlive { [self] in act(from: .async) { body(input) } }
     }
@@ -31,6 +38,8 @@ extension ComposerSession {
     }
 
     func deliver(_ event: SessionEvent, from origin: Origin = .async) {
+        pasting.keysFollow = input.clipboardHoldsKeys
+        defer { pasting.keysFollow = false }
         if case .timer(.voiceHold) = event, !isFocused || field.secure || input.keepsDraft { return }
         act(from: origin) { input.handle(event).outputs }
     }
@@ -141,7 +150,7 @@ extension ComposerSession {
         return tellPanel(shown || ghostShowing.up || showsTranslateChip)
     }
 
-    func panelNow() -> [Output] { panel(shown: input.shownPanel() != nil) }
+    func panelNow() -> [Output] { panel(shown: input.panelUp() != nil) }
 
     private func putInPlace(_ text: String, _ check: ReplacementCheck) -> [Output] {
         guard !check.expected.isEmpty, context?.before.hasSuffix(check.expected) == true else {

@@ -114,7 +114,7 @@ final class TestHost: WireHost, @unchecked Sendable {
         }
         record("sid \(session.sid): \(ComposerSession.kind(of: effect))")
         switch effect {
-        case .armVoice, .startVoice, .stopVoice, .cancelVoice, .inputLanguageChanged: return false
+        case .armVoice, .startVoice, .stopVoice, .cancelVoice, .inputLanguageChanged, .report: return false
         default: return true
         }
     }

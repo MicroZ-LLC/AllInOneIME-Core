@@ -12,6 +12,7 @@ struct ClipboardPasting {
     var byPasteKey = false
     var passedOn = false
     var picks = false
+    var keysFollow = false
 
     mutating func takePassedOn() -> Bool {
         defer { (byPasteKey, passedOn) = (false, false) }
@@ -36,7 +37,7 @@ extension ComposerSession {
     }
 
     func watchClipboard() {
-        input.services.pastesInTerminal = { [weak self] in self.map { $0.host.pastesLines(in: $0) } ?? false }
+        input.services.pastesInTerminal = { [weak self] in self.map { !$0.pasting.keysFollow && $0.host.pastesLines(in: $0) } ?? false }
         input.services.clipboardHistory.clipboardIsAsShown = { [weak self] in self?.clipboardIsAsShown ?? false }
     }
 
@@ -80,7 +81,7 @@ extension ComposerSession {
     }
 
     func pastesPicked(_ text: String) -> Bool {
-        guard pasting.picks, text == pasting.text, clipboardIsAsShown, !host.runsWhatIsTyped(self) else { return false }
+        guard pasting.picks, !pasting.keysFollow, text == pasting.text, clipboardIsAsShown, !host.runsWhatIsTyped(self) else { return false }
         return pastesItself()
     }
 

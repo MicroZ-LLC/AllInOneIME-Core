@@ -18,6 +18,7 @@ final class ClipboardHost: WireHost, @unchecked Sendable {
     private(set) var images: [String] = []
     private(set) var imagePastes: [Int] = []
     private(set) var imagesForCommand: [String] = []
+    var imageFile: URL?
     private(set) var fieldsLeft = 0
     private(set) var panelShown = false
     private(set) var effects: [Composer.Effect] = []
@@ -27,9 +28,9 @@ final class ClipboardHost: WireHost, @unchecked Sendable {
         services.clipboardHistory = ClipboardHistoryServices(
             state: { [unowned self] in offers ? .recording : .unavailable }, items: { [unowned self] in items },
             canPassPasteKey: { true }, now: { ClipboardApp.now },
-            imageData: { [unowned self] id in
+            imageFile: { [unowned self] id in
                 imagesForCommand.append(id)
-                return Data([0x89, 0x50, 0x4E, 0x47])
+                return imageFile
             })
         return services
     }
@@ -73,16 +74,24 @@ final class ClipboardAnswers: @unchecked Sendable {
         lock.unlock()
     }
 
-    private func answer(to filter: String) -> SessionEvent? {
+    private func first(_ wanted: (SessionEvent) -> Bool) -> SessionEvent? {
         lock.lock()
         defer { lock.unlock() }
-        return events.first { if case .task(_, .clipboardFiltered(_, filter)) = $0 { true } else { false } }
+        return events.first(where: wanted)
     }
 
     func found(_ filter: String) async -> SessionEvent? {
+        await event { if case .task(_, .clipboardFiltered(_, filter)) = $0 { true } else { false } }
+    }
+
+    func image() async -> SessionEvent? {
+        await event { if case .task(_, .clipboardKeptImage) = $0 { true } else { false } }
+    }
+
+    private func event(_ wanted: (SessionEvent) -> Bool) async -> SessionEvent? {
         let deadline = Date().addingTimeInterval(60)
         while Date() < deadline {
-            if let event = answer(to: filter) { return event }
+            if let event = first(wanted) { return event }
             try? await Task.sleep(for: .milliseconds(5))
         }
         return nil
@@ -106,6 +115,7 @@ final class ClipboardApp {
     init(_ texts: [String] = ["gamma", "beta"], process: String = "notepad.exe", secure: Bool = false,
          peer: WirePeer = .trustedClient, on: Bool = true) {
         host = ClipboardHost()
+        host.runsText = ComposerSession.isTerminal(process)
         session = Self.session(host, process: process, secure: secure, peer: peer)
         var items = texts.enumerated().map { ClipboardHistoryItem(text: $1, copiedAt: Self.now - Double($0) * 60) }
         items.append(ClipboardHistoryItem(image: Self.shot, copiedAt: Self.now - 600))

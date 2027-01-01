@@ -57,9 +57,9 @@ struct ComposerClipboardKeysTests {
         #expect(ran(app), "\(app.host.effects)")
     }
 
-    @Test(arguments: [("hi u", ["memo 1", "h", "i", " ", "u"], ""), ("@im", ["memo 1"], "@im")] as [(String, [String], String)])
+    @Test(arguments: [("hi u", ["memo 1", "h", "i", " ", "u"], ""), ("@im", ["memo 1\n"], "@im")] as [(String, [String], String)])
     func keysTypedWhileTheRowsAreFoundGoToTheComposerAfterTheText(typed: String, commits: [String], draft: String) async throws {
-        let app = ClipboardApp([Self.long, "memo 1"])
+        let app = ClipboardApp([Self.long, commits[0]])
         #expect(app.open(clipboard: Self.long))
         app.type("memo")
         #expect(app.enter())

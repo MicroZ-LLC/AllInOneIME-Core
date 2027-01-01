@@ -13,7 +13,7 @@ extension ComposerSession {
 
     private func linesToPaste(_ text: String) -> String? {
         let lines = Self.pastedLines(text)
-        return Composer.actsInTerminal(lines) && host.pastesLines(in: self) ? lines : nil
+        return !pasting.keysFollow && Composer.actsInTerminal(lines) && host.pastesLines(in: self) ? lines : nil
     }
 
     func caretSteps(_ back: Int, after text: String?) -> Int? {

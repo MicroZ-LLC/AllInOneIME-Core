@@ -60,6 +60,7 @@ struct ComposerSessionTests {
         let id = client.nextID
         #expect(client.send(.endComposition(sid: 1, reason: "timeout")) == [.result(re: id, outputs: [.panel(shown: false)])])
         #expect(client.type(" x ") == [])
+        client.press(vk: 0x0D, scan: 0x1C, text: "\r")
         #expect(client.type("@") == [.panel(shown: true)])
     }
 
@@ -95,6 +96,7 @@ struct ComposerSessionTests {
     @Test func whatWasDoneLastIsKeptForAReportWithoutWhatWasTyped() throws {
         let client = Client(), trace = client.engine.host.reportTrace
         client.type("hi")
+        client.press(vk: 0x0D, scan: 0x1C, text: "\r")
         client.type("@im")
         client.press(vk: 0x1B, scan: 0x01, text: "\u{1B}")
         let lines = trace.trace.lines(at: .infinity).map { $0.split(separator: " ", maxSplits: 1).last.map(String.init) ?? "" }

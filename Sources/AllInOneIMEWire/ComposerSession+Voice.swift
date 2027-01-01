@@ -58,6 +58,11 @@ extension ComposerSession {
         }
     }
 
+    func clickedUnseen() {
+        guard !composer.isComposing, !composer.wantsPanel, !clipboardActive, !input.keepsDraft, clicked() else { return }
+        _ = acting(from: .key) { input.handle(.pointerDown).outputs }
+    }
+
     func clicked() -> Bool {
         let clicked = host.heldKeys.clicked()
         if clicked {

@@ -205,11 +205,16 @@ struct ComposerClipboardListTests {
         #expect(!app.session.clipboardShown && !app.host.panelShown)
     }
 
-    @Test func aCommandGetsTheChosenImage() throws {
+    @Test func aCommandGetsTheChosenImage() async throws {
         let app = ClipboardApp()
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".png")
+        try Data([0x89, 0x50, 0x4E, 0x47]).write(to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        app.host.imageFile = file
         app.type("@improve ")
         #expect(app.open())
         app.session.choose(row: 2)
+        app.session.told(try #require(await app.answers.image()))
         #expect(app.host.images.isEmpty && app.host.imagesForCommand == ["abc123"] && app.commits.isEmpty)
         #expect(app.host.effects.contains { ComposerSession.kind(of: $0) == "recognizeText" }, "\(app.host.effects)")
     }

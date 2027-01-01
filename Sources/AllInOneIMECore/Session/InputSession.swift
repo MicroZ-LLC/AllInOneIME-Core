@@ -76,7 +76,7 @@ public final class InputSession {
     private var noticeToken = 0
     private var voiceArmToken = 0
     var voiceHeardAt: TimeInterval = 0
-    private var lastInserted: String?
+    private var lastInserted: (given: String, put: String)?
     private var catalog = CatalogCache()
     private var pluginsRescannedIn = -1
     private var pluginsTaken: [InstalledPlugin] = []
@@ -400,7 +400,7 @@ public final class InputSession {
         let valid = services.suggestions.settingsValid()
         if valid { services.autocomplete.saw(switch: config.autocomplete) }
         autocompleteTakeSettings(config)
-        guard !keepsComposer else { return }
+        guard !keepsComposer else { return appliedDefaultInput = appliedDefaultInput ?? composer.input }
         let app = app ?? self.app
         composer.voiceEnabled = Features.voiceInput && config.voiceInput && services.voiceSupported()
         composer.actionKey = config.actionKey
@@ -750,9 +750,9 @@ public final class InputSession {
                 }
                 if suggesting.shown { suggestionsUpdate() }
             case let .commit(text):
+                lastInserted = (text, intoField(text))
                 let text = intoField(text)
                 emit(.commit(text))
-                lastInserted = text
                 lastTyped.committed(text, at: ProcessInfo.processInfo.systemUptime)
                 followEnglishInserted(text)
             case let .commitAfterKey(text):
@@ -769,7 +769,7 @@ public final class InputSession {
                     log.notice(
                         "selection replaced (\(selection.range == nil ? "what is selected" : "its range"), \(text.count) characters)")
                 }
-                lastInserted = text
+                lastInserted = (text, text)
                 lastTyped.forget(sessionText: true)
                 followEnglishInserted(text)
             case let .typeOut(text):
@@ -779,7 +779,7 @@ public final class InputSession {
                 lastTyped.committed(text, at: ProcessInfo.processInfo.systemUptime)
                 followEnglishInserted(text)
             case let .moveCaret(back):
-                emit(.moveCaret(back: back, after: lastInserted))
+                emit(.moveCaret(back: lastInserted.map { Self.caretBack(back, in: $0) } ?? back, after: lastInserted?.put))
                 lastTyped.forget()
             case let .startConversion(input, id):
                 if refusedForSecureInput(id: id) { break }
