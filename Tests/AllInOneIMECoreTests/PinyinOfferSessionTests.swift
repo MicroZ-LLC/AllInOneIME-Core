@@ -149,6 +149,21 @@ struct PinyinOfferSessionTests {
         }
     }
 
+    @Test func escapeHoldsWhereTheSystemCapitalized() async {
+        await inEnglish {
+            let r = rig()
+            r.host.type(Self.letters)
+            r.host.document = "Womingtiandao"
+            r.pauseEnds()
+            r.clock.advance(0.5)
+            #expect(r.host.offer != nil && r.host.press(Keys.escape) && r.host.offer == nil)
+            r.host.press(Self.delete)
+            r.host.document.removeLast()
+            r.write("o")
+            #expect(r.host.document == "Womingtiandao" && r.host.offer == nil)
+        }
+    }
+
     @Test func tabIsTheAppsWithoutAnOffer() async {
         await inEnglish {
             let r = rig()

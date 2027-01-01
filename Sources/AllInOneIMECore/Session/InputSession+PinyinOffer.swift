@@ -75,6 +75,8 @@ extension InputSession {
         emit(.startTimer(.pinyinOffer(pinyinOffer.token), after: PinyinOfferField.pause))
     }
 
+    public static func isForTypedPinyin(reading id: Int) -> Bool { id <= PinyinOfferField.firstReading }
+
     public func pinyinOfferAsksThePage(_ id: Int) -> Bool {
         guard id == pinyinOffer.reading, passwordField != .yes, passwordField != .no, currentField.chromiumBrowser, !secureInputActive(),
             pinyinOffer.pageAsked?.focus != fieldSession
@@ -190,5 +192,5 @@ extension InputSession {
         InterfaceWords(language: UIText.language).tr("转成中文：\(chinese)", "Turn into Chinese: \(chinese)")
     }
 
-    private static func declinedKey(_ letters: String) -> String { TypedPinyin.plain(letters).filter { $0 != " " } }
+    private static func declinedKey(_ letters: String) -> String { TypedPinyin.plain(letters).lowercased().filter { $0 != " " } }
 }
