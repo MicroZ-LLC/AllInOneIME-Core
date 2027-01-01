@@ -164,7 +164,7 @@ struct KeptDraftWireTests {
         try leave(app)
         try app.send(.open(sid: 2, field: GoldenWriter.notepad))
         try app.send(.focus(sid: 2, focus: 1, field: nil))
-        app.pass(0.4)
+        app.pass(DraftKeeper.focusSettles)
         #expect(!session.composer.wantsPanel && session.draftPlace == nil)
     }
 
@@ -191,6 +191,22 @@ struct KeptDraftWireTests {
         try app.send(.keyDown(KeyFrame(sid: 2, t: 1, key: try WireAutocompleteApp.key("h"), ctx: nil)))
         try app.handlePushes()
         #expect(!session.composer.wantsPanel && session.draftPlace == nil)
+    }
+
+    @Test(arguments: ["Dear team\n", ""])
+    func aFocusOnItsWayBackThroughTheAppsOtherFieldsKeepsIt(before: String) throws {
+        let (app, session) = try half(before: before)
+        let typed = session.composer.shownDraft
+        try leave(app)
+        try app.send(.open(sid: 2, field: GoldenWriter.notepad))
+        try app.send(.focus(sid: 2, focus: 1, field: nil))
+        app.pass(0.025)
+        try app.send(.blur(sid: 2))
+        try app.focus()
+        try leave(app)
+        try app.focus()
+        app.pass(1)
+        #expect(app.panelShown && session.composer.shownDraft == typed && app.commits.isEmpty)
     }
 
     @Test func typingInAnotherAppEndsItButLookingAtOneDoesNot() throws {
@@ -256,6 +272,42 @@ struct KeptDraftWireTests {
         (app.before, app.after) = (before, after)
         try app.focus()
         #expect(app.panelShown == comesBack && session.composer.wantsPanel == comesBack && app.commits.isEmpty)
+    }
+
+    @Test(arguments: [("niha", "niha"), ("wo niha", "我niha"), ("@img niha", "@imgniha")])
+    func aWordHalfTypedGoesInAsItsLettersWhereNothingIsKept(_ typed: String, _ goesIn: String) throws {
+        let app = try WireAutocompleteApp(offers: false)
+        let session = try #require(app.host.session)
+        (app.before, app.after) = ("", nil)
+        session.composer.engine = FakeEngine()
+        session.composer.setInputMode(.chinese)
+        try app.type(typed)
+        try leave(app)
+        #expect(app.commits.joined() == goesIn)
+        #expect(!session.composer.isComposing && !app.panelShown)
+    }
+
+    @Test func aWordHalfTypedDoesNotGoIntoTheNextFieldOfTheSameWindow() throws {
+        let app = try WireAutocompleteApp(offers: false)
+        let session = try #require(app.host.session)
+        (app.before, app.after) = ("", "")
+        session.composer.engine = FakeEngine()
+        session.composer.setInputMode(.chinese)
+        try app.type("niha")
+        try leave(app, toAnotherField: true)
+        #expect(app.commits.isEmpty && !session.composer.isComposing && !app.panelShown)
+    }
+
+    @Test func aCommandKeptForAnEmptyFieldIsGoneOnceTheNextFieldOfTheWindowIsClicked() throws {
+        let (app, session) = try half(before: "")
+        try leave(app)
+        app.answersReads = false
+        try app.focus()
+        #expect(session.draftPlace != nil)
+        try leave(app, toAnotherField: true)
+        app.answersReads = true
+        try app.focus()
+        #expect(session.draftPlace == nil && !session.composer.wantsPanel && !app.panelShown && app.commits.isEmpty)
     }
 
     @Test func aCommandAlreadySentIsNotKept() throws {

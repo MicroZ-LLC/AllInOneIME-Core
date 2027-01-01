@@ -2,7 +2,7 @@ import AllInOneIMECore
 import Foundation
 
 final class DraftKeeper: @unchecked Sendable {
-    static let settles = 0.3
+    static let focusSettles: TimeInterval = 0.3
 
     private let lock = NSLock()
     private weak var owner: ComposerSession?
@@ -15,7 +15,11 @@ final class DraftKeeper: @unchecked Sendable {
         if let former, former !== session { former.dropDraftSoon() }
     }
 
-    func focused(_ session: ComposerSession) { drop { $0.peer.pid == session.peer.pid && $0 !== session } }
+    func waitsInAnotherField(of session: ComposerSession) -> Bool {
+        lock.guarded { owner.map { $0.peer.pid == session.peer.pid && $0 !== session } ?? false }
+    }
+
+    func settled(in session: ComposerSession) { drop { $0.peer.pid == session.peer.pid && $0 !== session } }
 
     func typedIn(_ session: ComposerSession) { drop { $0 !== session } }
 
@@ -49,9 +53,19 @@ extension WireServer {
 extension ComposerSession {
     var draftMayWait: Bool { !textStaysHere && context?.after != nil }
 
+    func leaving(toAnotherField: Bool) -> InputSession.Leaving {
+        guard draftMayWait else { return toAnotherField ? .dropsDraft : .putsLettersIn }
+        return toAnotherField && looksEmpty ? .dropsDraft : .keepsDraft
+    }
+
     var looksEmpty: Bool {
         guard let context else { return true }
         return context.before.isEmpty && context.selText.isEmpty && context.after?.isEmpty ?? true
+    }
+
+    func draftWaitsInAnEmptyField() -> Bool {
+        guard let place = draftPlace?.context else { return false }
+        return place.before.isEmpty && place.selText.isEmpty && place.after?.isEmpty ?? true
     }
 
     func draftWaits() {
@@ -70,7 +84,7 @@ extension ComposerSession {
     }
 
     func draftFocused() {
-        if field.secure { drafts?.dropAll() } else { staysFocused { [self] in drafts?.focused(self) } }
+        if field.secure { drafts?.dropAll() } else { dropsOthersOnceSettled() }
         guard let place = draftPlace else { return }
         guard place.field == field, !textStaysHere else { return dropDraft() }
         askField { [weak self] context in
@@ -79,10 +93,11 @@ extension ComposerSession {
         }
     }
 
-    private func staysFocused(_ then: @escaping @Sendable () -> Void) {
-        host.later(DraftKeeper.settles) { [weak self, serial = focusSerial] in
+    private func dropsOthersOnceSettled() {
+        guard drafts?.waitsInAnotherField(of: self) == true else { return }
+        host.later(DraftKeeper.focusSettles) { [weak self, serial = focusSerial] in
             self?.whenAlive { [weak self] in
-                if let self, isFocused, focusSerial == serial { then() }
+                if let self, isFocused, focusSerial == serial { drafts?.settled(in: self) }
             }
         }
     }

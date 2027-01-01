@@ -142,7 +142,8 @@ public final class ComposerSession: @unchecked Sendable {
         holding.ends()
         deadKey = nil
         let typed = typingOut?.settles == true ? typingEnds(in: context) : typingStops(insertingRest: true)
-        input.keepsDrafts = draftMayWait && !(toAnotherField && looksEmpty)
+        input.onLeaving = leaving(toAnotherField: toAnotherField)
+        if toAnotherField, draftWaitsInAnEmptyField() { dropDraft() }
         let left = outputs { input.handle(.blur).outputs }
         draftWaits()
         ghostShowing.left()

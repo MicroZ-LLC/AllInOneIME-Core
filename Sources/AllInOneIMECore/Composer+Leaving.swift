@@ -7,6 +7,13 @@ extension Composer {
         return dropped + commitAll(convertingComposition: false, because: reason)
     }
 
+    func leaveFieldThatKeepsNothing() -> [Effect] {
+        let lettersStay = engineState.isComposing && !(oneAt != nil && draft == commandTrigger)
+        guard lettersStay, voice == .off, parkedForSelection == nil, !selectionPending, !leavesNothing else { return leaveField() }
+        modifierChangesMissed()
+        return commitAsTyped()
+    }
+
     public func leftWhileListening(_ reason: VoiceEnd) -> [Effect] {
         guard case let .listening(id, _) = voice else { return [] }
         return cancelVoice(id, because: reason)

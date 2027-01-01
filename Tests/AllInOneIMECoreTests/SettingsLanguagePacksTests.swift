@@ -106,12 +106,12 @@ struct SettingsVoiceOnWindowsTests {
         #expect(on.field("voiceInput")?.status == "Windows keeps the microphone from apps")
         #expect(on.field("voiceModel")?.actions == ["install"] && on.ids.contains("voiceLimitMinutes"))
         #expect(try rig(true, .downloading(0.42)).field("voiceModel")?.status == "Downloading 42%")
-        #expect(try rig(true, .installed).field("voiceModel")?.actions == ["removePack"])
+        #expect(try rig(true, .installed).field("voiceModel")?.actions == ["delete"])
     }
 
     @Test func itsModelIsDownloadedAndRemovedThere() async throws {
         #expect(try await rig().perform("voiceModel", "install")?.message == "No network")
-        #expect(try await rig(true, .installed).perform("voiceModel", "removePack") == nil)
+        #expect(try await rig(true, .installed).perform("voiceModel", "delete") == nil)
     }
 }
 

@@ -296,7 +296,8 @@ public final class SettingsAssistant: Sendable {
         facts.unchecked = [.inputMethod, .appleIntelligence, .secureInput, .iCloudSync]
         facts.configData = try? Data(contentsOf: access.url)
         do {
-            let config = try facts.configData == nil ? Config.default : Config.load(from: access.url)
+            let isNew = facts.configData == nil && !FileManager.default.fileExists(atPath: access.url.path)
+            let config = try isNew ? Config.default : Config.load(from: access.url)
             facts.config = config
             for provider in Provider.allCases where provider != .bedrock && provider != .apple {
                 facts.keySaved[provider] = signedIn(provider, config, access)

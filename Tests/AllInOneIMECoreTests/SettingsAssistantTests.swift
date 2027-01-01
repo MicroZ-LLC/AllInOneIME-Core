@@ -99,9 +99,13 @@ struct SettingsAssistantTests {
         #expect(rig.field("assistant.changes")?.status?.contains("wasn't sent") == true)
     }
 
-    @Test func nothingIsAskedOfAnAIWhileTheSettingsCannotBeRead() async throws {
+    @Test(arguments: [true, false])
+    func nothingIsAskedOfAnAIWhileTheSettingsCannotBeRead(_ isFile: Bool) async throws {
         let (rig, model) = try rig()
-        try Data("{ not json".utf8).write(to: rig.url)
+        if isFile { try Data("{ not json".utf8).write(to: rig.url) } else {
+            try? FileManager.default.removeItem(at: rig.url)
+            try FileManager.default.createDirectory(at: rig.url, withIntermediateDirectories: false)
+        }
         #expect(await send(rig, "check.run", "check.run", "nothing happens as I type") == nil)
         try await wait { rig.field("check.run")?.status?.hasPrefix("Couldn't ask the AI: ") == true }
         #expect(model.prompts.isEmpty && rig.field("check.findings")?.items?.isEmpty == false)

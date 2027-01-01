@@ -236,9 +236,9 @@ struct SourceSettingsTests {
 
     private struct GitThatStopsHalfway: GitRunning {
         func run(_ arguments: [String], in directory: URL?) async throws -> GitResult {
-            let hard = arguments.contains("--hard") ? arguments.last : nil
+            let commit = arguments.contains("reset") ? arguments.last : nil
             let head = try await GitProgram().run(["rev-parse", "HEAD"], in: directory).output.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard let directory, arguments.contains("checkout") || (hard != nil && hard != head) else {
+            guard let directory, arguments.contains("checkout") || (commit != nil && commit != head) else {
                 return try await GitProgram().run(arguments, in: directory)
             }
             try Data("{}".utf8).write(to: directory.appendingPathComponent(ExtensionBundle.manifestName))
@@ -281,6 +281,33 @@ struct SourceSettingsTests {
         if let pin { sources.pin(added, to: pin) } else { sources.update(added) }
         try await wait("failed") { sources.statuses()[added.url]?.error?.contains("unlink") == true && !sources.isBusy(added) }
         #expect(try Data(contentsOf: Self.manifest(in: clone)) == edit && sources.statuses()[added.url]?.trusted == true)
+    }
+
+    @Test func anUpdateLeavesTheFilesItDoesNotTouchAsTheyWereEdited() async throws {
+        let (rig, repository) = try await rig()
+        try Data("theirs".utf8).write(to: repository.folder.appendingPathComponent("notes.txt"))
+        try await repository.commit("Notes")
+        try await addTrusted(rig, repository)
+        try repository.write("", command: "goodbye")
+        try await repository.commit("Another command")
+        let sources = try #require(rig.service.sources), added = try #require(try rig.config().extensionSources.first)
+        let notes = ExtensionSources.cloneFolder(for: added.url, root: sources.root).appendingPathComponent("notes.txt")
+        try Data("mine".utf8).write(to: notes)
+        sources.update(added)
+        try await wait("updated") { source(rig)?.detail?.contains("Loaded: @goodbye") == true && !sources.isBusy(added) }
+        #expect(try String(contentsOf: notes, encoding: .utf8) == "mine")
+    }
+
+    @Test func anUpdateThatWouldReplaceWhatWasEditedIsRefused() async throws {
+        let (rig, _, added) = try await addedBeforeAnotherCommand()
+        let sources = try #require(rig.service.sources), before = sources.statuses()[added.url]?.commit
+        let manifest = Self.manifest(in: ExtensionSources.cloneFolder(for: added.url, root: sources.root))
+        let edit = try Data(contentsOf: manifest) + Data("\n\n".utf8)
+        try edit.write(to: manifest)
+        sources.update(added)
+        try await wait("refused") { sources.statuses()[added.url]?.error != nil && !sources.isBusy(added) }
+        #expect(try Data(contentsOf: manifest) == edit)
+        #expect(sources.statuses()[added.url]?.commit == before && sources.statuses()[added.url]?.trusted == true)
     }
 
     @Test func whatCanNeitherBePutBackNorMarkedIsNotLoaded() async throws {

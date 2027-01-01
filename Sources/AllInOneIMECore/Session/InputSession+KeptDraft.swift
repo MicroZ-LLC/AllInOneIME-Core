@@ -1,6 +1,8 @@
 import Foundation
 
 extension InputSession {
+    public enum Leaving: Sendable { case keepsDraft, putsLettersIn, dropsDraft }
+
     struct KeptDraft {
         var field: FieldInfo
         var since: TimeInterval
@@ -40,12 +42,12 @@ extension InputSession {
         if keptDraft == nil {
             composer.leaveSelectionUnread()
             if composer.dropsCommandDraft || composer.oneAt != nil { composer.typePendingAccent() }
-            if keepsDrafts, composer.waitsForField {
+            if onLeaving == .keepsDraft, composer.waitsForField {
                 composer.modifierChangesMissed()
                 keptDraft = KeptDraft(field: field, since: services.uptime())
                 emit(.panel(nil))
             } else {
-                perform(composer.leaveField())
+                perform(onLeaving == .putsLettersIn ? composer.leaveFieldThatKeepsNothing() : composer.leaveField())
             }
         }
         fieldSession += 1

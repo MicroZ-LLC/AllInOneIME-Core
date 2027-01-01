@@ -9,7 +9,7 @@ public final class InputSession {
     }
     public let tasks: SessionTasks
     public let keepsComposer: Bool
-    public var keepsDrafts = true
+    public var onLeaving = Leaving.keepsDraft
     public var takesEffect: (Composer.Effect) -> Bool = { _ in false }
     public var followsTyping: () -> Bool = { true }
 

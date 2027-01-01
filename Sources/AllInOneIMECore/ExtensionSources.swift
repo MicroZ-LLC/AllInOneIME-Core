@@ -803,7 +803,7 @@ public struct ExtensionSourceManager: Sendable {
                 status.fastForward = false
                 throw ExtensionSourceError.notFastForward
             }
-            try await move(["reset", "-q", "--hard"], to: remote, in: folder)
+            try await move(["reset", "-q", "--keep"], to: remote, in: folder)
         }
         (status.commit, status.commitDate) = try await currentCommit(of: folder)
         status.updates = []

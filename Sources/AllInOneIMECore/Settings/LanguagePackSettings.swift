@@ -57,7 +57,9 @@ extension SettingsSchema {
         }
     }
 
-    func downloadField(_ id: String, label: String, help: String?, _ settings: LanguagePackSettings) -> Field? {
+    func downloadField(
+        _ id: String, label: String, help: String?, removal: String = SettingsAction.removePack, _ settings: LanguagePackSettings
+    ) -> Field? {
         var field = Field(id: id, kind: .button, label: label, help: help)
         switch settings.state() {
         case .missing: field.actions = [SettingsAction.install]
@@ -69,7 +71,7 @@ extension SettingsSchema {
             guard let installed = settings.installed() else { return nil }
             field.status = Self.describe(installed)
             field.actions =
-                (installed.needsUpdate ? [SettingsAction.update] : []) + (settings.remove == nil ? [] : [SettingsAction.removePack])
+                (installed.needsUpdate ? [SettingsAction.update] : []) + (settings.remove == nil ? [] : [removal])
         }
         return field
     }

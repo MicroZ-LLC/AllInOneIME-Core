@@ -37,10 +37,10 @@ extension SettingsSchema {
         let id = Self.voiceModelField
         let label = tr("语音模型", "Speech model")
         let help = tr("听得懂中文和英文，混着说也行。约 134 MB，只下载一次。", "Hears Chinese and English, also mixed. About 134 MB, downloaded once.")
-        downloadField(id, label: label, help: help, model).map { fields.append($0) }
+        downloadField(id, label: label, help: help, removal: SettingsAction.delete, model).map { fields.append($0) }
         guard let remove = model.remove else { return }
         handlers[id] = { action in
-            guard action.name == SettingsAction.removePack else {
+            guard action.name == SettingsAction.delete else {
                 return .failure(SettingsProblem(.notChangeable, field: id, message: SettingsService.notChangeable))
             }
             return remove().map { .failure(SettingsProblem(.failed, field: id, message: $0)) } ?? .success(SettingsActionOutcome())
