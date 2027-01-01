@@ -21,20 +21,25 @@ extension AIConfig {
             }
         }
 
+        func names(_ language: Language) -> Bool { !mentions(of: language).isEmpty }
+
         func verb(of language: Language) -> Verb? {
+            mentions(of: language).sorted { $0.lowerBound < $1.lowerBound }.compactMap(verb(at:)).last
+        }
+
+        private func mentions(of language: Language) -> [Range<String.Index>] {
             let names = AIConfigFit.interfaceLanguages.map(language.name) + [language.displayName, language.englishName]
             let named = names.flatMap { Self.ranges(of: $0, in: sentence, [.caseInsensitive, .diacriticInsensitive]) }
             let short = [LanguagesAsked.letters[language], Self.codes[language]].compactMap { $0 }
-            let mentions = named + short.flatMap { Self.ranges(of: $0, in: sentence, .regularExpression) }
-            return mentions.sorted { $0.lowerBound < $1.lowerBound }.compactMap(verb(at:)).last
+            return named + short.flatMap { Self.ranges(of: $0, in: sentence, .regularExpression) }
         }
 
-        var removesTheOthers: Bool {
+        var onlyTheNamedStay: Bool { removesTheOthers || !Self.ranges(of: Self.onlyStay, in: restricting).isEmpty }
+
+        private var removesTheOthers: Bool {
             !Self.ranges(of: Self.onlyThese, in: restricting).isEmpty
                 || restricting == sentence && Self.ranges(of: Self.others, in: sentence).contains { verb(at: $0) == .removes }
         }
-
-        var namesOnlyOrAll: Bool { !Self.ranges(of: Self.onlyOrAll, in: restricting).isEmpty }
 
         private func verb(at mention: Range<String.Index>) -> Verb? {
             let before = verbs.last { $0.range.upperBound <= mention.lowerBound }
@@ -72,7 +77,7 @@ extension AIConfig.LanguageVerbs {
         (.keeps, #"(?:don['’]?t|do not|never|without|不要|不用|别|別|不)\s*(?:remov|delet|drop|losing|replac|去掉|去除|删|刪|移除|拿掉|换|換)\w*"#),
         (.keeps, #"\bkeep|保留|留着|留著|留下|残し|残す|유지|남기|\bbehalt|\bgard|\bconserv|\bmant"#),
         (.removes, removing), (.removes, removingElsewhere),
-        (.adds, #"\badd|\balso\b|\bplus\b|还要|還要|追加|추가|hinzu|\bauch\b|\bajout|\baussi\b|\ba[nñ]ad|\bagreg|\badicion|\btamb[ié]"#),
+        (.adds, #"\badd|\balso\b|\bplus\b(?! besoin)|还要|還要|追加|추가|hinzu|\bauch\b|\bajout|\baussi\b|\ba[nñ]ad|\bagreg|\badicion|\btamb[ié]"#),
         (.adds, LanguagesAsked.addingHan),
     ]
 
@@ -82,6 +87,7 @@ extension AIConfig.LanguageVerbs {
         #"\b(?:remov|delet|drop|exclud|disabl|replac|swap)|\bget(?:ting)? rid|\btake (?:out|off|away)|\bturn(?:ing)? off|\bwithout\b"#
         + #"|\bno (?:longer|more)\b|\bno(?= (?:english|chinese|french|korean|hindi))|\bstop\b|\b(?:don['’]?t|do not) (?:want|need|use)"#
         + #"|\binstead of|\brather than|去掉|去除|删|刪|移除|不要|不用|不需要|不打|取消|关掉|關掉|拿掉|换掉|換掉|换成|換成|替换|替換|代替"#
+        + #"|取代|别要|別要|改成|改为|改為|\bplus besoin\b|\bswitch(?:ing)? out|\boff the list"#
 
     private static let removingElsewhere =
         #"外し|外す|削除|消し|消す|消去|やめ|いらない|삭제|제거|빼|없애|\bentfern|\bl[oö]sch|\bohne\b|\bstatt\b|\bsupprim|\benl[eè]v"#
@@ -97,7 +103,10 @@ extension AIConfig.LanguageVerbs {
         + #"|\bdem[aá]s\b|\botr[ao]s\b|\boutr[ao]s\b"#
 
     private static let onlyThese = #"\bonly (?:keep|use|type|have)\b|\bkeep (?:only|just)\b|\bjust keep\b|只(?:留|保留|用|打)"#
-    private static let onlyOrAll = #"\bonly\b|\ball\b|只|仅|僅|全部|所有|都"#
+    private static let onlyStay =
+        #"(?<!\badd )\b(?:only|just)\b(?! (?:add|want to add|need to add|one|a )\b)|\bnothing else\b|\b(?:all but|except|apart from)\b"#
+        + #"|(?<!加)[只仅僅](?!是?[想要]?(?:再|多)?加)|就(?:用|留|打)|除了|以外|だけ|のみ|[어글]만|\bnur\b|\bseulement\b|\buniquement\b"#
+        + #"|\bs[oó]lo\b|\bsolamente\b|\bapenas\b|\bsomente\b|\bsó\b"#
     private static let verbLast = #"[ぁ-ヿ가-힣]|entfernen|l[oö]schen|hinzuf|behalten"#
     private static let clauseEnd = #"[,，;；.。!！?？\n]"#
     private static let codes: [Language: String] = [.english: "EN", .chinese: "ZH|CN", .french: "FR", .korean: "KO|KR"]

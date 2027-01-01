@@ -21,6 +21,8 @@ public struct SessionServices {
     public var englishTypedOnce = EnglishWords.TypedOnce()
     public var englishWordsHeld = EnglishWords.Held()
 
+    public var absentCommands: Set<String> = []
+    public var agentsRunInBackground = true
     public var loadCommandUsage: () -> CommandUsage = { CommandUsage() }
     public var saveCommandUsage: (CommandUsage) -> Void = { _ in }
     public var loadQuestionHistory: () -> QuestionHistory = { QuestionHistory() }
@@ -124,6 +126,7 @@ public struct SessionServices {
     public var noteSaved: @Sendable (SavedNoteRef) -> Void = { _ in }
     public var parseReminder: (String) -> ReminderDraft = { ReminderParser().parse($0, now: Platform.current.clock.now) }
     public var addReminder: @Sendable (ReminderDraft) async throws -> Void = { _ in throw SessionServicesError.unsupported }
+    public var reminderRemark: @Sendable (ReminderDraft) -> String? = { _ in nil }
     public var loadContacts: @Sendable () async -> [Contact]? = { nil }
     public var cachedContacts: () -> [Contact]? = { nil }
     public var messageSender: any MessageSender = NoMessageSender()

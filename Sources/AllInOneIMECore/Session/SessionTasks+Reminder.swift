@@ -27,13 +27,15 @@ extension SessionTasks {
         _ reminder: ReminderDraft, from source: ReminderSource, progress: String, fieldSession: Int,
         with services: SessionServices, errorKind: @escaping @Sendable (Error) -> String
     ) {
-        let (add, needsTheUser) = (services.addReminder, services.needsTheUser)
+        let (add, remark, needsTheUser) = (services.addReminder, services.reminderRemark, services.needsTheUser)
         start(nil) { post in
             let result: SaveOutcome.Result
+            var remarked: String?
             do {
                 try await add(reminder)
                 Self.log.notice("\(source.name): added")
-                result = .saved(source.added(reminder))
+                remarked = remark(reminder)
+                result = .saved(source.added(reminder) + (remarked.map { tr("。", ". ") + $0 } ?? ""))
             } catch {
                 Self.log.error("\(source.name): not added: \(errorKind(error))")
                 result = source.failed(UIText.describe(error), needsTheUser: needsTheUser(error))
@@ -42,7 +44,7 @@ extension SessionTasks {
                 .saved(
                     SaveOutcome(
                         result: result, progress: progress, fieldSession: fieldSession,
-                        noticeLasts: source == .promise ? ReminderSource.promiseNoticeLasts : nil)))
+                        noticeLasts: source == .promise && remarked == nil ? ReminderSource.promiseNoticeLasts : nil)))
         }
     }
 }

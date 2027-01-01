@@ -127,14 +127,21 @@ public final class SourceSettings: Sendable {
             var failed = statuses()[source.url] ?? status
             failed.error = error.localizedDescription
             if case ExtensionSourceError.notFastForward = error { failed.fastForward = false }
-            try? keep(failed, for: source.url)
+            do { try keep(failed, for: source.url) } catch let unsaved {
+                if !quiet { state.withLock { $0.trouble = .status(unsaved) } }
+            }
             return error
         }
     }
 
-    func check(_ source: ExtensionSource) { Task.detached { [self] in await perform(source) { try await $0.check(source, $1) } } }
+    func check(_ source: ExtensionSource) { looks(at: source) { try await $0.check(source, $1) } }
 
-    func update(_ source: ExtensionSource) { Task.detached { [self] in await perform(source) { try await $0.update(source, $1) } } }
+    func update(_ source: ExtensionSource) { looks(at: source) { try await $0.update(source, $1) } }
+
+    private func looks(at source: ExtensionSource, _ work: @escaping Work) {
+        state.withLock { $0.trouble = nil }
+        Task.detached { [self] in await perform(source, work) }
+    }
 
     private static func pin(_ url: String, to pin: String?, in config: inout Config) {
         guard let index = config.extensionSources.firstIndex(where: { $0.url == url }) else { return }

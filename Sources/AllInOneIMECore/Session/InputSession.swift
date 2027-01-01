@@ -428,7 +428,9 @@ public final class InputSession {
         (typeOutRate, typeOutVaries, typeOutMistakes) = (config.typeOutRate, config.typeOutVaries, config.typeOutMistakes)
         applyAgent(config)
         setCommandList(
-            catalog.catalog(config, plugins: pluginsRescanned(), index: services.loadExtensions(config, true)).commands,
+            catalog.catalog(
+                config, plugins: pluginsRescanned(), index: services.loadExtensions(config, true), absent: services.absentCommands
+            ).commands,
             recheck: true)
         UIText.choice = config.uiLanguage
         composer.messages = .make(language: UIText.language, terms: terms)
@@ -437,7 +439,7 @@ public final class InputSession {
         composer.messages.codeNotRun = config.triggered(composer.messages.codeNotRun)
         composer.messages.actionKeyName = UIText.words.name(config.actionKey, terms: terms)
         let notes = services.noteDestination(config.notes)
-        UIText.noteDestinationName = notes.name
+        UIText.noteDestinationName = notes.nameAtOnce
         composer.noteLeavesDevice = notes.leavesDevice
         if let folder = notes as? MarkdownFolderDestination { tasks.nameFolder(folder, settings: config.notes) }
         composer.translateModeMessages = .make(language: UIText.language, terms: terms)
@@ -484,7 +486,7 @@ public final class InputSession {
         agent = config.agent
         agentCommand = config.agentCommand
         agentPageContext = config.agentPageContext
-        composer.claudeInBackground = config.agentRunsInBackground
+        composer.claudeInBackground = services.agentsRunInBackground && config.agentRunsInBackground
         UIText.agentName = config.agent.displayName(custom: config.agentCommand)
         nameAgent()
     }
@@ -536,7 +538,8 @@ public final class InputSession {
         let listOpen = composer.oneAt != nil || composer.paletteQuery != nil
         guard !composer.isComposing || listOpen else { return }
         let config = services.loadSettings()
-        let (commands, changed) = catalog.catalog(config, plugins: services.plugins(false), index: services.loadExtensions(config, false))
+        let (commands, changed) = catalog.catalog(
+            config, plugins: services.plugins(false), index: services.loadExtensions(config, false), absent: services.absentCommands)
         guard changed else { return }
         setCommandList(commands, recheck: false)
         if listOpen { showPanel() }
@@ -638,7 +641,7 @@ public final class InputSession {
             )
             (UIText.commandTrigger, UIText.magicChord) = (config.commandTrigger, config.magicChord)
             let (commands, changed) = catalog.catalog(
-                config, plugins: services.plugins(false), index: services.loadExtensions(config, false))
+                config, plugins: services.plugins(false), index: services.loadExtensions(config, false), absent: services.absentCommands)
             applyAgent(config)
             if changed || agentChanged && !checkedCommands.isEmpty {
                 setCommandList(changed ? commands : checkedCommands, recheck: false)
@@ -1200,7 +1203,7 @@ public final class InputSession {
 
     private func saveToNotes(_ text: String) {
         let destination = services.noteDestination(services.loadSettings().notes)
-        let name = destination.name
+        let name = destination.nameAtOnce
         if destination.leavesDevice, nothingLeavesDevice() {
             log.notice("@note: not sent to Notion while secure input is on")
             if let effects = composer.restoreDraft(.note, text: text) { perform(effects) } else { emit(.copy(text)) }

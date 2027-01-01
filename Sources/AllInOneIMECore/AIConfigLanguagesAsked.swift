@@ -23,6 +23,13 @@ extension AIConfig {
         }
     }
 
+    static func readable(_ note: String, _ env: Environment) -> Bool {
+        func isCJK(_ text: String) -> Bool { text.contains(where: AIConfigFit.Words.isCJK) }
+        let interface = ["zh", "ja", "ko"].contains(String(env.language.prefix(2)))
+        return note.contains(where: \.isLetter)
+            && (env.typedText.isEmpty || [interface, isCJK(env.typedText)].contains(isCJK(note)))
+    }
+
     struct LanguagesAsked {
         let sentence: String
         let words: AIConfigFit.Words
@@ -63,6 +70,10 @@ extension AIConfig {
             case .setting(.inputLanguages):
                 return namesLanguages && !onlyTranslates
                     || addsNamedScripts(change.value.strings?.compactMap(AIConfig.inputLanguage), to: config.inputLanguages)
+            case .setting(.typeOutRate):
+                guard case let .number(rate) = change.value, !says(Self.turningWords) else { return true }
+                let (faster, slower) = (says(Self.fasterWords), says(Self.slowerWords))
+                return faster == slower || (faster ? rate >= config.typeOutRate : rate <= config.typeOutRate)
             default: return true
             }
         }
@@ -80,9 +91,12 @@ extension AIConfig {
             let lost = inUse.filter { !asked.contains($0) }
             guard asked.count == codes.count, !lost.isEmpty else { return change }
             let verbs = LanguageVerbs(sentence)
-            let removed = lost.filter { verbs.verb(of: $0) == .removes }
-            guard adds || !removed.isEmpty && !verbs.namesOnlyOrAll else { return change }
-            let gone = verbs.removesTheOthers ? lost.filter { verbs.verb(of: $0) == nil } + removed : removed
+            let onlyTheNamedStay = verbs.onlyTheNamedStay && asked.contains(where: verbs.names)
+            let gone = lost.filter { language in
+                guard verbs.names(language) else { return onlyTheNamedStay || !adds && !lost.contains(where: verbs.names) }
+                let verb = verbs.verb(of: language)
+                return verb == .removes || verb == nil && !onlyTheNamedStay
+            }
             let whole = inUse.filter { !gone.contains($0) } + asked.filter { !inUse.contains($0) }
             return Change(key: change.key, value: .array(whole.map { .string($0.rawValue) }))
         }
@@ -121,7 +135,7 @@ extension AIConfig {
 
         static let languageWords = [
             "language", "lingual", "bilingual", "multilingual", "mandarin", "cantonese",
-            "语言", "語言", "语种", "語種", "双语", "雙語", "多语", "多語", "外语", "外語", "外文", "母语", "母語", "国语", "國語",
+            "印地", "北印", "语言", "語言", "语种", "語種", "双语", "雙語", "多语", "多語", "外语", "外語", "外文", "母语", "母語", "国语", "國語",
             "普通话", "普通話", "华语", "華語", "简体", "簡體", "繁体", "繁體", "简中", "簡中", "繁中", "正體",
             "言語", "バイリンガル", "언어", "sprache", "langue", "idioma", "lengua", "língua", "linguagem",
         ]
@@ -137,7 +151,8 @@ extension AIConfig {
         ]
 
         static let addingWords = [
-            "add", "also", "as well", "too", "还要", "還要", "追加", "추가", "hinzu", "auch", "ajout", "aussi", "añad", "agreg",
+            "add", "also", "as well", "too", "enable", "turn on", "启用", "啟用", "开启", "開啟", "还要", "還要", "追加", "추가", "hinzu", "auch", "ajout",
+            "aussi", "añad", "agreg",
             "también", "adicion", "também",
         ]
 
@@ -158,7 +173,21 @@ extension AIConfig {
         static let translationDefault =
             #"\bdefault (?:translation|target|output)|\btranslat\w* by default|\bby default\b|(?:默认|默認|预设|預設)的?(?=翻|译|譯|输出|輸出)"#
 
-        static let addingHan = #"加(?!拿大|快|速|密|载|載)|語も|어도"#
+        static let fasterWords = [
+            "faster", "quicker", "speed up", "快一点", "快一點", "快点", "快點", "快些", "快一些", "更快", "加快", "调快", "調快", "速く", "빠르게", "더 빨리",
+            "schneller", "plus vite", "plus rapide", "accélère", "más rápido", "mais rápido",
+        ]
+
+        static let slowerWords = [
+            "slower", "slow down", "慢一点", "慢一點", "慢点", "慢點", "慢些", "慢一些", "更慢", "放慢", "调慢", "調慢", "遅く", "느리게", "더 천천히",
+            "langsamer", "plus lent", "ralentis", "más lento", "mais lento",
+        ]
+
+        static let turningWords = [
+            "too", "no", "not", "don't", "太", "不", "别", "別", "すぎ", "너무", "zu", "nicht", "trop", "pas", "demasiado", "muito", "não",
+        ]
+
+        static let addingHan = #"加(?!拿大|快|速|密|载|載)|[语語文]也|也(?:要|想|用|打|会|會)|[还還](?:想|需|用|打)|語も|어도"#
         static let letters: [Language: String] = [.english: "英", .chinese: "中(?!午|间|間)|汉语|漢語", .french: "法(?=语|語|文)", .korean: "韩|韓"]
         static let hanNames = #"[中英日韩韓法德俄西葡意泰越粤粵汉漢][语語文]"#
         static let shortNames = #"[中英日韩韓法德俄西葡泰越粤粵][、和跟,，/+ ]?[中英日韩韓法德俄西葡泰越粤粵](?![午意间間])"#

@@ -110,12 +110,13 @@ public struct CatalogCache: Sendable {
 
     public init() {}
 
-    public mutating func catalog(_ config: Config, plugins: [InstalledPlugin], index: ExtensionIndex) -> (
-        commands: [Command], changed: Bool
-    ) {
+    public mutating func catalog(
+        _ config: Config, plugins: [InstalledPlugin], index: ExtensionIndex, absent: Set<String> = []
+    ) -> (commands: [Command], changed: Bool) {
         catalog(
             config.customCommands, plugins: plugins, index: index, disabled: config.disabledExtensions,
-            hidden: config.hiddenFromCommandList, presets: config.presetCommands, absent: config.absentAddons)
+            hidden: config.hiddenFromCommandList, presets: config.presetCommands,
+            absent: config.absentAddons.union(absent))
     }
 
     public mutating func catalog(

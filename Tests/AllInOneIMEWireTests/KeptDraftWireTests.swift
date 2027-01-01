@@ -70,6 +70,17 @@ struct KeptDraftWireTests {
         #expect(try !app.press(WireAutocompleteApp.key("o")))
     }
 
+    @Test(arguments: [("hello", "different hello", false), ("hello", "hello", true), ("", "hello", false),
+                      (String(repeating: "a", count: 32), String(repeating: "a", count: 40), true)])
+    func withoutTheCaretsPlaceTheWholeTextBeforeItIsToBeTheSame(_ left: String, _ now: String, _ isSame: Bool) {
+        func context(_ before: String, at caret: Int? = nil) -> WireContext {
+            WireContext(sel: caret.map { [$0, $0] }, before: before, after: "")
+        }
+        #expect(ComposerSession.isSamePlace(context(left), context(now)) == isSame)
+        #expect(ComposerSession.isSamePlace(context(left, at: 5), context(now)) == isSame)
+        #expect(!ComposerSession.isSamePlace(context(left, at: 5), context(now, at: 15)))
+    }
+
     @Test func itIsGivenUpAfterTenMinutes() throws {
         let (app, session) = try half()
         try leave(app)

@@ -28,7 +28,10 @@ extension ComposerSession {
     }
 
     func receive(_ event: SessionEvent) {
-        if let onEvent { onEvent(event) } else { told(event) }
+        if let onEvent { return onEvent(event) }
+        enqueue { [self] in
+            if alive { deliver(event) } else { startsWhatWaited(event) }
+        }
     }
 
     func map(_ effects: [Composer.Effect], from origin: Origin) -> [Output] { outputs(from: origin) { input.apply(effects) } }

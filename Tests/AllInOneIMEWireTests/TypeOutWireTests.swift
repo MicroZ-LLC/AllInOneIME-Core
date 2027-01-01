@@ -244,6 +244,22 @@ import Testing
         #expect(field.text == before + "é" + (leaves ? "" : "x"))
     }
 
+    @Test(arguments: [1, 3], [false, true])
+    func whatPutsItBackIsTriedAgainWhenRefusedToo(_ times: Int, _ leaves: Bool) throws {
+        let field = Field("so: "), push = try held(field, at: "so: Hel")
+        field.apply(leaves ? outputs(field.base.send(.blur(sid: 1))) : field.base.type("x"))
+        if !leaves { field.text += "x" }
+        var refusals = times
+        field.refuses = { _ in
+            refusals -= 1
+            return refusals >= 0
+        }
+        field.answer(push, ok: false)
+        if leaves { _ = field.base.send(.focus(sid: 1, focus: 2, field: nil)) }
+        field.run(5) { _ in false }
+        #expect(field.text == "so: Hello there" + (leaves ? "" : "x") && field.session.typingUnsure == nil && refusals < 0)
+    }
+
     @Test func textChangedWhereTheFieldDoesNotTellIsLeftAlone() throws {
         let words = "Hello there, this is a result longer than what the field tells of itself"
         let field = Field(), push = try held(field, at: "Hel", of: words)

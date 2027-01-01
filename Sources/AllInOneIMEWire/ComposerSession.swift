@@ -40,6 +40,7 @@ public final class ComposerSession: @unchecked Sendable {
     var puttingIn: [UInt32: @Sendable (Bool) -> Void] = [:]
     var fieldReads: [UInt32: (WireContext?) -> Void] = [:]
     var alive = true
+    private var lingering: ComposerSession?
     private var keyInForeground: Bool?
 
     public var composer: Composer { input.composer }
@@ -105,6 +106,9 @@ public final class ComposerSession: @unchecked Sendable {
         if draftPlace.map({ $0.field != field }) ?? false { dropDraft() }
         let info = fieldInfo
         var outputs = outputs { input.handle(.focus(info)).outputs }
+        if let kept = host.inputKept(for: self), kept.language.map(composer.inputLanguages.contains) ?? composer.hasCode {
+            composer.setInput(kept)
+        }
         if textStaysHere { _ = input.fieldTold(nil) }
         outputs += self.outputs { input.apply(composer.setTranslateMode(host.translateSession(in: self))) }
         draftFocused()
@@ -143,8 +147,15 @@ public final class ComposerSession: @unchecked Sendable {
         ghostShowing = GhostShowing()
         putInFails()
         alive = false
+        lingering = input.waitsForPage ? self : nil
         (isFocused, context) = (false, nil)
         host.sessionClosed(self)
+    }
+
+    func startsWhatWaited(_ event: SessionEvent) {
+        guard lingering != nil, case .task = event else { return }
+        _ = input.handle(event)
+        if !input.waitsForPage { lingering = nil }
     }
 
     func endComposition(reason: String) -> [Output] {

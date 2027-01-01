@@ -34,13 +34,14 @@ package final class FieldTyping {
     private var before: String?
     private var words = EnglishModeWords()
     private var english = false
+    private var learns = true
 
     package init(composer: Composer, now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
         (self.composer, self.now) = (composer, now)
     }
 
     package func focused(_ place: Place?, learns: Bool = true) {
-        self.place = place
+        (self.place, self.learns) = (place, learns)
         let corrects = learns && place.map { $0.learns && $0.app?.isEmpty == false } ?? false
         start = StartingCorrection(started: corrects ? composer.input : nil)
         hintToken += 1
@@ -214,7 +215,7 @@ package final class FieldTyping {
         }
         let before = text.before
         let seen = mixed.put(inserted, picked: commit?.picked ?? false, spaceAdded: commit?.spaced ?? false, before: before)
-        guard before != nil, let seen, let change = place.learned.mixedSpacing(seen) else { return nil }
+        guard learns, before != nil, let seen, let change = place.learned.mixedSpacing(seen) else { return nil }
         return MixedSpacingMessages(language: composer.messages.language).told(change)
     }
 }

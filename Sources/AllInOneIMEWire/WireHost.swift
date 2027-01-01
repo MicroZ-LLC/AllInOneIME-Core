@@ -10,6 +10,7 @@ public protocol WireHost: AnyObject, Sendable {
     func caretMoved(in session: ComposerSession)
     func ownsForeground(_ peer: WirePeer) -> Bool
     func sessionFocused(_ session: ComposerSession)
+    func inputKept(for session: ComposerSession) -> Input?
     func sessionClosed(_ session: ComposerSession)
     func fieldChanged(in session: ComposerSession)
     func fieldLeft(in session: ComposerSession)
@@ -41,6 +42,7 @@ extension WireHost {
     public func caretMoved(in session: ComposerSession) {}
     public func ownsForeground(_ peer: WirePeer) -> Bool { true }
     public func sessionFocused(_ session: ComposerSession) {}
+    public func inputKept(for session: ComposerSession) -> Input? { nil }
     public func sessionClosed(_ session: ComposerSession) {}
     public func fieldChanged(in session: ComposerSession) {}
     public func fieldLeft(in session: ComposerSession) {}

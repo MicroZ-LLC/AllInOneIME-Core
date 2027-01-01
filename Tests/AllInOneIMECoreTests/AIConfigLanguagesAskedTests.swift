@@ -148,6 +148,8 @@ struct AIConfigLanguagesAskedTests {
     @Test(arguments: [
         "remove only English", "only remove English", "I only want to remove English", "only English should be removed",
         "only remove English, leave the others alone", "只删英文", "只去掉英语，其他不动", "仅删除英文", "僅移除英文", "只要把英语去掉",
+        "remove English from all apps", "remove English, I only use the Mac at work", "remove English everywhere except in Slack",
+        "在所有应用里都去掉英语", "把英语去掉，我只在公司用", "remove English but keep all the other languages",
     ])
     func onlyWhatIsToGoIsNamed(_ sentence: String) async throws {
         #expect(try await inputs(sentence, answered: [.chinese], inUse: [.english, .chinese, .korean]) == [.chinese, .korean])
@@ -155,7 +157,8 @@ struct AIConfigLanguagesAskedTests {
 
     @Test(arguments: [
         "remove English and only use Chinese", "only keep Chinese and remove English", "remove all but Chinese, not English", "只留中文，把英语去掉",
-        "只把中文留下把英语去掉", "去掉英语，只用中文",
+        "只把中文留下把英语去掉", "去掉英语，只用中文", "remove English, Chinese only", "remove English and everything except Chinese",
+        "把英语去掉，所有其他语言也去掉，留中文",
     ])
     func onlyWhatIsToStayIsNamed(_ sentence: String) async throws {
         #expect(try await inputs(sentence, answered: [.chinese], inUse: [.english, .chinese, .korean]) == [.chinese])

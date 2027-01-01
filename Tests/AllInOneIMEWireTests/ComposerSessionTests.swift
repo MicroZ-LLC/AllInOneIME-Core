@@ -105,10 +105,11 @@ struct ComposerSessionTests {
         #expect(!lines.contains { $0.contains("im") && $0 != "trigger typed" }, "\(lines)")
     }
 
-    @Test func nothingIsKeptOfAPasswordField() {
+    @Test(arguments: [true, false])
+    func nothingIsKeptOfAPrivateField(_ isPassword: Bool) {
         let client = Client(), trace = client.engine.host.reportTrace
         var field = GoldenWriter.notepad
-        field.secure = true
+        if isPassword { field.secure = true } else { field.scopes = [WireField.privateScope] }
         client.send(.focus(sid: 1, focus: 2, field: field))
         client.type("hunter2")
         #expect(!trace.trace.lines(at: .infinity).contains { $0.contains("letter") || $0.contains("digit") })
