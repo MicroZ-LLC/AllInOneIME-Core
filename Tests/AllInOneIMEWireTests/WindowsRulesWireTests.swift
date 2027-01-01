@@ -35,6 +35,13 @@ private final class RulesHost: WireHost, @unchecked Sendable {
         return services
     }
 
+    func launches() async throws {
+        for _ in 0..<3000 where launched.isEmpty {
+            try await Task.sleep(nanoseconds: 20_000_000)
+            queue.drain()
+        }
+    }
+
     func perform(_ output: SessionOutput, in session: ComposerSession) {
         if case let .notice(text) = output { notices.append(text) }
     }
@@ -97,35 +104,28 @@ private final class RulesDesk {
         #expect(!low.host.hasSearched && !behind.host.hasSearched)
     }
 
-    @Test func aCommandOfTheUsersStartsATerminalOnlyForATrustedAppInFront() {
+    @Test func aCommandOfTheUsersStartsATerminalOnlyForATrustedAppInFront() async throws {
         let (trusted, low, behind) = (RulesDesk(), RulesDesk(integrity: .low), RulesDesk())
         behind.host.owns = false
         let outputs = [trusted, low, behind].map { desk in
             desk.type("@sh whoami")
-            let outputs = desk.enter()
-            for _ in 0..<1000 where desk === trusted && desk.host.launched.isEmpty {
-                Thread.sleep(forTimeInterval: 0.01)
-                desk.host.queue.drain()
-            }
-            return outputs
+            return desk.enter()
         }
+        try await trusted.host.launches()
         #expect(trusted.host.launched == [["run", "whoami"]])
         #expect(outputs[0].contains(.allowForeground), "\(outputs[0])")
         #expect(low.host.launched.isEmpty && low.host.notices == [ComposerSession.untrustedNotice], "\(low.host.notices)")
         #expect(behind.host.launched.isEmpty && behind.host.notices == [ComposerSession.backgroundNotice], "\(behind.host.notices)")
     }
 
-    @Test func aCommandStillStartsOnceItsFieldClosed() {
+    @Test func aCommandStillStartsOnceItsFieldClosed() async throws {
         let desk = RulesDesk()
         desk.type("@sh whoami")
         let enter = KeyFrame(sid: 1, t: 9000, key: WireKey(vk: 0x0D, scan: 0x1C, text: "\r"), ctx: WireContext(sel: [0, 0]))
         _ = desk.session.keyDown(enter)
         #expect(desk.host.launched.isEmpty)
         desk.session.close()
-        for _ in 0..<1000 where desk.host.launched.isEmpty {
-            Thread.sleep(forTimeInterval: 0.01)
-            desk.host.queue.drain()
-        }
+        try await desk.host.launches()
         #expect(desk.host.launched == [["run", "whoami"]])
     }
 
