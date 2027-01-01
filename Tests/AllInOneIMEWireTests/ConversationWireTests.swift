@@ -94,6 +94,35 @@ import Testing
         #expect(field.input == .language(.english), "back to how the app starts, with nothing to say otherwise")
     }
 
+    @Test(arguments: [true, false])
+    func aFieldThatTurnsPrivateBeforeItIsReadKeepsItsInput(_ turns: Bool) {
+        let field = Field()
+        field.host.title = "Notes"
+        field.context = WireContext(sel: [10, 10], before: "今天下午我们开会讨论")
+        field.base.send(.blur(sid: 1))
+        field.base.send(.focus(sid: 1, focus: 2, field: nil))
+        field.host.conversationAsked.withLock { asked in defer { asked = nil }; return asked }?()
+        field.base.engine.runUntilIdle()
+        var hidden = field.session.field
+        hidden.scopes = [WireField.privateScope]
+        if turns { field.base.send(.focus(sid: 1, focus: 2, field: hidden)) }
+        field.answer()
+        #expect(field.input == .language(turns ? .english : .chinese))
+    }
+
+    @Test func aFieldToldAnewIsReadAgain() {
+        let field = Field()
+        field.host.title = "Notes"
+        field.context = WireContext(sel: [10, 10], before: "今天下午我们开会讨论")
+        field.base.send(.blur(sid: 1))
+        field.base.send(.focus(sid: 1, focus: 2, field: nil))
+        var changed = field.session.field
+        changed.scopes = [1]
+        field.base.send(.focus(sid: 1, focus: 2, field: changed))
+        field.answer()
+        #expect(field.input == .language(.chinese))
+    }
+
     @Test func whatIsTypedBeforeTheAnswerComesIsNotSwitched() {
         let field = Field()
         field.host.title = "Ann - Slack"

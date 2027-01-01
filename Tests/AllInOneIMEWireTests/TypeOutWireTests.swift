@@ -8,6 +8,7 @@ import Testing
         let base = ComposerSessionTests.Client()
         var text: String
         var answers = true, takesFixes = true
+        var refuses: (Field) -> Bool = { _ in false }
         private(set) var commits = 0
 
         var host: TestHost { base.engine.host }
@@ -46,8 +47,10 @@ import Testing
                 for push in base.engine.takePushes(for: base.connection) {
                     guard let frame = try? WireJSON.decode(EngineFrame.self, from: push), case let .apply(_, _, outputs) = frame.message
                     else { continue }
-                    apply(outputs)
-                    base.send(.applied(re: frame.id, ok: true, reason: nil, ctx: answers ? context : nil))
+                    let refused = !outputs.isEmpty && refuses(self)
+                    if !refused { apply(outputs) }
+                    base.send(.applied(
+                        re: frame.id, ok: !refused, reason: refused ? "denied" : nil, ctx: answers && !refused ? context : nil))
                 }
             }
         }
@@ -119,6 +122,57 @@ import Testing
         field.typeOut("Hello there, how are you today?")
         field.run()
         #expect(field.text == "Hello there, how are you today?")
+    }
+
+    @Test(arguments: ["", "Hel"])
+    func aCharacterRefusedIsTypedAgain(_ typed: String) {
+        let field = Field()
+        var refusals = 0
+        field.refuses = {
+            guard $0.text == typed, refusals < 3 else { return false }
+            refusals += 1
+            return true
+        }
+        field.typeOut("Hello there")
+        field.run()
+        #expect(field.text == "Hello there" && refusals == 3)
+    }
+
+    @Test func aFieldThatRefusesAllKeepsTheRestForTheNextKey() {
+        let field = Field()
+        field.refuses = { $0.text == "Hel" }
+        field.typeOut("Hello there")
+        field.run(5)
+        #expect(field.text == "Hel" && field.session.typingOut != nil)
+        field.apply(field.base.type("x"))
+        #expect(field.text == "Hello there" && field.session.typingOut == nil)
+    }
+
+    @Test func anotherPushAnsweredFirstTypesNothingMore() {
+        let field = Field()
+        field.typeOut("Hello there")
+        field.run { $0.text == "Hel" }
+        var commits: [UInt32] = []
+        func pushes() -> [EngineFrame] {
+            field.base.engine.takePushes(for: field.base.connection).compactMap { try? WireJSON.decode(EngineFrame.self, from: $0) }
+        }
+        func pass() {
+            for _ in 0..<50 {
+                field.base.engine.clock.advance(by: 0.01)
+                field.base.engine.runUntilIdle()
+                commits += pushes().map(\.id)
+            }
+        }
+        pass()
+        let read = field.session.askField()
+        _ = pushes()
+        #expect(commits.count == 1 && read != nil)
+        read.map { _ = field.base.send(.applied(re: $0, ok: true, reason: nil, ctx: field.context)) }
+        pass()
+        #expect(commits.count == 1)
+        _ = field.base.send(.applied(re: commits[0], ok: true, reason: nil, ctx: field.context))
+        pass()
+        #expect(commits.count == 2)
     }
 
     @Test func aSnippetsCaretMovesOnceAllIsTyped() {

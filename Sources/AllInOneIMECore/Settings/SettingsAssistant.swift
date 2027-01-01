@@ -27,8 +27,10 @@ public final class SettingsAssistant: Sendable {
         var message: String?, applied: AIConfig.Applied?, outcome: String?, connection: String?
         var findings: [Doctor.Finding] = [], checking = false, explanation: String?, recommended: [Doctor.Fix] = []
         var probed: Date?, tested: (config: Config, connection: Doctor.Facts.Connection)?
-        var asking: Task<Void, Never>?, check: Task<Void, Never>?, asked = 0, checks = 0
+        var asking: Task<Void, Never>?, check: Task<Void, Never>?, asked = 0, checks = 0, tests = 0
         var access: Access?
+
+        mutating func forgetsTest() { (connection, tests) = (nil, tests + 1) }
     }
 
     static let connectionTimeout: TimeInterval = 12
@@ -84,7 +86,8 @@ public final class SettingsAssistant: Sendable {
         if keys.dropped, keys.text.filter(\.isLetter).count < 2 { return text.droppedKey }
         change { state in
             (state.request, state.working, state.asked) = (keys.text, true, state.asked + 1)
-            (state.message, state.outcome, state.connection) = (nil, nil, nil)
+            (state.message, state.outcome) = (nil, nil)
+            state.forgetsTest()
             return true
         }
         let number = state.withLock { $0.asked }
@@ -164,7 +167,8 @@ public final class SettingsAssistant: Sendable {
             preview.needsKey.map { AIConfig.Text(language: UIText.language).keyLabel($0) + tr("：在「AI」里填", ": add it in AI") },
         ]
         change { state in
-            (state.preview, state.applied, state.connection) = (nil, applied, nil)
+            (state.preview, state.applied) = (nil, applied)
+            state.forgetsTest()
             state.outcome = said.compactMap { $0 }.joined(separator: tr("。", ". "))
             return true
         }
@@ -174,15 +178,18 @@ public final class SettingsAssistant: Sendable {
     }
 
     private func testConnection(_ access: Access) {
+        var number = 0
         change { state in
+            state.forgetsTest()
             state.connection = tr("正在测试连接…", "Testing the connection…")
+            number = state.tests
             return true
         }
         let config = config(access)
-        Task { [self] in
+        Task { [self, number] in
             let (ok, line) = Self.line(await access.test(config))
             change { state in
-                guard state.outcome != nil else { return false }
+                guard state.tests == number else { return false }
                 state.connection = (ok ? tr("✓ 连接正常：", "✓ Connection works: ") : tr("✗ 连接失败：", "✗ Connection failed: ")) + line
                 return true
             }
@@ -205,7 +212,8 @@ public final class SettingsAssistant: Sendable {
         do {
             let report = try AIConfig.undoing(applied, at: access.url, now: now())
             change { state in
-                (state.applied, state.connection) = (nil, nil)
+                state.applied = nil
+                state.forgetsTest()
                 state.outcome = report.map { text.undone(skipped: $0.skipped) } ?? text.nothingToUndo
                 return true
             }
@@ -216,7 +224,8 @@ public final class SettingsAssistant: Sendable {
 
     func dismiss() {
         change { state in
-            (state.outcome, state.applied, state.connection, state.message) = (nil, nil, nil, nil)
+            (state.outcome, state.applied, state.message) = (nil, nil, nil)
+            state.forgetsTest()
             return true
         }
     }

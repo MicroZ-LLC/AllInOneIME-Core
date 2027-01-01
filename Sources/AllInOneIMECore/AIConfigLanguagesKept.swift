@@ -1,0 +1,98 @@
+import Foundation
+
+extension AIConfig {
+    struct LanguageVerbs {
+        enum Verb { case adds, keeps, removes }
+
+        private typealias Found = (verb: Verb, range: Range<String.Index>)
+
+        private let sentence: String
+        private let verbs: [Found]
+
+        init(_ sentence: String) {
+            self.sentence = sentence
+            let found = Self.patterns.enumerated().flatMap { order, pattern in
+                Self.ranges(of: pattern.words, in: sentence).map { (order: order, verb: pattern.verb, range: $0) }
+            }
+            verbs = found.sorted { ($0.range.lowerBound, $0.order) < ($1.range.lowerBound, $1.order) }.reduce(into: [Found]()) {
+                if $1.range.lowerBound >= $0.last?.range.upperBound ?? sentence.startIndex { $0.append(($1.verb, $1.range)) }
+            }
+        }
+
+        func verb(of language: Language) -> Verb? {
+            let names = AIConfigFit.interfaceLanguages.map(language.name) + [language.displayName, language.englishName]
+            let named = names.flatMap { Self.ranges(of: $0, in: sentence, [.caseInsensitive, .diacriticInsensitive]) }
+            let short = [LanguagesAsked.letters[language], Self.codes[language]].compactMap { $0 }
+            let mentions = named + short.flatMap { Self.ranges(of: $0, in: sentence, .regularExpression) }
+            return mentions.sorted { $0.lowerBound < $1.lowerBound }.compactMap(verb(at:)).last
+        }
+
+        var removesTheOthers: Bool {
+            !Self.ranges(of: Self.onlyThese, in: sentence).isEmpty
+                || Self.ranges(of: Self.others, in: sentence).contains { verb(at: $0) == .removes }
+        }
+
+        var namesOnlyOrAll: Bool { !Self.ranges(of: Self.onlyOrAll, in: sentence).isEmpty }
+
+        private func verb(at mention: Range<String.Index>) -> Verb? {
+            let before = verbs.last { $0.range.upperBound <= mention.lowerBound }
+            let after = verbs.first { $0.range.lowerBound >= mention.upperBound }
+            return (comesFirst(mention, before: before, after: after) ? after ?? before : before ?? after)?.verb
+        }
+
+        private func comesFirst(_ mention: Range<String.Index>, before: Found?, after: Found?) -> Bool {
+            guard let after else { return false }
+            if !Self.ranges(of: Self.verbLast, in: sentence).isEmpty { return true }
+            guard let before else { return true }
+            let between = String(sentence[before.range.upperBound..<mention.lowerBound])
+            if !Self.ranges(of: "[把将將]", in: between).isEmpty { return true }
+            let inBetween = { (text: Substring) in !Self.ranges(of: Self.clauseEnd, in: String(text)).isEmpty }
+            return sentence[mention].unicodeScalars.contains { $0.value >= 0x2E80 } && inBetween(between[...])
+                && !inBetween(sentence[mention.upperBound..<after.range.lowerBound])
+        }
+
+        private static func ranges(
+            of pattern: String, in text: String, _ options: String.CompareOptions = [.regularExpression, .caseInsensitive]
+        ) -> [Range<String.Index>] {
+            var (found, from) = ([Range<String.Index>](), text.startIndex)
+            while from < text.endIndex, let range = text.range(of: pattern, options: options, range: from..<text.endIndex), !range.isEmpty {
+                found.append(range)
+                from = range.upperBound
+            }
+            return found
+        }
+    }
+}
+
+extension AIConfig.LanguageVerbs {
+    private static let patterns: [(verb: Verb, words: String)] = [
+        (.removes, #"(?:don['’]?t|do not|stop|不要|不用|别|別|不)\s*(?:keep(?:ing)?|保留|留)"#),
+        (.keeps, #"(?:don['’]?t|do not|never|without|不要|不用|别|別|不)\s*(?:remov|delet|drop|losing|replac|去掉|去除|删|刪|移除|拿掉|换|換)\w*"#),
+        (.keeps, #"\bkeep|保留|留着|留著|留下|残し|残す|유지|남기|\bbehalt|\bgard|\bconserv|\bmant"#),
+        (.removes, removing), (.removes, removingElsewhere),
+        (.adds, #"\badd|\balso\b|\bplus\b|还要|還要|追加|추가|hinzu|\bauch\b|\bajout|\baussi\b|\ba[nñ]ad|\bagreg|\badicion|\btamb[ié]"#),
+        (.adds, LanguagesAsked.addingHan),
+    ]
+
+    private typealias LanguagesAsked = AIConfig.LanguagesAsked
+
+    private static let removing =
+        #"\b(?:remov|delet|drop|exclud|disabl|replac|swap)|\bget(?:ting)? rid|\btake (?:out|off|away)|\bturn(?:ing)? off|\bwithout\b"#
+        + #"|\bno (?:longer|more)\b|\bno(?= (?:english|chinese|french|korean|hindi))|\bstop\b|\b(?:don['’]?t|do not) (?:want|need|use)"#
+        + #"|\binstead of|\brather than|去掉|去除|删|刪|移除|不要|不用|不需要|不打|取消|关掉|關掉|拿掉|换掉|換掉|换成|換成|替换|替換|代替"#
+
+    private static let removingElsewhere =
+        #"外し|外す|削除|消し|消す|消去|やめ|いらない|삭제|제거|빼|없애|\bentfern|\bl[oö]sch|\bohne\b|\bstatt\b|\bsupprim|\benl[eè]v"#
+        + #"|\bretir|\bsans\b|\bau lieu|\bquit[ae]|\belimin|\bborr|\bsin\b|\btir[ae]|\bexclu|\bsem\b"#
+
+    private static let others =
+        #"\bothers?\b|\bthe rest\b|\b(?:everything|all) else\b|其他|其它|其余|其餘|别的|別的|剩下|他の|ほかの|나머지|다른|\bandere|\bautres?\b"#
+        + #"|\bdem[aá]s\b|\botr[ao]s\b|\boutr[ao]s\b"#
+
+    private static let onlyThese = #"\bonly (?:keep|use|type|have)\b|\bkeep (?:only|just)\b|\bjust keep\b|只(?:留|保留|用|打)"#
+    private static let onlyOrAll = #"\bonly\b|\ball\b|只|仅|僅|全部|所有|都"#
+    private static let verbLast = #"[ぁ-ヿ가-힣]|entfernen|l[oö]schen|hinzuf|behalten"#
+    private static let clauseEnd = #"[,，;；.。!！?？\n]"#
+    private static let codes: [Language: String] = [.english: "EN", .chinese: "ZH|CN", .french: "FR", .korean: "KO|KR"]
+        .mapValues { "(?<![A-Za-z0-9])(?:\($0))(?![A-Za-z0-9])" }
+}

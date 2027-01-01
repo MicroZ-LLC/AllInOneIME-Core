@@ -11,7 +11,10 @@ extension SettingsSchema {
             choices: profiles.map { (Choice($0, $0, note: kinds[$0]), nil) })
         let status = aws.status(profile: chosen)
         let told = [status.line(language: UIText.language), status.fixCommand].compactMap { $0 }.joined(separator: "\n")
-        field.status = platform == .windows ? told.replacingOccurrences(of: "~/.aws/", with: #"%USERPROFILE%\.aws\"#) : told
+        field.status =
+            platform == .windows
+            ? told.replacingOccurrences(of: "~/.aws/", with: #"%USERPROFILE%\.aws\"#)
+            : told.replacingOccurrences(of: #"\s?[（(]~/\.aws/[^)）]*[)）]"#, with: "", options: .regularExpression)
         add(field, to: &fields) { store.config.awsProfile = $0.string ?? store.config.awsProfile }
         if let command = status.fixCommand { signInAgain(command, to: &fields) }
     }

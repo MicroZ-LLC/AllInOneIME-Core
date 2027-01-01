@@ -188,4 +188,20 @@ struct TypingHabitsWireTests {
         desk.type("terraform now ")
         #expect(desk.host.words.isEmpty)
     }
+
+    private static let hidden = WireField(
+        app: "win:notepad.exe", process: "notepad.exe", scopes: [WireField.privateScope], layout: "00000409")
+
+    @Test(arguments: [hidden, WireField(app: "win:1password.exe", process: "1password.exe", scopes: [0], layout: "00000409")])
+    func aPrivateFieldTellsNoWordTypedSwitchedOrLeft(_ field: WireField) {
+        for ends in [{ (desk: Desk) in desk.type("now ") }, { $0.shift() }, { $0.refocus() }] {
+            let (open, desk) = (Desk(start: .english), Desk(start: .english))
+            _ = desk.session.focus(serial: 1, field: field)
+            for desk in [open, desk] {
+                desk.type("use terraform ")
+                ends(desk)
+            }
+            #expect(open.host.words.contains("terraform") && desk.host.words.isEmpty, "\(desk.host.words)")
+        }
+    }
 }

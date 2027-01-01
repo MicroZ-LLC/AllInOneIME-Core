@@ -92,6 +92,37 @@ struct MCPServerSettingsTests {
         #expect(try rig.config().sessionMCP["codex"]?["tools"] == ["two"])
     }
 
+    @Test func aServerTurnedOffWhileTheyAreLookedForListsNothing() async throws {
+        let rig = try SettingsRig(#""questionBackend": "codexSession""#)
+        let (command, time) = (Locked(initialState: "one"), Locked(initialState: Date(timeIntervalSince1970: 0)))
+        let (looking, go, listed) = (Locked(initialState: false), DispatchSemaphore(value: 0), Locked<[String]>(initialState: []))
+        rig.service.mcpServers = MCPServerSettings(
+            found: { _ in
+                let name = command.withLock { $0 }
+                if name == "two" {
+                    looking.withLock { $0 = true }
+                    go.wait()
+                }
+                return [MCPServer(name: "tools", transport: .stdio(command: name, args: [], env: [:]))]
+            },
+            list: { server in
+                guard case let .stdio(command, _, _) = server.transport else { return [] }
+                listed.withLock { $0.append(command) }
+                return [MCPTool(name: command, readOnly: true)]
+            }, now: { time.withLock { $0 } })
+        try await wait { rig.field("ai.mcp")?.items != nil }
+        #expect(rig.set("ai.mcp.tools", .bool(true)) == nil)
+        try await wait { (try? rig.config().sessionMCP["codex"]?["tools"]) == ["one"] }
+        command.withLock { $0 = "two" }
+        time.withLock { $0 += 60 }
+        try await wait { _ = rig.field("ai.mcp"); return looking.withLock { $0 } }
+        #expect(rig.set("ai.mcp.tools", .bool(false)) == nil)
+        go.signal()
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(listed.withLock { $0 } == ["one"])
+        #expect(try rig.config().sessionMCP.isEmpty && rig.field("ai.mcp")?.items?.first?.detail == "Check it to list its tools")
+    }
+
     @Test func noneAndUnsupportedAreSaid() async throws {
         let none = try SettingsRig(#""questionBackend": "kiroSession""#)
         none.service.mcpServers = MCPServerSettings(found: { _ in [] })

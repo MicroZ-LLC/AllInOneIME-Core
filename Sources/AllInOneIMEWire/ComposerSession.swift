@@ -9,7 +9,7 @@ public final class ComposerSession: @unchecked Sendable {
     public private(set) var field: WireField
     public private(set) var focusSerial: UInt32 = 0
     public private(set) var isFocused = false
-    public private(set) var context: WireContext?
+    public internal(set) var context: WireContext?
     public private(set) var caret: WireCaret?
     public let allowsForeground: Bool
 
@@ -17,6 +17,7 @@ public final class ComposerSession: @unchecked Sendable {
     let enqueue: @Sendable (@escaping @Sendable () -> Void) -> Void
     var pushOutputs: ([Output]) -> Void = { _ in }
     var askField: () -> UInt32? = { nil }
+    var lastPush: UInt32?
     let log: @Sendable (String) -> Void
 
     public var makeClipboardList: ((ComposerSession) -> ClipboardList?)?
@@ -99,7 +100,7 @@ public final class ComposerSession: @unchecked Sendable {
             }
             if isFocused {
                 host.fieldChanged(in: self)
-                if field != old { typingFocused() }
+                if field != old { identityChanged() }
             }
         }
         if serial != focusSerial { context = nil }
@@ -162,15 +163,6 @@ public final class ComposerSession: @unchecked Sendable {
         keptResult?.follow()
         leaving = false
         return outputs + translateChipBack()
-    }
-
-    func applied(context: WireContext?, focus: UInt32, read: UInt32? = nil) {
-        guard isFocused, focus == focusSerial else { return }
-        if let context { self.context = context }
-        typingOut?.heard = true
-        send(draftRead(context, answering: read))
-        fieldAnswered(context, read)
-        if let read { autocompleteRead(context, answering: read) }
     }
 
     func caretReported(rect: [Int], hwnd: UInt64?, exact: Bool, font: String?) {

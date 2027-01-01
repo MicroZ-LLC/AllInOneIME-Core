@@ -60,6 +60,7 @@ extension ComposerSession {
     }
 
     func worthLearning(_ words: [String]) -> [String] {
+        guard !field.keepsNothing, !textStaysHere else { return [] }
         guard let line = suggesting.line else { return words }
         return words.filter { !line.keepsFromLearning($0) }
     }

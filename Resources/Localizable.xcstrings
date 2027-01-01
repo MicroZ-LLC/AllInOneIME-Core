@@ -83853,7 +83853,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Supprimer « {name} » ? Sa langue est aussi retirée de vos langues de saisie ; si vous la rajoutez, il sera téléchargé à nouveau."
+            "value" : "Retirer « {name} » ? Sa langue est aussi retirée de vos langues de saisie ; si vous la rajoutez, il sera téléchargé à nouveau."
           }
         },
         "ja" : {
@@ -89898,49 +89898,49 @@
         }
       }
     },
-    "Not a Git address (ssh://, git@host:, https:// or file://): %@" : {
-      "comment" : "不是 Git 地址（ssh://、git@主机:、https:// 或 file://）：%@",
+    "Not a Git address (ssh://, https:// or file://): %@" : {
+      "comment" : "不是 Git 地址（ssh://、https:// 或 file://）：%@",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Keine Git-Adresse (ssh://, git@host:, https:// oder file://): %@"
+            "value" : "Keine Git-Adresse (ssh://, https:// oder file://): %@"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No es una dirección de Git (ssh://, git@host:, https:// o file://): %@"
+            "value" : "No es una dirección de Git (ssh://, https:// o file://): %@"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ce n’est pas une adresse Git (ssh://, git@host:, https:// ou file://) : %@"
+            "value" : "Ce n’est pas une adresse Git (ssh://, https:// ou file://) : %@"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gitアドレスではありません（ssh://、git@host:、https://、file://）：%@"
+            "value" : "Gitアドレスではありません（ssh://、https://、file://）：%@"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Git 주소가 아님 (ssh://, git@host:, https:// 또는 file://): %@"
+            "value" : "Git 주소가 아님 (ssh://, https:// 또는 file://): %@"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Não é um endereço Git (ssh://, git@host:, https:// ou file://): %@"
+            "value" : "Não é um endereço Git (ssh://, https:// ou file://): %@"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "不是 Git 網址（ssh://、git@host:、https:// 或 file://）：%@"
+            "value" : "不是 Git 網址（ssh://、https:// 或 file://）：%@"
           }
         }
       }

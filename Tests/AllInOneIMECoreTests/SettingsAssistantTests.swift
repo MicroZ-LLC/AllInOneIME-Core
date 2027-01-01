@@ -133,6 +133,36 @@ struct SettingsAssistantTests {
         #expect(await send(rig, "assistant.ask", "ask", "candidates in a column") != nil, "nothing is changed in a file that can't be read")
     }
 
+    @Test(arguments: ["undo", "done", "ask"])
+    func aConnectionTestThatEndsLateSaysNothingOfWhatCameAfter(_ next: String) async throws {
+        let (rig, _) = try rig(answer: #"{"changes": [{"key": "provider", "value": "gemini"}]}"#)
+        let (tested, (late, go)) = (Locked(initialState: 0), AsyncStream.makeStream(of: Void.self))
+        rig.service.assistant?.attach(
+            SettingsAssistant.Access(
+                url: rig.url, keySource: { _ in .keychain },
+                test: { _ in
+                    tested.withLock { $0 += 1 }
+                    for await _ in late { break }
+                    tested.withLock { $0 += 1 }
+                    return .passed("first")
+                }, changed: {}))
+        #expect(await send(rig, "assistant.ask", "ask", "use Gemini") == nil)
+        try await wait { rig.field("assistant.changes") != nil }
+        #expect(rig.field("assistant.changes")?.items?.map(\.detail) == ["Amazon Bedrock → Gemini API"])
+        #expect(await send(rig, "assistant.changes", "apply") == nil)
+        try await wait { tested.withLock { $0 } == 1 }
+        #expect(rig.field("assistant.outcome")?.status == "Testing the connection…")
+        if next == "ask" {
+            #expect(await send(rig, "assistant.ask", "ask", "use Gemini") == nil)
+        } else {
+            #expect(await send(rig, "assistant.outcome", next) == nil)
+        }
+        go.yield()
+        try await wait { tested.withLock { $0 } == 2 }
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(rig.service.assistant?.shown.connection == nil)
+    }
+
     #if !os(Windows)
     @Test func aRepairThatCannotBeSavedSaysSoAndStaysOffered() async throws {
         let (rig, _) = try rig(#""outputLanguages": ["en", "ja", "en"]"#)

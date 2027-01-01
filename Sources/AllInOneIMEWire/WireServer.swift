@@ -288,7 +288,7 @@ public final class WireServer: @unchecked Sendable {
             guard let sent else { return [] }
             if !ok { environment.log("connection \(connection.id): apply \(re) refused: \((reason ?? "-").prefix(16))") }
             guard let session = connection.sessions[sent.sid]?.session else { return [] }
-            session.applied(context: ctx, focus: sent.focus, read: sent.read ? re : nil)
+            session.applied(re, ok: ok, context: ctx, sent: sent)
             if !connection.unacked.values.contains(where: { $0.sid == sent.sid }),
                 let held = connection.held.removeValue(forKey: sent.sid)
             {
@@ -438,7 +438,7 @@ public final class WireServer: @unchecked Sendable {
             enqueue: { queue.async($0) }, log: environment.log)
         (session.thread, session.drafts) = (connection.thread, environment.drafts)
         session.pushOutputs = { [unowned self, unowned session, unowned connection] outputs in
-            self.pushApply(outputs, for: session, on: connection)
+            session.lastPush = self.pushApply(outputs, for: session, on: connection)
         }
         session.askField = { [weak self, weak session, weak connection] in
             guard let self, let session, let connection, connection.focused == session.sid, session.isFocused else { return nil }
@@ -447,15 +447,15 @@ public final class WireServer: @unchecked Sendable {
         return session
     }
 
-    func pushApply(_ outputs: [Output], for session: ComposerSession, on connection: Connection) {
-        guard connection.isOpen, connection.focused == session.sid, session.isFocused else { return }
+    @discardableResult func pushApply(_ outputs: [Output], for session: ComposerSession, on connection: Connection) -> UInt32? {
+        guard connection.isOpen, connection.focused == session.sid, session.isFocused else { return nil }
         let compositionsOnly = outputs.allSatisfy { if case .composition = $0 { return true } else { return false } }
         if compositionsOnly, connection.unacked.values.contains(where: { $0.sid == session.sid }) {
             connection.held[session.sid] = outputs
-            return
+            return nil
         }
         if let held = connection.held.removeValue(forKey: session.sid) { send(held, for: session, on: connection) }
-        send(outputs, for: session, on: connection)
+        return send(outputs, for: session, on: connection)
     }
 
     @discardableResult private func send(_ outputs: [Output], for session: ComposerSession, on connection: Connection) -> UInt32? {

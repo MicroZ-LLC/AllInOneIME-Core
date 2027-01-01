@@ -35,6 +35,11 @@ extension ComposerSession {
         if followsConversation { readConversation() }
     }
 
+    func conversationFieldChanged() {
+        fieldReads = [:]
+        if !conversation.typed { conversationFocused() }
+    }
+
     private func readConversation() {
         let turn = conversation.turn
         host.readConversation(in: self) { [weak self] read in
@@ -57,7 +62,7 @@ extension ComposerSession {
         conversation.decides = false
         let turn = conversation.turn
         askField { [weak self] context in
-            if let self, conversation.turn == turn { chooseInput(before: context?.before) }
+            if let self, conversation.turn == turn, followsConversation { chooseInput(before: context?.before) }
         }
     }
 

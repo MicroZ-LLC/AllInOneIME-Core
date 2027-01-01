@@ -173,4 +173,19 @@ struct KeptDraftWireTests {
         try app.send(.secureField)
         #expect(session.keptDraft == nil && !session.composer.wantsPanel && app.commits.isEmpty)
     }
+
+    @Test(arguments: [true, false])
+    func aFieldThatChangesBeforeItIsReadGetsNoDraftBack(_ isPrivate: Bool) throws {
+        let (app, session) = try half()
+        try leave(app)
+        app.answersReads = false
+        try app.focus()
+        #expect(session.keptDraft != nil)
+        var field = GoldenWriter.notepad
+        field.scopes = [isPrivate ? WireField.privateScope : 1]
+        try app.focus(field)
+        #expect(session.keptDraft == nil && !session.composer.wantsPanel)
+        try app.type("o")
+        #expect(!app.panelShown && app.commits.isEmpty)
+    }
 }

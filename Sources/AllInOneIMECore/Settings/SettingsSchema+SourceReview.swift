@@ -173,7 +173,7 @@ extension SourceText {
         switch error {
         case let .invalidURL(url):
             return tr(
-                "不是 Git 地址（ssh://、git@主机:、https:// 或 file://）：\(url)", "Not a Git address (ssh://, git@host:, https:// or file://): \(url)")
+                "不是 Git 地址（ssh://、https:// 或 file://）：\(url)", "Not a Git address (ssh://, https:// or file://): \(url)")
         case .notHTTPS: return tr("不用明文的 http://：请用 https:// 或 ssh。", "Plain http:// isn't used: use https:// or ssh.")
         case .gitNotInstalled: return noGit
         case let .git(message): return message

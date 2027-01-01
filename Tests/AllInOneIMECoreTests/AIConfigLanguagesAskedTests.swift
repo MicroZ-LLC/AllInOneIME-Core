@@ -51,7 +51,7 @@ struct AIConfigLanguagesAskedTests {
 
     @Test(arguments: [
         "翻译成英文、中文和法语", "translate into English, Chinese and French", "中英法", "输出语言加法语", "EN, ZH, FR", "traduire en français",
-        "フランス語も", "三种语言", "加上韩文", "加上日語", "añade ingles y frances", "en, zh, fr",
+        "フランス語も", "三种语言", "输出改成简中", "輸出改成繁中", "加上韩文", "加上日語", "añade ingles y frances", "en, zh, fr",
     ])
     func aSentenceThatNamesLanguagesChangesThem(_ sentence: String) async throws {
         #expect(try await keys(sentence, Self.outputs) == ["outputLanguages"])
@@ -87,6 +87,69 @@ struct AIConfigLanguagesAskedTests {
     @Test(arguments: ["默认中文，翻译成英文", "Default to Chinese and translate to English"])
     func theDefaultLanguageChangesBesideATranslation(_ sentence: String) async throws {
         #expect(try await keys(sentence, #"{"key": "defaultInput", "value": "zh"}"#) == ["defaultInput"])
+    }
+
+    @Test(arguments: [
+        "translate into Chinese", "翻译成中文", "translate what I type into Chinese", "把我打的字翻译成中文", "translate my typing into Chinese",
+        "默认翻译成中文", "default translation language Chinese", "übersetze was ich schreibe ins Chinesische",
+    ])
+    func theDefaultLanguageStaysWhenTheSentenceOnlyTranslates(_ sentence: String) async throws {
+        #expect(try await keys(sentence, #"{"key": "defaultInput", "value": "zh"}"#).isEmpty)
+    }
+
+    @Test(arguments: ["translate what I type into French", "translate everything I'm typing into French", "边打字边翻译成法语", "translate my input to French"])
+    func whatIsTranslatedIsNoInputLanguage(_ sentence: String) async throws {
+        #expect(try await inputs(sentence) == nil)
+    }
+
+    @Test(arguments: [
+        "translate into English, and I type Chinese and French", "Translate to English. I type Chinese and French", "翻译成英文，打字用中文和法语",
+    ])
+    func whatIsTypedBesideATranslationIs(_ sentence: String) async throws {
+        #expect(try await inputs(sentence) == [.chinese, .french])
+    }
+
+    private func inputs(
+        _ sentence: String, answered: [Language], inUse: [Language], turns: [Refinement.Turn] = []
+    ) async throws -> [Language]? {
+        var config = Self.config
+        config.inputLanguages = inUse
+        let codes = answered.map { #""\#($0.rawValue)""# }.joined(separator: ", ")
+        let model = AIConfigTests.GuidedStub(answer: #"{"changes": [{"key": "inputLanguages", "value": [\#(codes)]}]}"#)
+        let answer = try await AIConfigService(client: ChatClient(apple: model)).ask(sentence, turns: turns, context: .init(config: config))
+        return try AIConfig.parse(answer.text).changes.first?.value.strings?.compactMap(AIConfig.inputLanguage)
+    }
+
+    @Test(arguments: [
+        "remove English and add French", "add French and remove English", "add French, drop English", "去掉英语，加上法语", "加上法语，不要英语",
+        "加上法语，英语不要了", "把英语去掉加上法语", "加法语把英语去掉", "replace English with French", "把英语换成法语", "フランス語を追加して英語を外す",
+        "프랑스어를 추가하고 영어를 빼 줘", "ajoute le français et supprime l'anglais", "Französisch hinzufügen, Englisch entfernen", "remove EN, add FR",
+        "add French, keep Chinese and drop English", "add French, no English",
+    ])
+    func onlyTheLanguageNamedGoes(_ sentence: String) async throws {
+        #expect(try await inputs(sentence, answered: [.french], inUse: [.english, .chinese]) == [.chinese, .french])
+        #expect(
+            try await inputs(sentence, answered: [.french, .chinese], inUse: [.english, .chinese, .korean]) == [.chinese, .korean, .french])
+    }
+
+    @Test(arguments: [
+        "add French, keep English", "add French and don't remove English", "加上法语，不要去掉英语", "add French, keep the others",
+        "add French to English", "法语也加上，其他的保留",
+    ])
+    func whatIsKeptStays(_ sentence: String) async throws {
+        #expect(try await inputs(sentence, answered: [.french], inUse: [.english, .chinese]) == [.english, .chinese, .french])
+    }
+
+    @Test(arguments: ["keep only English and add French", "只保留英语，再加法语", "add French, keep English and remove the others", "加上法语，保留英语，其他都去掉"])
+    func theOthersGoWhenTheSentenceSaysSo(_ sentence: String) async throws {
+        #expect(try await inputs(sentence, answered: [.french], inUse: [.english, .chinese, .korean]) == [.english, .french])
+    }
+
+    @Test func aFollowUpTakesAwayOnlyTheLanguageItNames() async throws {
+        let proposed = turns(#"{"key": "inputLanguages", "value": ["en", "zh", "ko"]}"#, "remove English and add French")
+        #expect(try await inputs("add Korean", answered: [.french], inUse: [.english, .chinese], turns: proposed) == [.chinese, .korean, .french])
+        let removed = turns(#"{"key": "inputLanguages", "value": ["en", "zh", "fr"]}"#, "remove English")
+        #expect(try await inputs("add French", answered: [.chinese], inUse: [.english, .chinese], turns: removed) == [.chinese, .french])
     }
 
     @Test(arguments: ["今日中午见", "其中意思", "hide my ID"])

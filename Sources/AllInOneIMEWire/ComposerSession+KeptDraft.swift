@@ -73,7 +73,7 @@ extension ComposerSession {
 
     func settleKeptDraft(_ now: WireContext?) -> [Output] {
         guard let kept = keptDraft, isFocused else { return [] }
-        guard !textStaysHere, Self.isSamePlace(kept.context, now) else {
+        guard kept.field == field, !field.keepsNothing, !textStaysHere, Self.isSamePlace(kept.context, now) else {
             dropKeptDraft()
             return []
         }
