@@ -51,6 +51,8 @@ extension AIConfig {
 
         var onlyTheNamedStay: Bool { removesTheOthers || !Self.ranges(of: Self.onlyStay, in: limits).isEmpty }
 
+        var onlyAdds: Bool { !removesTheOthers && !Self.ranges(of: Self.onlyAdds, in: limits).isEmpty }
+
         private var removesTheOthers: Bool {
             !Self.ranges(of: Self.onlyThese, in: limits).isEmpty
                 || restricting == sentence && Self.ranges(of: Self.others, in: sentence).contains { verb(at: $0) == .removes }
@@ -73,7 +75,7 @@ extension AIConfig {
                 && !inBetween(sentence[mention.upperBound..<after.range.lowerBound])
         }
 
-        private static func clauses(of text: String) -> [String] {
+        static func clauses(of text: String) -> [String] {
             let ends = ranges(of: clauseEnd + "|" + joining, in: text)
             let starts = [text.startIndex] + ends.map(\.upperBound)
             return zip(starts, ends.map(\.lowerBound) + [text.endIndex]).map { String(text[$0..<$1]) }
@@ -128,6 +130,10 @@ extension AIConfig.LanguageVerbs {
         #"(?<!\badd )\b(?:only|just)\b(?! (?:add|want to add|need to add|one|a )\b)|\bnothing else\b|\b(?:all but|except|apart from)\b"#
         + #"|(?<!加)[只仅僅](?!是?[想要]?(?:再|多)?加)|就(?:用|留|打)|除了|以外|だけ|のみ|[어글]만|\bnur\b|\bseulement\b|\buniquement\b"#
         + #"|\bs[oó]lo\b|\bsolamente\b|\bapenas\b|\bsomente\b|\bsó\b"#
+    private static let onlyAdds =
+        #"\b(?:only|just) (?:(?:want|need|like) to )?(?:enable|activate|turn (?:[\w-]+ )?on)\b"#
+        + #"|[只仅僅]是?[想要]?(?:启用|啟用|开启|開啟|打开|打開)|\bnur\b.{1,24}(?:aktivier|hinzuf)"#
+        + #"|\b(?:seulement|uniquement) (?:activ|ajout)|\b(?:s[oó]lo|solamente|apenas|somente|só) (?:a?c?tiv|a[nñ]ad|agreg|adicion|habilit)"#
     private static let verbLast = #"[ぁ-ヿ가-힣]|entfernen|l[oö]schen|hinzuf|behalten"#
     private static let enabling =
         #"\benabl\w*|\bturn(?:ing)?\b(?=.{0,14}\bon\b)|\bactivat\w*|\baktivier\w*|\bactive[rz]? l[ea]\b|启用|啟用|开启|開啟|有効|オンに|켜"#

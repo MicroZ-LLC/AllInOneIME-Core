@@ -758,7 +758,7 @@ public struct ExtensionSourceManager: Sendable {
         }
         for name in (try? fm.contentsOfDirectory(atPath: stagingFolder.path)) ?? [] {
             let staged = stagingFolder.appendingPathComponent(name)
-            if old(staged) { try? fm.removeItem(at: staged) }
+            if old(staged) { Self.removeAll(at: staged) }
         }
         removeStagingIfEmpty()
         for name in (try? fm.contentsOfDirectory(atPath: root.path)) ?? []

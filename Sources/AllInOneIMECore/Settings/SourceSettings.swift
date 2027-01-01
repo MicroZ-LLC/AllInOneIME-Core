@@ -130,7 +130,11 @@ public final class SourceSettings: Sendable {
             if moves {
                 try await apart(source, status, manager, save, work)
             } else {
-                try keep(try await work(manager, status), for: source.url)
+                let apart = try? await manager.apart(source, onlyToLook: true)
+                defer { if let apart { manager.discard(apart) } }
+                var there = manager
+                there.root = apart?.root ?? root
+                try keep(try await work(there, status), for: source.url)
             }
             return nil
         } catch let unsaved as Unsaved {
@@ -188,7 +192,10 @@ public final class SourceSettings: Sendable {
     }
 
     private func savePin(_ pin: String?, of url: String) -> SettingsProblem? {
-        access?.change { SourceSettings.pin(url, to: pin, in: &$0) }
+        guard access?.config().extensionSources.contains(where: { $0.url == url }) == true else {
+            return SettingsProblem(.failed, field: nil, message: SourceText.describe(ExtensionSourceError.notAdded))
+        }
+        return access?.change { SourceSettings.pin(url, to: pin, in: &$0) }
     }
 
     func pin(_ source: ExtensionSource, to pin: String?) {
@@ -278,7 +285,7 @@ extension SourceSettings {
         do {
             let before = statuses()[clone.status.url]
             try manager().install(
-                clone,
+                clone, trashesOld: true,
                 saving: { status in
                     var status = status
                     status.trusted = true
@@ -343,6 +350,7 @@ extension SettingsService {
         changing {
             var config = store.config
             body(&config)
+            if let broken = store.loadError { return SettingsProblem(.failed, field: nil, message: broken) }
             guard config != store.config else { return nil }
             let saved = saving(nil) {
                 store.config = config

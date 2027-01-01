@@ -29,7 +29,8 @@ public final class ExtensionSourceFolders: Sendable {
         let date = (try? FileManager.default.attributesOfItem(atPath: file.path))?[.modificationDate] as? Date
         let key = Key(
             root: root, statuses: date, findRaycastScripts: config.findRaycastScripts, added: config.extensionFolders,
-            hidden: config.hiddenExtensionFolders, found: found, sources: config.extensionSources.map { $0.url + "\n" + ($0.path ?? "") })
+            hidden: config.hiddenExtensionFolders, found: found,
+            sources: config.extensionSources.map { "\($0.url)\n\($0.path ?? "")\n\(ExtensionSources.leavesClone($0, root: root))" })
         if let last = last.withLock({ $0 }), last.key == key { return last.folders }
         guard let statuses = try? ExtensionSourceStatus.read(from: file) else {
             return ExtensionSources.loadFolders(config, found: found, statuses: [:], root: root)

@@ -4,7 +4,7 @@ extension ExtensionSourceManager {
     struct Apart: Sendable {
         let root: URL
         let folder: URL
-        fileprivate let original: Original
+        fileprivate let original: Original?
     }
 
     fileprivate struct Original: Equatable, Sendable {
@@ -15,6 +15,7 @@ extension ExtensionSourceManager {
     fileprivate struct File: Equatable, Sendable {
         let size: Int?
         let changed: Date?
+        let mode: Int?
     }
 
     enum ApartError: LocalizedError {
@@ -28,15 +29,17 @@ extension ExtensionSourceManager {
         }
     }
 
-    func apart(_ source: ExtensionSource) async throws -> Apart {
+    func apart(_ source: ExtensionSource, onlyToLook: Bool = false) async throws -> Apart {
         let folder = ExtensionSources.cloneFolder(for: source.url, root: root)
-        guard Self.isFolder(folder), Self.isFolder(folder.appendingPathComponent(".git")) else { throw ApartError.notItsOwnClone }
+        let isItsOwn = Self.isFolder(folder) && Self.isFolder(folder.appendingPathComponent(".git"))
+        guard isItsOwn else { throw ApartError.notItsOwnClone }
         let scratch = stagingFolder.appendingPathComponent(UUID().uuidString, isDirectory: true)
         let apart = Apart(
-            root: scratch, folder: ExtensionSources.cloneFolder(for: source.url, root: scratch), original: try await original(folder))
+            root: scratch, folder: ExtensionSources.cloneFolder(for: source.url, root: scratch),
+            original: onlyToLook ? nil : try await original(folder))
         do {
             try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
-            try FileManager.default.copyItem(at: folder, to: apart.folder)
+            try Self.copy(folder, to: apart.folder)
         } catch {
             discard(apart)
             throw error
@@ -48,8 +51,12 @@ extension ExtensionSourceManager {
         _ apart: Apart, _ status: ExtensionSourceStatus, saving save: (ExtensionSourceStatus) throws -> Void, stuck: () -> Bool
     ) async throws {
         let folder = ExtensionSources.cloneFolder(for: status.url, root: root)
-        guard try await original(folder) == apart.original else { throw ApartError.changedMeanwhile }
-        try install(Clone(folder: apart.folder, status: status, bundles: []), saving: save) {
+        guard let before = apart.original, try await original(folder) == before else { throw ApartError.changedMeanwhile }
+        let saving = { (status: ExtensionSourceStatus) in
+            guard !Self.isFolder(apart.folder) || Self.files(in: apart.folder) == before.files else { throw ApartError.changedMeanwhile }
+            try save(status)
+        }
+        try install(Clone(folder: apart.folder, status: status, bundles: []), saving: saving) {
             Self.putAside(apart.folder, next: folder)
             if !stuck() { Self.putAside(folder, next: folder) }
         }
@@ -57,7 +64,23 @@ extension ExtensionSourceManager {
 
     func discard(_ apart: Apart) { discard(Clone(folder: apart.root, status: ExtensionSourceStatus(url: ""), bundles: [])) }
 
-    private static func putAside(_ folder: URL, next place: URL) {
+    private static func copy(_ folder: URL, to new: URL) throws {
+        let manager = FileManager.default
+        try manager.createDirectory(at: new, withIntermediateDirectories: false)
+        for name in try manager.contentsOfDirectory(atPath: folder.path) {
+            let (item, copied) = (folder.appendingPathComponent(name), new.appendingPathComponent(name))
+            switch try manager.attributesOfItem(atPath: item.path)[.type] as? FileAttributeType {
+            case .typeDirectory?: try copy(item, to: copied)
+            case .typeRegular?, .typeSymbolicLink?: try manager.copyItem(at: item, to: copied)
+            default: continue
+            }
+        }
+        if let mode = try manager.attributesOfItem(atPath: folder.path)[.posixPermissions] {
+            try manager.setAttributes([.posixPermissions: mode], ofItemAtPath: new.path)
+        }
+    }
+
+    static func putAside(_ folder: URL, next place: URL) {
         let name = place.lastPathComponent + ".kept-" + UUID().uuidString.prefix(8)
         try? FileManager.default.moveItem(at: folder, to: place.deletingLastPathComponent().appendingPathComponent(name))
     }
@@ -89,15 +112,13 @@ extension ExtensionSourceManager {
         let manager = FileManager.default, names = manager.enumerator(atPath: folder.path)
         var files: [String: File] = [:]
         while let name = names?.nextObject() as? String {
-            guard name != ".git" else {
-                names?.skipDescendants()
-                continue
-            }
+            guard ![".git/index", ".git/index.lock"].contains(name.replacingOccurrences(of: "\\", with: "/")) else { continue }
             let attributes = try? manager.attributesOfItem(atPath: folder.appendingPathComponent(name).path)
             let isFolder = attributes?[.type] as? FileAttributeType == .typeDirectory
             files[name] = File(
                 size: isFolder ? nil : (attributes?[.size] as? NSNumber)?.intValue,
-                changed: isFolder ? nil : attributes?[.modificationDate] as? Date)
+                changed: isFolder ? nil : attributes?[.modificationDate] as? Date,
+                mode: (attributes?[.posixPermissions] as? NSNumber)?.intValue)
         }
         return files
     }

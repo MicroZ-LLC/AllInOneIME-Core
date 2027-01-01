@@ -68,7 +68,7 @@ extension AIConfig {
                 guard let language = change.value.string.flatMap(AIConfig.inputLanguage) else { return namesLanguages }
                 return language == config.defaultInput || namesScript(language)
                     || LanguageVerbs(sentence).names(language) && (!onlyTranslates || asksForDefault)
-                        && (asksForOrder || becomesTheDefault(language, insteadOf: config.defaultInput))
+                        && (asksForOrder ? asksForOrder(of: language) : becomesTheDefault(language, insteadOf: config.defaultInput))
             case .setting(.inputLanguages):
                 return namesLanguages && !onlyTranslates
                     || addsNamedScripts(change.value.strings?.compactMap(AIConfig.inputLanguage), to: config.inputLanguages)
@@ -93,7 +93,8 @@ extension AIConfig {
             guard asked.count == codes.count, asked != inUse else { return change }
             let verbs = LanguageVerbs(sentence)
             let known = asked.filter { inUse.contains($0) || verbs.names($0) || namesScript($0) }
-            let onlyTheNamedStay = verbs.onlyTheNamedStay && known.contains(where: verbs.names)
+            let onlyAdds = verbs.onlyAdds && known.contains { verbs.names($0) && !inUse.contains($0) }
+            let onlyTheNamedStay = verbs.onlyTheNamedStay && !onlyAdds && known.contains(where: verbs.names)
             let gone = inUse.filter { language in
                 guard !known.contains(language) else { return false }
                 guard verbs.names(language) else { return onlyTheNamedStay }
@@ -103,7 +104,7 @@ extension AIConfig {
             let stay = inUse.filter { !gone.contains($0) }
             let added = known.filter { !inUse.contains($0) }
             let firstIsAsked =
-                known.first == stay.first || asksForOrder
+                known.first == stay.first || known.first.map(asksForOrder) ?? asksForOrder
                 || takesTheFirstPlace(known.first, verbs, gone: gone, isMove: added.isEmpty && gone.isEmpty, from: inUse)
             let whole = stay.allSatisfy(known.contains) && firstIsAsked ? known : stay + added
             return whole.isEmpty || whole == inUse ? nil : Change(key: change.key, value: .array(whole.map { .string($0.rawValue) }))
@@ -138,6 +139,19 @@ extension AIConfig {
 
         private var asksForOrder: Bool {
             asksForDefault || !translates && says(Self.defaultWords) || says(Self.orderWords) || matches(Self.oneAfterAnother)
+        }
+
+        private func asksForOrder(of language: Language) -> Bool {
+            let verbs = LanguageVerbs(sentence)
+            guard asksForOrder, verbs.verb(of: language) == .adds || verbs.enables(language) else { return asksForOrder }
+            guard !matches(Self.sameDefault) else { return false }
+            let ordering = LanguageVerbs.clauses(of: sentence).filter { LanguagesAsked($0).asksForOrder }
+            return ordering.isEmpty || ordering.contains { LanguagesAsked($0).putsFirst(language) }
+        }
+
+        private func putsFirst(_ language: Language) -> Bool {
+            let verbs = LanguageVerbs(sentence)
+            return verbs.names(language) || !Language.allCases.contains(where: verbs.names) || says(Self.lastWords) || matches(Self.aheadOf)
         }
 
         private var namesLanguages: Bool {
@@ -202,6 +216,20 @@ extension AIConfig {
             "premier", "première", "dernier", "ordre", "en tête", "début", "principal", "à la fin",
             "primer", "último", "orden", "principio", "al final", "primeir", "ordem", "início", "topo", "no fim",
         ]
+
+        static let lastWords = [
+            "last", "end", "最后", "最後", "后面", "後面", "末尾", "맨 뒤", "맨뒤", "zuletzt", "ende", "dernier", "à la fin", "último", "al final",
+            "no fim",
+        ]
+
+        static let sameDefault =
+            #"(?i)(?:默认|默認|预设|預設)(?:的)?(?:语言|語言)?(?:不变|不變|不动|不動|别变|別變|保持)|(?:别|別|不要?)(?:改|动|動|换|換|变|變)(?:默认|默認|预设|預設)"#
+            + #"|\b(?:don['’]t|do not|without) (?:chang\w*|touch\w*) the default|\bkeep the (?:current )?default\b|\bnot (?:first|(?:as )?(?:the )?default)\b"#
+
+        static let aheadOf =
+            #"(?i)\b(?:before|ahead|in front|above|over|instead|rather|not|no longer|nicht|plus|ya no|remov\w*|vor|statt|anstelle)\b"#
+            + #"|(?i)n['’]t\b|\b(?:avant|devant|lieu|place d|place of|antes|delante|lugar de|vez d|frente)|从|從"#
+            + #"|在(?!最).{2,6}(?:前|上)|[别別不]|代替|取代|の前|より|代わり|(?<!맨 )(?<!맨)앞|대신|위에"#
 
         static let theseLanguages = #"(?i)\b(?:these|those|them|both)\b|[这這那][两兩些几幾二三]|它们|它們"#
         static let countedThings = #"(?i)\b(?:per|a|each) page\b|每[页頁行]|[0-9一二两兩三四五六七八九十] ?[个個行条條]"#

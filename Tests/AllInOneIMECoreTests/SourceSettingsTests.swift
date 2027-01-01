@@ -263,7 +263,7 @@ struct SourceSettingsTests {
     @Test func whatIsEditedDuringACheckThatFailsStays() async throws {
         let (rig, _, added) = try await addedBeforeAnotherCommand()
         let clone = ExtensionSources.cloneFolder(for: added.url, root: rig.service.extensionSourcesFolder), edit = Data("{}".utf8)
-        let git = GitThatFails(command: "fetch") { try edit.write(to: Self.manifest(in: $0)) }
+        let git = GitThatFails(command: "fetch") { _ in try edit.write(to: Self.manifest(in: clone)) }
         let sources = SourceSettings(root: rig.service.extensionSourcesFolder, git: { _ in git }, reveal: { _ in nil })
         rig.service.sources = sources
         sources.check(added)
@@ -409,6 +409,98 @@ struct SourceSettingsTests {
         #expect(try rig.config().extensionSources.first?.pin == nil)
         #expect(!FileManager.default.fileExists(atPath: sources.manager().stagingFolder.path))
     }
+
+    @Test func whatChangesInTheRepositoryDuringAnUpdateStays() async throws {
+        let (rig, _, added) = try await addedBeforeAnotherCommand()
+        let clone = ExtensionSources.cloneFolder(for: added.url, root: rig.service.extensionSourcesFolder)
+        let file = clone.appendingPathComponent(".git/config"), edit = try Data(contentsOf: file) + Data("[note]\n\tmine = true\n".utf8)
+        let sources = SourceSettings(
+            root: rig.service.extensionSourcesFolder, git: { _ in GitAndThen { try edit.write(to: file) } }, reveal: { _ in nil })
+        rig.service.sources = sources
+        sources.update(added)
+        try await wait("refused") { sources.statuses()[added.url]?.error?.contains("meanwhile") == true && !sources.isBusy(added) }
+        #expect(try Data(contentsOf: file) == edit && source(rig)?.detail?.contains("Loaded: @hello") == true)
+    }
+
+    @Test(arguments: [true, false])
+    func aCheckLeavesTheRepositoryAsItWas(_ works: Bool) async throws {
+        let (rig, _, added) = try await addedBeforeAnotherCommand()
+        let repository = ExtensionSources.cloneFolder(for: added.url, root: rig.service.extensionSourcesFolder).appendingPathComponent(".git")
+        let git = GitWithout(commands: works ? [] : ["log"])
+        let sources = SourceSettings(root: rig.service.extensionSourcesFolder, git: { _ in git }, reveal: { _ in nil })
+        rig.service.sources = sources
+        let before = try FileManager.default.subpathsOfDirectory(atPath: repository.path).sorted(), status = sources.statuses()[added.url]
+        sources.check(added)
+        try await wait("checked") { sources.statuses()[added.url] != status && !sources.isBusy(added) }
+        #expect(sources.statuses()[added.url]?.updates.isEmpty == !works)
+        #expect(try FileManager.default.subpathsOfDirectory(atPath: repository.path).sorted() == before)
+        #expect(!FileManager.default.fileExists(atPath: sources.manager().stagingFolder.path))
+    }
+
+    @Test func aSourceClonedAgainPutsTheOldFolderInTheTrash() async throws {
+        let (rig, _, added) = try await addedBeforeAnotherCommand()
+        let trash = rig.url.deletingLastPathComponent().appendingPathComponent("trash")
+        var platform = Platform.current
+        platform.files = FolderTrashFileOps(trash: trash)
+        try await Platform.$override.withValue(platform) {
+            let sources = try #require(rig.service.sources)
+            let notes = ExtensionSources.cloneFolder(for: added.url, root: sources.root).appendingPathComponent("notes.txt")
+            try Data("mine".utf8).write(to: notes)
+            sources.review(added)
+            try await wait("reviewed") { draft(rig)?.actions == ["source.enable", "dismiss"] }
+            #expect(await send(rig, "source.enable", field: "extensions.source") == nil)
+            #expect(source(rig)?.detail?.contains("Loaded: @goodbye") == true && !FileManager.default.fileExists(atPath: notes.path))
+            #expect(!FileManager.default.fileExists(atPath: sources.manager().stagingFolder.path))
+        }
+        let old = try #require(try FileManager.default.contentsOfDirectory(at: trash, includingPropertiesForKeys: nil).first)
+        #expect(try String(contentsOf: old.appendingPathComponent("notes.txt"), encoding: .utf8) == "mine")
+    }
+
+    @Test func aPinMadeWhileTheSettingsBreakIsSaidAndUndone() async throws {
+        let (rig, _, added) = try await addedBeforeAnotherCommand()
+        let settings = rig.url, service = rig.service
+        let git = GitAndThen {
+            try Data("{ nope".utf8).write(to: settings)
+            try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(60)], ofItemAtPath: settings.path)
+            service.checkForChanges()
+        }
+        let sources = SourceSettings(root: rig.service.extensionSourcesFolder, git: { _ in git }, reveal: { _ in nil })
+        rig.service.sources = sources
+        let before = sources.statuses()
+        sources.pin(added, to: "new")
+        try await wait("said") { sources.trouble != nil && !sources.isBusy(added) }
+        #expect(sources.statuses() == before)
+        let clone = ExtensionSources.cloneFolder(for: added.url, root: sources.root)
+        #expect(try String(contentsOf: Self.manifest(in: clone), encoding: .utf8).contains("hello"))
+    }
+
+    #if !os(Windows)
+        @Test(arguments: [true, false])
+        func aPipeOrAFileThatCannotBeReadStopsNoCheck(_ isPipe: Bool) async throws {
+            let (rig, _, added) = try await addedBeforeAnotherCommand()
+            let sources = try #require(rig.service.sources)
+            let file = ExtensionSources.cloneFolder(for: added.url, root: sources.root).appendingPathComponent("extra")
+            if isPipe { #expect(mkfifo(file.path, 0o600) == 0) } else {
+                try Data("x".utf8).write(to: file)
+                try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: file.path)
+            }
+            sources.check(added)
+            try await wait("checked") { sources.statuses()[added.url]?.updates.isEmpty == false && !sources.isBusy(added) }
+            #expect(sources.statuses()[added.url]?.error == nil && !FileManager.default.fileExists(atPath: sources.manager().stagingFolder.path))
+        }
+
+        @Test func aBundleThatBecomesALinkOutOfItsCloneIsNotLoaded() async throws {
+            let (rig, repository) = try await rig(["one"])
+            try await addTrusted(rig, repository)
+            let sources = try #require(rig.service.sources), loaded = ExtensionSourceFolders(), config = try rig.config()
+            let clone = ExtensionSources.cloneFolder(for: repository.url, root: sources.root)
+            #expect(loaded.folders(config, root: sources.root).count == 1)
+            let bundle = clone.appendingPathComponent("one"), outside = rig.url.deletingLastPathComponent().appendingPathComponent("outside")
+            try FileManager.default.moveItem(at: bundle, to: outside)
+            try FileManager.default.createSymbolicLink(at: bundle, withDestinationURL: outside)
+            #expect(loaded.folders(config, root: sources.root).isEmpty)
+        }
+    #endif
 
     @Test(arguments: [nil, "new"])
     func anIgnoredFileIsNotReplaced(_ pin: String?) async throws {
