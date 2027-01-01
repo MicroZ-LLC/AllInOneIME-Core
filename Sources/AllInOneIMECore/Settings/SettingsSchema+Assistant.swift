@@ -160,7 +160,8 @@ extension Doctor.Fix {
         case let .copyCommand(command): return command
         case .openAppleIntelligenceSettings: return "appleIntelligence"
         case .resaveConfig: return "resave"
-        case .enableInputMethod, .repairConfig, .turnOnAutocomplete, .checkForUpdates: return ""
+        case let .repairConfig(changes): return changes.map(\.key.path).joined(separator: ",")
+        case .enableInputMethod, .turnOnAutocomplete, .checkForUpdates: return ""
         }
     }
 
