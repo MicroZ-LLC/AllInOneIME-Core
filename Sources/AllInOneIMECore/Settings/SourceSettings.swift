@@ -122,16 +122,14 @@ public final class SourceSettings: Sendable {
             access?.changed()
         }
         guard let status = statuses()[source.url] else { return ExtensionSourceError.notTrusted }
-        let manager = manager(quiet: quiet)
+        let manager = manager(quiet: quiet), head = try? await manager.head(of: source)
         do {
             try keep(try await work(manager, status), for: source.url)
             guard let unsaved = save() else { return nil }
-            try? await manager.goesBack(to: status)
-            try? keep(status, for: source.url)
+            try? keep(await wentBack(to: head, source, manager, status), for: source.url)
             return unsaved
         } catch {
-            var failed = statuses()[source.url] ?? status
-            try? await manager.goesBack(to: failed)
+            var failed = await wentBack(to: head, source, manager, statuses()[source.url] ?? status)
             failed.error = error.localizedDescription
             if case ExtensionSourceError.notFastForward = error { failed.fastForward = false }
             do { try keep(failed, for: source.url) } catch let unsaved {
@@ -139,6 +137,18 @@ public final class SourceSettings: Sendable {
             }
             return error
         }
+    }
+
+    private func wentBack(
+        to head: String?, _ source: ExtensionSource, _ manager: ExtensionSourceManager, _ status: ExtensionSourceStatus
+    ) async -> ExtensionSourceStatus {
+        guard let head else { return status }
+        do { try await manager.goesBack(to: head, source) } catch {
+            var unsure = status
+            unsure.trusted = false
+            return unsure
+        }
+        return status
     }
 
     func check(_ source: ExtensionSource) { looks(at: source) { try await $0.check(source, $1) } }

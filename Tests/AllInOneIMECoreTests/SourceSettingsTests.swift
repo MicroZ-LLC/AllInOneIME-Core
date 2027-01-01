@@ -185,9 +185,11 @@ struct SourceSettingsTests {
         #expect(try rig.config().extensionSources.first?.pin == nil)
     }
 
-    private struct GitWithoutShow: GitRunning {
+    private struct GitWithout: GitRunning {
+        let commands: [String]
+
         func run(_ arguments: [String], in directory: URL?) async throws -> GitResult {
-            if arguments.contains("show") { return GitResult(status: 128, output: "", errors: "fatal: no memory") }
+            if !commands.allSatisfy({ !arguments.contains($0) }) { return GitResult(status: 128, output: "", errors: "fatal: no memory") }
             return try await GitProgram().run(arguments, in: directory)
         }
     }
@@ -204,13 +206,41 @@ struct SourceSettingsTests {
     @Test(arguments: [nil, "new"])
     func gitFailingAfterTheCheckoutLeavesTheOldOne(_ pin: String?) async throws {
         let (rig, _, added) = try await addedBeforeAnotherCommand()
-        let sources = SourceSettings(root: rig.service.extensionSourcesFolder, git: { _ in GitWithoutShow() }, reveal: { _ in nil })
+        let sources = SourceSettings(root: rig.service.extensionSourcesFolder, git: { _ in GitWithout(commands: ["show"]) }, reveal: { _ in nil })
         rig.service.sources = sources
         let before = sources.statuses()[added.url]?.commit
         if let pin { sources.pin(added, to: pin) } else { sources.update(added) }
         try await wait("failed") { sources.statuses()[added.url]?.error?.contains("no memory") == true && !sources.isBusy(added) }
         #expect(sources.statuses()[added.url]?.commit == before && source(rig)?.detail?.contains("Loaded: @hello") == true)
         #expect(try rig.config().extensionSources.first?.pin == nil)
+    }
+
+    @Test func whatCannotBePutBackIsNotLoadedUntilReviewed() async throws {
+        let (rig, _, added) = try await addedBeforeAnotherCommand()
+        let sources = SourceSettings(
+            root: rig.service.extensionSourcesFolder, git: { _ in GitWithout(commands: ["show", "reset"]) }, reveal: { _ in nil })
+        rig.service.sources = sources
+        sources.pin(added, to: "new")
+        try await wait("failed") { sources.trouble != nil && !sources.isBusy(added) }
+        #expect(sources.statuses()[added.url]?.trusted == false && source(rig)?.actions == ["source.review", "delete"])
+        #expect(ExtensionSourceFolders().folders(try rig.config(), root: sources.root).isEmpty)
+    }
+
+    @Test func aCheckThatFailsTouchesNothing() async throws {
+        let (rig, _, added) = try await addedBeforeAnotherCommand()
+        let clone = ExtensionSources.cloneFolder(for: added.url, root: rig.service.extensionSourcesFolder), git = GitProgram()
+        let own = ["-c", "user.name=Example", "-c", "user.email=example@example.com", "-c", "commit.gpgsign=false"]
+        #expect(try await git.run(own + ["commit", "-q", "--allow-empty", "-m", "Mine"], in: clone).status == 0)
+        let mine = try await git.run(["rev-parse", "HEAD"], in: clone).output
+        let manifest = clone.appendingPathComponent(ExtensionBundle.manifestName), edited = Data("{}".utf8)
+        try edited.write(to: manifest)
+        let sources = SourceSettings(
+            root: rig.service.extensionSourcesFolder, git: { _ in GitWithout(commands: ["fetch"]) }, reveal: { _ in nil })
+        rig.service.sources = sources
+        sources.check(added)
+        try await wait("failed") { sources.statuses()[added.url]?.error != nil && !sources.isBusy(added) }
+        #expect(try await git.run(["rev-parse", "HEAD"], in: clone).output == mine)
+        #expect(try Data(contentsOf: manifest) == edited && sources.statuses()[added.url]?.trusted == true)
     }
 
     @Test func aPinHoldsTheSourceUntilItsSettingIsSaved() async throws {

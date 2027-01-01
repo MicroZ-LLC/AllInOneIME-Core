@@ -683,7 +683,7 @@ given and sends back what the user did. It opens no sessions.
 | `request` | `maxTokens`, `temperature` (Bedrock), `timeoutSeconds` |
 | `privacy` | `redaction.enabled`, `redaction.emails`, `.phones`, `.cards`, `.keys`, `.ips`, `redaction.customWords` |
 | `agent` | `agent`, `agentCommand` (a custom agent), `claudeInBackground` (Claude Code), `agentPageContext` (a question may take what the window in front shows); Windows': `yourName` (which messages there are the user's) |
-| `apps` | `apps.profiles`: an item per app with settings of its own (`win:notepad.exe`), its fields `apps.<app>.inputLanguage`, `.noAI`, `.suggestions`, `.suggestionsInsert`; the Mac's: `.typeOut`, `.translateAlways` |
+| `apps` | `apps.profiles`: an item per app with settings of its own (`win:notepad.exe`), its fields `apps.<app>.inputLanguage`, `.noAI`, `.suggestions`, `.suggestionsInsert`, `.typeOut`, `.translateAlways` |
 | `plugins` | `plugins.installed`: an item per plugin, its fields `plugins.completion.<plugin>.<source>` (a completion source's switch), `plugins.refused.<plugin>` (its completions not used, and why) and `plugins.preference.<plugin>.<name>` (a password is a `secret`); `plugins.suggestionsInsert` (where what a row inserts is chosen: General), `plugins.library` |
 | `extensions` | `extensions.folders` (an item per folder), `extensions.installed`: an item per bundle (`bundle:<name>`) or script, its fields `extensions.on.<id>` (its switch; a bundle's commands' too, `<bundle>/<command>`) and a bundle's preferences `extensions.preference.<bundle>.<name>` (a password is a `secret`) |
 | `search` | `search.key` |
@@ -914,7 +914,10 @@ What the Swift side (`AllInOneIMEWire`, the Windows engine) found while building
 - **The key rate** (§8) counts every `keyDown` and `keyUp`, including those refused with `badMessage`. Over 200 in a second they get `error limit` (no work done), which the DLL treats as `handled:false` (§3).
 - **The engine's `app` and `process`** (§4) are the executable's file name in lower case (`win:notepad.exe`; Windows names aren't case-sensitive), or `win:<AUMID>` for packaged apps.
 - **Untrusted clients** (§8, Open question 5): until `Command` has a classification, the engine refuses for untrusted clients, and for a key from a process that doesn't own the foreground, every effect that runs, opens, searches, reads the clipboard, records, keeps or sends. That includes `@question` and `@agent` (`startCommand`), and a conversation's next round (`startRefine` of an AI command's or `@question`'s conversation: since 0.7.8 it goes where `@question` goes, the CLI's session with the web and its MCP servers). Typing and AI rewriting and translating (`startConversion`, a command's `startRefine`, `startTranslateMode`) are allowed.
-- **Type-out** (§6): `typeOut` is committed in one `commit` for now. The step-by-step `apply` series isn't built.
+- **Type-out** (§6): with `typeOut` on, a result goes in as a series of `apply` pushes, a few characters each as a `commit`
+  (with `deleteBefore` where a typing mistake is put right). The next goes out once the last one is `applied`; one that is
+  refused is tried again a few times, then waits for the next key. A key or `blur` puts the rest in at once; Esc, a click
+  or a field that turned secure stops it there.
 - **The panel and the foreground** (§6, §8, the Windows engine): the engine draws its panel and notices only while the
   client's process is the app in front: the foreground window is its own, or the focus window of that window's thread
   is, or a window inside the foreground window is (a WebView2's, whose client is msedgewebview2.exe; a UWP app's in its
