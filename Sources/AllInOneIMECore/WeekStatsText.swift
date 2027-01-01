@@ -31,7 +31,6 @@ public struct WeekStatsText: Equatable, Sendable {
     }
     public var saveImageLabel: String { words.saveImage }
     public var copyImageLabel: String { words.copyImage }
-    public var privacyNote: String { words.privacyNote }
     public var keptNote: String { words.keptNote }
     public var imageCopied: String { words.imageCopied }
     public var imageNotCopied: String { words.imageNotCopied }
@@ -166,7 +165,7 @@ struct WeekStatsWords: Sendable {
 
     private var code: String { Self.languages[index] }
 
-    private func pick(_ values: [String]) -> String { values[index] }
+    func pick(_ values: [String]) -> String { values[index] }
 
     private func fill(_ values: [String], _ arguments: String...) -> String {
         InterfaceText.fill(values[index], arguments) ?? InterfaceText.fill(values[1], arguments) ?? values[1]

@@ -205,4 +205,18 @@ struct TypingHabitsWireTests {
             #expect(open.host.words.contains("terraform") && desk.host.words.isEmpty, "\(desk.host.words)")
         }
     }
+
+    @Test func aPrivateFieldTeachesNoStartingInput() {
+        for (field, learns) in [(WireField?.none, true), (Self.hidden, false)] {
+            let desk = Desk()
+            desk.host.learns = false
+            for round in 1...4 {
+                desk.refocus()
+                if let field { _ = desk.session.focus(serial: UInt32(round + 1), field: field) }
+                if desk.session.composer.inputLanguage == .chinese { desk.shift() }
+                desk.type("now ")
+            }
+            #expect((desk.host.learned?.startingInput(in: "win:notepad.exe") != nil) == learns)
+        }
+    }
 }
