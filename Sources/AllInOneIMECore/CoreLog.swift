@@ -41,7 +41,7 @@ public struct CoreLog: Sendable {
         }
     }
 
-    static func listen(_ listener: @escaping @Sendable (String) -> Void) -> @Sendable () -> Void {
+    public static func listen(_ listener: @escaping @Sendable (String) -> Void) -> @Sendable () -> Void {
         let id = Foundation.UUID()
         listeners.withLock { $0[id] = listener }
         return { listeners.withLock { $0[id] = nil } }

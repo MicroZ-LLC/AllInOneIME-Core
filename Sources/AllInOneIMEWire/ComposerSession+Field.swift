@@ -11,7 +11,10 @@ extension ComposerSession {
 
     public var textStaysHere: Bool { fieldInfo.textStaysHere }
 
-    private var appInUse: String { field.app.isEmpty ? "win:" + field.process.lowercased() : field.app }
+    private var appInUse: String {
+        let program = "win:" + field.process.lowercased()
+        return field.app.isEmpty || EnglishWords.isRemote(program) ? program : field.app
+    }
 
     func told(_ context: WireContext?) -> FieldContext {
         var told = FieldContext(read: [.secure, .passwordField], secure: field.secure)

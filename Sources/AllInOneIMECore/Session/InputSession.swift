@@ -4,7 +4,9 @@ struct SessionSendableBox<Value>: @unchecked Sendable { let value: Value }
 
 public final class InputSession {
     public let composer: Composer
-    public var services: SessionServices
+    public var services: SessionServices {
+        didSet { composer.report.unsentReports = services.reportTrace.unsent }
+    }
     public let tasks: SessionTasks
     public let keepsComposer: Bool
     public var keepsDrafts = true

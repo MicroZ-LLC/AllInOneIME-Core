@@ -16,10 +16,16 @@ extension ComposerSession {
         whenAlive { [self] in deliver(event, from: origin) }
     }
 
-    public func choose(_ choice: Int) {
+    public func choose(_ choice: Int) { clicked(choice) { .pick($0) } }
+
+    public func remove(_ choice: Int) { clicked(choice) { .delete($0) } }
+
+    public func redraw() { whenAlive { [self] in send(panelNow()) } }
+
+    private func clicked(_ choice: Int, _ event: @escaping @Sendable (Int) -> SessionEvent) {
         whenAlive { [self] in
             guard let row = input.panelUp()?.shown.rows.firstIndex(where: { $0.choice == choice }) else { return }
-            deliver(.pick(row), from: .click)
+            deliver(event(row), from: .click)
         }
     }
 
