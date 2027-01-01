@@ -475,6 +475,23 @@ struct SourceSettingsTests {
     }
 
     #if !os(Windows)
+        @Test func theCopyIsClosedToOthersFromTheStart() async throws {
+            let (rig, _, added) = try await addedBeforeAnotherCommand()
+            let root = rig.service.extensionSourcesFolder, modes = Locked<[Int]>(initialState: [])
+            let staging = ExtensionSourceManager(root: root, git: GitProgram()).stagingFolder
+            let git = GitAndThen {
+                for name in try FileManager.default.contentsOfDirectory(atPath: staging.path) {
+                    let mode = try FileManager.default.attributesOfItem(atPath: staging.appendingPathComponent(name).path)[.posixPermissions]
+                    modes.withLock { $0.append((mode as? NSNumber)?.intValue ?? 0) }
+                }
+            }
+            let sources = SourceSettings(root: root, git: { _ in git }, reveal: { _ in nil })
+            rig.service.sources = sources
+            sources.update(added)
+            try await wait("updated") { source(rig)?.detail?.contains("Loaded: @goodbye") == true && !sources.isBusy(added) }
+            #expect(!modes.withLock { $0 }.isEmpty && modes.withLock { $0 }.allSatisfy { $0 == 0o700 })
+        }
+
         @Test(arguments: [true, false])
         func aPipeOrAFileThatCannotBeReadStopsNoCheck(_ isPipe: Bool) async throws {
             let (rig, _, added) = try await addedBeforeAnotherCommand()

@@ -38,7 +38,8 @@ extension ExtensionSourceManager {
             root: scratch, folder: ExtensionSources.cloneFolder(for: source.url, root: scratch),
             original: onlyToLook ? nil : try await original(folder))
         do {
-            try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(
+                at: scratch, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
             try Self.copy(folder, to: apart.folder)
         } catch {
             discard(apart)

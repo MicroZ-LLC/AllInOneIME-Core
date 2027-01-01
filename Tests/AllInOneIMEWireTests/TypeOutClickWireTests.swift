@@ -93,7 +93,9 @@ import Testing
 
     @Test func aCaretThatDoesNotWalkGetsNothingAndIsNotMovedAgain() {
         let field = clicked { ($0.behind, $0.takesArrows) = (2, false) }
-        #expect(settled(field) == "so: Hel")
+        field.run(0.5) { _ in false }
+        #expect(field.session.caretWalks)
+        #expect(settled(field) == "so: Hel" && !field.session.caretWalks)
         #expect(field.host.performed.count { $0.hasSuffix("moveCaret") } == 1)
     }
 

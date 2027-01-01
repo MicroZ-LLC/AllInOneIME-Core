@@ -922,9 +922,12 @@ What the Swift side (`AllInOneIMEWire`, the Windows engine) found while building
   (with `deleteBefore` where a typing mistake is put right). The next goes out once the last one is `applied`; one that is
   refused is tried again a few times, then waits for the next key. A key or `blur` puts the rest in at once; Esc or a
   field that turned secure stops it there. A click stops it too; 0.3 s later the engine reads the field (an `apply` with
-  no outputs) and, if the text typed is still where it was, puts the rest in there as one `commit` (with `deleteBefore`
-  and `deleteAfter` when the caret is elsewhere on that line). In any other field, and where the field doesn't tell, the
-  rest is dropped. A terminal gets it unread.
+  no outputs). If the text typed is still there and the caret is at its end, the rest goes in as one `commit`. If the
+  caret is elsewhere in the text, or up to 200 characters away from its end, the host presses ← or → (at most 40 at a
+  time) until it is there; these keys reach the engine as any others do. 0.6 s later the field is read again, and the
+  rest goes in only if the caret is now at the end. What is already there is never written again. The rest is dropped in
+  any other field, where the field doesn't tell or the caret didn't walk, and when another key or a `blur` with a `ctx`
+  comes while the caret is away from the end. A terminal gets it unread.
 - **The panel and the foreground** (§6, §8, the Windows engine): the engine draws its panel and notices only while the
   client's process is the app in front: the foreground window is its own, or the focus window of that window's thread
   is, or a window inside the foreground window is (a WebView2's, whose client is msedgewebview2.exe; a UWP app's in its

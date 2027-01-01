@@ -68,6 +68,8 @@ struct CaretWalk {
 }
 
 extension ComposerSession {
+    public var caretWalks: Bool { typingOut?.walk.map { $0.keys > 0 } ?? false }
+
     func typingSettles() {
         if let out = typingOut, out.begun, out.typist == nil {
             typingOut?.start = context?.selection.map { $0.lowerBound - out.text.prefix(1).utf16.count }
