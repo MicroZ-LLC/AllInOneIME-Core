@@ -826,7 +826,7 @@ public struct ExtensionSourceManager: Sendable {
                 status.fastForward = false
                 throw ExtensionSourceError.notFastForward
             }
-            try await call(ExtensionSources.noHooks + ["reset", "-q", "--hard", "--end-of-options", remote], in: folder)
+            try await call(ExtensionSources.noHooks + ["reset", "-q", "--hard", remote], in: folder)
         }
         (status.commit, status.commitDate) = try await currentCommit(of: folder)
         status.updates = []
@@ -896,11 +896,11 @@ public struct ExtensionSourceManager: Sendable {
         do {
             try await call(ExtensionSources.fetchArguments(ref, depth: 1), in: folder)
             try await call(
-                ExtensionSources.noHooks + ["checkout", "-q", "--detach", "--end-of-options", "FETCH_HEAD^{commit}"], in: folder)
+                ExtensionSources.noHooks + ["checkout", "-q", "--detach", "FETCH_HEAD^{commit}"], in: folder)
         } catch let error as ExtensionSourceError where ref.count >= 7 && ref.allSatisfy(\.isHexDigit) {
             guard case .git = error else { throw error }
             try await call(ExtensionSources.noHooks + ["fetch", "--unshallow", "--no-tags", "--end-of-options", "origin"], in: folder)
-            try await call(ExtensionSources.noHooks + ["checkout", "-q", "--detach", "--end-of-options", ref + "^{commit}"], in: folder)
+            try await call(ExtensionSources.noHooks + ["checkout", "-q", "--detach", ref + "^{commit}"], in: folder)
         }
     }
 

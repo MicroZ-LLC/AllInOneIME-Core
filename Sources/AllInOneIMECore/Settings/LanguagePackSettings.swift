@@ -48,10 +48,11 @@ extension SettingsSchema {
                 guard action.name == SettingsAction.removePack else {
                     return .failure(SettingsProblem(.notChangeable, field: id, message: SettingsService.notChangeable))
                 }
-                if let failure = remove() { return .failure(SettingsProblem(.failed, field: id, message: failure)) }
+                let before = store.config
                 store.removePackLanguage(language)
-                return store.saveError.map { .failure(SettingsProblem(.failed, field: id, message: $0)) }
-                    ?? .success(SettingsActionOutcome())
+                guard let failure = store.saved({ _ in }) ?? remove() else { return .success(SettingsActionOutcome()) }
+                _ = store.saved { $0 = before }
+                return .failure(SettingsProblem(.failed, field: id, message: failure))
             }
         }
     }

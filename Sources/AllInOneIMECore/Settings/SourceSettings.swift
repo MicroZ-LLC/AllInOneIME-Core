@@ -122,8 +122,10 @@ public final class SourceSettings: Sendable {
             access?.changed()
         }
         guard let status = statuses()[source.url] else { return ExtensionSourceError.notTrusted }
-        let manager = manager(quiet: quiet), head = try? await manager.head(of: source)
+        let manager = manager(quiet: quiet)
+        var head: String?
         do {
+            head = try await manager.head(of: source)
             try keep(try await work(manager, status), for: source.url)
             guard let unsaved = save() else { return nil }
             try? keep(await wentBack(to: head, source, manager, status), for: source.url)
@@ -248,33 +250,35 @@ extension SourceSettings {
         guard let draft, case let .review(clone, review) = draft.step, review.bundle != nil else { return nil }
         var source = draft.source
         source.path = review.path.isEmpty ? nil : review.path
+        guard state.withLock({ $0.busy.insert(source.url).inserted }) else { return Busy() }
+        defer { _ = state.withLock { $0.busy.remove(source.url) } }
         do {
             let before = statuses()[clone.status.url]
-            try manager().install(clone) { status in
-                var status = status
-                status.trusted = true
-                try keep(status, for: status.url)
-                do { try add(source, to: store, sha256: sha256) } catch {
-                    try? keep(before, for: status.url)
-                    throw error
-                }
-            }
+            try manager().install(
+                clone,
+                saving: { status in
+                    var status = status
+                    status.trusted = true
+                    try keep(status, for: status.url)
+                    do { try add(source, to: store, sha256: sha256) } catch {
+                        try? keep(before, for: status.url)
+                        throw error
+                    }
+                }, stuck: { try? keep(nil, for: clone.status.url) })
         } catch { return error }
         state.withLock { ($0.draft, $0.drafts) = (nil, $0.drafts + 1) }
         return nil
     }
 
     private func add(_ source: ExtensionSource, to store: SettingsStore, sha256: (URL) -> String?) throws {
-        var config = store.config
-        ExtensionSources.quarantine(&config, statuses: statuses(), root: root)
-        ExtensionSources.enable(source, in: &config, root: root)
-        config.approveAddedSource(
-            source.url, extensions: ExtensionSources.extensions(of: source, root: root), root: root,
-            digest: { ExtensionDigest.of($0, root: root, sha256: sha256) })
-        let failed = store.failedSaves
-        store.config = config
-        store.save()
-        if store.failedSaves != failed, let message = store.saveError { throw SettingsProblem(.failed, field: nil, message: message) }
+        let failure = store.saved { config in
+            ExtensionSources.quarantine(&config, statuses: statuses(), root: root)
+            ExtensionSources.enable(source, in: &config, root: root)
+            config.approveAddedSource(
+                source.url, extensions: ExtensionSources.extensions(of: source, root: root), root: root,
+                digest: { ExtensionDigest.of($0, root: root, sha256: sha256) })
+        }
+        if let failure { throw SettingsProblem(.failed, field: nil, message: failure) }
     }
 
     func forget(_ source: ExtensionSource) {
