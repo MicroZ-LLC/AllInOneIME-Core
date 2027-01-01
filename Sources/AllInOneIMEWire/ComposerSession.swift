@@ -36,7 +36,7 @@ public final class ComposerSession: @unchecked Sendable {
     public private(set) var keysTyped = 0
     var drafts: DraftKeeper?
     var draftPlace: DraftPlace?, draftsKept = 0
-    var typingOut: TypingOut?, typedOut = 0, typingUnsure: TypingUnsure?
+    var typingOut: TypingOut?, restSent: TypingOut?, typedOut = 0, typingUnsure: TypingUnsure?
     var puttingIn: [UInt32: @Sendable (Bool) -> Void] = [:]
     var fieldReads: [UInt32: (WireContext?) -> Void] = [:]
     public internal(set) var alive = true
@@ -108,6 +108,7 @@ public final class ComposerSession: @unchecked Sendable {
 
     private func fieldFocused(again: Bool = false) -> [Output] {
         (fieldReads, inputMode.told) = ([:], nil)
+        if typingOut?.settles == true { typingForgotten() }
         ghostShowing.left()
         typingUnsureFocused()
         if draftPlace.map({ $0.field != field }) ?? false { dropDraft() }
@@ -140,7 +141,7 @@ public final class ComposerSession: @unchecked Sendable {
         capsLockUp()
         holding.ends()
         deadKey = nil
-        let typed = typingIsLeft()
+        let typed = typingOut?.settles == true ? typingEnds(in: context) : typingStops(insertingRest: true)
         input.keepsDrafts = draftMayWait && !(toAnotherField && looksEmpty)
         let left = outputs { input.handle(.blur).outputs }
         draftWaits()

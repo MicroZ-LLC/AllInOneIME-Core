@@ -65,9 +65,54 @@ import Testing
         #expect(settled(clicked { $0.selected = 2 }) == "so: Hel")
     }
 
-    @Test func linesAreNotWrittenAnew() {
-        let field = clicked { ($0.text, $0.behind) = ($0.text + "\nbye", 1) }
-        #expect(settled(field) == "so: Hel\nbye")
+    @Test(arguments: ["\nbye", " \u{FFFC}bye"])
+    func linesAndPicturesAreNotWrittenAnew(_ next: String) {
+        let field = clicked { ($0.text, $0.behind) = ($0.text + next, 1) }
+        #expect(settled(field) == "so: Hel" + next)
+    }
+
+    @Test(arguments: ["\n", "\r\n", "\r"])
+    func aFieldWithItsOwnLineBreaksStillGetsTheRest(_ newline: String) {
+        let field = Field(), lines = "Dear all,\nthank you.\nBye"
+        field.newline = newline
+        field.typeOut(lines)
+        field.run { $0.text.hasSuffix("thank") }
+        field.clicked.withLock { $0 = true }
+        #expect(settled(field) == lines.replacingOccurrences(of: "\n", with: newline))
+    }
+
+    @Test(arguments: [1, 3], [false, true])
+    func aRefusalIsTriedAgain(_ times: Int, _ refusesReads: Bool) {
+        var refusals = times
+        let field = clicked { field in
+            if refusesReads { return field.readsRefused = times }
+            field.refuses = { _ in
+                refusals -= 1
+                return refusals >= 0
+            }
+        }
+        #expect(settled(field) == "so: Hello there")
+    }
+
+    @Test func aFieldThatRefusesAllIsLeftAlone() {
+        #expect(settled(clicked { $0.refuses = { _ in true } }) == "so: Hel")
+    }
+
+    @Test func aSecondResultMeanwhileIsNotMixedUpWithTheFirst() {
+        let field = clicked { $0.behind = 5 }
+        field.run(0.1) { _ in false }
+        field.typeOut("NEW")
+        #expect(settled(field) == "soNEW: Hel")
+    }
+
+    @Test(arguments: [false, true])
+    func aFieldFocusedAgainMeanwhileTakesNothing(_ tellsField: Bool) {
+        let field = clicked()
+        field.run(0.1) { _ in false }
+        var other = field.session.field
+        other.scopes = [1]
+        _ = field.base.send(.focus(sid: 1, focus: tellsField ? 1 : 2, field: tellsField ? other : nil))
+        #expect(settled(field) == "so: Hel")
     }
 
     @Test func aFieldThatTurnsPrivateMeanwhileTakesNothing() {
@@ -101,6 +146,35 @@ import Testing
             #expect(field.text == words, "after \(stop)")
             #expect(!field.host.learned.typosOff(in: field.session.field.app))
         }
+    }
+
+    @Test(arguments: [false, true])
+    func aTypoIsPutRightThoughTheLastPushIsStillOnItsWay(_ leaves: Bool) throws {
+        let words = "The quick brown fox jumps over the lazy dog near the river bank today"
+        for stop in (0..<240).map({ 2 + $0 % 60 }) {
+            let field = Field { $0.typeOutMistakes = true }
+            field.typeOut(words)
+            field.run { $0.commits >= stop }
+            guard let (push, sent) = held(field) else { continue }
+            let rest = leaves ? outputs(field.base.send(.blur(sid: 1))) : key(field, 0x58, "x")
+            field.apply(sent + rest)
+            field.answer(push, ok: true)
+            #expect(field.text == words, "after \(stop)")
+            #expect(!field.host.learned.typosOff(in: field.session.field.app))
+        }
+    }
+
+    private func held(_ field: Field) -> (UInt32, [Output])? {
+        for _ in 0..<100 {
+            field.base.engine.clock.advance(by: 0.01)
+            field.base.engine.runUntilIdle()
+            for push in field.base.engine.takePushes(for: field.base.connection) {
+                guard let frame = try? WireJSON.decode(EngineFrame.self, from: push), case let .apply(_, _, sent) = frame.message
+                else { continue }
+                return (frame.id, sent)
+            }
+        }
+        return nil
     }
 
     @Test(arguments: [0.0, 0.1])

@@ -9,6 +9,7 @@ import Testing
         var text: String
         var answers = true, takesFixes = true, selected = 0, behind = 0
         var refuses: (Field) -> Bool = { _ in false }
+        var readsRefused = 0, newline = "\n"
         let clicked = Locked(initialState: false)
         private(set) var commits = 0
         private var answered: UInt32 = 0
@@ -33,7 +34,7 @@ import Testing
         func apply(_ outputs: [Output]) {
             for case let .commit(new, before, after, _) in outputs {
                 commits += 1
-                let rest = text.suffix(behind).dropFirst(after)
+                let rest = text.suffix(behind).dropFirst(after), new = new.replacingOccurrences(of: "\n", with: newline)
                 text = takesFixes || before == 0 ? text.dropLast(behind).dropLast(before) + new + rest : text
                 behind = rest.count
             }
@@ -52,7 +53,8 @@ import Testing
                 for push in base.engine.takePushes(for: base.connection) {
                     guard let frame = try? WireJSON.decode(EngineFrame.self, from: push), case let .apply(_, _, outputs) = frame.message
                     else { continue }
-                    let refused = !outputs.isEmpty && refuses(self)
+                    if outputs.isEmpty { readsRefused -= 1 }
+                    let refused = outputs.isEmpty ? readsRefused >= 0 : refuses(self)
                     if !refused { apply(outputs) }
                     answer(frame.id, ok: !refused, answers && !refused ? context : nil)
                 }

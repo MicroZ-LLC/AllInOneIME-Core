@@ -25,15 +25,16 @@ struct TypedBeforeClick {
             before.removeLast(between.count)
             after = between + after
         }
-        let newlines = Array("\r\n".utf16), compared = min(typed.count, passed.count + Self.compared)
-        guard !(passed + between).contains(where: newlines.contains), before.suffix(compared) == typed.suffix(compared)
-        else { return nil }
+        let compared = min(typed.count, passed.count + Self.compared)
+        guard (passed + between).allSatisfy(Self.isPlain), before.suffix(compared) == typed.suffix(compared) else { return nil }
         var context = context
         context.sel = [end, end]
         context.before = String(decoding: before, as: UTF16.self)
         if context.after != nil { context.after = String(decoding: after, as: UTF16.self) }
         atTheEnd = context
     }
+
+    private static func isPlain(_ unit: UInt16) -> Bool { unit >= 0x20 && ![0x85, 0x2028, 0x2029, 0xFFFC].contains(unit) }
 
     func fromTheCaret(_ outputs: [Output]) -> [Output] {
         guard hasMoved else { return outputs }
@@ -59,10 +60,6 @@ extension ComposerSession {
         typesNext(after: TypedBeforeClick.settles)
     }
 
-    func typingIsLeft() -> [Output] {
-        typingOut?.settles == true ? typingEnds(in: context) : typingStops(insertingRest: true)
-    }
-
     func typingEnds(in told: WireContext?) -> [Output] {
         guard let out = typingOut, out.settles || clickedWhileTyping() else { return typingStops(insertingRest: true) }
         guard !host.runsWhatIsTyped(self) else { return typingStops(insertingRest: true) }
@@ -76,20 +73,42 @@ extension ComposerSession {
         guard !host.runsWhatIsTyped(self) else { return send(typingStops(insertingRest: true)) }
         askField { [weak self] context in
             guard let self, let out = typingOut, out.id == id, out.push == nil else { return }
-            guard let context, !field.secure, let place = place(of: out, in: context) else { return send(typingIsDropped()) }
+            guard let context else { return restIsRefused(out) }
+            guard !field.secure, let place = place(of: out, in: context) else { return send(typingIsDropped()) }
             self.context = place.atTheEnd
             let outputs = typingStops(insertingRest: true)
             self.context = place.hasMoved ? nil : context
-            if !outputs.isEmpty { send(place.fromTheCaret(outputs)) }
+            guard !outputs.isEmpty else { return }
+            (lastPush, restSent) = (nil, out)
+            send(place.fromTheCaret(outputs))
+            if let lastPush { puttingIn[lastPush] = { [weak self] in self?.restIsAnswered(id, ok: $0) } }
         }
     }
 
-    private func place(of out: TypingOut, in context: WireContext) -> TypedBeforeClick? {
-        let typed = out.typed(at: (out.typist, out.begun))
-        return out.start.flatMap { TypedBeforeClick(typed, endsAt: $0 + typed.utf16.count, in: context) }
+    private func restIsAnswered(_ id: Int, ok: Bool) {
+        guard let out = restSent, out.id == id else { return }
+        restSent = nil
+        if !ok, typingOut == nil { restIsRefused(out) }
     }
 
-    private func typingIsDropped() -> [Output] {
+    private func restIsRefused(_ refused: TypingOut) {
+        guard isFocused, !field.secure else { return }
+        var out = refused
+        out.refusals += 1
+        typingOut = out
+        if out.hasGivenUp { send(typingIsDropped()) } else { typesNext(after: TypingOut.pause) }
+    }
+
+    private func place(of out: TypingOut, in context: WireContext) -> TypedBeforeClick? {
+        guard out.focus == focusSerial, let start = out.start else { return nil }
+        let typed = out.typed(at: (out.typist, out.begun))
+        return ["\n", "\r\n", "\r"].lazy.compactMap { newline in
+            let typed = typed.replacingOccurrences(of: "\n", with: newline)
+            return TypedBeforeClick(typed, endsAt: start + typed.utf16.count, in: context)
+        }.first
+    }
+
+    func typingIsDropped() -> [Output] {
         typingForgotten()
         log("session \(sid): typing out: the rest dropped (after the click the field isn't known to be the same)")
         return []
