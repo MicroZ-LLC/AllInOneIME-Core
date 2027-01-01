@@ -11,7 +11,7 @@ struct Quality079PrivateWritersAcceptanceTests {
     enum Writer: String, CaseIterable, Sendable, CustomTestStringConvertible {
         case config, configPatch, syncState, jargon, providerSettings, claudeMCP, kiroMCP
         case learned, questions, codingPack, suggestions, warmOrigins, statuses
-        case clipboard, clipboardImage, clipboardThumbnail
+        case clipboard, clipboardImage, clipboardThumbnail, currencyRates
         var testDescription: String { rawValue }
 
         var source: String {
@@ -29,6 +29,7 @@ struct Quality079PrivateWritersAcceptanceTests {
             case .warmOrigins: "AllInOneIMECore/ConnectionWarmth.swift"
             case .statuses: "AllInOneIMECore/ScriptScheduling.swift"
             case .clipboard, .clipboardImage, .clipboardThumbnail: "AllInOneIMECore/Session/ClipboardStore.swift"
+            case .currencyRates: "AllInOneIMECore/InlineAnswer/CurrencyRatesStore.swift"
             }
         }
 
@@ -53,6 +54,7 @@ struct Quality079PrivateWritersAcceptanceTests {
             case .clipboard: folder.appendingPathComponent("clipboard-history.json")
             case .clipboardImage: folder.appendingPathComponent("clipboard-history-images/\(Writer.copiedImageID).png")
             case .clipboardThumbnail: folder.appendingPathComponent("clipboard-history-images/\(Writer.copiedImageID)-small.png")
+            case .currencyRates: folder.appendingPathComponent("currency-rates.json")
             }
         }
 
@@ -70,6 +72,7 @@ struct Quality079PrivateWritersAcceptanceTests {
             case .statuses: Data("{}".utf8)
             case .clipboard: Data(#"{"items":[{"text":"q079 earlier","copiedAt":0}]}"#.utf8)
             case .clipboardImage, .clipboardThumbnail: Data("an earlier image".utf8)
+            case .currencyRates: Data(#"{"perDollar":{"USD":1},"fetchedAt":0}"#.utf8)
             }
         }
 
@@ -128,7 +131,18 @@ struct Quality079PrivateWritersAcceptanceTests {
                 StatusFile(url: url).write(["mail": StatusSchedule.Kept(text: "3 unread", at: Date(timeIntervalSince1970: 1_800_000_000))])
             case .clipboard, .clipboardImage, .clipboardThumbnail:
                 try copy(into: ClipboardStore(url: Writer.clipboard.url(in: folder)))
+            case .currencyRates:
+                try Writer.downloadRates(to: url)
             }
+        }
+
+        static func downloadRates(to url: URL) throws {
+            let now = Date(timeIntervalSince1970: 1_800_000_000), arrived = DispatchSemaphore(value: 0)
+            let store = CurrencyRatesStore(file: url, now: { now }, download: {
+                CurrencyRates(perDollar: ["USD": 1, "CNY": 6.7], fetchedAt: now)
+            })
+            store.wanted { arrived.signal() }
+            guard arrived.wait(timeout: .now() + 30) == .success else { throw CocoaError(.fileWriteUnknown) }
         }
     }
 

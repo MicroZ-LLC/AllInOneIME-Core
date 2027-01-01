@@ -135,27 +135,60 @@ public struct HostedAccount: Codable, Equatable, Sendable {
         guard let token = object["token"] as? String else { throw ProviderError.invalidResponse(.hosted, "no token") }
         let account = try account(object, token: token)
         try Task.checkCancellation()
-        try tokenLock.withLock { try APIKeys.save(token, for: .hosted) }
+        try tokenLock.withLock {
+            try APIKeys.save(token, for: .hosted)
+            AccountMail.keep(account.email)
+        }
         return account
     }
 
     public static func current(baseURL: String = HostedService.baseURL, session: URLSession = .shared) async throws -> HostedAccount? {
-        guard let token = APIKeys.keychainKey(.hosted) else { return nil }
+        guard let token = tokenOrForgetMail() else { return nil }
         do {
-            return try account(
+            let account = try account(
                 try await call("/me", method: "GET", body: nil, token: token, baseURL: baseURL, session: session), token: token)
+            keepMail(account.email, signedInWith: token)
+            return account
         } catch ProviderError.signedOut {
             let signedInAgain = tokenLock.withLock {
                 let stored = APIKeys.keychainKey(.hosted)
                 guard stored == token else { return stored != nil }
                 try? APIKeys.remove(.hosted)
+                AccountMail.forget()
                 return false
             }
             return signedInAgain ? try await current(baseURL: baseURL, session: session) : nil
         }
     }
 
-    public static func signOut() throws { try tokenLock.withLock { try APIKeys.remove(.hosted) } }
+    private static func tokenOrForgetMail() -> String? {
+        tokenLock.withLock {
+            let token = APIKeys.keychainKey(.hosted)
+            if token == nil { AccountMail.forget() }
+            return token
+        }
+    }
+
+    static func signedInWith() -> String? { tokenLock.withLock { APIKeys.keychainKey(.hosted) } }
+
+    static func refusedAsSignedOut(signedInWith token: String?) -> Bool {
+        tokenLock.withLock {
+            guard APIKeys.keychainKey(.hosted) == token else { return false }
+            AccountMail.forget()
+            return true
+        }
+    }
+
+    static func keepMail(_ mail: String?, signedInWith token: String) {
+        tokenLock.withLock { if APIKeys.keychainKey(.hosted) == token { AccountMail.keep(mail) } }
+    }
+
+    public static func signOut() throws {
+        try tokenLock.withLock {
+            try APIKeys.remove(.hosted)
+            AccountMail.forget()
+        }
+    }
 
     private static let tokenLock = NSLock()
 

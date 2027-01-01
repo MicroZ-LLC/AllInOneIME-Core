@@ -1,7 +1,9 @@
 import Foundation
 
 public enum InlineAnswer {
-    public enum Kind: String, CaseIterable, Sendable { case sum, date, timeZone, unit, timestamp }
+    public enum Kind: String, CaseIterable, Sendable {
+        case sum, date, timeZone, unit, timestamp, currency, mail, link, portion, duration, countdown, capitals
+    }
 
     public struct Place: Sendable {
         public var timeZone: TimeZone
@@ -23,6 +25,9 @@ public enum InlineAnswer {
         var region: String
         var interfaceLanguage: String
         var writesChinese: Bool
+        var rates: CurrencyRates?
+        var mail: String?
+        var link: String?
 
         public init(now: Date, timeZone: TimeZone, region: String, interfaceLanguage: String, writesChinese: Bool) {
             self.now = now
@@ -63,7 +68,11 @@ public enum InlineAnswer {
 
     static let finders = finders(inAnyLanguage: true) + finders(inAnyLanguage: false)
 
-    private static func finders(inAnyLanguage: Bool) -> [Finder] { inAnyLanguage ? [sum, timestamp] : [date, timeZone, unit] }
+    private static func finders(inAnyLanguage: Bool) -> [Finder] {
+        inAnyLanguage
+            ? [sum, timestamp]
+            : [date, timeZone, unit, currency, mail, link, portion, duration, countdown, capitals]
+    }
 
     static func finders(for line: String) -> [Finder] {
         TextLanguage.hasOwnRules(line) ? finders : finders(inAnyLanguage: true)
@@ -73,6 +82,14 @@ public enum InlineAnswer {
 
     public static func answer(before: String, after: String, in setting: Setting) -> Answer? {
         found(before: before, after: after, in: setting)?.answer
+    }
+
+    static func asks(for finder: Finder, before: String, in setting: Setting) -> Bool {
+        let whole = Autocomplete.caretLine(before)
+        guard whole.last?.isWhitespace == false, TextLanguage.hasOwnRules(whole) else { return false }
+        var probe = setting
+        (probe.mail, probe.link) = ("?", "?")
+        return !finder.matches(InlineAnswerLine(whole.suffix(scanned), startsLine: whole.count <= scanned), probe).isEmpty
     }
 
     static func found(before: String, after: String, in setting: Setting) -> Found? {

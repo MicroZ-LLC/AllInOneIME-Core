@@ -50,6 +50,11 @@ extension Composer {
         return commands.first { $0.name == letters }
     }
 
+    func oneAtSpelled(_ text: String, _ letters: String?) -> String? {
+        guard let letters else { return oneAtCache?.key.text == text ? oneAtCache?.key.spelled : nil }
+        return engineState.isComposing ? engineState.preedit.filter(\.isLetter) : letters
+    }
+
     public var returnPutsLetters: Bool {
         guard wordsToPick, voice == .off, !oneAtList.runsNow else { return false }
         if isLevelTwo { return typesRefine }

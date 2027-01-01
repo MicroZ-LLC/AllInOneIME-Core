@@ -43,7 +43,7 @@ extension ComposerSession {
         case .startCommand, .search, .open, .openLink, .runInTerminal, .continueInClaudeCode, .continueInAgent, .continueInCodex,
             .continueClaudeSession, .launchInTerminal, .startBackgroundAgent, .listAgents, .openSettings, .openSettingsAt, .saveNote,
             .previewReminder, .addReminder, .startRun, .startScript, .startBackgroundScript, .sendMessage,
-            .rememberQuestion, .reask, .startPlan, .copy, .copyWeekStatsImage, .readClipboard, .readFrontContext,
+            .rememberQuestion, .reask, .startPlan, .copy, .copyWeekStatsImage, .lockKeyboard, .readClipboard, .readFrontContext,
             .recognizeText, .startVoice, .armVoice, .report:
             return true
         case .updateMarkedText, .commit, .commitAfterKey, .replaceSelection, .typeOut, .startConversion,

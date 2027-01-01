@@ -24,7 +24,7 @@ public struct Addon: Sendable, Identifiable {
 extension Command {
     public var isAddon: Bool { Addon.names.contains(name) && self == Addon.named(name)?.command }
 
-    public static let included: [Command] = builtins.filter { !$0.isAddon }
+    public static var included: [Command] { builtins.filter { !$0.isAddon } }
 }
 
 extension Config {

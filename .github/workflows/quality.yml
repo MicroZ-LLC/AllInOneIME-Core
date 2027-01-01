@@ -1,6 +1,6 @@
 # The gate every change passes before it merges into mainline or a release branch (the rules: the macOS shell's
 # AGENTS.md, which AGENTS.md here points to), all on GitHub's machines: `make lint` (the static checks, against their
-# baselines) on the xcode-27 macOS runner, and the core's tests, offline (no keys, no AWS files, no live tests):
+# baselines) on Linux, and the core's tests, offline (no keys, no AWS files, no live tests):
 # core-test (macOS), `make test` (the core's build for iOS and in release, then its tests, but for those GitHub's
 # machine is too slow for: ALLINONEIME_CI_HOSTED=1), core-test (Linux), Scripts/test.sh, and on Windows the build and
 # the suites of what differs there. A pull request that changes only docs (the `changes` job, Scripts/test-scope.sh)
@@ -42,8 +42,11 @@ jobs:
   lint:
     name: "Quality gate: lint"
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    # The macOS 27 SDK (Xcode 27), as the core's tests need: macos-26 ships Xcode 26.x.
-    runs-on: xcode-27
+    # On GitHub's Linux, which starts at once, while its Macs often wait for each other. The same checks: `swift format`
+    # of the toolchain, SwiftLint with SourceKit (custom_rules needs it), and the scripts. Ubuntu 24.04 (noble): SwiftLint
+    # needs its libxml2.so.2, which newer ones no longer have.
+    runs-on: ubuntu-latest
+    container: swift:6.4.3-noble
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
@@ -63,11 +66,21 @@ jobs:
         with:
           path: .build
           key: >-
-            lint-build-${{ runner.os }}-${{ hashFiles('Package.swift', 'Package.resolved', 'Scripts/strings/**',
+            lint-build-${{ runner.os }}-swift-6.4.3-${{ hashFiles('Package.swift', 'Package.resolved', 'Scripts/strings/**',
             'Scripts/StringsPlugin/**') }}
-          restore-keys: lint-build-${{ runner.os }}-
+          restore-keys: lint-build-${{ runner.os }}-swift-6.4.3-
+      - name: What the scripts need, and a user of the tests' own (Scripts/test.sh says why)
+        run: |
+          apt-get update -q && apt-get install -yq curl libxml2 make python3 unzip
+          useradd --create-home tests
+          mkdir -p "$HOME/.cache/allinoneime" .build
+          chown -R tests:tests . "$HOME/.cache/allinoneime"
+          chmod a+rx "$HOME" "$HOME/.cache"
+          git config --system --add safe.directory "$PWD"
       - name: make lint
-        run: make -k lint ${BASE:+LINT_BASE=origin/$BASE}
+        run: |
+          export ALLINONEIME_TOOL_CACHE="$HOME/.cache/allinoneime"
+          su tests -c "make -k lint ${BASE:+LINT_BASE=origin/$BASE}"
 
   changes:
     # Whether the change needs the test jobs. On GitHub's Linux machine: it only reads the paths the change touched.
@@ -160,12 +173,14 @@ jobs:
     # The core's tests on Linux, where it uses no Apple framework (QuickJS for JavaScript, Tests/LinuxShims for what the
     # tests import of Apple's). As a user of their own, not root (Scripts/test.sh says why): the checkout is that
     # user's, and so are SwiftPM's locks of the build folder, in /tmp (root's from the build, which that user can't
-    # open, are removed first). Advisory: the gate warns when it fails.
+    # open, are removed first). Swift 6.4.3, not the newest 6.4: 6.4.4 lost libdispatch's fix of a crash when a pipe's
+    # reader is cancelled (swiftlang/swift-corelibs-libdispatch#949, fixed by #971), which ended whole runs early.
+    # Advisory: the gate warns when it fails.
     name: "Quality gate: core-test (Linux)"
     needs: changes
     if: needs.changes.outputs.tests == 'true'
     runs-on: ubuntu-latest
-    container: swift:6.4
+    container: swift:6.4.3
     timeout-minutes: 60
     env:
       # At most 8 tests at once, as on macOS (above): all at once on the runner's 4 cores, the first minute of a run held
@@ -178,10 +193,12 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: .build
-          key: core-test-linux-swift-6.4-${{ hashFiles('Package.resolved') }}-${{ github.sha }}
-          restore-keys: core-test-linux-swift-6.4-${{ hashFiles('Package.resolved') }}-
+          key: core-test-linux-swift-6.4.3-${{ hashFiles('Package.resolved') }}-${{ github.sha }}
+          restore-keys: core-test-linux-swift-6.4.3-${{ hashFiles('Package.resolved') }}-
       - name: Build the core's tests
         run: swift build --build-tests
+      - name: Tests that wait leave room for other work
+        run: Scripts/waiting-tests-threads-test.sh
       - name: The core's tests, offline
         run: |
           useradd --create-home tests
@@ -284,10 +301,54 @@ jobs:
               --output "$GITHUB_OUTPUT"
           fi
 
-  repro-check:
-    name: "Quality gate: repro-check"
+  repro-check-linux:
+    # The reproduction tests on GitHub's Linux first: it starts at once, while GitHub's Macs often wait for each other.
+    # When every named test is reproduced here, the Mac isn't asked. When one isn't (a test of Apple's own, one that
+    # doesn't run on Linux), this job says so and passes, and repro-check decides on the Mac, as before.
+    name: "Quality gate: repro-check (Linux)"
     needs: follow-up-check
     if: ${{ !cancelled() && needs.follow-up-check.outputs.repro == 'true' }}
+    runs-on: ubuntu-latest
+    container: swift:6.4.3
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    outputs:
+      reproduced: ${{ steps.repro.outputs.reproduced }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Python, and a user of the tests' own (Scripts/test.sh says why)
+        run: |
+          command -v python3 || { apt-get update -q && apt-get install -yq python3; }
+          useradd --create-home tests
+          mkdir -p "$RUNNER_TEMP/repro" && chown -R tests:tests . "$RUNNER_TEMP/repro"
+          git config --system --add safe.directory "$PWD"
+      - name: The PR's reproduction tests, on the base
+        id: repro
+        env:
+          PR_BASE: ${{ needs.follow-up-check.outputs.base }}
+          REPRO_TESTS: ${{ needs.follow-up-check.outputs.tests }}
+          SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH: "3"
+        run: |
+          export REPRO="$RUNNER_TEMP/repro"
+          git show "origin/$PR_BASE:Scripts/check-pr-rules.py" > "$REPRO/check-pr-rules.py" \
+            || cp Scripts/check-pr-rules.py "$REPRO/check-pr-rules.py"
+          if su tests -c 'python3 -I -B "$REPRO/check-pr-rules.py" repro --base "origin/$PR_BASE" --head HEAD \
+            --tests "$REPRO_TESTS" --every-name --worktree "$REPRO/base" --scratch-path "$REPRO/build"' > "$REPRO/log.txt" 2>&1; then
+            cat "$REPRO/log.txt"
+            echo "reproduced=true" >> "$GITHUB_OUTPUT"
+          else
+            sed 's/^::[a-z]*/(Linux) /' "$REPRO/log.txt"
+            echo "::notice::Not reproduced on Linux: repro-check runs these tests on the Mac."
+          fi
+
+  repro-check:
+    name: "Quality gate: repro-check"
+    needs: [follow-up-check, repro-check-linux]
+    if: ${{ !cancelled() && needs.follow-up-check.outputs.repro == 'true' && needs.repro-check-linux.outputs.reproduced != 'true' }}
     runs-on: xcode-27
     timeout-minutes: 60
     permissions:
@@ -317,7 +378,7 @@ jobs:
     # passed, or was skipped because the change doesn't need it (and only then); anything else, a failure or a
     # cancellation among them, fails the gate. Linux and Windows only warn.
     name: Quality gate
-    needs: [changes, lint, core-test-macos, core-test-linux, windows, follow-up-check, repro-check]
+    needs: [changes, lint, core-test-macos, core-test-linux, windows, follow-up-check, repro-check-linux, repro-check]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -331,6 +392,7 @@ jobs:
           NEEDS_TESTS: ${{ needs.changes.outputs.tests }}
           FOLLOW_UP: ${{ needs.follow-up-check.result }}
           REPRO: ${{ needs.repro-check.result }}
+          REPRO_LINUX: ${{ needs.repro-check-linux.outputs.reproduced }}
           NEEDS_REPRO: ${{ needs.follow-up-check.outputs.repro }}
         run: |
           if [ "$FORK" = true ]; then
@@ -339,7 +401,7 @@ jobs:
           fi
           echo "changes: $CHANGES (tests needed: ${NEEDS_TESTS:-?})"
           echo "make lint: $LINT; core-test: macOS $CORE_MACOS, Linux $CORE_LINUX; Windows: $WINDOWS"
-          echo "follow-up-check: $FOLLOW_UP; repro-check: $REPRO (needed: ${NEEDS_REPRO:-?})"
+          echo "follow-up-check: $FOLLOW_UP; repro-check: $REPRO (needed: ${NEEDS_REPRO:-?}; reproduced on Linux: ${REPRO_LINUX:-false})"
           passed() {  # RESULT NEEDED
             [ "$1" = success ] || { [ "$1" = skipped ] && [ "$2" = false ]; }
           }
@@ -349,4 +411,4 @@ jobs:
           passed "$CORE_LINUX" "$NEEDS_TESTS" || echo "::warning::core-test (Linux): $CORE_LINUX. It doesn't block; look at it."
           passed "$WINDOWS" "$NEEDS_TESTS" || echo "::warning::Windows: $WINDOWS. It doesn't block; look at it."
           [ "$CHANGES" = success ] && [ "$LINT" = success ] && passed "$CORE_MACOS" "$NEEDS_TESTS" \
-            && [ "$FOLLOW_UP" = success ] && passed "$REPRO" "$NEEDS_REPRO"
+            && [ "$FOLLOW_UP" = success ] && { [ "$REPRO_LINUX" = true ] || passed "$REPRO" "$NEEDS_REPRO"; }

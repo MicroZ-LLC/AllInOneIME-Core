@@ -12,6 +12,9 @@ extension InlineAnswer {
     struct ClockTime {
         var hour: Int
         var minute: Int
+        var typedHour: Int?
+
+        var saysHalfDay: Bool { typedHour != nil }
     }
 
     private struct TypedTime {
@@ -107,7 +110,7 @@ extension InlineAnswerLine {
         if let halfDay = take(longestOf: Self.englishHalfDays.keys).flatMap({ Self.englishHalfDays[$0] }) {
             skipSpaces()
             guard let time = takeColonTime(hourAlone: true), (1...12).contains(time.hour), afterZone || startsClock else { return nil }
-            return .init(hour: time.hour % 12 + halfDay, minute: time.minute)
+            return .init(hour: time.hour % 12 + halfDay, minute: time.minute, typedHour: time.hour)
         }
         guard let time = takeChineseHour() ?? takeColonTime(hourAlone: false) else { return nil }
         let clock = self
@@ -116,7 +119,7 @@ extension InlineAnswerLine {
             self = clock
             return afterZone || startsClock ? time : nil
         }
-        return halfDay.hour(time.hour).map { .init(hour: $0, minute: time.minute) }
+        return halfDay.hour(time.hour).map { .init(hour: $0, minute: time.minute, typedHour: time.hour) }
     }
 
     private var startsClock: Bool { startsWord && last != ":" && last != "." && last != "/" && last != "第" }
@@ -149,7 +152,7 @@ extension InlineAnswerLine {
         return nil
     }
 
-    private mutating func takeChineseCount() -> Int? {
+    mutating func takeChineseCount() -> Int? {
         let numerals = Set("零〇一二两兩三四五六七八九十")
         let written = String(characters[..<end].reversed().prefix(while: numerals.contains).reversed())
         guard (1...3).contains(written.count), let value = RewriteNumbers.chineseValue(written), let count = Int(exactly: value) else {

@@ -66,6 +66,7 @@ public final class AutocompleteLine {
         inlineAnswerPlace: @escaping () -> InlineAnswer.Place = { .current }, rows: RowsServices? = nil,
         addReminder: (@Sendable (ReminderDraft) async throws -> Void)? = nil,
         recentMessages: @escaping (_ app: String?) -> Autocomplete.MessagesReader? = { _ in nil },
+        adjust: (inout SessionServices) -> Void = { _ in },
         deliver: @escaping @Sendable (SessionEvent) -> Void
     ) {
         var services = SessionServices(converter: converter, loadSettings: loadSettings)
@@ -78,6 +79,7 @@ public final class AutocompleteLine {
         services.secureInputActive = { [held] in held.secure }
         if let uptime { services.uptime = uptime }
         rows?.offer(&services)
+        adjust(&services)
         session = InputSession(services: services, deliver: deliver)
         session.suggesting.composer = rows?.composer
     }

@@ -73,9 +73,16 @@ extension Composer {
         return [.updateMarkedText, .showPanel]
     }
 
+    func settingsPicked(_ command: Command) -> Effect {
+        switch command {
+        case .stats: return .openSettingsAt(.weekStats)
+        case .lockKeyboard: return .lockKeyboard
+        default: return .openSettings
+        }
+    }
+
     func settingsMeant(by command: Command) -> Effect {
-        if command == .stats { return .openSettingsAt(.weekStats) }
-        return opening(OneAt.systemSettingsPath)
+        command == .settings ? opening(OneAt.systemSettingsPath) : settingsPicked(command)
     }
 }
 

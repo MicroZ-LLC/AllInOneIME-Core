@@ -1158,6 +1158,15 @@ class ReproOutcomes(Repro):
     def test_one_named_test_failing_among_several_is_enough(self):
         self.assertReproduced(self.repro("BugTests/other, BugTests/reproduces"))
 
+    def test_every_name_refuses_when_only_one_of_two_is_reproduced(self):
+        ran = self.repro("BugTests/other, BugTests/reproduces", extra=["--every-name"])
+        self.assertFails(ran, "Not every named test was reproduced", "BugTests/other: not reproduced")
+
+    def test_every_name_passes_when_all_are_reproduced(self):
+        both = {"results": [case("BugTests", "reproduces()", "fail"), case("BugTests", "other()", "fail")]}
+        ran = self.repro("BugTests/other, BugTests/reproduces", runs=[both, both], extra=["--every-name"])
+        self.assertReproduced(ran)
+
     def test_a_build_failure_on_the_base_is_an_error(self):
         ran = self.repro("BugTests/reproduces", build_exit=1)
         self.assertFails(ran, "build on the base")
@@ -1621,6 +1630,7 @@ def load_script():
     import importlib.util
     spec = importlib.util.spec_from_file_location("check_pr_rules_under_test", SCRIPT)
     module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
     spec.loader.exec_module(module)
     return module
 

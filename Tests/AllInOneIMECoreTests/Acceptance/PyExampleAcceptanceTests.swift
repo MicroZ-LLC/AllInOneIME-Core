@@ -6,7 +6,7 @@ import AllInOneIMETestSupport
 @Suite(.serialized)
 struct PyExampleAcceptanceTests {
     static let builtins = ["improve", "translate", "question", "agent", "open", "reply", "note", "reminder", "js", "tasks",
-                           "settings", "reportissue", "stats"]
+                           "settings", "reportissue", "stats", "lockkeyboard"]
     static let unknown = "zzqx"
     static let refusal = "AI is off in this app"
 

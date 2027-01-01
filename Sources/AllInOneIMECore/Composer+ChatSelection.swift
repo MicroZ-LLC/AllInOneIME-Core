@@ -48,7 +48,6 @@ extension Composer {
     }
 
     private func insertChatText(_ text: String) -> [Effect] {
-        if typesResults { return finish(committing: "", selection: .replaced) + [.typeOut(text)] }
-        return finish(committing: text)
+        return putIn(text, isResult: false)
     }
 }
