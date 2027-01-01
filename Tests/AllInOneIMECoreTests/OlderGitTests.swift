@@ -1,13 +1,12 @@
 import AllInOneIMETestSupport
 import Foundation
-import Synchronization
 import Testing
 @testable import AllInOneIMECore
 
 struct OlderGitTests {
     private final class OlderGit: GitRunning {
         static let first = String(repeating: "a", count: 40), second = String(repeating: "b", count: 40)
-        let head = Mutex(OlderGit.first)
+        let head = Locked(initialState: OlderGit.first)
 
         func run(_ arguments: [String], in directory: URL?) async throws -> GitResult {
             let command = arguments.dropFirst(ExtensionSources.noHooks.count)
