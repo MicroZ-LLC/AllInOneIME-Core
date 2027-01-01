@@ -51,7 +51,7 @@ struct AIConfigLanguagesAskedTests {
 
     @Test(arguments: [
         "翻译成英文、中文和法语", "translate into English, Chinese and French", "中英法", "输出语言加法语", "EN, ZH, FR", "traduire en français",
-        "フランス語も", "三种语言", "加上韩文", "加上日語", "añade ingles y frances", "en, zh, fr",
+        "フランス語も", "三种语言", "输出改成简中", "輸出改成繁中", "加上韩文", "加上日語", "añade ingles y frances", "en, zh, fr",
     ])
     func aSentenceThatNamesLanguagesChangesThem(_ sentence: String) async throws {
         #expect(try await keys(sentence, Self.outputs) == ["outputLanguages"])

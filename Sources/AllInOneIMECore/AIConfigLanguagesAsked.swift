@@ -118,7 +118,7 @@ extension AIConfig {
         static let languageWords = [
             "language", "lingual", "bilingual", "multilingual", "mandarin", "cantonese",
             "语言", "語言", "语种", "語種", "双语", "雙語", "多语", "多語", "外语", "外語", "外文", "母语", "母語", "国语", "國語",
-            "普通话", "普通話", "华语", "華語", "简体", "簡體", "繁体", "繁體",
+            "普通话", "普通話", "华语", "華語", "简体", "簡體", "繁体", "繁體", "简中", "簡中", "繁中", "正體",
             "言語", "バイリンガル", "언어", "sprache", "langue", "idioma", "lengua", "língua", "linguagem",
         ]
 
