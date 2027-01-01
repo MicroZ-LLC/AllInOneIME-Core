@@ -20,7 +20,7 @@ extension InlineAnswer {
         let length = line.length
         line.skipSpaces()
         guard line.take(longestOf: ["what", "what's", "if", "whether"]) == nil else { return [] }
-        if line.take(longestOf: ["to", "in", "from", "on", "at"]) != nil, line.startsWord { return [] }
+        if line.take(longestOf: ["to", "in", "from", "on", "at", "with", "for", "of"]) != nil, line.startsWord { return [] }
         return [Match(length: length) { _ in " " + mail }]
     }
 
@@ -30,6 +30,6 @@ extension InlineAnswer {
     }
     private static let notAskedFor = ["不是", "不知道", "问", "問"]
     private static let givenToMe = ["给", "給", "告诉", "告訴"]
-    private static let sentToMe = ["到"]
+    private static let sentToMe = ["到", "至", "发", "發"]
     private static let englishMailPhrases = ["my email is", "my email address is"]
 }

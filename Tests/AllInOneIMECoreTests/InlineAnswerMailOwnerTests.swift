@@ -7,8 +7,8 @@ import Testing
 
     @Test(arguments: [
         "您发给我的邮箱是", "你发给我的邮箱：", "他给我的邮箱地址是", "您發給我的郵箱是", "你留給我的信箱：", "她告诉我的邮箱是", "你告訴我的郵箱是",
-        "你发给我的email是", "你发给我的 email 是", "你发到我的邮箱是", "寄到我的邮箱是", "The one you sent to my email is", "The code in my email is",
-        "The link from my email address is", "What came to my email is",
+        "你发给我的email是", "你发给我的 email 是", "你发到我的邮箱是", "寄到我的邮箱是", "您发我的邮箱是", "你發我的郵箱是", "寄至我的邮箱是", "The one you sent to my email is", "The code in my email is",
+        "The link from my email address is", "What came to my email is", "The problem with my email is", "The password for my email is",
     ])
     func anAddressSomeoneGaveMeIsNotMine(_ before: String) { Answers.nothingInAnySetting(before) }
 
