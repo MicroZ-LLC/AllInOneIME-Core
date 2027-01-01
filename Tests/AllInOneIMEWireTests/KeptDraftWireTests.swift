@@ -75,6 +75,7 @@ struct KeptDraftWireTests {
         let message: ClientMessage = how == "secure"
             ? .focus(sid: 1, focus: session.focusSerial, field: hidden) : .endComposition(sid: 1, reason: "terminated")
         for case let .result(_, _, outputs) in try app.send(message) { app.apply(outputs) }
+        try app.handlePushes()
         #expect(app.commits.isEmpty && !session.composer.isComposing && session.draftPlace == nil)
     }
 
