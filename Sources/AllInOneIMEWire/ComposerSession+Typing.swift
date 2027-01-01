@@ -2,6 +2,23 @@ import AllInOneIMECore
 import Foundation
 
 extension ComposerSession {
+    func makeKeptResult() -> KeptResultFollower? {
+        guard let store = host.keptResults else { return nil }
+        let kept = KeptResultFollower(composer: composer, store: store)
+        kept.said = { [weak self] in self.map { $0.host.resultSaid(in: $0) } ?? KeptResult.Said() }
+        kept.reopened = { [weak self] said in
+            if let self { host.resultReopened(said, in: self) }
+        }
+        return kept
+    }
+
+    private var element: Int {
+        var hasher = Hasher()
+        hasher.combine(peer.pid)
+        hasher.combine(sid)
+        return hasher.finalize()
+    }
+
     func typingFocused() {
         let place = host.learnedHabits.map { learned in
             FieldTyping.Place(
@@ -16,6 +33,7 @@ extension ComposerSession {
     }
 
     func typingBeforeKey(_ key: KeyEvent, _ now: WireContext?) -> String? {
+        keptResult?.beforeKey(in: textStaysHere ? nil : field.app, element: element)
         if hintShown {
             hintShown = false
             host.endNotice(in: self)
@@ -27,10 +45,12 @@ extension ComposerSession {
         let typed = response.handled || !key.modifiers.isDisjoint(with: [.command, .control]) ? "" : key.printableText ?? ""
         tell(typing.afterKey(key, handled: response.handled, inserted: committed(response.effects) + typed))
         if let learned { host.perform(.notice(learned), in: self) }
+        keptResult?.follow()
         host.followed(in: self)
     }
 
     func typingFollows(_ effects: [Composer.Effect], from origin: Origin) {
+        keptResult?.follow()
         let inserted = committed(effects)
         if origin == .click, !inserted.isEmpty { return tell(typing.picked(inserted)) }
         if effects.contains(where: Self.writes) { typing.ourInsertCame() }

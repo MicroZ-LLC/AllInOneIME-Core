@@ -36,11 +36,15 @@ public struct KeptResult: Equatable, Sendable {
     var state: Composer.ResultState
     var said = Said()
 
-    struct Said: Equatable, Sendable {
-        var hidden = 0
-        var shortened = false
-        var note: String?
-        var answer: PanelPresenter.Answer?
+    public struct Said: Equatable, Sendable {
+        public var hidden: Int
+        public var shortened: Bool
+        public var note: String?
+        public var answer: PanelPresenter.Answer?
+
+        public init(hidden: Int = 0, shortened: Bool = false, note: String? = nil, answer: PanelPresenter.Answer? = nil) {
+            (self.hidden, self.shortened, self.note, self.answer) = (hidden, shortened, note, answer)
+        }
     }
 }
 

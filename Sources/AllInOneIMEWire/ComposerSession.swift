@@ -35,6 +35,7 @@ public final class ComposerSession: @unchecked Sendable {
     var hintsAtShiftHold = false
     lazy var typing = FieldTyping(composer: composer)
     var hintShown = false
+    lazy var keptResult = makeKeptResult()
     private var secureNoticeShown = false
     private var alive = true
     private var keyInForeground: Bool?
@@ -155,6 +156,7 @@ public final class ComposerSession: @unchecked Sendable {
         shiftHoldEnds()
         var gate: [Output] = []
         if field.secure {
+            keptResult?.forgets()
             gate = clipboardLeft()
             if composer.isComposing { gate += map(composer.passwordFieldTakesOver(), from: .key) }
             if !secureNoticeShown, !key.text.isEmpty {

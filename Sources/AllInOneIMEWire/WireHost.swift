@@ -33,6 +33,9 @@ public protocol WireHost: AnyObject, Sendable {
     func typedInEnglish(_ words: [String], in session: ComposerSession)
     func endNotice(in session: ComposerSession)
     func followed(in session: ComposerSession)
+    var keptResults: KeptResultStore? { get }
+    func resultSaid(in session: ComposerSession) -> KeptResult.Said
+    func resultReopened(_ said: KeptResult.Said, in session: ComposerSession)
     func later(_ seconds: TimeInterval, _ work: @escaping @Sendable () -> Void)
 }
 
@@ -68,6 +71,9 @@ extension WireHost {
     public func typedInEnglish(_ words: [String], in session: ComposerSession) {}
     public func endNotice(in session: ComposerSession) {}
     public func followed(in session: ComposerSession) {}
+    public var keptResults: KeptResultStore? { nil }
+    public func resultSaid(in session: ComposerSession) -> KeptResult.Said { KeptResult.Said() }
+    public func resultReopened(_ said: KeptResult.Said, in session: ComposerSession) {}
     public func later(_ seconds: TimeInterval, _ work: @escaping @Sendable () -> Void) { SystemClock().after(seconds, work) }
 }
 
