@@ -5,40 +5,40 @@ import Testing
 @testable import AllInOneIMEWire
 
 private final class CountingHost: WireHost, @unchecked Sendable {
-    var used: [String] = []
-    var letters: [String] = []
+    let stats = WeekStats()
 
-    func perform(_ effect: Composer.Effect, in session: ComposerSession) {}
-    func panel(shown: Bool, in session: ComposerSession) {}
-    func commandUsed(_ name: String, among effects: [Composer.Effect], in session: ComposerSession) {
-        used.append(name + (effects.contains(.openSettings) ? "+settings" : ""))
+    func services(for session: ComposerSession) -> SessionServices {
+        var services = SessionServices()
+        services.levelOne = { .engine(LatinEngine()) }
+        services.weekStats = stats
+        return services
     }
-    func typed(_ text: String, in session: ComposerSession) { letters.append(text) }
+
+    func perform(_ output: SessionOutput, in session: ComposerSession) {}
+    func panel(shown: Bool, in session: ComposerSession) {}
 }
 
 struct CountedTests {
     private func session(_ host: CountingHost) -> ComposerSession {
-        let composer = Composer(engine: LatinEngine())
-        composer.setInputMode(.english)
         let session = ComposerSession(
             sid: 1, field: WireField(app: "win:notepad.exe", process: "notepad.exe", scopes: [0], layout: "00000409"),
-            peer: WirePeer(pid: 7, integrity: .medium), composer: composer, host: host, allowsForeground: false,
+            peer: WirePeer(pid: 7, integrity: .medium), composer: Composer(), keepsComposer: false, host: host, allowsForeground: false,
             enqueue: { $0() })
         _ = session.focus(serial: 1, field: nil)
         return session
     }
 
-    @Test func aLetterTheAppTypesIsTold() {
+    @Test func aLetterTheAppTypesIsCounted() {
         let host = CountingHost()
         let key = WireKey(vk: 0x41, scan: 0x1E, text: "a", textIgnoringModifiers: "a")
         _ = session(host).keyDown(KeyFrame(sid: 1, t: 1, key: key, ctx: WireContext(sel: [0, 0])))
-        #expect(host.letters == ["a"])
+        #expect(host.stats.snapshot(for: .current).charactersTyped == 1)
     }
 
-    @Test func aCommandRunIsToldWithWhatItStarted() {
+    @Test func aCommandRunIsCounted() {
         let host = CountingHost()
         session(host).run(from: .async) { _ in [.openSettings, .commandUsed("settings")] }
-        #expect(host.used == ["settings+settings"])
+        #expect(host.stats.snapshot(for: .current).topCommands.map(\.id) == ["settings"])
     }
 
     @Test func runsWaitForTheirAnswer() {

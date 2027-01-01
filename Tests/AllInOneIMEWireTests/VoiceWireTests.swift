@@ -18,8 +18,8 @@ struct VoiceWireTests {
         init(voice: Bool = true) {
             host.timers = base.engine.clock
             base.send(.caret(sid: 1, rect: [0, 0, 1, 20], hwnd: nil, exact: true))
-            host.voiceKey = VoiceKeyProbe(
-                isHeld: { [held] in held.withLock { $0 } },
+            host.heldKeys = HeldKeyProbe(
+                voiceKeyIsHeld: { [held] in held.withLock { $0 } },
                 typed: { [typed] in typed.withLock { value in defer { value = false }; return value } },
                 clicked: { [clicked] in clicked.withLock { value in defer { value = false }; return value } },
                 pointer: { [pointer] in pointer.withLock { $0 } })
@@ -48,7 +48,7 @@ struct VoiceWireTests {
         }
 
         func hear(_ update: VoiceUpdate) {
-            session.voiceHeard(update)
+            session.told(.voice(update))
             base.engine.runUntilIdle()
         }
 

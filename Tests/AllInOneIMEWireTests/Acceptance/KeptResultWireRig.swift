@@ -38,16 +38,25 @@ final class KeptWireHost: WireHost, @unchecked Sendable {
         keptResults = KeptResultStore(schedule: { timers.add($0, $1) })
     }
 
-    func perform(_ effect: Composer.Effect, in session: ComposerSession) {
+    func services(for session: ComposerSession) -> SessionServices {
+        var services = SessionServices()
+        if let keptResults { services.keptResults = keptResults }
+        return services
+    }
+
+    func takes(_ effect: Composer.Effect, in session: ComposerSession) -> Bool {
         switch effect {
         case let .startConversion(_, id), let .startCommand(_, _, id):
             requests += 1
             let answer = "```drafts\n" + versions.joined(separator: "\n---\n") + "\n```"
             let result = ConversionResult(versions: [CandidateLine(answer)])
             session.feed { $0.receive(result, isFinal: true, id: id) }
-        default: break
+            return true
+        default: return false
         }
     }
+
+    func perform(_ output: SessionOutput, in session: ComposerSession) {}
 
     func panel(shown: Bool, in session: ComposerSession) {}
     func sessionFocused(_ session: ComposerSession) { focused = session }
@@ -69,7 +78,7 @@ final class KeptWirePC {
     }
 
     func click(row: Int) throws {
-        try #require(host.focused).choose(row: row)
+        try #require(host.focused).told(.pick(row), from: .click)
         queue.drain()
     }
 

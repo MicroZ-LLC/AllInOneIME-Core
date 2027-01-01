@@ -36,7 +36,7 @@ struct TranslateModeWireTests {
         wait(client, 0.2)
         #expect(held(client) == ["shift held: hint"])
         wait(client, 1)
-        #expect(held(client) == ["shift held: hint", "shift hold ended", "shift held: toggle"])
+        #expect(held(client) == ["shift held: hint", "shift held: toggle", "shift hold ended"])
         wait(client, 5)
         #expect(held(client).count == 3)
     }

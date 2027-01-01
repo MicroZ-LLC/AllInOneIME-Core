@@ -163,7 +163,7 @@ extension InputSession {
     }
 
     func suggestionsOn(_ settings: SuggestionsSettings) -> Bool {
-        guard settings.master != false else { return false }
+        guard settings.master != false, currentField.offersText else { return false }
         guard let app else { return true }
         return settings.apps.first { $0.key.caseInsensitiveCompare(app) == .orderedSame }?.value != false
     }
@@ -223,6 +223,21 @@ extension InputSession {
         (suggesting.refresh, suggesting.shift, suggesting.notLearned) = (refresh, shift + 1, notLearned)
         services.suggestions.store.listen(ObjectIdentifier(self), nil)
         if shown { emit(.panel(nil)) }
+    }
+
+    package var tokenInField: String {
+        let (token, word) = (suggesting.token, composer.codeWord ?? "")
+        return token.hasSuffix(word) ? String(token.dropLast(word.count)) : token
+    }
+
+    package var suggestionsShown: Bool { suggesting.shown }
+
+    public func caretLeft() -> [SessionOutput] {
+        collect {
+            autocompleteLeft(.unseen)
+            agentResultHide()
+            suggestionsClicked()
+        }
     }
 
     func suggestionsSettingsChanged() {

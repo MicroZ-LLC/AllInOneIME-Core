@@ -7,7 +7,7 @@ struct ComposerClipboardKeysTests {
     static let marked = "**bold** text"
     static let long = String(repeating: "long text ", count: 1_000)
 
-    func rows(_ app: ClipboardApp) -> [String] { app.session.clipboardPanel()?.rows.prefix(2).map(\.text) ?? [] }
+    func rows(_ app: ClipboardApp) -> [String] { app.session.input.shownPanel()?.rows.prefix(2).map(\.text) ?? [] }
 
     func ran(_ app: ClipboardApp) -> Bool { app.host.effects.contains { ComposerSession.kind(of: $0).hasPrefix("start") } }
 
@@ -65,7 +65,7 @@ struct ComposerClipboardKeysTests {
         #expect(app.enter())
         app.type(typed)
         #expect(app.commits.isEmpty && app.session.composer.draft.isEmpty && app.session.clipboardShown)
-        app.session.clipboardReceived(try #require(await app.answers.found("memo")))
+        app.session.told(try #require(await app.answers.found("memo")))
         #expect(app.commits == commits && app.session.composer.draft == draft, "\(app.outputs)")
         #expect(!app.session.clipboardShown && app.host.panelShown == !draft.isEmpty)
     }
@@ -76,7 +76,7 @@ struct ComposerClipboardKeysTests {
         app.type("memo")
         #expect(app.enter())
         app.type("hi")
-        app.session.clipboardReceived(try #require(await app.answers.found("memo")))
+        app.session.told(try #require(await app.answers.found("memo")))
         #expect(app.commits == ["memo 1", "h", "i"] && app.host.pastesPressed == 0,
                 "a paste pressed is still to reach the app when the keys go in: \(app.commits), \(app.host.pastesPressed) pressed")
     }

@@ -15,8 +15,6 @@ import Testing
 
         init(title: String = "Ann - Slack") {
             host.timers = base.engine.clock
-            host.learnedHabits = LearnedStore(
-                file: nil, autocomplete: AutocompleteStore(), temperature: TemperatureSupport(file: nil))
             host.title = title
             base.send(.caret(sid: 1, rect: [0, 0, 1, 20], hwnd: nil, exact: true))
             session.composer.engine = FakeEngine()
@@ -48,13 +46,14 @@ import Testing
         }
 
         func switchTo(_ language: Language) {
-            session.feed {
-                $0.setInput(.language(language))
-                return []
+            guard input != .language(language) else { return }
+            for down in [true, false] {
+                base.t += 50
+                let key = WireKey(vk: 0x10, scan: 0x2A, text: "", modifiers: down ? [.shift, .leftShift] : [])
+                let frame = KeyFrame(sid: 1, t: base.t, key: key, ctx: context)
+                base.send(down ? .keyDown(frame) : .keyUp(frame))
             }
-            base.engine.runUntilIdle()
-            session.whenAlive { [session] in session.conversationSwitched() }
-            base.engine.runUntilIdle()
+            #expect(input == .language(language))
         }
     }
 
@@ -151,10 +150,10 @@ import Testing
 
     @Test func anAppThatKeepsItsSelectionIsRemembered() {
         let field = field(replaced: false)
-        #expect(field.host.learnedHabits?.selectionOffApps == [field.session.field.app])
+        #expect(field.host.learned.selectionOffApps == [field.session.field.app])
     }
 
     @Test func anAppThatTakesTheResultIsNot() {
-        #expect(field(replaced: true).host.learnedHabits?.selectionOffApps == [])
+        #expect(field(replaced: true).host.learned.selectionOffApps == [])
     }
 }

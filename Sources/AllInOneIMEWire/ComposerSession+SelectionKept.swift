@@ -5,7 +5,7 @@ extension ComposerSession {
     private static let replacementChecks: [TimeInterval] = [0.3, 0.7]
 
     func learnsIfNotReplaced(_ selection: Composer.Selection, by text: String) {
-        guard host.learnedHabits != nil, !field.app.isEmpty, !host.runsWhatIsTyped(self), !selection.text.isEmpty,
+        guard !field.app.isEmpty, !host.runsWhatIsTyped(self), !selection.text.isEmpty,
             selection.text != text
         else { return }
         looksAtSelection(selection, Self.replacementChecks[...], focus: focusSerial)
@@ -13,7 +13,7 @@ extension ComposerSession {
 
     private func looksAtSelection(_ selection: Composer.Selection, _ checks: ArraySlice<TimeInterval>, focus: UInt32) {
         guard let wait = checks.first else {
-            if host.learnedHabits?.turnSelectionOff(in: field.app) == true {
+            if input.services.learned.turnSelectionOff(in: field.app) {
                 log("session \(sid): the field didn't take a result in place of the selection; its selection isn't used there again")
             }
             return

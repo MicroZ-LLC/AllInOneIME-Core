@@ -9,6 +9,7 @@ import Testing
         var text: String
         var answers = true, takesFixes = true
         var refuses: (Field) -> Bool = { _ in false }
+        let clicked = Locked(initialState: false)
         private(set) var commits = 0
         private var answered: UInt32 = 0
 
@@ -18,9 +19,8 @@ import Testing
         init(_ text: String = "", edit: (inout Config) -> Void = { _ in }) {
             self.text = text
             host.timers = base.engine.clock
+            host.heldKeys = HeldKeyProbe(clicked: { [clicked] in clicked.withLock { value in defer { value = false }; return value } })
             edit(&host.typingConfig)
-            host.learnedHabits = LearnedStore(
-                file: nil, autocomplete: AutocompleteStore(), temperature: TemperatureSupport(file: nil))
             base.send(.caret(sid: 1, rect: [0, 0, 1, 20], hwnd: nil, exact: true))
         }
 
@@ -94,7 +94,7 @@ import Testing
         field.takesFixes = false
         field.typeOut(words)
         field.run(300)
-        #expect(field.host.learnedHabits?.typosOff(in: field.session.field.app) == true && field.text != words)
+        #expect(field.host.learned.typosOff(in: field.session.field.app) == true && field.text != words)
     }
 
     @Test func escStopsItAndAnyOtherKeyPutsInTheRest() {
@@ -119,7 +119,7 @@ import Testing
         let field = Field()
         field.typeOut("Hello there")
         field.run { $0.text == "Hel" }
-        field.host.clicked.withLock { $0 = true }
+        field.clicked.withLock { $0 = true }
         field.run(5) { _ in false }
         #expect(field.text == "Hel" && field.session.typingOut == nil)
     }

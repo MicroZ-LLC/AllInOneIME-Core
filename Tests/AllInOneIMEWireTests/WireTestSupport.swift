@@ -42,24 +42,25 @@ final class ManualQueue: WireQueue, @unchecked Sendable {
 }
 
 final class TestHost: WireHost, @unchecked Sendable {
+    static let shiftHint = "Keep holding Shift"
+
     var provider: ScriptedProvider?
     var foreground = true
     var translating: TranslateMode.Session?
     var holdsToTranslate = true
-    var voiceKey = VoiceKeyProbe()
+    var heldKeys = HeldKeyProbe()
     var timers: ManualClock?
     var typingConfig = Config.default
-    var learnedHabits: LearnedStore?
-    let clicked = Locked(initialState: false)
+    let learned = LearnedStore(file: nil, autocomplete: AutocompleteStore(), temperature: TemperatureSupport(file: nil))
+    let reportTrace = ReportTraceRecorder()
     var title = ""
     let conversationAsked = Locked<(@Sendable () -> Void)?>(initialState: nil)
     var capsLockCanGoOff = false
-    var reportTrace: ReportTraceRecorder?
     private(set) var capsLockTurnedOff = 0
-    let conversationSalt: Data? = Data("salt".utf8)
     private let lock = NSLock()
     private var log: [String] = []
     private var known: [UInt32: ComposerSession] = [:]
+    private var hinting = false
 
     var sessions: [UInt32: ComposerSession] {
         lock.lock()
@@ -85,21 +86,52 @@ final class TestHost: WireHost, @unchecked Sendable {
         lock.unlock()
     }
 
-    func perform(_ effect: Composer.Effect, in session: ComposerSession) {
+    func services(for session: ComposerSession) -> SessionServices {
+        var services = SessionServices(loadSettings: { [unowned self] in
+            var config = typingConfig
+            config.translateAsYouType = holdsToTranslate
+            return config
+        })
+        (services.learned, services.reportTrace) = (learned, reportTrace)
+        services.uptime = { [unowned self] in timers?.now ?? ProcessInfo.processInfo.systemUptime }
+        services.suggestions.holdHint = { [unowned self] in
+            record("shift held: hint")
+            return Self.shiftHint
+        }
+        services.suggestions.setTranslateAsYouType = { [unowned self] _ in record("shift held: toggle") }
+        return services
+    }
+
+    func takes(_ effect: Composer.Effect, in session: ComposerSession) -> Bool {
         if effect == .cancelConversion { provider?.cancel(in: session) }
         if let provider, provider.start(effect, in: session) {
             record("sid \(session.sid): request")
-            return
+            return true
         }
-        if case let .armVoice(delay) = effect { return session.armVoice(after: delay) }
         if case let .notice(text) = effect {
             record("sid \(session.sid): notice \(text)")
-            return
+            return true
         }
         record("sid \(session.sid): \(ComposerSession.kind(of: effect))")
+        switch effect {
+        case .armVoice, .startVoice, .stopVoice, .cancelVoice, .inputLanguageChanged: return false
+        default: return true
+        }
     }
 
-    func panel(shown: Bool, in session: ComposerSession) { remember(session) }
+    func perform(_ output: SessionOutput, in session: ComposerSession) {
+        if case .moveCaret = output { record("sid \(session.sid): moveCaret") }
+        guard case let .notice(text) = output else { return }
+        hinting = text == Self.shiftHint
+        if !hinting { record("sid \(session.sid): notice \(text)") }
+    }
+
+    func panel(shown: Bool, in session: ComposerSession) {
+        remember(session)
+        guard hinting, session.input.notice != Self.shiftHint else { return }
+        hinting = false
+        record("shift hold ended")
+    }
 
     func canTurnCapsLockOff(for session: ComposerSession) -> Bool { capsLockCanGoOff }
 
@@ -111,22 +143,12 @@ final class TestHost: WireHost, @unchecked Sendable {
 
     func sessionClosed(_ session: ComposerSession) { provider?.cancel(in: session) }
 
-    var shiftHold: ShiftHoldProbe {
-        ShiftHoldProbe(
-            now: { [weak self] in self?.timers?.now ?? 0 },
-            clicked: { [clicked] in clicked.withLock { value in defer { value = false }; return value } })
-    }
-
-    func holdingShiftTranslates(in session: ComposerSession) -> Bool { holdsToTranslate }
-
-    func shiftHeld(_ due: TranslateMode.ShiftHold.Due, in session: ComposerSession) { record("shift held: \(due)") }
-
-    func readConversation(in session: ComposerSession, _ done: @escaping @Sendable (ConversationRead) -> Void) {
+    func readConversation(
+        in session: ComposerSession, parts: ConversationRead.Parts, _ done: @escaping @Sendable (ConversationRead) -> Void
+    ) {
         let read = ConversationRead(title: title, titleIsSpecific: !title.isEmpty)
         conversationAsked.withLock { $0 = { done(read) } }
     }
-
-    func shiftHoldEnded(in session: ComposerSession) { record("shift hold ended") }
 
     func translateSession(in session: ComposerSession) -> TranslateMode.Session? { translating }
 

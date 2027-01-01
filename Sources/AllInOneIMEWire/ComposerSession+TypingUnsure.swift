@@ -50,12 +50,16 @@ extension ComposerSession {
             log("session \(sid): typing out: a refused character couldn't be put back")
             return typingUnsure = nil
         }
-        if askField() != nil { typingUnsure?.reads += 1 }
+        typingUnsure?.reads += 1
+        askField { [weak self] context in
+            guard let self, let context, let unsure = typingUnsure, unsure.isRefused, let repair = unsure.repair(context) else { return }
+            typingUnsure = nil
+            send([repair])
+        }
     }
 
-    func typingRepaired(_ context: WireContext) -> [Output] {
-        guard let unsure = typingUnsure, unsure.isRefused, let repair = unsure.repair(context) else { return [] }
-        typingUnsure = nil
-        return [repair]
+    func typingUnsureFocused() {
+        guard typingUnsure != nil else { return }
+        host.later(0) { [weak self] in self?.whenAlive { [weak self] in self?.typingAsksAgain() } }
     }
 }

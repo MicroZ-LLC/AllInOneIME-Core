@@ -47,17 +47,17 @@ struct SuggestionRowsWireTests {
         suggestions.settings = { settings.config.suggestionsSettings() }
         suggestions.codingPacks = { settings.packs }
         suggestions.recordPick = { settings.picks.append($0) }
-        let (clock, store) = (app.host.clock, app.host.store), rows = RowsServices(composer: session.composer, suggestions: suggestions)
-        session.makeAutocomplete = { _ in
-            AutocompleteLine(store: store, converter: ScriptedCloud.converter(nil, settings.config), loadSettings: { settings.config },
-                             uptime: { clock.now }, rows: rows, deliver: { [weak session] event in session?.autocompleteReceived(event) })
-        }
+        let (clock, store) = (app.host.clock, app.host.store)
+        var services = SessionServices.forTests(
+            ScriptedCloud.converter(nil, settings.config), { settings.config }, store: store, clock: clock)
+        services.suggestions = suggestions
+        session.uses(services)
         try app.send(.blur(sid: 1))
         try app.focus()
         return (app, session)
     }
 
-    private func shown(_ session: ComposerSession) -> [String] { session.rowsPanel()?.rows.map(\.text) ?? [] }
+    private func shown(_ session: ComposerSession) -> [String] { session.input.shownPanel()?.rows.map(\.text) ?? [] }
 
     private func listed(_ app: WireAutocompleteApp, _ session: ComposerSession, _ count: Int = 3) async throws {
         try #require(try await app.settle { shown(session).count == count }, "\(shown(session))")
@@ -98,8 +98,8 @@ struct SuggestionRowsWireTests {
         try app.type("JIRA-1")
         try await listed(app, session)
         #expect(try app.press(Self.down) && app.press(Self.down))
-        #expect(session.rowsPanel()?.highlighted == 2)
-        #expect(try app.press(Self.up) && session.rowsPanel()?.highlighted == 1)
+        #expect(session.input.shownPanel()?.highlighted == 2)
+        #expect(try app.press(Self.up) && session.input.shownPanel()?.highlighted == 1)
         #expect(try app.press(Self.enter) && app.before == "JIRA-123")
         try app.type(" JIRA-1")
         try await listed(app, session)
@@ -121,9 +121,9 @@ struct SuggestionRowsWireTests {
         let (app, session) = try field(Settings())
         try app.type("JIRA-1")
         try await listed(app, session)
-        session.scroll(by: 1)
+        session.told(.scroll(1))
         try app.handlePushes()
-        #expect(session.rowsPanel()?.highlighted == 1)
+        #expect(session.input.shownPanel()?.highlighted == 1)
         session.choose(row: 2)
         try app.handlePushes()
         #expect(app.before == "JIRA-17" && !app.panelShown)
@@ -139,7 +139,7 @@ struct SuggestionRowsWireTests {
         settings.config.suggestions = false
         try app.type(" JIRA-1")
         _ = try await app.settle(0.3) { false }
-        #expect(shown(session).isEmpty && session.rowsPanel() == nil)
+        #expect(shown(session).isEmpty && session.input.shownPanel() == nil)
     }
 
     @Test func noneInAPasswordOrWithoutTheRows() async throws {
@@ -166,7 +166,7 @@ struct SuggestionRowsWireTests {
         #expect(try app.press(Self.down) && app.press(Self.enter))
         #expect(app.before == "const" && session.composer.codeWord == nil && !app.panelShown, "\(app.before)")
         try app.type(" ab")
-        #expect(app.panelShown && session.rowsPanel()?.input != nil && app.before == "const ")
+        #expect(app.panelShown && session.input.shownPanel()?.input != nil && app.before == "const ")
         try app.type(" ")
         _ = try await app.settle(0.5) { !app.panelShown }
         #expect(app.before == "const ab " && !app.panelShown, "\(app.before)")
@@ -181,6 +181,6 @@ struct SuggestionRowsWireTests {
         session.composer.setInput(.code)
         try app.type("ab")
         try app.send(.blur(sid: 1))
-        #expect(session.rowsPanel() == nil)
+        #expect(session.input.shownPanel() == nil)
     }
 }

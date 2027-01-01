@@ -14,25 +14,21 @@ final class SuggestingHost: WireHost, @unchecked Sendable {
     private(set) var session: ComposerSession?
     private(set) var ghosts: [String?] = []
 
-    func perform(_ effect: Composer.Effect, in session: ComposerSession) {}
-    func panel(shown: Bool, in session: ComposerSession) {}
-    func ghostChanged(in session: ComposerSession) { ghosts.append(session.ghost) }
-    func later(_ seconds: TimeInterval, _ work: @escaping @Sendable () -> Void) { clock.after(seconds, work) }
-
-    func sessionFocused(_ session: ComposerSession) {
-        self.session = session
-        guard offers, session.makeAutocomplete == nil else { return }
+    func services(for session: ComposerSession) -> SessionServices {
         var config = Config.default
         config.uiLanguage = "en"
         config.setOrder([Language.english])
-        config.autocomplete = true
+        config.autocomplete = offers
         config.cloudAutocompleteMac = cloud == nil ? nil : ScriptedCloud.pc
-        let (made, clock, store) = (config, clock, store), converter = ScriptedCloud.converter(cloud, made)
-        session.makeAutocomplete = { _ in
-            AutocompleteLine(store: store, converter: converter, loadSettings: { made }, uptime: { clock.now },
-                             deliver: { [weak session] event in session?.autocompleteReceived(event) })
-        }
+        let made = config
+        return .forTests(ScriptedCloud.converter(cloud, made), { made }, store: store, clock: clock)
     }
+
+    func perform(_ output: SessionOutput, in session: ComposerSession) {}
+    func panel(shown: Bool, in session: ComposerSession) {}
+    func ghostChanged(in session: ComposerSession) { ghosts.append(session.ghost) }
+    func later(_ seconds: TimeInterval, _ work: @escaping @Sendable () -> Void) { clock.after(seconds, work) }
+    func sessionFocused(_ session: ComposerSession) { self.session = session }
 }
 
 final class WireAutocompleteApp {
@@ -82,7 +78,13 @@ final class WireAutocompleteApp {
         var configuration = WireServer.Configuration()
         configuration.limits = limits
         let outbox = outbox
-        let environment = WireEnvironment(host: host, clock: host.clock, makeQueue: { _ in outbox.queue })
+        let environment = WireEnvironment(
+            host: host, clock: host.clock, makeQueue: { _ in outbox.queue },
+            makeComposer: { field, peer in
+                let composer = WireEnvironment.latinComposer(field, peer)
+                composer.inputLanguages = [.english]
+                return composer
+            })
         server = WireServer(configuration: configuration, environment: environment)
         server.push = { _, data in outbox.add(data) }
         connection = try #require(server.connect(peer))

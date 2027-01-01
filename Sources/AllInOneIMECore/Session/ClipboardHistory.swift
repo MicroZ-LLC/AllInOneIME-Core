@@ -52,6 +52,7 @@ public struct ClipboardHistoryServices {
     public var imageData: (String) -> Data?
     public var imageFile: (String) -> URL?
     public var clipboardIsNewest: () -> Bool
+    public var clipboardIsAsShown: () -> Bool = { true }
     var takesHeldKeys: (([KeyEvent]) -> Void)?
 
     public init(

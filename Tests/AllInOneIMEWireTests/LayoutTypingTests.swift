@@ -9,7 +9,7 @@ struct LayoutTypingTests {
     private final class Host: WireHost, @unchecked Sendable {
         var hasLayout = true
 
-        func perform(_ effect: Composer.Effect, in session: ComposerSession) {}
+        func perform(_ output: SessionOutput, in session: ComposerSession) {}
         func panel(shown: Bool, in session: ComposerSession) {}
         func later(_ seconds: TimeInterval, _ work: @escaping @Sendable () -> Void) {}
 

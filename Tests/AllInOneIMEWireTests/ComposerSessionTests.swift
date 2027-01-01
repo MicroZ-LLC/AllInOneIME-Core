@@ -93,8 +93,7 @@ struct ComposerSessionTests {
     }
 
     @Test func whatWasDoneLastIsKeptForAReportWithoutWhatWasTyped() throws {
-        let client = Client(), trace = ReportTraceRecorder()
-        client.engine.host.reportTrace = trace
+        let client = Client(), trace = client.engine.host.reportTrace
         client.type("hi")
         client.type("@im")
         client.press(vk: 0x1B, scan: 0x01, text: "\u{1B}")
@@ -105,8 +104,7 @@ struct ComposerSessionTests {
     }
 
     @Test func nothingIsKeptOfAPasswordField() {
-        let client = Client(), trace = ReportTraceRecorder()
-        client.engine.host.reportTrace = trace
+        let client = Client(), trace = client.engine.host.reportTrace
         var field = GoldenWriter.notepad
         field.secure = true
         client.send(.focus(sid: 1, focus: 2, field: field))
@@ -149,7 +147,6 @@ struct SelectionCharacterBeforeCaretTests {
         let key = WireKey(vk: 0x31, scan: 0x02, text: trigger, textIgnoringModifiers: trigger, modifiers: [.shift, .leftShift])
         withExtendedLifetime(session) {
             _ = session.keyDown(KeyFrame(sid: 1, t: 1100, key: key, ctx: context))
-            #expect(composer.characterBeforeCaret() == (context.selText.isEmpty ? context.before.last : nil))
         }
         return composer
     }

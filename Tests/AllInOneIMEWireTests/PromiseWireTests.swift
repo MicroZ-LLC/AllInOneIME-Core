@@ -21,11 +21,12 @@ struct PromiseWireTests {
         config.setOrder([Language.english])
         config.autocomplete = true
         let (made, clock, store) = (config, app.host.clock, app.host.store)
-        session.makeAutocomplete = { _ in
-            AutocompleteLine(
-                store: store, converter: ScriptedCloud.converter(nil, made), loadSettings: { made }, uptime: { clock.now },
-                addReminder: reminders.map { kept in { @Sendable draft in kept.add(draft) } }, deliver: { [weak session] in session?.autocompleteReceived($0) })
+        var services = SessionServices.forTests(ScriptedCloud.converter(nil, made), { made }, store: store, clock: clock)
+        if let reminders {
+            services.parseReminder = SessionServices().parseReminder
+            services.addReminder = { reminders.add($0) }
         }
+        session.uses(services)
         try app.send(.blur(sid: 1))
         try app.focus()
         return (app, session)

@@ -5,39 +5,33 @@ import Foundation
 import Testing
 
 private final class HabitsHost: WireHost, @unchecked Sendable {
-    var learned: LearnedStore?
-    var learnedHabits: LearnedStore? { learned }
-    var typingConfig: Config
-    var learns = true
+    let learned = LearnedStore(file: nil, autocomplete: AutocompleteStore(), temperature: TemperatureSupport(file: nil))
+    let typingConfig: Config
+    let engine = FakeEngine()
     var notices: [String] = []
     var words: [String] = []
-    var ended = 0
     let clock = AllInOneIMEWire.ManualClock()
 
     init(_ config: Config) {
         typingConfig = config
-        learned = LearnedStore(file: nil, autocomplete: AutocompleteStore(), temperature: TemperatureSupport(file: nil))
+        engine.dictionary = ["women": ["我们"], "yong": ["用"], "de": ["的"], "bedrock": ["Bedrock"]]
     }
 
-    func perform(_ effect: Composer.Effect, in session: ComposerSession) {
-        if case let .notice(text) = effect { notices.append(text) }
+    func services(for session: ComposerSession) -> SessionServices {
+        var services = SessionServices(loadSettings: { [typingConfig] in typingConfig })
+        services.learned = learned
+        services.levelOne = { [engine] in .engine(engine) }
+        services.englishDictionary = { EnglishDictionary([]) }
+        services.learnEnglishWord = { [unowned self] in words.append($0) }
+        services.uptime = { [clock] in clock.now }
+        return services
+    }
+
+    func perform(_ output: SessionOutput, in session: ComposerSession) {
+        if case let .notice(text) = output { notices.append(text) }
     }
 
     func panel(shown: Bool, in session: ComposerSession) {}
-
-    func sessionFocused(_ session: ComposerSession) {
-        let start = typingConfig.startingInput(
-            in: session.field.app, among: session.composer.inputLanguages, code: false, learned: learned?.startingInput(in: session.field.app))
-        session.composer.setInput(start)
-    }
-
-    func learningField(in session: ComposerSession) -> FieldInfo? {
-        learns ? FieldInfo(app: session.field.app, terminal: false, secure: session.field.keepsNothing) : nil
-    }
-
-    func typedInEnglish(_ words: [String], in session: ComposerSession) { self.words += words }
-
-    func endNotice(in session: ComposerSession) { ended += 1 }
 
     func later(_ seconds: TimeInterval, _ work: @escaping @Sendable () -> Void) { _ = clock.after(seconds, work) }
 }
@@ -55,14 +49,9 @@ private final class Desk {
         config.uiLanguage = "en"
         (config.inputLanguages, config.defaultInput) = ([.chinese, .english], start)
         host = HabitsHost(config)
-        let engine = FakeEngine()
-        engine.dictionary = ["women": ["我们"], "yong": ["用"], "de": ["的"], "bedrock": ["Bedrock"]]
-        let composer = Composer(engine: EnglishWordsEngine(base: engine, dictionary: EnglishDictionary([])))
-        composer.inputLanguages = [.chinese, .english]
-        composer.messages = .make(language: "en", terms: .windows)
         session = ComposerSession(
-            sid: 1, field: WireField(app: app, process: process, scopes: [0], layout: "00000409"), peer: .trustedClient, composer: composer,
-            host: host, allowsForeground: false, enqueue: { $0() })
+            sid: 1, field: WireField(app: app, process: process, scopes: [0], layout: "00000409"), peer: .trustedClient,
+            composer: Composer(), keepsComposer: false, host: host, allowsForeground: false, enqueue: { $0() })
         refocus()
     }
 
@@ -130,19 +119,14 @@ struct TypingHabitsWireTests {
         #expect(desk.document == "我们用 Bedrock 的")
     }
 
-    @Test func noSpaceWhereTheTextCantBeReadOrNothingIsLearned() {
+    @Test func noSpaceWhereTheTextCantBeReadOrInACodeEditor() {
         let desk = Desk()
-        for _ in 0..<3 { desk.host.learned?.mixedSpacing(.spacedByUser) }
+        for _ in 0..<3 { desk.host.learned.mixedSpacing(.spacedByUser) }
         desk.readable = false
         desk.pick("women", "bedrock")
         #expect(desk.document == "我们Bedrock")
-        desk.readable = true
-        desk.host.learns = false
-        desk.refocus()
-        desk.pick("women", "bedrock")
-        #expect(desk.document == "我们Bedrock")
         let editor = Desk(app: "win:code.exe", process: "code.exe")
-        for _ in 0..<3 { editor.host.learned?.mixedSpacing(.spacedByUser) }
+        for _ in 0..<3 { editor.host.learned.mixedSpacing(.spacedByUser) }
         editor.pick("women", "bedrock")
         #expect(editor.document == "我们Bedrock")
     }
@@ -167,7 +151,7 @@ struct TypingHabitsWireTests {
         desk.host.clock.advance(by: 1)
         #expect(desk.said("no need to press Shift first") == 1)
         desk.type("a")
-        #expect(desk.host.ended == 1)
+        #expect(desk.session.input.notice == nil)
     }
 
     @Test func englishWordsTypedInEnglishAreToldAndOnesClickedIntoArent() {

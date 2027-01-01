@@ -133,7 +133,7 @@ extension InputSession {
     }
 
     func fieldIsPrivate(unknown: Bool, untold: Bool = false) -> Bool {
-        guard !secureInputActive() else { return true }
+        guard !secureInputActive(), !currentField.keepsNothing else { return true }
         switch passwordField {
         case .yes?: return true
         case .no?: return false

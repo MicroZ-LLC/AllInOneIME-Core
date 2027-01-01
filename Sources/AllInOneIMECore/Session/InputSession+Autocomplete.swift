@@ -62,7 +62,7 @@ extension InputSession {
     }
 
     func autocompleteMayShow() -> Bool {
-        guard !suggestionsHoldTheCaret else { return false }
+        guard !suggestionsHoldTheCaret, currentField.offersText else { return false }
         let config = services.loadSettings()
         guard Autocomplete.isOn(in: app, config: config, stopped: services.autocomplete.stopped(in: app))
         else { return false }

@@ -10,7 +10,7 @@ final class DraftKeeper: @unchecked Sendable {
             defer { owner = session }
             return owner
         }
-        if let former, former !== session { former.dropKeptDraftSoon() }
+        if let former, former !== session { former.dropDraftSoon() }
     }
 
     func focused(_ session: ComposerSession) { drop { $0.peer.pid == session.peer.pid && $0 !== session } }
@@ -25,14 +25,13 @@ final class DraftKeeper: @unchecked Sendable {
             defer { self.owner = nil }
             return owner
         }
-        gone?.dropKeptDraftSoon()
+        gone?.dropDraftSoon()
     }
 }
 
-struct KeptDraft {
+struct DraftPlace {
     var field: WireField
     var context: WireContext?
-    var asked: UInt32?
     var number: Int
 }
 
@@ -40,56 +39,58 @@ extension WireServer {
     public func dropKeptDraft() { environment.drafts.dropAll() }
 
     func passwordFieldFocused() {
-        environment.host.keptResults?.clear()
+        environment.host.passwordFieldFocused()
         dropKeptDraft()
     }
 }
 
 extension ComposerSession {
-    func keepDraft() -> Bool {
-        guard !field.keepsNothing, !textStaysHere, context?.after != nil, composer.keepsDraftForField() else { return false }
-        keptDrafts += 1
-        keptDraft = KeptDraft(field: field, context: context, asked: nil, number: keptDrafts)
+    var draftMayWait: Bool { !textStaysHere && context?.after != nil }
+
+    func draftWaits() {
+        guard input.keepsDraft else { return draftPlace = nil }
+        input.holdKeptDraft()
+        guard draftPlace == nil else { return }
+        draftsKept += 1
+        draftPlace = DraftPlace(field: field, context: context, number: draftsKept)
         drafts?.keeps(self)
-        host.later(InputSession.keptDraftLife) { [weak self, number = keptDrafts] in
-            guard let session = self else { return }
-            session.whenAlive { if session.keptDraft?.number == number { session.dropKeptDraft() } }
+        host.later(InputSession.keptDraftLife) { [weak self, number = draftsKept] in
+            self?.whenAlive { [weak self] in
+                if let self, draftPlace?.number == number { dropDraft() }
+            }
         }
         log("session \(sid): the focus left: what is being typed is kept for the field")
-        return true
     }
 
     func draftFocused() {
         drafts?.focused(self)
-        guard let keptDraft else { return }
-        guard keptDraft.field == field, !field.keepsNothing, !textStaysHere else { return dropKeptDraft() }
-        self.keptDraft?.asked = askField()
+        guard let place = draftPlace else { return }
+        guard place.field == field, !textStaysHere else { return dropDraft() }
+        askField { [weak self] context in
+            guard let self, draftPlace?.number == place.number else { return }
+            send(settleDraft(context))
+        }
     }
 
-    func draftRead(_ context: WireContext?, answering read: UInt32?) -> [Output] {
-        guard let read, read == keptDraft?.asked else { return [] }
-        return settleKeptDraft(context)
-    }
-
-    func settleKeptDraft(_ now: WireContext?) -> [Output] {
-        guard let kept = keptDraft, isFocused else { return [] }
-        guard kept.field == field, !field.keepsNothing, !textStaysHere, Self.isSamePlace(kept.context, now) else {
-            dropKeptDraft()
+    func settleDraft(_ now: WireContext?) -> [Output] {
+        guard let place = draftPlace, isFocused else { return [] }
+        guard place.field == field, !textStaysHere, Self.isSamePlace(place.context, now) else {
+            dropDraft()
             return []
         }
-        keptDraft = nil
+        draftPlace = nil
         log("session \(sid): back in the field: the draft kept shows again")
-        return panelNow()
+        return outputs { input.releaseKeptDraft() }
     }
 
-    func dropKeptDraft() {
-        guard keptDraft != nil else { return }
-        keptDraft = nil
+    func dropDraft() {
+        guard draftPlace != nil else { return }
+        draftPlace = nil
         log("session \(sid): the draft kept is dropped")
-        for effect in composer.appTookMarkedText() where effect != .hidePanel { host.perform(effect, in: self) }
+        _ = outputs { input.dropsKeptDraft() }
     }
 
-    func dropKeptDraftSoon() { whenAlive { [self] in dropKeptDraft() } }
+    func dropDraftSoon() { whenAlive { [self] in dropDraft() } }
 
     static func isSamePlace(_ left: WireContext?, _ now: WireContext?) -> Bool {
         guard let left, let now, left.after != nil, now.after != nil, left.selText == now.selText else { return false }

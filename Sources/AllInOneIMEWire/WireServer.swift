@@ -433,7 +433,8 @@ public final class WireServer: @unchecked Sendable {
         let composer = environment.makeComposer(record.field, connection.peer)
         let queue = connection.queue
         let session = ComposerSession(
-            sid: sid, field: record.field, peer: connection.peer, composer: composer, host: environment.host,
+            sid: sid, field: record.field, peer: connection.peer, composer: composer, keepsComposer: environment.keepsComposers,
+            host: environment.host,
             allowsForeground: connection.capabilities.contains(Hello.allowForeground),
             enqueue: { queue.async($0) }, log: environment.log)
         (session.thread, session.drafts) = (connection.thread, environment.drafts)
@@ -532,7 +533,7 @@ public final class WireServer: @unchecked Sendable {
             guard let row = Int(words[2]), let connection = lock.guarded({ connections[id] }) else { return false }
             connection.queue.sync {
                 guard let sid = connection.focused, let session = connection.sessions[sid]?.session else { return }
-                session.run(from: .click) { $0.pickClicked(row) }
+                session.deliver(.pick(row), from: .click)
             }
             drainAll()
             return true

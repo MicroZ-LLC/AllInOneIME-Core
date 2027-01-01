@@ -3,7 +3,7 @@ import Foundation
 extension InputSession {
 
     public func isPasteAnywhere(_ event: KeyEvent) -> Bool {
-        guard let paste = composer.modifierRoles.pasteAnywhere else { return false }
+        let paste = composer.modifierRoles.pasteAnywhere ?? composer.modifierRoles.primary
         return event.modifiers.subtracting(.capsLock).subtracting(.sides) == Modifiers.kind(paste)
             && event.charactersIgnoringModifiers.lowercased() == "v"
     }
@@ -39,6 +39,11 @@ extension InputSession {
         }
         guard isPasteAnywhere(event), let command = clipboardOpensIn() else { return nil }
         clipboardTookKey()
+        clipboardOpens(command: command)
+        return true
+    }
+
+    private func clipboardOpens(command: Bool) {
         autocompleteLeft(.ignored)
         if !command {
             if let word = composer.codeWord {
@@ -52,7 +57,11 @@ extension InputSession {
         clipboard.reads += 1
         clipboard.reading = (-clipboard.reads, command)
         emit(.readClipboard(id: -clipboard.reads))
-        return true
+    }
+
+    private func clipboardOpensAnew() {
+        emit(.panel(composer.wantsPanel ? panelModel() : nil))
+        if let command = clipboardOpensIn() { clipboardOpens(command: command) }
     }
 
     func clipboardRead(_ content: ClipboardContent, id: Int) {
@@ -98,6 +107,7 @@ extension InputSession {
     }
 
     public var clipboardShown: Bool { clipboard.shown }
+    public var clipboardReading: Bool { clipboard.reading != nil }
 
     func clipboardTookKey() {
         shiftHold.keyDown()
@@ -327,6 +337,9 @@ extension InputSession {
                 countClipboardPaste()
                 emit(.platform(.pasteImage(id: image.id)))
                 if services.clipboardHistory.canPassPasteKey() { lastTyped.pasted(at: ProcessInfo.processInfo.systemUptime) }
+            case .image? where !services.clipboardHistory.clipboardIsAsShown():
+                log.notice("clipboard history: the clipboard changed since it was shown, shown anew")
+                clipboardOpensAnew()
             case .image? where command:
                 log.notice("clipboard history: the image, as ⌃V in a command")
                 countClipboardPaste()

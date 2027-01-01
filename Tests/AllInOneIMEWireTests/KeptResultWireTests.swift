@@ -4,24 +4,30 @@ import Foundation
 import Testing
 
 private final class KeptHost: WireHost, @unchecked Sendable {
-    let keptResults: KeptResultStore? = KeptResultStore(schedule: { _, _ in })
-    var reopened: [KeptResult.Said] = []
+    let keptResults = KeptResultStore(schedule: { _, _ in })
     var requests = 0
     var late: [() -> Void]?
 
-    func perform(_ effect: Composer.Effect, in session: ComposerSession) {
+    func services(for session: ComposerSession) -> SessionServices {
+        var services = SessionServices()
+        services.keptResults = keptResults
+        return services
+    }
+
+    func takes(_ effect: Composer.Effect, in session: ComposerSession) -> Bool {
         switch effect {
         case let .startConversion(_, id), let .startCommand(_, _, id):
             requests += 1
             let answer = { session.feed { $0.receive(ConversionResult(versions: [CandidateLine("Better.")]), isFinal: true, id: id) } }
             if late == nil { answer() } else { late?.append(answer) }
-        default: break
+            return true
+        default: return false
         }
     }
 
+    func perform(_ output: SessionOutput, in session: ComposerSession) {}
     func panel(shown: Bool, in session: ComposerSession) {}
-    func resultSaid(in session: ComposerSession) -> KeptResult.Said { KeptResult.Said(hidden: 2) }
-    func resultReopened(_ said: KeptResult.Said, in session: ComposerSession) { reopened.append(said) }
+    func passwordFieldFocused() { keptResults.clear() }
 }
 
 struct KeptResultWireTests {
@@ -71,7 +77,7 @@ struct KeptResultWireTests {
         let row = try #require(offersLast(notepad))
         notepad.choose(row: row)
         #expect(notepad.composer.isLevelTwo && notepad.composer.showsReopenedResult)
-        #expect(host.reopened == [KeptResult.Said(hidden: 2)] && host.requests == 1)
+        #expect(host.requests == 1)
     }
 
     @Test func notInAnotherFieldNorWhereChatsCantBeToldApart() {
@@ -94,15 +100,15 @@ struct KeptResultWireTests {
         _ = notepad.focus(serial: 1, field: WireField(
             app: "win:notepad.exe", process: "notepad.exe", scopes: [WireField.privateScope], layout: "00000409"))
         host.late?.forEach { $0() }
-        #expect(host.keptResults?.isEmpty == true)
+        #expect(host.keptResults.isEmpty)
         for _ in 0..<3 { press(0x1B, 0x01, "\u{1B}", notepad) }
-        #expect(host.keptResults?.isEmpty == true)
+        #expect(host.keptResults.isEmpty)
     }
 
     @Test func aPasswordFieldDropsIt() {
         let host = KeptHost(), notepad = session(host, app: "win:notepad.exe")
         improve(notepad)
-        #expect(host.keptResults?.isEmpty == false)
+        #expect(host.keptResults.isEmpty == false)
         let server = WireServer(environment: WireEnvironment(host: host, makeQueue: { _ in ManualQueue() },
                                                              makeComposer: { _, _ in Composer(engine: LatinEngine()) }))
         let id = server.connect(WirePeer(pid: 7, integrity: .medium))!
@@ -110,6 +116,6 @@ struct KeptResultWireTests {
             let answers = (try? WireJSON.encode(ClientFrame(id: UInt32(index + 1), message))).map { server.receive($0, on: id) }
             #expect(answers?.count == (index == 0 ? 1 : 0))
         }
-        #expect(host.keptResults?.isEmpty == true)
+        #expect(host.keptResults.isEmpty == true)
     }
 }

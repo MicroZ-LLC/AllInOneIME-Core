@@ -170,6 +170,8 @@ public struct FieldInfo: Equatable, Sendable {
     public var app: String?
     public var terminal: Bool
     public var secure: Bool
+    public var keepsNothing = false
+    public var offersText = true
 
     public init(app: String? = nil, terminal: Bool = false, secure: Bool = false) {
         self.app = app
@@ -177,7 +179,7 @@ public struct FieldInfo: Equatable, Sendable {
         self.secure = secure
     }
 
-    public var textStaysHere: Bool { terminal || PasswordManagers.contains(app) }
+    public var textStaysHere: Bool { terminal || keepsNothing || PasswordManagers.contains(app) }
 
     public var tellsNoField: Bool { app.map { Self.appsTellingNoField.contains($0.lowercased()) } ?? false }
 

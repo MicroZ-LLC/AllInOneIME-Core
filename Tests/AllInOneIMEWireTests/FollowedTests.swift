@@ -4,23 +4,19 @@ import Foundation
 import Testing
 
 private final class FollowingHost: WireHost, @unchecked Sendable {
-    let keptResults: KeptResultStore? = nil
-    var (owns, lines) = (true, true)
-    var follows = 0
+    var lines = true
     var moves: [Int] = []
     var pasted: [String] = []
 
-    func perform(_ effect: Composer.Effect, in session: ComposerSession) {
-        if case let .moveCaret(back) = effect { moves.append(back) }
+    func perform(_ output: SessionOutput, in session: ComposerSession) {
+        if case let .moveCaret(back, _) = output { moves.append(back) }
     }
     func panel(shown: Bool, in session: ComposerSession) {}
-    func ownsForeground(_ peer: WirePeer) -> Bool { owns }
-    func followed(in session: ComposerSession) { follows += 1 }
     func pastesLines(in session: ComposerSession) -> Bool { lines }
     func pasteLines(_ text: String, in session: ComposerSession) { pasted.append(text) }
 }
 
-struct FollowedTests {
+struct CaretBackTests {
     private func session(
         _ host: FollowingHost, integrity: WirePeer.Integrity = .medium, container: Bool = false, process: String = "notepad.exe"
     ) -> ComposerSession {
@@ -32,22 +28,6 @@ struct FollowedTests {
             enqueue: { $0() })
         _ = session.focus(serial: 1, field: nil)
         return session
-    }
-
-    private func type(_ session: ComposerSession) {
-        let key = WireKey(vk: 0x41, scan: 0x1E, text: "a", textIgnoringModifiers: "a")
-        _ = session.keyDown(KeyFrame(sid: 1, t: 1, key: key, ctx: WireContext(sel: [0, 0])))
-    }
-
-    @Test func whatIsTypedIsFollowedOnlyForATrustedAppInFront() {
-        let host = FollowingHost()
-        type(session(host))
-        #expect(host.follows == 1)
-        type(session(host, container: true))
-        type(session(host, integrity: .low))
-        host.owns = false
-        type(session(host))
-        #expect(host.follows == 1)
     }
 
     @Test(arguments: [("Hi , bye", 5, 5), ("a👩‍👩‍👧e\u{301}", 10, 2), ("a\r\nb", 3, 2)])

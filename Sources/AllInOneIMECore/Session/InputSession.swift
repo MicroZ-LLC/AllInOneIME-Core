@@ -6,6 +6,9 @@ public final class InputSession {
     public let composer: Composer
     public var services: SessionServices
     public let tasks: SessionTasks
+    public let keepsComposer: Bool
+    public var keepsDrafts = true
+    public var takesEffect: (Composer.Effect) -> Bool = { _ in false }
 
     public private(set) var field = FieldInfo()
     public var notice: String?
@@ -101,8 +104,12 @@ public final class InputSession {
     private var aiAllowedRead: (turn: Int, app: String?, allowed: Bool)?
     private var traceBefore = ReportTraceState()
 
-    public init(composer: Composer = Composer(), services: SessionServices, deliver: @escaping @Sendable (SessionEvent) -> Void) {
+    public init(
+        composer: Composer = Composer(), keepsComposer: Bool = false, services: SessionServices,
+        deliver: @escaping @Sendable (SessionEvent) -> Void
+    ) {
         self.composer = composer
+        self.keepsComposer = keepsComposer
         self.services = services
         tasks = SessionTasks(deliver: deliver)
         composer.secureInputActive = { [weak self] in self?.nothingLeavesDevice() ?? false }
@@ -279,6 +286,7 @@ public final class InputSession {
     }
 
     func ensureLevelOne() {
+        guard !keepsComposer else { return }
         if let engine, services.engineIsValid(engine) {
             if englishWords == nil, !composer.isComposing, composer.primaryEngine === engine, services.englishDictionary() != nil {
                 composer.engine = levelOneEngine(engine)
@@ -392,6 +400,7 @@ public final class InputSession {
         let valid = services.suggestions.settingsValid()
         if valid { services.autocomplete.saw(switch: config.autocomplete) }
         autocompleteTakeSettings(config)
+        guard !keepsComposer else { return }
         let app = app ?? self.app
         composer.voiceEnabled = Features.voiceInput && config.voiceInput && services.voiceSupported()
         composer.actionKey = config.actionKey
@@ -622,7 +631,7 @@ public final class InputSession {
         if let taken = clipboardTakesKey(event, context) { return taken }
         if let taken = suggestionsBeforeKey(event, context) { return taken }
         ensureLevelOne()
-        if !composer.isComposing {
+        if !composer.isComposing, !keepsComposer {
             let config = services.loadSettings()
             (composer.commandTrigger, composer.magicChord, composer.commandTriggerOn) = (
                 config.commandTrigger, config.magicChord, config.commandTriggerOn
@@ -729,7 +738,7 @@ public final class InputSession {
             prewarmQuestionSession()
             followPerformed(effects)
         }
-        for effect in agentStartToldOnce(effects) {
+        for effect in agentStartToldOnce(effects) where !takesEffect(effect) {
             switch effect {
             case .updateMarkedText:
                 break

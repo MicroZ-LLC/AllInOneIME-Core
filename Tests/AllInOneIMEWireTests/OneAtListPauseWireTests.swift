@@ -7,7 +7,7 @@ private final class DrawingHost: WireHost, @unchecked Sendable {
     let clock = ManualClock(now: 1000)
     private(set) var drawnFolded: [Bool] = []
 
-    func perform(_ effect: Composer.Effect, in session: ComposerSession) {}
+    func perform(_ output: SessionOutput, in session: ComposerSession) {}
     func panel(shown: Bool, in session: ComposerSession) { if shown { drawnFolded.append(session.composer.oneAtFolded) } }
     func later(_ seconds: TimeInterval, _ work: @escaping @Sendable () -> Void) { clock.after(seconds, work) }
 }

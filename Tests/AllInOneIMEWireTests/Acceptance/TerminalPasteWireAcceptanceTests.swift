@@ -86,7 +86,7 @@ struct TerminalPasteWireAcceptanceTests {
         #expect(app.enter())
         app.type("hi")
         try #require(app.commits.isEmpty && app.host.linesPasted.isEmpty, "the premise: the rows are still being found")
-        app.session.clipboardReceived(try #require(await app.answers.found("memo")))
+        app.session.told(try #require(await app.answers.found("memo")))
         #expect(
             app.host.linesPasted.isEmpty && app.commits == ["memo one memo two", "h", "i"],
             "pasted: \(app.host.linesPasted), put in at once: \(app.commits)")

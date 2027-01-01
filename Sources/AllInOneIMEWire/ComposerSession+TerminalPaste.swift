@@ -2,11 +2,6 @@ import AllInOneIMECore
 import Foundation
 
 extension ComposerSession {
-    func intoField(_ text: String) -> String {
-        guard Composer.actsInTerminal(text), host.runsWhatIsTyped(self) else { return text }
-        return host.pastesLines(in: self) ? Self.pastedLines(text) : Composer.oneLine(text)
-    }
-
     func put(_ text: String, afterKey: Bool = false) -> [Output] {
         guard Composer.actsInTerminal(text), host.runsWhatIsTyped(self) else { return [.commit(text: text, afterKey: afterKey)] }
         guard !afterKey, let lines = linesToPaste(text) else {
@@ -21,14 +16,8 @@ extension ComposerSession {
         return Composer.actsInTerminal(lines) && host.pastesLines(in: self) ? lines : nil
     }
 
-    func caretSteps(_ back: Int, after effects: [Composer.Effect]) -> Int? {
-        let texts = effects.compactMap { effect -> String? in
-            switch effect {
-            case let .commit(text), let .commitAfterKey(text), let .replaceSelection(text, _), let .typeOut(text): text
-            default: nil
-            }
-        }
-        guard let text = texts.last else { return back }
+    func caretSteps(_ back: Int, after text: String?) -> Int? {
+        guard let text else { return back }
         let afterCaret = String(decoding: text.utf16.suffix(back), as: UTF16.self)
         guard Composer.actsInTerminal(text), host.runsWhatIsTyped(self) else { return afterCaret.count }
         return linesToPaste(text) == nil ? Composer.oneLine("|" + afterCaret).count - 1 : nil

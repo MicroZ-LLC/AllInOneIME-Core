@@ -2,7 +2,17 @@ import AllInOneIMECore
 import Foundation
 
 extension ComposerSession {
-    func refusal(of effect: Composer.Effect, from origin: Origin) -> String? {
+    func takes(_ effect: Composer.Effect) -> Bool {
+        if let refusal = refusal(of: effect) {
+            if holdsKey, case .armVoice = effect { return peer.trusted }
+            refuse(effect, refusal)
+            return true
+        }
+        if allowsForeground, Self.takesForeground(effect) { givesForeground = true }
+        return !Self.writes(effect) && host.takes(effect, in: self)
+    }
+
+    private func refusal(of effect: Composer.Effect) -> String? {
         guard Self.isPrivileged(effect) else { return nil }
         if !peer.trusted { return host.worded(Self.untrustedNotice, in: self) }
         if origin == .key {
@@ -13,26 +23,30 @@ extension ComposerSession {
         return nil
     }
 
-    func refuse(_ effect: Composer.Effect, _ notice: String, from origin: Origin) -> [Output] {
+    private func refuse(_ effect: Composer.Effect, _ notice: String) {
         log("session \(sid): refused \(Self.kind(of: effect)) (\(peer.trusted ? "not in the foreground" : "untrusted client"))")
-        host.perform(.notice(notice), in: self)
+        _ = input.apply([.notice(notice)] + refused(effect, notice))
+    }
+
+    private func refused(_ effect: Composer.Effect, _ notice: String) -> [Composer.Effect] {
         switch effect {
         case let .startCommand(_, _, id), let .search(_, id), let .listAgents(id), let .previewReminder(_, id),
             let .startRun(_, _, id), let .startScript(_, _, _, id, _), let .reask(_, _, id), let .startPlan(_, _, id),
             let .startRefine(_, id):
-            return map(composer.fail(notice, id: id), from: origin)
-        case let .readClipboard(id):
-            return map(composer.pasted(nil, id: id), from: origin)
-        case let .readFrontContext(id):
-            return map(composer.frontContextFailed(notice, id: id), from: origin)
-        case let .recognizeText(_, id):
-            return map(composer.recognitionFailed(notice, id: id), from: origin)
-        case let .startVoice(id, _):
-            return map(composer.voiceFailed(notice, id: id), from: origin)
-        case let .report(.send(report, id)):
-            return map(composer.reportRefused(report, id: id), from: origin)
-        default:
-            return []
+            composer.fail(notice, id: id)
+        case let .readClipboard(id): composer.pasted(nil, id: id)
+        case let .readFrontContext(id): composer.frontContextFailed(notice, id: id)
+        case let .recognizeText(_, id): composer.recognitionFailed(notice, id: id)
+        case let .startVoice(id, _): composer.voiceFailed(notice, id: id)
+        case let .report(.send(report, id)): composer.reportRefused(report, id: id)
+        default: []
+        }
+    }
+
+    static func writes(_ effect: Composer.Effect) -> Bool {
+        switch effect {
+        case .updateMarkedText, .commit, .commitAfterKey, .replaceSelection, .typeOut, .moveCaret, .showPanel, .hidePanel: true
+        default: false
         }
     }
 

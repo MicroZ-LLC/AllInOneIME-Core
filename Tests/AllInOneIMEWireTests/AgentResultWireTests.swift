@@ -11,10 +11,7 @@ struct AgentResultWireTests {
     private func field(_ wire: WireField = GoldenWriter.notepad) throws -> (WireAutocompleteApp, ComposerSession) {
         let app = try WireAutocompleteApp(offers: false, field: wire), session = try #require(app.host.session)
         let (clock, store) = (app.host.clock, app.host.store)
-        session.makeAutocomplete = { _ in
-            AutocompleteLine(store: store, converter: ScriptedCloud.converter(nil, .default), loadSettings: { .default }, uptime: { clock.now },
-                             deliver: { [weak session] in session?.autocompleteReceived($0) })
-        }
+        session.uses(.forTests(ScriptedCloud.converter(nil, .default), { .default }, store: store, clock: clock))
         try app.send(.blur(sid: 1))
         try app.focus()
         return (app, session)
@@ -30,10 +27,10 @@ struct AgentResultWireTests {
     @Test func returnPutsItInAtTheCaret() throws {
         let (app, session) = try field()
         #expect(try show(app, session) && app.panelShown)
-        #expect(session.rowsPanel()?.rows.map(\.text) == [Self.result.text] && session.rowsPanel()?.detail == "Reply to Ann")
+        #expect(session.input.shownPanel()?.rows.map(\.text) == [Self.result.text] && session.input.shownPanel()?.detail == "Reply to Ann")
         #expect(try app.press(SuggestionRowsWireTests.down) && app.panelShown)
         #expect(try app.press(SuggestionRowsWireTests.enter))
-        #expect(app.before == Self.result.text && !app.panelShown && session.rowsPanel() == nil)
+        #expect(app.before == Self.result.text && !app.panelShown && session.input.shownPanel() == nil)
         #expect(try !app.press(WireAutocompleteApp.tab))
     }
 
@@ -42,7 +39,7 @@ struct AgentResultWireTests {
         #expect(try show(app, session) && app.press(WireAutocompleteApp.escape) && !app.panelShown && app.before.isEmpty)
         #expect(try show(app, session))
         try app.type("ok")
-        #expect(app.before == "ok" && !app.panelShown && !session.agentResultShown)
+        #expect(app.before == "ok" && !app.panelShown && !session.input.agentResultShown)
     }
 
     @Test func aClickPutsItInAndLeavingTheFieldHidesIt() throws {
@@ -53,7 +50,7 @@ struct AgentResultWireTests {
         #expect(app.before == Self.result.text && !app.panelShown)
         #expect(try show(app, session))
         try app.send(.blur(sid: 1))
-        #expect(!session.agentResultShown)
+        #expect(!session.input.agentResultShown)
     }
 
     @Test func nothingShowsWhileSomethingIsHalfTypedNorInAPasswordField() throws {

@@ -31,7 +31,7 @@ struct KeptDraftWireTests {
         app.pass(30)
         #expect(!app.panelShown)
         try app.focus()
-        #expect(app.panelShown && session.composer.shownDraft == typed && session.keptDraft == nil)
+        #expect(app.panelShown && session.composer.shownDraft == typed && session.draftPlace == nil)
         try app.type("o")
         #expect(session.composer.shownDraft == typed + "o" && app.commits.isEmpty)
     }
@@ -98,7 +98,7 @@ struct KeptDraftWireTests {
         try leave(app)
         try app.send(.open(sid: 2, field: GoldenWriter.notepad))
         try app.send(.focus(sid: 2, focus: 1, field: nil))
-        #expect(!session.composer.wantsPanel && session.keptDraft == nil)
+        #expect(!session.composer.wantsPanel && session.draftPlace == nil)
     }
 
     @Test func typingInAnotherAppEndsItButLookingAtOneDoesNot() throws {
@@ -145,7 +145,7 @@ struct KeptDraftWireTests {
         let (app, session) = try half()
         try app.press(WireKey(vk: 0x0D, scan: 0x1C, text: "\r"))
         try leave(app)
-        #expect(!session.composer.wantsPanel && session.keptDraft == nil)
+        #expect(!session.composer.wantsPanel && session.draftPlace == nil)
     }
 
     @Test func aPrivateFieldKeepsNoDraft() throws {
@@ -153,25 +153,25 @@ struct KeptDraftWireTests {
         field.scopes = [WireField.privateScope]
         let (app, session) = try half(field: field)
         try leave(app)
-        #expect(session.keptDraft == nil && !session.composer.wantsPanel)
+        #expect(session.draftPlace == nil && !session.composer.wantsPanel)
     }
 
     @Test func aFieldThatTurnsPrivateGetsNoDraftBack() throws {
         let (app, session) = try half()
         try leave(app)
-        #expect(session.keptDraft != nil)
+        #expect(session.draftPlace != nil)
         var field = GoldenWriter.notepad
         field.scopes = [WireField.privateScope]
         try app.focus(field)
-        #expect(session.keptDraft == nil && !session.composer.wantsPanel && app.commits.isEmpty)
+        #expect(session.draftPlace == nil && !session.composer.wantsPanel && app.commits.isEmpty)
     }
 
     @Test func aPasswordFieldWithoutASessionDropsTheDraft() throws {
         let (app, session) = try half()
         try leave(app)
-        #expect(session.keptDraft != nil)
+        #expect(session.draftPlace != nil)
         try app.send(.secureField)
-        #expect(session.keptDraft == nil && !session.composer.wantsPanel && app.commits.isEmpty)
+        #expect(session.draftPlace == nil && !session.composer.wantsPanel && app.commits.isEmpty)
     }
 
     @Test(arguments: [true, false])
@@ -180,11 +180,11 @@ struct KeptDraftWireTests {
         try leave(app)
         app.answersReads = false
         try app.focus()
-        #expect(session.keptDraft != nil)
+        #expect(session.draftPlace != nil)
         var field = GoldenWriter.notepad
         field.scopes = [isPrivate ? WireField.privateScope : 1]
         try app.focus(field)
-        #expect(session.keptDraft == nil && !session.composer.wantsPanel)
+        #expect(session.draftPlace == nil && !session.composer.wantsPanel)
         try app.type("o")
         #expect(!app.panelShown && app.commits.isEmpty)
     }

@@ -53,6 +53,7 @@ struct TypingOut {
     var beforePush: Progress = (nil, false)
     var isDue = false
     var refusals = 0
+    var clicked = false
     var caretBack: Int?
 
     var hasGivenUp: Bool { refusals > Self.patience }
@@ -89,11 +90,12 @@ extension ComposerSession {
         typingUnsure = nil
         let terminal = host.runsWhatIsTyped(self)
         guard !text.isEmpty, isFocused, !leaving, !terminal || !Composer.actsInTerminal(text) else { return before + put(text) }
-        let mistakes = host.typingConfig.typeOutMistakes && !terminal && !(host.learnedHabits?.typosOff(in: field.app) ?? false)
+        let config = input.services.loadSettings()
+        let mistakes = config.typeOutMistakes && !terminal && !input.services.learned.typosOff(in: field.app)
         typedOut += 1
-        let out = TypingOut(id: typedOut, text: text, pace: host.typingConfig, mistakes: mistakes)
+        let out = TypingOut(id: typedOut, text: text, pace: config, mistakes: mistakes)
+        _ = clicked()
         typingOut = out
-        _ = host.shiftHold.clicked()
         typesNext(after: out.firstDelay)
         return before
     }
@@ -115,9 +117,11 @@ extension ComposerSession {
     func typingOutBeforeKey(_ key: ReadKey) -> (handled: Bool, outputs: [Output]) {
         typingAsksAgain()
         guard typingOut != nil else { return (false, []) }
-        let stops = key.key == .escape || host.shiftHold.clicked()
+        let stops = key.key == .escape || clickedWhileTyping()
         return (key.key == .escape, typingStops(insertingRest: !stops))
     }
+
+    private func clickedWhileTyping() -> Bool { clicked() || typingOut?.clicked == true }
 
     private func typesNext(after delay: Double) {
         guard let id = typingOut?.id else { return }
@@ -130,7 +134,7 @@ extension ComposerSession {
 
     private func typesOn() {
         guard var out = typingOut else { return }
-        guard isFocused, !field.secure, !host.shiftHold.clicked() else { return send(typingStops(insertingRest: false)) }
+        guard isFocused, !field.secure, !clickedWhileTyping() else { return send(typingStops(insertingRest: false)) }
         guard out.push == nil else {
             typingOut?.isDue = true
             return
@@ -178,11 +182,11 @@ extension ComposerSession {
     private func typedToTheEnd(_ out: TypingOut) {
         typingOut = nil
         remembersTypos(out)
-        if let back = out.caretBack { host.perform(.moveCaret(back: back), in: self) }
+        if let back = out.caretBack { host.perform(.moveCaret(back: back, after: nil), in: self) }
     }
 
     private func remembersTypos(_ out: TypingOut) {
-        guard let typist = out.typist, typist.fieldFailed, host.learnedHabits?.turnTyposOff(in: field.app) == true else { return }
+        guard let typist = out.typist, typist.fieldFailed, input.services.learned.turnTyposOff(in: field.app) else { return }
         log("session \(sid): typing out: the field didn't take a typo's fix (\(typist.failure ?? "")); no typos there again")
     }
 }

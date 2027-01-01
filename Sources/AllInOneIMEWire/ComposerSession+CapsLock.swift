@@ -1,18 +1,12 @@
 import AllInOneIMECore
 
 extension ComposerSession {
-    func capsLockDown(_ key: ReadKey) -> [Output] {
-        let others = key.modifiers.subtracting(.capsLock).subtracting(.sides)
-        guard key.modifiers.contains(.capsLock), others.isEmpty, !key.isRepeat, !capsLockGoesOff, !field.secure, keptDraft == nil,
-            host.typingConfig.switchKey == .capsLock, host.canTurnCapsLockOff(for: self)
+    func capsLockDown(_ key: ReadKey, t: UInt64) -> [Output] {
+        guard !key.isRepeat, !capsLockGoesOff, !field.secure, !input.keepsDraft,
+            input.services.loadSettings().switchKey == .capsLock, host.canTurnCapsLockOff(for: self)
         else { return [] }
-        capsLockGoesOff = true
-        let input = composer.input
-        let effects = composer.shiftTapped()
-        let outputs = map(effects, from: .key)
-        typingFollows(effects, from: .click)
-        if composer.input != input { inputSwitched(from: input) }
-        return outputs
+        let change = ModifierChange(key: .capsLock, modifiers: key.modifiers, timestamp: Double(t) / 1000)
+        return outputs(from: .key) { input.handle(.modifiers(change, told(context))).outputs }
     }
 
     func capsLockUp() {

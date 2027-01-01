@@ -55,7 +55,11 @@ struct EffectPrivilegeByClientAcceptanceTests {
         final class CountingHost: WireHost, @unchecked Sendable {
             var asked = 0
             var performed: [String] = []
-            func perform(_ effect: Composer.Effect, in session: ComposerSession) { performed.append(ComposerSession.kind(of: effect)) }
+            func takes(_ effect: Composer.Effect, in session: ComposerSession) -> Bool {
+                performed.append(ComposerSession.kind(of: effect))
+                return true
+            }
+            func perform(_ output: SessionOutput, in session: ComposerSession) {}
             func panel(shown: Bool, in session: ComposerSession) {}
             func ownsForeground(_ peer: WirePeer) -> Bool {
                 asked += 1

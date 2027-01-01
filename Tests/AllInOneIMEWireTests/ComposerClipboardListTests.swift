@@ -11,7 +11,7 @@ struct ComposerClipboardListTests {
         #expect(app.controlV() && app.host.asked.count == 1 && !app.session.clipboardShown)
         app.answer("copied just now")
         #expect(app.session.clipboardShown && app.host.panelShown && app.outputs == [.panel(shown: true)], "\(app.outputs)")
-        #expect(app.session.clipboardPanel()?.rows.compactMap(\.fullText) == ["copied just now", "gamma", "beta"])
+        #expect(app.session.input.shownPanel()?.rows.compactMap(\.fullText) == ["copied just now", "gamma", "beta"])
     }
 
     @Test(arguments: Refusal.allCases)
@@ -63,20 +63,20 @@ struct ComposerClipboardListTests {
         #expect(app.controlV())
         if how == "late" { _ = app.session.blur() }
         app.answer(how == "long" ? String(repeating: "a", count: ClipboardHistoryItem.maxLength + 1) : "gamma")
-        #expect(app.session.clipboardNow == (how == "late" || how == "long" ? nil : "gamma"))
+        #expect(app.session.pasting.text == (how == "late" || how == "long" ? nil : "gamma"))
         switch how {
         case "pick": app.session.choose(row: 0)
         case "hide": app.press(WireKey(vk: 0x1B, scan: 0x01, text: "\u{1B}"))
         default: _ = app.session.blur()
         }
-        #expect(!app.session.clipboardShown && app.session.clipboardNow == nil && app.session.clipboardVersion == nil)
-        #expect(app.session.clipboardAsked == nil)
+        #expect(!app.session.clipboardShown && app.session.pasting.text == nil && app.session.pasting.version == nil)
+        #expect(app.session.pasting.asked == nil)
     }
 
     @Test func theListOpensAgainOnlyWhereItMayOpen() throws {
         let app = ClipboardApp()
         #expect(app.controlV())
-        app.session.clipboardReceived(.clipboard(.image(Data()), id: try #require(app.host.asked.last)))
+        app.session.clipboardRead(.image(Data()), id: try #require(app.host.asked.last))
         (app.host.version, app.host.offers) = (8, false)
         app.session.choose(row: 0)
         #expect(app.host.asked.count == 1 && !app.session.clipboardShown && app.host.pastesPressed == 0 && app.commits.isEmpty)
@@ -124,14 +124,14 @@ struct ComposerClipboardListTests {
     func theClipboardsOwnImageIsPastedOnlyWhileItIsThere(changed: Bool) throws {
         let app = ClipboardApp()
         #expect(app.controlV())
-        app.session.clipboardReceived(.clipboard(.image(Data()), id: try #require(app.host.asked.last)))
+        app.session.clipboardRead(.image(Data()), id: try #require(app.host.asked.last))
         #expect(app.session.clipboardShown)
         if changed { app.host.version = 8 }
         app.session.choose(row: 0)
         #expect(app.commits.isEmpty && app.host.pastesPressed == (changed ? 0 : 1), "\(app.outputs)")
         #expect(app.host.asked.count == (changed ? 2 : 1), "the list opens again with what is there now")
         guard changed else { return }
-        app.session.clipboardReceived(.clipboard(.image(Data()), id: try #require(app.host.asked.last)))
+        app.session.clipboardRead(.image(Data()), id: try #require(app.host.asked.last))
         app.session.choose(row: 0)
         #expect(app.commits.isEmpty && app.host.pastesPressed == 1 && !app.session.clipboardShown, "\(app.outputs)")
     }
@@ -141,7 +141,7 @@ struct ComposerClipboardListTests {
         let app = ClipboardApp()
         app.type("@improve ")
         #expect(app.controlV())
-        app.session.clipboardReceived(.clipboard(.image(Data()), id: try #require(app.host.asked.last)))
+        app.session.clipboardRead(.image(Data()), id: try #require(app.host.asked.last))
         #expect(app.session.clipboardShown)
         if changed { app.host.version = 8 }
         app.session.choose(row: 0)
@@ -210,18 +210,16 @@ struct ComposerClipboardListTests {
         app.type("@improve ")
         #expect(app.open())
         app.session.choose(row: 2)
-        #expect(app.host.images.isEmpty && app.host.imagesForCommand.map(\.id) == ["abc123"] && app.commits.isEmpty)
-        let paste = try #require(app.host.imagesForCommand.first?.paste)
-        app.session.feed { $0.pasted(.image(Data([0x89, 0x50, 0x4E, 0x47])), id: paste) }
+        #expect(app.host.images.isEmpty && app.host.imagesForCommand == ["abc123"] && app.commits.isEmpty)
         #expect(app.host.effects.contains { ComposerSession.kind(of: $0) == "recognizeText" }, "\(app.host.effects)")
     }
 
     @Test func inACommandTheListCarriesTheCommandsPanel() throws {
         let alone = ClipboardApp(), app = ClipboardApp()
-        #expect(alone.open() && alone.session.clipboardPanel()?.commandPanel == nil)
+        #expect(alone.open() && alone.session.input.shownPanel()?.commandPanel == nil)
         app.type("@improve ")
         #expect(app.open())
-        let command = try #require(app.session.clipboardPanel()?.commandPanel)
+        let command = try #require(app.session.input.shownPanel()?.commandPanel)
         #expect(command.input != nil && command.highlighted == nil && command.footerHints.hints.isEmpty, "\(command)")
     }
 
@@ -270,7 +268,7 @@ struct ComposerClipboardListTests {
     @Test(arguments: [true, false])
     func aCommandGetsTheSelectedTextOnlyWhereTheHostUsesIt(used: Bool) {
         let app = ClipboardApp()
-        app.host.readsSelection = used
+        app.host.config.useSelection = used
         app.type("@", context: WireContext(sel: [0, 8], before: "", selText: "selected"))
         #expect(app.session.composer.draft == "@" && app.session.composer.selection?.text == (used ? "selected" : nil))
     }
@@ -283,7 +281,7 @@ struct ComposerClipboardListTests {
         #expect(app.enter())
         app.type("h")
         try #require(app.commits.isEmpty)
-        app.session.clipboardReceived(try #require(await app.answers.found("memo")))
+        app.session.told(try #require(await app.answers.found("memo")))
         #expect(app.commits == ["  memo   one ", "h"])
     }
 }
