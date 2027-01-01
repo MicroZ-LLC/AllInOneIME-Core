@@ -12,6 +12,7 @@ private final class RulesHost: WireHost, @unchecked Sendable {
     var (owns, panes) = (true, Set<UInt64>())
     var (launched, words, notices): ([[String]], [String], [String]) = ([], [], [])
     var config = Config.default
+    var kept: Input?
 
     init() {
         config.uiLanguage = "en"
@@ -38,6 +39,7 @@ private final class RulesHost: WireHost, @unchecked Sendable {
         if case let .notice(text) = output { notices.append(text) }
     }
     func panel(shown: Bool, in session: ComposerSession) {}
+    func inputKept(for session: ComposerSession) -> Input? { kept }
     func ownsForeground(_ peer: WirePeer) -> Bool { owns }
     func runsWhatIsTyped(_ session: ComposerSession) -> Bool { session.caret?.hwnd.map(panes.contains) ?? false }
 }
@@ -111,6 +113,31 @@ private final class RulesDesk {
         #expect(outputs[0].contains(.allowForeground), "\(outputs[0])")
         #expect(low.host.launched.isEmpty && low.host.notices == [ComposerSession.untrustedNotice], "\(low.host.notices)")
         #expect(behind.host.launched.isEmpty && behind.host.notices == [ComposerSession.backgroundNotice], "\(behind.host.notices)")
+    }
+
+    @Test func aCommandStillStartsOnceItsFieldClosed() {
+        let desk = RulesDesk()
+        desk.type("@sh whoami")
+        let enter = KeyFrame(sid: 1, t: 9000, key: WireKey(vk: 0x0D, scan: 0x1C, text: "\r"), ctx: WireContext(sel: [0, 0]))
+        _ = desk.session.keyDown(enter)
+        #expect(desk.host.launched.isEmpty)
+        desk.session.close()
+        for _ in 0..<1000 where desk.host.launched.isEmpty {
+            Thread.sleep(forTimeInterval: 0.01)
+            desk.host.queue.drain()
+        }
+        #expect(desk.host.launched == [["run", "whoami"]])
+    }
+
+    @Test func aFieldTakesBackTheInputItHad() {
+        let cases: [(kept: Input, taken: Input)] = [
+            (.language(.chinese), .language(.chinese)), (.language(.hindi), .language(.english)),
+        ]
+        for (kept, taken) in cases {
+            let host = RulesHost()
+            host.kept = kept
+            #expect(RulesDesk(host).session.composer.input == taken, "\(kept)")
+        }
     }
 
     @Test func aPrivateFieldStillGivesItsSelectionToACommand() {

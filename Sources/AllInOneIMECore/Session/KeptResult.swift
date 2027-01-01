@@ -51,13 +51,15 @@ public struct KeptResult: Equatable, Sendable {
 public final class KeptResultStore: @unchecked Sendable {
     public static let life: TimeInterval = 600
 
+    final class Showing: Sendable {}
+
     private struct Entry {
         var result: KeptResult
         var ticket: FieldTicket
         var app: String?
         var session: ObjectIdentifier
         var leftAt: TimeInterval?
-        var stillShown: () -> Bool
+        weak var showing: Showing?
     }
 
     private let lock = NSRecursiveLock()
@@ -97,10 +99,10 @@ public final class KeptResultStore: @unchecked Sendable {
 
     func keep(
         _ result: KeptResult, ticket: FieldTicket, app: String?, session: ObjectIdentifier,
-        stillShown: @escaping () -> Bool
+        showing: Showing
     ) {
         locked {
-            entry = Entry(result: result, ticket: ticket, app: app, session: session, leftAt: nil, stillShown: stillShown)
+            entry = Entry(result: result, ticket: ticket, app: app, session: session, leftAt: nil, showing: showing)
             if armed == nil { arm() }
         }
     }
@@ -109,7 +111,7 @@ public final class KeptResultStore: @unchecked Sendable {
         locked {
             guard var left = entry, left.session == session, left.leftAt == nil else { return }
             left.leftAt = time
-            left.stillShown = { false }
+            left.showing = nil
             if left.ticket.element == nil, let inserted, let caret = left.ticket.caret {
                 left.ticket.caret = caret.lowerBound + inserted..<caret.lowerBound + inserted
             }
@@ -138,7 +140,7 @@ public final class KeptResultStore: @unchecked Sendable {
         locked {
             guard armed == timer else { return }
             armed = nil
-            if entry?.stillShown() == true { arm() } else { entry = nil }
+            if entry?.showing != nil { arm() } else { entry = nil }
         }
     }
 
