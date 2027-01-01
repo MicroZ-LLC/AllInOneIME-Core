@@ -285,7 +285,7 @@ extension AIConfig {
             let refused = check(proposal, config: config, environment: env).rows.filter(\.isRefused)
             if refused.count == 1 { return refused[0].text(language: env.language) }
         }
-        if failure == .notUnderstood, let proposal, proposal.changes.isEmpty, let note = proposal.note, note.contains(where: \.isLetter) {
+        if failure == .notUnderstood, let proposal, proposal.changes.isEmpty, let note = proposal.note, readable(note, env) {
             return maskingKeys(note)
         }
         return text.failure(failure)

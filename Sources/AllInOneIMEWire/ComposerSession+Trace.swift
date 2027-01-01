@@ -3,7 +3,7 @@ import Foundation
 
 extension ComposerSession {
     private var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
-    private var tracePaused: Bool { field.secure || PasswordManagers.contains(field.app) || !composer.aiAllowed() }
+    private var tracePaused: Bool { field.keepsNothing || PasswordManagers.contains(field.app) || !composer.aiAllowed() }
 
     func traced<Result>(_ key: ReadKey? = nil, _ body: () -> Result) -> Result {
         guard tracedCommits == nil, let trace = host.reportTrace else { return body() }

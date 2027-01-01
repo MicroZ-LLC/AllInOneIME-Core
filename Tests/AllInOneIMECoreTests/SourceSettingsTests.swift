@@ -195,5 +195,23 @@ struct SourceSettingsTests {
         #expect(await send(rig, "source.enable", field: "extensions.source") != nil)
         #expect(try rig.config().extensionSources.isEmpty && rig.config().extensionFolders.isEmpty)
     }
+
+    @Test(arguments: ["source.check", "source.update"])
+    func aCheckOrUpdateWhoseResultCannotBeSavedSaysSo(_ action: String) async throws {
+        let (rig, repository) = try await rig()
+        try await addTrusted(rig, repository)
+        if action == "source.update" {
+            try repository.write("", command: "goodbye")
+            try await repository.commit("Another command")
+            #expect(await send(rig, "source.check", repository.url) == nil)
+            try await wait("found") { source(rig)?.actions?.first == "source.update" }
+        }
+        let folder = rig.service.extensionSourcesFolder, status = folder.appendingPathComponent(ExtensionSources.statusFileName)
+        try FileManager.default.setAttributes([.posixPermissions: 0o444], ofItemAtPath: status.path)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path) }
+        #expect(await send(rig, action, repository.url) == nil)
+        try await wait("said") { rig.field("extensions.sources")?.status?.hasPrefix("The source's state couldn't be saved: ") == true }
+    }
     #endif
 }

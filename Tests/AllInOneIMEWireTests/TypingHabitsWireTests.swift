@@ -205,6 +205,21 @@ struct TypingHabitsWireTests {
         }
     }
 
+    @Test func aPrivateFieldTeachesNoSpacing() {
+        for (field, learns) in [(WireField?.none, true), (Self.hidden, false)] {
+            let desk = Desk()
+            for round in 1...4 {
+                desk.refocus()
+                if let field { _ = desk.session.focus(serial: UInt32(round + 1), field: field) }
+                desk.pick("women", "yong")
+                desk.type(" ")
+                desk.pick("bedrock")
+            }
+            #expect((desk.said("Now adding spaces") == 1) == learns)
+            #expect((desk.host.learned?.spacesMixedText == true) == learns)
+        }
+    }
+
     @Test func aPrivateFieldTeachesNoStartingInput() {
         for (field, learns) in [(WireField?.none, true), (Self.hidden, false)] {
             let desk = Desk()

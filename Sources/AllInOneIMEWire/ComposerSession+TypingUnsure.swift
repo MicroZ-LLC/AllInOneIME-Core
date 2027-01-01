@@ -4,7 +4,7 @@ import Foundation
 struct TypingUnsure {
     static let patience = 8
 
-    let push: UInt32
+    var push: UInt32
     let start: Int
     let ahead: String
     let shown: String
@@ -56,9 +56,12 @@ extension ComposerSession {
         if askField() != nil { typingUnsure?.reads += 1 }
     }
 
-    func typingRepaired(_ context: WireContext) -> [Output] {
-        guard let unsure = typingUnsure, unsure.isRefused, let repair = unsure.repair(context) else { return [] }
-        typingUnsure = nil
-        return [repair]
+    func repairsTyping(_ context: WireContext) {
+        guard var unsure = typingUnsure, unsure.isRefused, let repair = unsure.repair(context) else { return }
+        lastPush = nil
+        send([repair])
+        guard let push = lastPush else { return }
+        (unsure.push, unsure.isRefused) = (push, false)
+        typingUnsure = unsure
     }
 }

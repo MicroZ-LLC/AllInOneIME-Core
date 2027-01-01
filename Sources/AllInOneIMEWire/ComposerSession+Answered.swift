@@ -22,7 +22,7 @@ extension ComposerSession {
         if let context { self.context = context }
         send(draftRead(context, answering: read))
         fieldAnswered(context, read)
-        if read != nil, let context { send(typingRepaired(context)) }
+        if read != nil, let context { repairsTyping(context) }
         if let read { autocompleteRead(context, answering: read) }
     }
 }
