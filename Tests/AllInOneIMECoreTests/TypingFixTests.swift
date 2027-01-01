@@ -43,6 +43,22 @@ import Testing
         #expect(TypingFixText("<continuation>好的</continuation>").rest == "<continuation>好的</continuation>")
     }
 
+    @Test(arguments: [("我的油箱是", "我的邮箱是li@example.com"), ("他的油箱是", "他的油箱是")])
+    func oneTabTakesItWhereTheAppCannotTellAPasswordField(_ now: String, _ then: String) async {
+        await withInterfaceLanguage("zh-Hans") {
+            let r = Self.rig("<fix>油箱→邮箱</fix><value>mail</value>", app: "com.google.Chrome")
+            (r.host.cannotTellPasswordField, r.host.readsWhatIsWanted) = (true, true)
+            r.start("我的油箱")
+            r.host.type("是")
+            r.pauseEnds()
+            #expect(Self.shown(r.host.ghost) == "油箱→邮箱 li@example.com")
+            r.host.document = now
+            r.clock.advance(0.5)
+            r.host.press(InlineAnswerSessionTests.tab)
+            #expect(r.host.document == then)
+        }
+    }
+
     @Test func theSlipIsFixedAndTheAnswerPutInWithOneTab() async {
         await withInterfaceLanguage("zh-Hans") {
             let r = Self.rig("<fix>油箱→邮箱</fix><value>mail</value>")

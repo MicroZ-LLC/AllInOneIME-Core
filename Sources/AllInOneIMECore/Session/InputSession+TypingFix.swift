@@ -66,6 +66,13 @@ extension InputSession {
             place: place, fix: .init(replacement: replacement), personal: known?.personal)
     }
 
+    func typingFixMayReadAgain(given context: FieldContext) -> Bool {
+        guard autocomplete.suggestion?.place != nil, !secureInputActive(), !context.secure, context.field?.secure != true else {
+            return false
+        }
+        return passwordField(for: context) == .unknown
+    }
+
     func typingFixStillStands(_ suggestion: AutocompleteField.Suggestion) -> Bool {
         if let personal = suggestion.personal,
             inlineAnswerFound(before: personal.askedWith).map({ ToldValue.bare($0.answer) }) != personal.text
