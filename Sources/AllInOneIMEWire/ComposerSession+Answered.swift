@@ -2,8 +2,11 @@ import AllInOneIMECore
 import Foundation
 
 extension ComposerSession {
-    func staysPrivate() {
-        if field.keepsNothing { context = nil }
+    func staysPrivate(after old: WireField) {
+        if field.keepsNothing {
+            context = nil
+            if field != old { typingUnsure = nil }
+        }
         guard field.keepsNothing || textStaysHere else { return }
         keptResult?.forgetsTicket()
         if let line = suggesting.line, line.agentResultShown { send(autocompleteActions(line.hideAgentResult())) }

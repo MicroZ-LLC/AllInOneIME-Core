@@ -192,6 +192,28 @@ struct AIConfigLanguagesAskedTests {
         #expect(try await inputs(sentence, answered: [.english, .chinese, .hindi], inUse: [.english, .chinese]) == nil)
     }
 
+    @Test(arguments: ["add French", "加上法语", "I want to type in French"])
+    func theDefaultLanguageStaysWhenTheSentenceNamesAnother(_ sentence: String) async throws {
+        #expect(try await keys(sentence, #"{"key": "defaultInput", "value": "zh"}"#).isEmpty)
+    }
+
+    @Test(arguments: ["add French", "加上法语"])
+    func addingALanguagePutsNoUnnamedOneFirst(_ sentence: String) async throws {
+        #expect(
+            try await inputs(sentence, answered: [.chinese, .english, .french], inUse: [.english, .chinese])
+                == [.english, .chinese, .french])
+    }
+
+    @Test(arguments: ["put English last", "把英语放到最后", "Chinese first"])
+    func theOrderChangesWhenTheSentenceAsks(_ sentence: String) async throws {
+        #expect(try await inputs(sentence, answered: [.chinese, .english], inUse: [.english, .chinese]) == [.chinese, .english])
+    }
+
+    @Test(arguments: ["默认用中文", "start in Chinese", "default to pinyin", "把默认语言从英语换成中文"])
+    func theDefaultLanguageChangesToTheOneNamed(_ sentence: String) async throws {
+        #expect(try await keys(sentence, #"{"key": "defaultInput", "value": "zh"}"#) == ["defaultInput"])
+    }
+
     @Test(arguments: ["今日中午见", "其中意思", "hide my ID"])
     func lettersInsideOtherWordsNameNoLanguage(_ sentence: String) async throws {
         #expect(try await keys(sentence, Self.outputs).isEmpty)

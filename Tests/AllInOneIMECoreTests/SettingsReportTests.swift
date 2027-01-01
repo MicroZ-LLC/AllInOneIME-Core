@@ -67,6 +67,15 @@ struct SettingsReportTests {
         #expect(text.hasPrefix("no answer\n\n") && text.contains("AllInOneIME"))
     }
 
+    @Test(arguments: ["report.send", "report.post"])
+    func whatWasSentOrPostedIsNotCopiedWithTheNextReport(_ action: String) async throws {
+        let rig = try Rig(.sent)
+        #expect(await rig.act("report.send", action, .string("my secret plan")) == nil)
+        _ = try await rig.settled()
+        #expect(await rig.act("report.contents", "report.copy") == nil)
+        #expect(rig.copied.withLock { $0.first }?.contains("my secret plan") == false)
+    }
+
     @Test func postingOpensGitHubWithTheWordsAndSendsNothing() async throws {
         let rig = try Rig(.sent)
         #expect(await rig.act("report.send", "report.post", .string("wrong word")) == nil)

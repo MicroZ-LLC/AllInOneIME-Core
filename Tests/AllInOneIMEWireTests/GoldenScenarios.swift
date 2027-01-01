@@ -289,7 +289,7 @@ enum GoldenScenarios {
             "A settings window (§12), Windows' Settings app: the settings as a document, one change at a time, a key and a",
             "custom command. The test's own config (fixtures/settings.json: in English) and keys in memory. The documents",
             "and messages are as the engine sends them, but for what is the engine's own (\"$any\"): where its config file",
-            "is, where the jargon list goes by default, the interface languages it ships.",
+            "is, where the jargon list goes by default, the interface languages it ships, whose name the signature has.",
         ])
         w.shown = { answer in
             guard answer["type"] == "settings", let document = answer["document"] else { return answer }
@@ -338,9 +338,18 @@ enum GoldenScenarios {
         return document.setting("sections", to: .array(sections.map { section in
             guard case let .array(fields)? = section["fields"] else { return section }
             return section.setting("fields", to: .array(fields.map { field in
+                if field["id"]?.stringValue == "commands.custom" { return unsigned(field) }
                 guard let key = field["id"]?.stringValue.flatMap({ own[$0] }), field[key] != nil else { return field }
                 return field.setting(key, to: .any)
             }))
+        }))
+    }
+
+    static func unsigned(_ commands: JSONValue) -> JSONValue {
+        guard case let .array(examples)? = commands["choices"] else { return commands }
+        return commands.setting("choices", to: .array(examples.map { example in
+            guard let value = example["value"], value["name"]?.stringValue == "sig" else { return example }
+            return example.setting("value", to: value.setting("text", to: .any))
         }))
     }
 

@@ -90,7 +90,7 @@ public final class ComposerSession: @unchecked Sendable {
             let old = field, wasSecure = old.secure
             field = newField
             applyIdentity()
-            staysPrivate()
+            staysPrivate(after: old)
             if isFocused { outputs += autocompleteFocused() }
             if newField.secure, !wasSecure, isFocused {
                 keptResult?.forgets()

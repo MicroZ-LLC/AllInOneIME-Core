@@ -155,12 +155,14 @@ public final class SourceSettings: Sendable {
         target.pin = nil
         let following = target
         Task.detached { [self] in
+            let before = statuses()[source.url]
             let error = await perform(following) { manager, status in
                 if let pin { return try await manager.pin(source, to: pin, status) }
                 return try await manager.update(following, status)
             }
             if pin == nil, case ExtensionSourceError.notFastForward? = error { return review(following) }
             let unsaved = error == nil ? access?.change { Self.pin(source.url, to: pin, in: &$0) } : nil
+            if unsaved != nil, let before { await perform(source) { manager, _ in try await manager.goesBack(to: before) } }
             if let error = error ?? unsaved { state.withLock { $0.trouble = .pin(error) } }
             access?.changed()
         }
@@ -233,10 +235,12 @@ extension SourceSettings {
         source.path = review.path.isEmpty ? nil : review.path
         do {
             let before = statuses()
-            var status = try manager().install(clone).status
-            status.trusted = true
-            try keep(status, for: status.url)
-            ExtensionSources.quarantine(&config, statuses: before.merging([status.url: status]) { $1 }, root: root)
+            try manager().install(clone) { status in
+                var status = status
+                status.trusted = true
+                try keep(status, for: status.url)
+                ExtensionSources.quarantine(&config, statuses: before.merging([status.url: status]) { $1 }, root: root)
+            }
         } catch { return error }
         ExtensionSources.enable(source, in: &config, root: root)
         let commands = ExtensionSources.extensions(of: source, root: root)

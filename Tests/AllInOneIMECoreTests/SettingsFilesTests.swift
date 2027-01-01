@@ -36,6 +36,9 @@ struct SettingsFilesTests {
         #expect(rig.field("jargonFile")?.status == "Not set" && rig.field("jargonFile")?.actions == ["new"])
         #expect(await rig.perform("jargonFile", "new") == nil)
         #expect(try String(contentsOf: file, encoding: .utf8) == JargonLibrary.template && opened.names == ["jargon.txt"])
+        #if !os(Windows)
+        #expect(try FileManager.default.attributesOfItem(atPath: file.path)[.posixPermissions] as? Int == 0o600)
+        #endif
         try Data("PR: pull request\nLGTM\n".utf8).write(to: file)
         #expect(rig.field("jargonFile")?.status == "2 terms" && rig.field("jargonFile")?.actions == ["open"])
         #expect(await rig.perform("jargonFile", "open") == nil)

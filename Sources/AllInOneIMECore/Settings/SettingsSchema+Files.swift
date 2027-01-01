@@ -65,6 +65,7 @@ extension SettingsSchema {
                 if !FileManager.default.fileExists(atPath: url.path) {
                     try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
                     try Data(JargonLibrary.template.utf8).write(to: url, options: .withoutOverwriting)
+                    try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
                 }
                 return files.open(url)
             }

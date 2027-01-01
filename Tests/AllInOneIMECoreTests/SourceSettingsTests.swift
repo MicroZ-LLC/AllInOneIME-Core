@@ -194,6 +194,28 @@ struct SourceSettingsTests {
         try FileManager.default.createDirectory(at: status.appendingPathComponent("in the way"), withIntermediateDirectories: true)
         #expect(await send(rig, "source.enable", field: "extensions.source") != nil)
         #expect(try rig.config().extensionSources.isEmpty && rig.config().extensionFolders.isEmpty)
+        try FileManager.default.removeItem(at: status)
+        #expect(await send(rig, "source.enable", field: "extensions.source") == nil)
+        #expect(try rig.config().extensionSources.map(\.url) == [repository.url] && source(rig)?.title == "Title of tools")
+        let staging = rig.service.extensionSourcesFolder.appendingPathComponent(".staging")
+        #expect(!FileManager.default.fileExists(atPath: staging.path))
+    }
+
+    @Test func aPinThatCannotBeSavedLeavesTheSourceWhereItWas() async throws {
+        let (rig, repository) = try await rig()
+        try await repository.run("tag", "old")
+        try repository.write("", command: "goodbye")
+        try await repository.commit("Another command")
+        try await addTrusted(rig, repository)
+        #expect(source(rig)?.detail?.contains("Loaded: @goodbye") == true)
+        let (folder, sources) = (rig.url.deletingLastPathComponent(), try #require(rig.service.sources))
+        let (added, before) = (try #require(try rig.config().extensionSources.first), sources.statuses())
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path) }
+        #expect(rig.set("extensions.source.pin." + repository.url, .string("old")) == nil)
+        try await wait("said") { rig.field("extensions.sources")?.status?.hasPrefix("The pin wasn't changed") == true }
+        #expect(sources.statuses() == before && !sources.isBusy(added))
+        #expect(source(rig)?.detail?.contains("Loaded: @goodbye") == true)
     }
 
     @Test(arguments: ["source.check", "source.update"])
