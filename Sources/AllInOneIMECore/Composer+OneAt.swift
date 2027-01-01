@@ -195,13 +195,7 @@ extension Composer {
         case .pageUp where plain, .pageDown where plain:
             return .consumed(turnOneAtPage(by: event.key == .pageUp ? -1 : 1))
         case .escape:
-            if let back = leaveReselectStep() { return .consumed(back) }
-            if selection != nil { return .consumed(finish(committing: "", selection: .kept)) }
-            if oneAtStatsHighlighted { return .consumed(finish(committing: "")) }
-            guard lone else { return .consumed(finishOneAsTyped()) }
-            draft = ""
-            setLevelOnePhase()
-            return .consumed([.updateMarkedText, .hidePanel])
+            return .consumed(escapeOneAt(lone: lone))
         case .arrow(.right) where !composing && plain && cursorTailCount == 0:
             if selection != nil || selectionInTheWay { return Response(effects: finish(committing: "", selection: .kept), handled: false) }
             return commitPalette(then: event)
@@ -233,6 +227,16 @@ extension Composer {
         guard plain, let text = event.printableText, let c = text.first, text.count == 1 else { return nil }
         if startsSentence(c) { return nil }
         return commitPalette(then: event)
+    }
+
+    private func escapeOneAt(lone: Bool) -> [Effect] {
+        if let back = leaveReselectStep() { return back }
+        if selection != nil { return finish(committing: "", selection: .kept) }
+        if oneAtStatsHighlighted { return finish(committing: "") }
+        guard lone else { return finishOneAsTyped() }
+        draft = ""
+        setLevelOnePhase()
+        return [.updateMarkedText, .hidePanel]
     }
 
     func startsSentence(_ c: Character) -> Bool {
