@@ -96,38 +96,38 @@ extension SettingsSchema {
     }
 
     private mutating func findingsField(_ fields: inout [Field], _ assistant: SettingsAssistant, _ state: SettingsAssistant.State) {
-        let all = Array(state.findings.enumerated())
+        let all = Array(zip(SettingsAssistant.ids(state.findings), state.findings))
         var found = Field(id: "check.findings", kind: .items, label: tr("检查结果", "Results"))
-        found.items = all.filter { $0.element.status != .ok }.map { Self.item($0.element, at: $0.offset, state.recommended) }
-        let fine = all.filter { $0.element.status == .ok }
+        found.items = all.filter { $0.1.status != .ok }.map { Self.item($0.1, id: $0.0, state.recommended) }
+        let fine = all.filter { $0.1.status == .ok }
         if !fine.isEmpty {
             let title =
                 fine.count == all.count ? tr("一切正常", "Everything looks good") : tr("另外 \(fine.count) 项正常", "\(fine.count) more look good")
             var rest = SettingsDocument.Item(id: "fine", title: title, value: .object(["status": .string("ok")]), actions: [])
-            rest.fields = fine.map { index, finding in
-                Field(id: "check.fine.\(index)", kind: .info, label: finding.title, value: finding.detail.map { .string($0) })
+            rest.fields = fine.map { id, finding in
+                Field(id: "check.fine.\(id)", kind: .info, label: finding.title, value: finding.detail.map { .string($0) })
             }
             found.items?.append(rest)
         }
         found.actions = ["probe"]
         answer(found.id) { action in
-            guard let item = action.item.flatMap({ Int($0) }) else {
+            guard let item = action.item else {
                 assistant.probeIfDue()
                 return nil
             }
-            return assistant.fix(item)
+            return assistant.fix(item, action.name)
         }
         add(found, to: &fields)
     }
 
-    private static func item(_ finding: Doctor.Finding, at index: Int, _ recommended: [Doctor.Fix]) -> SettingsDocument.Item {
+    private static func item(_ finding: Doctor.Finding, id: String, _ recommended: [Doctor.Fix]) -> SettingsDocument.Item {
         var value: [String: JSON] = [
             "status": .string(finding.status == .problem ? "problem" : "warning"), "area": .string(finding.area.rawValue),
         ]
         if let summary = finding.summary { value["summary"] = .string(summary) }
         if let fix = finding.fix, recommended.contains(fix) { value["recommended"] = .bool(true) }
         return SettingsDocument.Item(
-            id: String(index), title: finding.title, detail: finding.detail, value: .object(value),
+            id: id, title: finding.title, detail: finding.detail, value: .object(value),
             actions: [finding.fix?.action].compactMap { $0 })
     }
 
@@ -138,7 +138,32 @@ extension SettingsSchema {
     }
 }
 
+extension SettingsAssistant {
+    static func ids(_ findings: [Doctor.Finding]) -> [String] {
+        var seen: [String: Int] = [:]
+        return findings.map { finding in
+            let about = [finding.area.rawValue, finding.fix?.action, finding.fix.map(\.target) ?? finding.title]
+            let id = about.compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ".")
+            let before = seen[id, default: 0]
+            seen[id] = before + 1
+            return before == 0 ? id : "\(id).\(before)"
+        }
+    }
+}
+
 extension Doctor.Fix {
+    var target: String {
+        switch self {
+        case let .openPrivacy(pane): return "\(pane)"
+        case let .downloadPack(language): return language.rawValue
+        case let .openKeyField(provider): return provider.rawValue
+        case let .copyCommand(command): return command
+        case .openAppleIntelligenceSettings: return "appleIntelligence"
+        case .resaveConfig: return "resave"
+        case .enableInputMethod, .repairConfig, .turnOnAutocomplete, .checkForUpdates: return ""
+        }
+    }
+
     var action: String {
         switch self {
         case .enableInputMethod: return "fix.enableInputMethod"

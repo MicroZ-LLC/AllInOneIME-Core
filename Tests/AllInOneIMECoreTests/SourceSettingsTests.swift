@@ -185,6 +185,52 @@ struct SourceSettingsTests {
         #expect(try rig.config().extensionSources.first?.pin == nil)
     }
 
+    private struct GitWithoutShow: GitRunning {
+        func run(_ arguments: [String], in directory: URL?) async throws -> GitResult {
+            if arguments.contains("show") { return GitResult(status: 128, output: "", errors: "fatal: no memory") }
+            return try await GitProgram().run(arguments, in: directory)
+        }
+    }
+
+    private func addedBeforeAnotherCommand() async throws -> (SettingsRig, Repository, ExtensionSource) {
+        let (rig, repository) = try await rig()
+        try await addTrusted(rig, repository)
+        try repository.write("", command: "goodbye")
+        try await repository.commit("Another command")
+        try await repository.run("tag", "new")
+        return (rig, repository, try #require(try rig.config().extensionSources.first))
+    }
+
+    @Test(arguments: [nil, "new"])
+    func gitFailingAfterTheCheckoutLeavesTheOldOne(_ pin: String?) async throws {
+        let (rig, _, added) = try await addedBeforeAnotherCommand()
+        let sources = SourceSettings(root: rig.service.extensionSourcesFolder, git: { _ in GitWithoutShow() }, reveal: { _ in nil })
+        rig.service.sources = sources
+        let before = sources.statuses()[added.url]?.commit
+        if let pin { sources.pin(added, to: pin) } else { sources.update(added) }
+        try await wait("failed") { sources.statuses()[added.url]?.error?.contains("no memory") == true && !sources.isBusy(added) }
+        #expect(sources.statuses()[added.url]?.commit == before && source(rig)?.detail?.contains("Loaded: @hello") == true)
+        #expect(try rig.config().extensionSources.first?.pin == nil)
+    }
+
+    @Test func aPinHoldsTheSourceUntilItsSettingIsSaved() async throws {
+        let (rig, _, added) = try await addedBeforeAnotherCommand()
+        let sources = try #require(rig.service.sources), own = try #require(sources.access), before = sources.statuses()
+        let held = Locked<Bool?>(initialState: nil)
+        sources.attach(
+            SourceSettings.Access(
+                config: own.config,
+                change: { [weak sources] _ in
+                    let busy = sources?.isBusy(added)
+                    held.withLock { $0 = busy }
+                    return SettingsProblem(.failed, field: nil, message: "full")
+                }, changed: own.changed, plugins: own.plugins))
+        sources.pin(added, to: "new")
+        try await wait("said") { sources.trouble != nil }
+        #expect(held.withLock { $0 } == true && sources.statuses() == before && !sources.isBusy(added))
+        #expect(source(rig)?.detail?.contains("Loaded: @hello") == true)
+    }
+
     #if !os(Windows)
     @Test func trustThatCannotBeSavedIsSaidAndNothingIsAdded() async throws {
         let (rig, repository) = try await rig()
