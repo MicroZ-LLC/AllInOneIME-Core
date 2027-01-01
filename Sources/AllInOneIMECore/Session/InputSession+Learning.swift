@@ -18,7 +18,7 @@ struct LearnedMessages {
 
 extension InputSession {
     func learningFocused() {
-        let learns = field.app?.isEmpty == false && !secureInputActive()
+        let learns = field.app?.isEmpty == false && !field.keepsNothing && !secureInputActive()
         startingCorrection = StartingCorrection(started: learns ? appliedDefaultInput ?? composer.input : nil)
     }
 

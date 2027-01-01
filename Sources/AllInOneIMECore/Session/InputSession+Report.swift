@@ -85,7 +85,7 @@ extension InputSession {
         var told: FieldContext?
         if case let .key(_, context) = event { told = context }
         if case let .modifiers(_, context) = event { told = context }
-        if told?.secure == true || nothingLeavesDevice() { return true }
+        if told?.secure == true || field.keepsNothing || nothingLeavesDevice() { return true }
         return !aiAllowedNow(in: (told?.field ?? keyField ?? field).app)
     }
 
