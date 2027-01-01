@@ -24,7 +24,7 @@ struct PromiseWireTests {
         session.makeAutocomplete = { _ in
             AutocompleteLine(
                 store: store, converter: ScriptedCloud.converter(nil, made), loadSettings: { made }, uptime: { clock.now },
-                addReminder: reminders.map { kept in { kept.add($0) } }, deliver: { [weak session] in session?.autocompleteReceived($0) })
+                addReminder: reminders.map { kept in { @Sendable draft in kept.add(draft) } }, deliver: { [weak session] in session?.autocompleteReceived($0) })
         }
         try app.send(.blur(sid: 1))
         try app.focus()
@@ -33,7 +33,8 @@ struct PromiseWireTests {
 
     @Test func aPromiseWithATimeOffersAReminderThatTabAdds() async throws {
         let kept = Kept(), (app, session) = try field(reminders: kept)
-        try app.type("I'll send you the report tomorrow at 3pm.")
+        try app.type("I will send you the report tomorrow at 3pm.")
+        app.pass(1)
         try #require(try await app.settle { app.ghost != nil })
         #expect(app.ghost?.hasPrefix("Remind me: ") == true && session.ghostIsOffer, "\(app.ghost ?? "")")
         #expect(app.panelShown)
@@ -41,12 +42,13 @@ struct PromiseWireTests {
         try #require(try await app.settle { !kept.all.isEmpty })
         let draft = try #require(kept.all.first)
         #expect(draft.title.lowercased().contains("report") && draft.hasTime && draft.due?.hour == 15, "\(draft)")
-        #expect(app.ghost == nil && !session.ghostIsOffer && app.before == "I'll send you the report tomorrow at 3pm.")
+        #expect(app.ghost == nil && !session.ghostIsOffer && app.before == "I will send you the report tomorrow at 3pm.")
     }
 
     @Test func withoutRemindersNothingIsOffered() async throws {
         let (app, _) = try field(reminders: nil)
-        try app.type("I'll send you the report tomorrow at 3pm.")
+        try app.type("I will send you the report tomorrow at 3pm.")
+        app.pass(1)
         _ = try await app.settle(0.3) { app.ghost != nil }
         #expect(app.ghost == nil)
     }
@@ -54,6 +56,7 @@ struct PromiseWireTests {
     @Test func anAnswerIsNotAnOffer() async throws {
         let (app, session) = try field(reminders: Kept())
         try app.type("3+5=")
+        app.pass(1)
         try #require(try await app.settle { app.ghost != nil })
         #expect(app.ghost == "8" && !session.ghostIsOffer)
     }

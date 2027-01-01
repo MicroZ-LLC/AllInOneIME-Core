@@ -205,6 +205,9 @@ public final class ComposerSession: @unchecked Sendable {
         let list = clipboardKey(event)
         gate += list.outputs
         if let handled = list.handled { return (handled, gate + autocompleteLeft()) }
+        let result = agentResultBeforeKey(event)
+        gate += result.outputs
+        if result.handled { return (true, gate) }
         let suggestion = autocompleteBeforeKey(event)
         gate += suggestion.outputs
         if suggestion.handled { return (true, gate) }
@@ -328,7 +331,7 @@ public final class ComposerSession: @unchecked Sendable {
         return [.panel(shown: shown)]
     }
 
-    private var composing: Bool { SessionText.panelInput(composer) != nil }
+    var composing: Bool { SessionText.panelInput(composer) != nil }
 
     var typedInForeground: Bool {
         if let keyInForeground { return keyInForeground }

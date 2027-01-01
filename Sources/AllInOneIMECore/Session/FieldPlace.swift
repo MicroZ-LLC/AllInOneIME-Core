@@ -4,7 +4,7 @@ public struct FieldPlace: Equatable, Sendable {
     public var window: String?
     public var label: String?
 
-    static let chatAppsWhoseFieldNamesTheChat: Set<String> = ["com.tinyspeck.slackmacgap"]
+    static let chatAppsWhoseFieldNamesTheChat: Set<String> = ["com.tinyspeck.slackmacgap", "win:slack.exe"]
 
     static let appsThatRenameTheirWindows: Set<String> = ["com.apple.textedit"]
 

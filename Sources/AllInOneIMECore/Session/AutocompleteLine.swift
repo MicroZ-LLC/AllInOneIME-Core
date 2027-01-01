@@ -3,7 +3,6 @@ import Foundation
 public final class AutocompleteLine {
     public enum Action: Equatable, Sendable {
         case show(String)
-        case offer(String)
         case hide
         case put(String)
         case read(id: Int)
@@ -50,6 +49,7 @@ public final class AutocompleteLine {
         var text: String?
         var word = ""
         var secure = false
+        var offers = false
         var rowActions: [RowAction] = []
     }
 
@@ -83,6 +83,8 @@ public final class AutocompleteLine {
         guard let suggestion = session.autocomplete.suggestion, !suggestion.hidden else { return nil }
         return suggestion.text
     }
+
+    public var offers: Bool { held.offers }
 
     public func focus(_ field: FieldInfo, keepsNothing: Bool) -> [Action] {
         collect {
@@ -188,15 +190,20 @@ public final class AutocompleteLine {
 
     func collect(_ body: () -> Void) -> [Action] { actions(session.collect(body)) }
 
-    private func actions(_ outputs: [SessionOutput]) -> [Action] {
+    func actions(_ outputs: [SessionOutput]) -> [Action] {
         held.rowActions += rowActions(outputs)
         return outputs.compactMap(action)
     }
 
+    private func show(_ text: String, offers: Bool) -> Action {
+        held.offers = offers
+        return .show(text)
+    }
+
     private func action(_ output: SessionOutput) -> Action? {
         switch output {
-        case let .ghost(text?): .show(text)
-        case let .offer(offer?): .offer(offer.text)
+        case let .ghost(text?): show(text, offers: false)
+        case let .offer(offer?): show(offer.text, offers: true)
         case .ghost(nil), .offer(nil): .hide
         case let .commit(text): .put(text)
         case let .readField(id, _): .read(id: id)

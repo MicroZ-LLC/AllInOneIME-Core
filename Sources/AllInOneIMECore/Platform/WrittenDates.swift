@@ -22,15 +22,14 @@ public struct WrittenDates: DateDetector {
         let found = days.flatMap { pattern, read in
             pattern.all(in: text).compactMap { found in read(found).map { Day(date: $0, found: found) } }
         }.sorted { ($0.found.range.lowerBound, $1.found.range.upperBound) < ($1.found.range.lowerBound, $0.found.range.upperBound) }
-        let clocks = found.isEmpty ? [] : ReminderParser.clocks(in: text).filter { text[$0.range].contains { "点點".contains($0) } }
         var matches: [ReminderParser.Match] = []
         for day in found where matches.last.map({ $0.range.upperBound <= day.found.range.lowerBound }) ?? true {
             let part = ["zhpart", "enpart", "ennight"].lazy.compactMap { day.found[$0] }.first
             var (range, hour, minute) = (day.found.range, part.flatMap(Self.hour) ?? 12, 0)
-            if let clock = clocks.first(where: { Self.follows($0.range, range, in: text) }),
+            if let (end, clock) = Self.chineseClock(after: range.upperBound, in: text),
                 let written = part.map({ ReminderParser.hour(clock.hour, in: $0) }) ?? clock.hour, written < 24
             {
-                (range, hour, minute) = (range.lowerBound..<clock.range.upperBound, written, clock.minute)
+                (range, hour, minute) = (range.lowerBound..<end, written, clock.minute)
             }
             guard let date = calendar.date(bySettingHour: hour, minute: minute, second: 0, of: day.date) else { continue }
             matches.append(ReminderParser.Match(range: range, date: date))
@@ -38,8 +37,14 @@ public struct WrittenDates: DateDetector {
         return matches
     }
 
-    private static func follows(_ clock: Range<String.Index>, _ day: Range<String.Index>, in text: String) -> Bool {
-        clock.lowerBound >= day.upperBound && text[day.upperBound..<clock.lowerBound].allSatisfy(\.isWhitespace)
+    private static let longestClock = 16
+
+    private static func chineseClock(after day: String.Index, in text: String) -> (end: String.Index, clock: ReminderParser.Clock)? {
+        let rest = String(text[day...].prefix(longestClock))
+        guard let clock = ReminderParser.clocks(in: rest).first, rest[..<clock.range.lowerBound].allSatisfy(\.isWhitespace),
+            rest[clock.range].contains(where: { "点點".contains($0) })
+        else { return nil }
+        return (text.index(day, offsetBy: rest.distance(from: rest.startIndex, to: clock.range.upperBound)), clock)
     }
 
     private func chineseDay(_ found: ReminderPattern.Found, _ today: Date, _ calendar: Calendar) -> Date? {

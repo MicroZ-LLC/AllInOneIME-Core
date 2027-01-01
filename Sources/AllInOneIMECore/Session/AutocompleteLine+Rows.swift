@@ -29,8 +29,8 @@ public struct RowsServices {
 
 extension AutocompleteLine {
     public var rows: PanelModel? {
-        guard session.suggesting.shown, !session.typedOn.wantsPanel else { return nil }
-        return session.suggestionsPanel()
+        guard !session.typedOn.wantsPanel else { return nil }
+        return session.suggesting.shown ? session.suggestionsPanel() : session.agentResultPanel()
     }
 
     public func takeRowActions() -> [RowAction] {
@@ -63,6 +63,7 @@ extension AutocompleteLine {
 
     public func rowsEnded() -> [Action] {
         collect {
+            session.agentResultHide()
             session.suggestionsBoundary()
             session.suggestionsUpdate()
         }
@@ -70,12 +71,15 @@ extension AutocompleteLine {
 
     public func rowsLeft() -> [Action] {
         held.text = nil
-        return collect { session.suggestionsLeft() }
+        return collect {
+            session.agentResultHide()
+            session.suggestionsLeft()
+        }
     }
 
     public func pick(_ choice: Int) -> [Action]? {
         var picked = false
-        let actions = collect { picked = session.suggestionsPick(choice - session.suggesting.top) }
+        let actions = collect { picked = session.agentResultPick(choice) || session.suggestionsPick(choice - session.suggesting.top) }
         return picked ? actions : nil
     }
 

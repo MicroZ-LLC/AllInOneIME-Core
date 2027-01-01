@@ -1,0 +1,80 @@
+@testable import AllInOneIMECore
+@testable import AllInOneIMEWire
+import AllInOneIMETestSupport
+import Foundation
+import Testing
+
+@Suite(.serialized)
+struct AgentResultWireTests {
+    static let result = AgentResult(title: "Reply to Ann", text: "See you at 3pm.\nBring the report.")
+
+    private func field(_ wire: WireField = GoldenWriter.notepad) throws -> (WireAutocompleteApp, ComposerSession) {
+        let app = try WireAutocompleteApp(offers: false, field: wire), session = try #require(app.host.session)
+        let (clock, store) = (app.host.clock, app.host.store)
+        session.makeAutocomplete = { _ in
+            AutocompleteLine(store: store, converter: ScriptedCloud.converter(nil, .default), loadSettings: { .default }, uptime: { clock.now },
+                             deliver: { [weak session] in session?.autocompleteReceived($0) })
+        }
+        try app.send(.blur(sid: 1))
+        try app.focus()
+        return (app, session)
+    }
+
+    private func show(_ app: WireAutocompleteApp, _ session: ComposerSession) throws -> Bool {
+        let shown = Locked(initialState: false)
+        session.showAgentResult(Self.result) { was in shown.withLock { $0 = was } }
+        try app.handlePushes()
+        return shown.withLock { $0 }
+    }
+
+    @Test func returnPutsItInAtTheCaret() throws {
+        let (app, session) = try field()
+        #expect(try show(app, session) && app.panelShown)
+        #expect(session.rowsPanel()?.rows.map(\.text) == [Self.result.text] && session.rowsPanel()?.detail == "Reply to Ann")
+        #expect(try app.press(SuggestionRowsWireTests.down) && app.panelShown)
+        #expect(try app.press(SuggestionRowsWireTests.enter))
+        #expect(app.before == Self.result.text && !app.panelShown && session.rowsPanel() == nil)
+        #expect(try !app.press(WireAutocompleteApp.tab))
+    }
+
+    @Test func escapeLeavesItAndALetterTypesOn() throws {
+        let (app, session) = try field()
+        #expect(try show(app, session) && app.press(WireAutocompleteApp.escape) && !app.panelShown && app.before.isEmpty)
+        #expect(try show(app, session))
+        try app.type("ok")
+        #expect(app.before == "ok" && !app.panelShown && !session.agentResultShown)
+    }
+
+    @Test func aClickPutsItInAndLeavingTheFieldHidesIt() throws {
+        let (app, session) = try field()
+        #expect(try show(app, session))
+        session.choose(row: 0)
+        try app.handlePushes()
+        #expect(app.before == Self.result.text && !app.panelShown)
+        #expect(try show(app, session))
+        try app.send(.blur(sid: 1))
+        #expect(!session.agentResultShown)
+    }
+
+    @Test func nothingShowsWhileSomethingIsHalfTypedNorInAPasswordField() throws {
+        let (app, session) = try field()
+        try app.type("@")
+        #expect(try app.panelShown && !show(app, session))
+        var secret = GoldenWriter.notepad
+        secret.secure = true
+        let (other, its) = try field(secret)
+        #expect(try !show(other, its) && !other.panelShown)
+    }
+
+    @Test func aResultGoesIntoTheBoxOnlyWhileNothingIsHalfTyped() throws {
+        let (app, session) = try field(), put = Locked(initialState: [Bool]())
+        session.putIn("Done: see the draft") { did in put.withLock { $0.append(did) } }
+        try app.handlePushes()
+        #expect(app.before == "Done: see the draft")
+        let (other, its) = try field()
+        try other.type("@")
+        its.putIn("once more") { did in put.withLock { $0.append(did) } }
+        try other.handlePushes()
+        #expect(other.before.isEmpty && put.withLock { $0 } == [true, false], "\(other.before)")
+    }
+}

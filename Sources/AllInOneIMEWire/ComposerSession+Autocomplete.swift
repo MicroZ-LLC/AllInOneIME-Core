@@ -143,8 +143,8 @@ extension ComposerSession {
         suggesting.asked = askField()
     }
 
-    private func suggested(_ text: String, offers: Bool, confirmed: Bool, asksNow: Bool) -> [Output] {
-        (suggesting.text, suggesting.offers, suggesting.confirming) = (text, offers, 0)
+    private func suggested(_ text: String, confirmed: Bool, asksNow: Bool) -> [Output] {
+        (suggesting.text, suggesting.offers, suggesting.confirming) = (text, suggesting.line?.offers ?? false, 0)
         if confirmed || asksNow && suggesting.up { return autocompleteStands() }
         if asksNow { lookAtField() } else { lookAgain() }
         return []
@@ -155,9 +155,7 @@ extension ComposerSession {
         for action in actions {
             switch action {
             case let .show(text):
-                outputs += suggested(text, offers: false, confirmed: confirmed, asksNow: asksNow)
-            case let .offer(text):
-                outputs += suggested(text, offers: true, confirmed: confirmed, asksNow: asksNow)
+                outputs += suggested(text, confirmed: confirmed, asksNow: asksNow)
             case .hide:
                 suggesting.text = nil
                 guard suggesting.up else { continue }
