@@ -152,7 +152,7 @@ extension InputSession {
         return nil
     }
 
-    public static func isUndo(_ event: KeyEvent) -> Bool {
+    static func isUndo(_ event: KeyEvent) -> Bool {
         let modifiers = event.modifiers.subtracting(.capsLock).subtracting(.sides)
         return (modifiers == .command || modifiers == .control) && event.charactersIgnoringModifiers.lowercased() == "z"
     }
