@@ -41,9 +41,29 @@ struct SpeechModelTests {
         }
     }
 
+    @Test func theEngineIsDownloadedFromItsOwnPlaceAndRunsOnlyUnchanged() async throws {
+        let program = "#!/bin/sh"
+        let server = try LocalServer { request in
+            request.hasPrefix("GET /engine/run ") ? [.send(LocalServer.header(bodyLength: program.utf8.count) + program)] : []
+        }
+        defer { server.stop() }
+        try await inFolder { folder in
+            let engine = SpeechModel.File(name: "run", bytes: Int64(program.utf8.count), sha256: PluginLibrary.sha256(Data(program.utf8)),
+                                          source: server.url.deletingLastPathComponent().absoluteString + "engine/", runs: true)
+            let model = self.model([engine], in: folder)
+            #expect(throws: (any Error).self) { try model.checkedEngine() }
+            try await model.download { _ in }
+            let place = try model.checkedEngine()
+            #expect(model.isInstalled && FileManager.default.isExecutableFile(atPath: place.path))
+            try Data("#!/bin/no".utf8).write(to: place)
+            #expect(throws: LanguagePackError.self) { try model.checkedEngine() }
+        }
+    }
+
     @Test func theShippedFilesArePinned() {
         let model = SpeechModel()
         #expect(model.files.allSatisfy { $0.sha256.count == 64 && $0.bytes > 0 })
         #expect(model.source.hasPrefix("https://") && model.source.contains(SpeechModel.revision))
+        #expect(model.files.filter(\.runs).count == 1 && model.files.allSatisfy { $0.source?.hasPrefix("https://") ?? true })
     }
 }

@@ -5,6 +5,8 @@ public struct SpeechModel: Sendable {
         var name: String
         var bytes: Int64
         var sha256: String
+        var source: String?
+        var runs = false
     }
 
     static let revision = "b98bf4381df3b400b929dcaff0dc83b6dafe221b"
@@ -16,6 +18,10 @@ public struct SpeechModel: Sendable {
         name: "Qwen3-ASR-0.6B-Q8_0.gguf", bytes: 804_749_536,
         sha256: "05c9e10cecb37f6fc0cac0e786195dba82f12c15021f0b8a09473dbf3b6f090d")
 
+    static let engine = File(
+        name: "AllInOneIMESpeech", bytes: 0, sha256: "",
+        source: "https://github.com/MicroZ-LLC/AllInOneIME-languages/releases/download/speech-engine-1/", runs: true)
+
     let folder: URL
     let files: [File]
     let source: String
@@ -24,7 +30,7 @@ public struct SpeechModel: Sendable {
     public init() {
         self.init(
             folder: CorePaths.dataDir.appendingPathComponent("speech/qwen3-asr-0.6b", isDirectory: true),
-            files: [Self.listener, Self.writer], source: Self.source, allowsLocalHTTP: false)
+            files: [Self.engine, Self.listener, Self.writer], source: Self.source, allowsLocalHTTP: false)
     }
 
     init(folder: URL, files: [File], source: String, allowsLocalHTTP: Bool) {
@@ -33,12 +39,20 @@ public struct SpeechModel: Sendable {
 
     public var writerPath: String { folder.appendingPathComponent(Self.writer.name).path }
     public var listenerPath: String { folder.appendingPathComponent(Self.listener.name).path }
+    public var enginePath: String { folder.appendingPathComponent(Self.engine.name).path }
     public var isInstalled: Bool { files.allSatisfy(isInstalled) }
 
     private func isInstalled(_ file: File) -> Bool {
         let path = folder.appendingPathComponent(file.name).path
         let size = (try? FileManager.default.attributesOfItem(atPath: path))?[.size] as? NSNumber
         return size?.int64Value == file.bytes
+    }
+
+    public func checkedEngine() throws -> URL {
+        guard let engine = files.first(where: \.runs) else { throw LanguagePackError.hashMismatch }
+        let place = folder.appendingPathComponent(engine.name)
+        guard try PluginLibrary.sha256(Data(contentsOf: place)) == engine.sha256 else { throw LanguagePackError.hashMismatch }
+        return place
     }
 
     public func remove() throws {
@@ -59,13 +73,14 @@ public struct SpeechModel: Sendable {
     }
 
     private func download(_ file: File, progress: @escaping @Sendable (Double) -> Void) async throws {
-        guard let url = URL(string: source + file.name) else { throw LanguagePackError.unreachable(source) }
+        guard let url = URL(string: (file.source ?? source) + file.name) else { throw LanguagePackError.unreachable(source) }
         let part = folder.appendingPathComponent(file.name + ".part")
         defer { try? FileManager.default.removeItem(at: part) }
         let hash = try await Download.run(
             url, to: part, expectedSize: file.bytes, configuration: LanguagePackLibrary.makeConfiguration(),
             allowsLocalHTTP: allowsLocalHTTP, progress: progress)
         guard hash == file.sha256 else { throw LanguagePackError.hashMismatch }
+        if file.runs { try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: part.path) }
         let place = folder.appendingPathComponent(file.name)
         if FileManager.default.fileExists(atPath: place.path) { try FileManager.default.removeItem(at: place) }
         try FileManager.default.moveItem(at: part, to: place)
