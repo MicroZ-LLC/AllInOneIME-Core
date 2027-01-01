@@ -4,8 +4,8 @@ extension ComposerSession {
     public var agentResultShown: Bool { suggesting.line?.agentResultShown ?? false }
 
     private var isIdle: Bool {
-        isFocused && !field.secure && !field.readOnly && keptDraft == nil && !composing && !composer.wantsPanel && !clipboardShown
-            && composer.codeWord == nil
+        isFocused && !field.keepsNothing && !textStaysHere && !field.readOnly && keptDraft == nil && !composing
+            && !composer.wantsPanel && !clipboardShown && composer.codeWord == nil
     }
 
     public func showAgentResult(_ result: AgentResult, shown: @escaping @Sendable (Bool) -> Void = { _ in }) {
@@ -26,9 +26,17 @@ extension ComposerSession {
     public func putIn(_ text: String, done: @escaping @Sendable (Bool) -> Void) {
         enqueue { [self] in
             guard alive, isIdle, !rowsShown else { return done(false) }
+            lastPush = nil
             send(autocompleteLeft() + put(text))
-            done(true)
+            guard let push = lastPush else { return done(false) }
+            puttingIn[push] = done
         }
+    }
+
+    func putInFails() {
+        let unanswered = puttingIn.values
+        puttingIn = [:]
+        for done in unanswered { done(false) }
     }
 
     func agentResultBeforeKey(_ event: KeyEvent) -> (handled: Bool, outputs: [Output]) {

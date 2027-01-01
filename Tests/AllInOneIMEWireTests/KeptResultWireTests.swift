@@ -7,12 +7,14 @@ private final class KeptHost: WireHost, @unchecked Sendable {
     let keptResults: KeptResultStore? = KeptResultStore(schedule: { _, _ in })
     var reopened: [KeptResult.Said] = []
     var requests = 0
+    var late: [() -> Void]?
 
     func perform(_ effect: Composer.Effect, in session: ComposerSession) {
         switch effect {
         case let .startConversion(_, id), let .startCommand(_, _, id):
             requests += 1
-            session.feed { $0.receive(ConversionResult(versions: [CandidateLine("Better.")]), isFinal: true, id: id) }
+            let answer = { session.feed { $0.receive(ConversionResult(versions: [CandidateLine("Better.")]), isFinal: true, id: id) } }
+            if late == nil { answer() } else { late?.append(answer) }
         default: break
         }
     }
@@ -81,6 +83,20 @@ struct KeptResultWireTests {
             improve(other)
             #expect(offersLast(other) == nil, "\(app)")
         }
+    }
+
+    @Test func anAnswerThatComesOnceTheFieldIsPrivateIsNotKept() {
+        let host = KeptHost(), notepad = session(host, app: "win:notepad.exe")
+        host.late = []
+        type("@improve good text", notepad)
+        press(0x0D, 0x1C, "\r", notepad)
+        #expect(host.late?.count == 1)
+        _ = notepad.focus(serial: 1, field: WireField(
+            app: "win:notepad.exe", process: "notepad.exe", scopes: [WireField.privateScope], layout: "00000409"))
+        host.late?.forEach { $0() }
+        #expect(host.keptResults?.isEmpty == true)
+        for _ in 0..<3 { press(0x1B, 0x01, "\u{1B}", notepad) }
+        #expect(host.keptResults?.isEmpty == true)
     }
 
     @Test func aPasswordFieldDropsIt() {

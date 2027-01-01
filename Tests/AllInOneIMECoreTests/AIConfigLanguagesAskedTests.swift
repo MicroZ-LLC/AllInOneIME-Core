@@ -145,6 +145,22 @@ struct AIConfigLanguagesAskedTests {
         #expect(try await inputs(sentence, answered: [.french], inUse: [.english, .chinese, .korean]) == [.english, .french])
     }
 
+    @Test(arguments: [
+        "remove only English", "only remove English", "I only want to remove English", "only English should be removed",
+        "only remove English, leave the others alone", "只删英文", "只去掉英语，其他不动", "仅删除英文", "僅移除英文", "只要把英语去掉",
+    ])
+    func onlyWhatIsToGoIsNamed(_ sentence: String) async throws {
+        #expect(try await inputs(sentence, answered: [.chinese], inUse: [.english, .chinese, .korean]) == [.chinese, .korean])
+    }
+
+    @Test(arguments: [
+        "remove English and only use Chinese", "only keep Chinese and remove English", "remove all but Chinese, not English", "只留中文，把英语去掉",
+        "只把中文留下把英语去掉", "去掉英语，只用中文",
+    ])
+    func onlyWhatIsToStayIsNamed(_ sentence: String) async throws {
+        #expect(try await inputs(sentence, answered: [.chinese], inUse: [.english, .chinese, .korean]) == [.chinese])
+    }
+
     @Test func aFollowUpTakesAwayOnlyTheLanguageItNames() async throws {
         let proposed = turns(#"{"key": "inputLanguages", "value": ["en", "zh", "ko"]}"#, "remove English and add French")
         #expect(try await inputs("add Korean", answered: [.french], inUse: [.english, .chinese], turns: proposed) == [.chinese, .korean, .french])

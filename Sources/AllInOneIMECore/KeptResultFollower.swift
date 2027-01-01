@@ -29,6 +29,8 @@ package final class KeptResultFollower {
         composer.replyState.kept.ticket = apart ? FieldTicket(element: element) : nil
     }
 
+    package func forgetsTicket() { composer.replyState.kept.ticket = nil }
+
     package func forgets() { if !store.isEmpty { store.clear() } }
 
     package func follow() {

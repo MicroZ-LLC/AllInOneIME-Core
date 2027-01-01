@@ -1,0 +1,61 @@
+import AllInOneIMECore
+import Foundation
+
+struct TypingUnsure {
+    static let patience = 8
+
+    let push: UInt32
+    let start: Int
+    let shown: String
+    let wanted: String
+    var isRefused = false
+    var reads = 0
+
+    init?(_ out: TypingOut, told: String, in context: WireContext?, then outputs: [Output]) {
+        guard let push = out.push, let start = out.start(in: context) else { return nil }
+        (self.push, self.start) = (push, start)
+        (shown, wanted) = (Self.applied(outputs, to: out.typed(at: out.beforePush)), Self.applied(outputs, to: told))
+    }
+
+    func repair(_ context: WireContext) -> Output? {
+        guard shown != wanted, context.comp == nil, context.selText.isEmpty, let caret = context.selection?.lowerBound else { return nil }
+        let (before, same) = (Array(context.before.utf16), shown.commonPrefix(with: wanted, options: .literal).utf16.count)
+        let after = caret - start - shown.utf16.count
+        guard after >= 0, after < before.count else { return nil }
+        let (typed, since) = (before.dropLast(after), String(decoding: before.suffix(after), as: UTF16.self))
+        let expected = shown.utf16.suffix(typed.count)
+        guard !expected.isEmpty, typed.suffix(expected.count).elementsEqual(expected) else { return nil }
+        return .commit(text: String(decoding: wanted.utf16.dropFirst(same), as: UTF16.self) + since, deleteBefore: caret - start - same)
+    }
+
+    private static func applied(_ outputs: [Output], to text: String) -> String {
+        outputs.reduce(text) { text, output in
+            guard case let .commit(new, before, _, _) = output else { return text }
+            return String(decoding: text.utf16.dropLast(before), as: UTF16.self) + new
+        }
+    }
+}
+
+extension ComposerSession {
+    func typingUnsureAnswered(_ push: UInt32, ok: Bool) {
+        guard typingUnsure?.push == push else { return }
+        guard !ok else { return typingUnsure = nil }
+        typingUnsure?.isRefused = true
+        typingAsksAgain()
+    }
+
+    func typingAsksAgain() {
+        guard let unsure = typingUnsure, unsure.isRefused, isFocused else { return }
+        guard unsure.reads < TypingUnsure.patience else {
+            log("session \(sid): typing out: a refused character couldn't be put back")
+            return typingUnsure = nil
+        }
+        if askField() != nil { typingUnsure?.reads += 1 }
+    }
+
+    func typingRepaired(_ context: WireContext) -> [Output] {
+        guard let unsure = typingUnsure, unsure.isRefused, let repair = unsure.repair(context) else { return [] }
+        typingUnsure = nil
+        return [repair]
+    }
+}

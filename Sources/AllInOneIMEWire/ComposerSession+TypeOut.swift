@@ -61,6 +61,14 @@ struct TypingOut {
 
     var firstDelay: Double { TypeOut.delays(for: String(text.prefix(1)), rate: pace.typeOutRate).first ?? 0 }
 
+    func typed(at progress: Progress) -> String {
+        (progress.begun ? String(text.prefix(1)) : "") + (progress.typist?.typing.text(from: 0) ?? "")
+    }
+
+    func start(in context: WireContext?) -> Int? {
+        typist.map { $0.start - text.prefix(1).utf16.count } ?? context?.selection?.lowerBound
+    }
+
     mutating func answered(ok: Bool) {
         push = nil
         refusals = ok ? 0 : refusals + 1
@@ -78,6 +86,7 @@ struct TypingOut {
 extension ComposerSession {
     func typeOut(_ text: String) -> [Output] {
         let before = typingStops(insertingRest: true)
+        typingUnsure = nil
         let terminal = host.runsWhatIsTyped(self)
         guard !text.isEmpty, isFocused, !leaving, !terminal || !Composer.actsInTerminal(text) else { return before + put(text) }
         let mistakes = host.typingConfig.typeOutMistakes && !terminal && !(host.learnedHabits?.typosOff(in: field.app) ?? false)
@@ -93,14 +102,18 @@ extension ComposerSession {
         guard var out = typingOut else { return [] }
         typingOut = nil
         let field = WireTypingField(context, after: out.typist)
+        let told = out.typed(at: (out.typist, out.begun))
         let rest = out.typist?.stopping(insertingRest: insertingRest, in: field, waiting: false) ?? (insertingRest ? out.rest : "")
         remembersTypos(out)
-        return field.outputs + (rest.isEmpty ? [] : put(rest))
+        let outputs = field.outputs + (rest.isEmpty ? [] : put(rest))
+        if insertingRest { typingUnsure = TypingUnsure(out, told: told, in: context, then: outputs) }
+        return outputs
     }
 
-    func typingForgotten() { typingOut = nil }
+    func typingForgotten() { (typingOut, typingUnsure) = (nil, nil) }
 
     func typingOutBeforeKey(_ key: ReadKey) -> (handled: Bool, outputs: [Output]) {
+        typingAsksAgain()
         guard typingOut != nil else { return (false, []) }
         let stops = key.key == .escape || host.shiftHold.clicked()
         return (key.key == .escape, typingStops(insertingRest: !stops))
@@ -152,6 +165,7 @@ extension ComposerSession {
     }
 
     func typingAnswered(_ push: UInt32, ok: Bool) {
+        typingUnsureAnswered(push, ok: ok)
         guard var out = typingOut, out.push == push else { return }
         out.answered(ok: ok)
         let wasDue = out.isDue
