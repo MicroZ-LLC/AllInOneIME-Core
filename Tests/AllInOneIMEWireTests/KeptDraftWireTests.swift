@@ -170,6 +170,21 @@ struct KeptDraftWireTests {
         #expect(!session.composer.wantsPanel && !app.panelShown)
     }
 
+    @Test(arguments: [true, false])
+    func aPasswordFieldOfAnotherAppEndsIt(_ isPassword: Bool) throws {
+        let (app, session) = try half()
+        try leave(app)
+        let other = try #require(app.server.connect(WirePeer(pid: 9, integrity: .medium)))
+        var field = GoldenWriter.notepad
+        field.secure = isPassword
+        let sent: [ClientMessage] = [.hello(Hello(client: "test")), .open(sid: 1, field: field), .focus(sid: 1, focus: 1, field: nil)]
+        for (number, message) in sent.enumerated() {
+            _ = app.server.receive(try WireJSON.encode(ClientFrame(id: UInt32(number + 1), message)), on: other)
+            try app.handlePushes()
+        }
+        #expect(session.composer.wantsPanel != isPassword)
+    }
+
     @Test func aPasswordFieldEndsIt() throws {
         let (app, session) = try half()
         try leave(app)

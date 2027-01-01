@@ -68,7 +68,7 @@ extension ComposerSession {
     }
 
     func draftFocused() {
-        drafts?.focused(self)
+        if field.secure { drafts?.dropAll() } else { drafts?.focused(self) }
         guard let place = draftPlace else { return }
         guard place.field == field, !textStaysHere else { return dropDraft() }
         askField { [weak self] context in

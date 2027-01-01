@@ -164,8 +164,8 @@ extension ComposerSession {
         guard !outputs.isEmpty else { return }
         lastPush = nil
         send(outputs)
-        typingOut?.push = lastPush
         typingOut?.beforePush = before
+        if let lastPush { typingOut?.push = lastPush } else { typingOut?.answered(ok: false) }
     }
 
     func typingAnswered(_ push: UInt32, ok: Bool) {
