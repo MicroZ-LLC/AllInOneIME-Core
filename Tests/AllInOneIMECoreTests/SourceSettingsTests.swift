@@ -217,6 +217,28 @@ struct SourceSettingsTests {
         }
     }
 
+    private struct GitThatStopsHalfway: GitRunning {
+        func run(_ arguments: [String], in directory: URL?) async throws -> GitResult {
+            let hard = arguments.firstIndex(of: "--hard").map { arguments[($0 + 1)...].first ?? "" }
+            let head = try await GitProgram().run(["rev-parse", "HEAD"], in: directory).output.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard let directory, arguments.contains("checkout") || (hard != nil && hard != head) else {
+                return try await GitProgram().run(arguments, in: directory)
+            }
+            try Data("{}".utf8).write(to: directory.appendingPathComponent(ExtensionBundle.manifestName))
+            return GitResult(status: 128, errors: "fatal: unable to unlink old file")
+        }
+    }
+
+    @Test(arguments: [nil, "new"])
+    func filesChangedByAGitThatFailedArePutBack(_ pin: String?) async throws {
+        let (rig, _, added) = try await addedBeforeAnotherCommand()
+        let sources = SourceSettings(root: rig.service.extensionSourcesFolder, git: { _ in GitThatStopsHalfway() }, reveal: { _ in nil })
+        rig.service.sources = sources
+        if let pin { sources.pin(added, to: pin) } else { sources.update(added) }
+        try await wait("failed") { sources.statuses()[added.url]?.error?.contains("unlink") == true && !sources.isBusy(added) }
+        #expect(source(rig)?.detail?.contains("Loaded: @hello") == true && sources.statuses()[added.url]?.trusted == true)
+    }
+
     private struct Git243: GitRunning {
         func run(_ arguments: [String], in directory: URL?) async throws -> GitResult {
             if !Set(arguments).isDisjoint(with: ["reset", "checkout"]), arguments.contains("--end-of-options") {

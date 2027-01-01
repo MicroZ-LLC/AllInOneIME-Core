@@ -47,6 +47,19 @@ struct SettingsLanguagePacksTests {
         #expect(try rig.config().inputLanguages.contains(.korean))
     }
 
+    @Test func aDownloadOfAPackThatCanBeRemovedIsCancelled() async throws {
+        let rig = try rig(.missing, remove: { nil })
+        var slow = LanguagePackSettings(state: { .missing }, install: { try? await Task.sleep(for: .seconds(60)); return nil })
+        slow.remove = { nil }
+        rig.service.languagePacks[.korean] = slow
+        let service = rig.service
+        let install = Task { await service.perform(SettingsAction(field: "koreanPack", name: "install")) }
+        for _ in 0..<500 where rig.field("koreanPack")?.actions?.contains("cancel") != true { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(await rig.perform("koreanPack", "cancel") == nil)
+        #expect(SettingsRig.problem(await install.value)?.code == .cancelled)
+        #expect(rig.field("koreanPack")?.running != true)
+    }
+
     #if !os(Windows)
     @Test func aPackStaysWhenItsLanguageCannotBeTakenOut() async throws {
         let removed = Locked(initialState: 0)

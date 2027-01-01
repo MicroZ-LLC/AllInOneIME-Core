@@ -282,18 +282,14 @@ public final class SettingsService: @unchecked Sendable {
         }
     }
 
-    private func cancel(_ action: SettingsAction) -> Result<SettingsActionOutcome, SettingsProblem> {
-        if stopTrial(action.field) || stop(field: action.field, where: { action.item == nil || $0 == action.item }) { revisionValue += 1 }
-        return .success(SettingsActionOutcome())
-    }
-
-    private func stop(field: String, where item: (String?) -> Bool) -> Bool {
+    func stop(field: String, where item: (String?) -> Bool) -> Bool {
         let stopped = runs.keys.filter { $0.field == field && item($0.item) }
         for run in stopped { runs.removeValue(forKey: run)?.stop(Self.cancelled(field)) }
         return !stopped.isEmpty
     }
 
     private func now(_ action: SettingsAction) -> Result<SettingsActionOutcome, SettingsProblem> {
+        if action.name == SettingsAction.cancel, stopsRun(action) { return .success(SettingsActionOutcome()) }
         if let done = changing({ () -> Result<SettingsActionOutcome, SettingsProblem>? in
             guard let handler = build().handlers[action.field] else { return nil }
             if let error = loadError, ![SettingsAction.setKey, SettingsAction.removeKey].contains(action.name),
@@ -318,7 +314,7 @@ public final class SettingsService: @unchecked Sendable {
         case SettingsAction.setKey, SettingsAction.removeKey: return changing { secret(action) }
         case SettingsAction.remove: return changing { remove(action) }
         case SettingsAction.save, SettingsAction.delete: return changing { command(action) }
-        case SettingsAction.cancel: return changing { cancel(action) }
+        case SettingsAction.cancel: return .success(SettingsActionOutcome())
         case SettingsAction.signOut, SettingsAction.subscribe, SettingsAction.manageSubscription:
             return changing {
                 revisionValue += 1
