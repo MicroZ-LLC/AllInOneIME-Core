@@ -153,6 +153,7 @@ public final class ComposerSession: @unchecked Sendable {
 
     func close() {
         guard alive else { return }
+        capsLockUp()
         _ = outputs { input.handle(.cancel).outputs + input.handle(.close).outputs }
         if ghostShowing.up { host.ghostChanged(in: self) }
         ghostShowing = GhostShowing()

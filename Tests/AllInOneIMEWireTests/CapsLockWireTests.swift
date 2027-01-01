@@ -47,6 +47,13 @@ import Testing
         #expect(session(base).composer.input == .language(.english))
     }
 
+    @Test func anAppGoneWhileItIsHeldLeavesItsLightOff() {
+        let base = client(.capsLock), host = base.engine.host
+        press(base, 0x14, scan: 0x3A, on: .capsLock)
+        base.send(.close(sid: 1))
+        #expect(host.capsLockTurnedOff == 1)
+    }
+
     @Test func shiftSwitchesNothingThen() {
         for (key, switched) in [(SwitchKey.capsLock, Language.english), (.shift, .chinese)] {
             let base = client(key)
