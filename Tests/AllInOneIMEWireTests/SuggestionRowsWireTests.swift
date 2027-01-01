@@ -85,6 +85,20 @@ struct SuggestionRowsWireTests {
         #expect(shown(session) == ["JIRA-12", "JIRA-123"])
     }
 
+    @Test(arguments: [true, false])
+    func rowsStayWhereALetterIsSlowToArriveAndGoWhereTheCaretLeft(_ arrives: Bool) async throws {
+        let (app, session) = try field(Settings())
+        try app.type("See JIRA-1")
+        try await listed(app, session)
+        app.readsBeforeAKeyArrives = arrives ? 2 : 0
+        try app.type("2")
+        if !arrives { (app.before, app.after) = ("Se", "e JIRA-12") }
+        try app.send(.caret(sid: 1, rect: [10, 10, 11, 30], hwnd: nil, exact: true))
+        try app.handlePushes()
+        app.pass(0.5)
+        #expect(shown(session) == (arrives ? ["JIRA-12", "JIRA-123"] : []) && app.panelShown == arrives)
+    }
+
     @Test func tabPutsInTheRestOfTheFirstRow() async throws {
         let settings = Settings(), (app, session) = try field(settings)
         try app.type("JIRA-1")

@@ -95,7 +95,9 @@ extension ComposerSession {
     }
 
     private func looked(at field: FieldStanding?) {
-        if input.suggestionsShown, let field, !field.endsIn(input.tokenInField) { return leavesField() }
+        if input.suggestionsShown, let field, !field.endsIn(input.tokenInField) {
+            return ghostShowing.place(in: field) == .notYet ? looksAgain() : leavesField()
+        }
         guard ghostShowing.text != nil else { return }
         switch field.map(ghostShowing.place) {
         case .here?: send(ghostStands())

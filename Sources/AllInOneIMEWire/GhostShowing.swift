@@ -66,7 +66,7 @@ struct GhostShowing {
     mutating func stands(at field: FieldStanding) { (place, earlier) = (field, nil) }
 
     mutating func keyComes(in field: FieldStanding?, token: String) {
-        turn += 1
+        (turn, looked) = (turn + 1, 0)
         guard let field else { return left() }
         let tokenLeft = !field.endsIn(token) && lastBefore != field.before
         moved = field.selects || tokenLeft || place.map { !$0.isSame(as: field) } ?? false
