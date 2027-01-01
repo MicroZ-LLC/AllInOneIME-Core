@@ -23,6 +23,8 @@ extension Composer {
         return !engineState.candidates.isEmpty || line.isEmpty || PinyinLine.Whole(line).picked != line
     }
 
+    var allWordsPicked: Bool { codeWord == nil && modeWantsPanel == nil && engineState.isComposing && !wordsToPick }
+
     public var oneAtTypesWords: Bool { oneAt != nil && wordsToPick && !oneAtListOpen }
 
     public var oneAtFolded: Bool {

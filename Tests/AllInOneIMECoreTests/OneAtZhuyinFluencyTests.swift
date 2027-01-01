@@ -303,6 +303,18 @@ struct OneAtZhuyinFluencyTests {
         #expect(!c.engineState.isComposing || !c.engineState.candidates.isEmpty)
     }
 
+    @Test func oncePickedInTheFieldThePanelStillSaysWhatReturnDoes() async {
+        await withInterfaceLanguage("en") {
+            let host = field(FluencyBopomofoEngine())
+            host.type("su3cl3")
+            host.press(FakeHost.space)
+            #expect(host.preedit == "你好" && host.composer.engineState.isComposing && host.composer.engineState.candidates.isEmpty)
+            #expect(host.panel?.footer == "⏎ puts it in", "\(String(describing: host.panel))")
+            host.press(FakeHost.enter)
+            #expect(host.document == "你好" && host.panel == nil, "\(host.document)")
+        }
+    }
+
     @Test func noSpacePicksOnceAllIsPicked() async {
         await withInterfaceLanguage("en") {
             let (c, engine) = composer()
