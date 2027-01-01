@@ -6,6 +6,7 @@ import Testing
 
 private final class HabitsHost: WireHost, @unchecked Sendable {
     var learned: LearnedStore?
+    var learnedHabits: LearnedStore? { learned }
     var typingConfig: Config
     var learns = true
     var notices: [String] = []

@@ -3,7 +3,7 @@ import Foundation
 
 extension ComposerSession {
     func typingFocused() {
-        let place = host.learned.map { learned in
+        let place = host.learnedHabits.map { learned in
             FieldTyping.Place(
                 app: field.app.isEmpty ? nil : field.app, field: host.learningField(in: self), program: "win:" + field.process,
                 learned: learned, config: { [host] in host.typingConfig })
