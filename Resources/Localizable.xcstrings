@@ -2324,7 +2324,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ses fichiers ont changé entre-temps, rien n’a donc été touché ; réessayez."
+            "value" : "Ses fichiers ont changé entre-temps, rien n’a donc été touché ; réessayez."
           }
         },
         "ja" : {
@@ -2371,7 +2371,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Son dossier n’est pas un clone indépendant et ne peut pas être simplement mis à jour : clonez-le à nouveau."
+            "value" : "Son dossier n’est pas un clone indépendant et ne peut pas être simplement mis à jour : clonez-le à nouveau."
           }
         },
         "ja" : {
