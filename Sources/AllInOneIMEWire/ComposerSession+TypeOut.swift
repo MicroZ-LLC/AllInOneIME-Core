@@ -2,7 +2,7 @@ import AllInOneIMECore
 import Foundation
 
 final class WireTypingField: TypeOut.Field {
-    private let context: WireContext?
+    private var context: WireContext?
     private let typed: (start: Int, text: String)
     private(set) var outputs: [Output] = []
 
@@ -27,13 +27,22 @@ final class WireTypingField: TypeOut.Field {
         return earlier + (String(before.prefix(max(range.length - outOfSight, 0))) ?? "")
     }
 
-    func type(_ text: String) { outputs.append(.commit(text: text)) }
+    func type(_ text: String) { commit(text, deleteBefore: 0) }
 
     func replace(_ range: NSRange, with text: String) {
         guard let caret, caret >= range.upperBound else { return }
         let after = caret - range.upperBound
         let kept = read(NSRange(location: range.upperBound, length: after)) ?? ""
-        outputs.append(.commit(text: text + kept, deleteBefore: caret - range.location))
+        commit(text + kept, deleteBefore: caret - range.location)
+    }
+
+    private func commit(_ text: String, deleteBefore deleted: Int) {
+        outputs.append(.commit(text: text, deleteBefore: deleted))
+        guard let caret, var told = context else { return }
+        let now = caret - deleted + text.utf16.count
+        told.sel = [now, now]
+        told.before = String(decoding: Array(told.before.utf16.dropLast(deleted)) + Array(text.utf16), as: UTF16.self)
+        context = told
     }
 }
 
