@@ -313,15 +313,26 @@ struct TranslateAsYouTypeSwitchSettingsAcceptanceTests {
         }
     }
 
-    @Test func windowsDoesNotHaveIt() async throws {
+    @Test func windowsOffersItAsTheMacDoes() async throws {
         let folder = Self.temporary()
         defer { try? FileManager.default.removeItem(at: folder) }
-        let (service, url) = try Self.service(.windows, folder)
-        let document = await withInterfaceLanguage("en") { service.document() }
-        #expect(document.field("keyHints") != nil && document.field(switchKeyName) == nil)
-        let refused = await withInterfaceLanguage("en") { service.set(switchKeyName, to: .bool(false)) }
-        #expect((try? refused.get()) == nil)
-        #expect(try Config.load(from: url).translateAsYouType)
+        for language in ["en", "zh-Hans"] {
+            let mac = try Self.service(.mac, folder, language: language).service
+            let (windows, url) = try Self.service(.windows, folder, language: language)
+            let (theirs, ours) = await withInterfaceLanguage(language) { (mac.document(), windows.document()) }
+            let wanted = try #require(theirs.field(switchKeyName))
+            let input = try #require(ours.sections.first { $0.id == "input" })
+            let field = try #require(input.fields.first { $0.id == switchKeyName }, "not in the input section")
+            #expect(field.kind == .toggle && field.value == .bool(true))
+            #expect(field.label == wanted.label && field.help?.contains("Shift") == true, "\(field.label): \(field.help ?? "no help")")
+            for on in [false, true] {
+                let saved = await withInterfaceLanguage(language) { windows.set(switchKeyName, to: .bool(on)) }
+                #expect((try? saved.get()) != nil)
+                #expect(try Config.load(from: url).translateAsYouType == on)
+                let shown = await withInterfaceLanguage(language) { windows.document().field(switchKeyName)?.value }
+                #expect(shown == .bool(on))
+            }
+        }
     }
 
     @Test func settingItWritesTheConfig() async throws {
