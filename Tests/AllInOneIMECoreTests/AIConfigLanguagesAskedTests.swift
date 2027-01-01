@@ -67,7 +67,8 @@ struct AIConfigLanguagesAskedTests {
         #expect(try await inputs(sentence) == [.chinese, .french])
     }
 
-    @Test(arguments: ["再加一个法语", "add French", "Just add French", "只加一个法语", "add French too", "输入加法语", "还要法语"])
+    @Test(arguments: ["再加一个法语", "add French", "Just add French", "只加一个法语", "add French too", "输入加法语", "还要法语", "フランス語も", "프랑스어도", "auch Französisch", "français aussi",
+                      "add French but keep English", "保留英文，加上法语"])
     func addingAnInputLanguageKeepsTheOnesInUse(_ sentence: String) async throws {
         #expect(try await inputs(sentence) == [.english, .chinese, .french])
     }
