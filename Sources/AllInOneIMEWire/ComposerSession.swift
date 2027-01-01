@@ -134,14 +134,14 @@ public final class ComposerSession: @unchecked Sendable {
         return outputs { input.apply(composer.passwordFieldTakesOver()) }
     }
 
-    func blur(toAnotherField: Bool = false) -> [Output] {
+    func blur(toAnotherField: Bool = false, told: WireContext? = nil) -> [Output] {
         guard isFocused else { return [] }
         leaving = true
         defer { leaving = false }
         capsLockUp()
         holding.ends()
         deadKey = nil
-        let typed = typingOut?.settles == true ? typingEnds(in: context) : typingStops(insertingRest: true)
+        let typed = typingLeaves(told)
         input.onLeaving = leaving(toAnotherField: toAnotherField)
         if toAnotherField, draftWaitsInAnEmptyField() { dropDraft() }
         let left = outputs { input.handle(.blur).outputs }

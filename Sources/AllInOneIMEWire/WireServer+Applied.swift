@@ -8,6 +8,7 @@ extension WireServer {
         guard let sent else { return problem }
         if !ok { environment.log("connection \(connection.id): apply \(push) refused: \((reason ?? "-").prefix(16))") }
         guard let session = connection.sessions[sent.sid]?.session else { return problem }
+        if !ok, reason == "clicked" { session.typingClicked(push) }
         session.applied(push, ok: ok, context: problem == nil ? context : nil, sent: sent)
         if !connection.unacked.values.contains(where: { $0.sid == sent.sid }), let held = connection.held.removeValue(forKey: sent.sid) {
             send(held, for: session, on: connection)

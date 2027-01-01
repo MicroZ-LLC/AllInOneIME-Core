@@ -9,7 +9,7 @@ import Testing
         var text: String
         var answers = true, takesFixes = true, selected = 0, behind = 0
         var refuses: (Field) -> Bool = { _ in false }
-        var readsRefused = 0, newline = "\n"
+        var readsRefused = 0, newline = "\n", isOldBox = false
         let clicked = Locked(initialState: false)
         private(set) var commits = 0
         private var answered: UInt32 = 0
@@ -27,9 +27,13 @@ import Testing
 
         var context: WireContext {
             let caret = text.utf16.count - behind
-            return WireContext(
+            var told = WireContext(
                 sel: [caret, caret + selected], before: String(text.dropLast(behind).suffix(32)), after: String(text.suffix(behind)))
+            told.keepsNoDraft = isOldBox
+            return told
         }
+
+        private var typedOnly: WireContext { WireContext(sel: [0, 0], before: String(text.dropLast(behind).suffix(3))) }
 
         func apply(_ outputs: [Output]) {
             for case let .commit(new, before, after, _) in outputs {
@@ -56,14 +60,14 @@ import Testing
                     if outputs.isEmpty { readsRefused -= 1 }
                     let refused = outputs.isEmpty ? readsRefused >= 0 : refuses(self)
                     if !refused { apply(outputs) }
-                    answer(frame.id, ok: !refused, answers && !refused ? context : nil)
+                    answer(frame.id, ok: !refused, !answers || refused ? nil : isOldBox && !outputs.isEmpty ? typedOnly : context)
                 }
             }
         }
 
-        func answer(_ push: UInt32, ok: Bool, _ context: WireContext? = nil) {
+        func answer(_ push: UInt32, ok: Bool, _ context: WireContext? = nil, reason: String = "denied") {
             answered += 1
-            let applied = ClientMessage.applied(re: push, ok: ok, reason: ok ? nil : "denied", ctx: context)
+            let applied = ClientMessage.applied(re: push, ok: ok, reason: ok ? nil : reason, ctx: context)
             guard let data = try? WireJSON.encode(ClientFrame(id: 100_000 + answered, applied)) else { return }
             _ = base.engine.server.receive(data, on: base.connection)
             base.engine.runUntilIdle()

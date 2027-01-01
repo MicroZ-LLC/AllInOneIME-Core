@@ -4,7 +4,7 @@ public enum ClientMessage: Equatable, Sendable {
     case hello(Hello)
     case open(sid: UInt32, field: WireField)
     case focus(sid: UInt32, focus: UInt32, field: WireField?)
-    case blur(sid: UInt32, reason: String = "")
+    case blur(sid: UInt32, reason: String = "", ctx: WireContext? = nil)
     case close(sid: UInt32)
     case keyDown(KeyFrame)
     case keyUp(KeyFrame)
@@ -45,7 +45,7 @@ public enum ClientMessage: Equatable, Sendable {
 
     public var sid: UInt32? {
         switch self {
-        case let .open(sid, _), let .focus(sid, _, _), let .blur(sid, _), let .close(sid), let .endComposition(sid, _),
+        case let .open(sid, _), let .focus(sid, _, _), let .blur(sid, _, _), let .close(sid), let .endComposition(sid, _),
             let .caret(sid, _, _, _, _):
             return sid
         case let .keyDown(frame), let .keyUp(frame):
@@ -67,6 +67,22 @@ public enum ClientMessage: Equatable, Sendable {
         case .hello, .keyDown, .keyUp, .blur, .endComposition, .ping, .settingsGet, .settingsSet, .settingsAction, .panelGet, .panelAction:
             return true
         case .open, .focus, .close, .secureField, .caret, .applied, .unknown: return false
+        }
+    }
+
+    var reason: String? {
+        switch self {
+        case let .endComposition(_, reason), let .blur(_, reason, _): reason.isEmpty ? nil : reason
+        case let .applied(_, _, reason, _): reason
+        default: nil
+        }
+    }
+
+    var ctx: WireContext? {
+        switch self {
+        case let .keyDown(frame), let .keyUp(frame): frame.ctx
+        case let .blur(_, _, ctx), let .applied(_, _, _, ctx): ctx
+        default: nil
         }
     }
 }

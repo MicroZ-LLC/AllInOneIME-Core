@@ -51,7 +51,7 @@ extension WireServer {
 }
 
 extension ComposerSession {
-    var draftMayWait: Bool { !textStaysHere && context?.after != nil }
+    var draftMayWait: Bool { !textStaysHere && context?.after != nil && context?.keepsNoDraft != true }
 
     func leaving(toAnotherField: Bool) -> InputSession.Leaving {
         guard draftMayWait else { return toAnotherField ? .dropsDraft : .putsLettersIn }

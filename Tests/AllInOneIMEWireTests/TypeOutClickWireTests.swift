@@ -99,6 +99,28 @@ import Testing
         #expect(settled(field) == "I\u{A0}will be there\tnext")
     }
 
+    @Test(arguments: [0, 2, 9])
+    func anOlderProgramsBoxTellsItsTextWhenAskedAndGetsTheRest(_ behind: Int) {
+        let field = Field("so: ")
+        field.isOldBox = true
+        field.typeOut("Hello there")
+        field.run { $0.text == "so: Hel" }
+        field.clicked.withLock { $0 = true }
+        field.behind = min(behind, 7)
+        #expect(settled(field) == (behind < 9 ? "so: Hello there" : "so: Hel"))
+    }
+
+    @Test(arguments: [("ab", "", 7), ("a", "b", 7), ("x", "ab", 7), ("x", "a", nil), ("aba", "", nil)] as [(String, String, Int?)])
+    func whereTheTypedTextEndsIsReadAroundTheCaret(_ before: String, _ after: String, _ end: Int?) {
+        let caret = end.map { $0 - after.utf16.count } ?? 5
+        #expect(TypedBeforeClick.end(of: "ab", in: WireContext(sel: [caret, caret], before: before, after: after)) == end)
+    }
+
+    @Test func aRowOfTheSameCharacterIsReadToItsEnd() {
+        #expect(TypedBeforeClick.end(of: "---", in: WireContext(sel: [1, 1], before: "-", after: "-- -")) == 3)
+        #expect(TypedBeforeClick.end(of: "--", in: WireContext(sel: [9, 9], before: "x-", after: "--")) == nil)
+    }
+
     @Test(arguments: [1, 3], [false, true])
     func aRefusalIsTriedAgain(_ times: Int, _ refusesReads: Bool) {
         var refusals = times
@@ -213,6 +235,34 @@ import Testing
         field.run(0.1) { _ in false }
         field.apply(escapes ? key(field, 0x1B, "") : key(field, 0x58, "x"))
         #expect(settled(field) == "so: Hel")
+    }
+
+    @Test(arguments: [0.0, 0.1], [0, 2])
+    func leavingAfterAClickInTheTextPutsNothingThere(_ later: Double, _ behind: Int) {
+        let field = clicked()
+        field.run(later) { _ in false }
+        field.behind = behind
+        field.apply(outputs(field.base.send(.blur(sid: 1, ctx: field.context))))
+        #expect(settled(field) == (behind == 0 ? "so: Hello there" : "so: Hel"))
+    }
+
+    @Test func leavingWhileALetterIsOnItsWayPutsNothingWhereTheClickWas() throws {
+        let field = clicked()
+        field.clicked.withLock { $0 = false }
+        _ = try #require(held(field))
+        field.behind = 2
+        field.apply(outputs(field.base.send(.blur(sid: 1, ctx: field.context))))
+        #expect(field.text == "so: Hel")
+    }
+
+    @Test(arguments: [0, 2])
+    func aLetterRefusedForAClickIsNotTypedThere(_ behind: Int) throws {
+        let field = clicked()
+        field.clicked.withLock { $0 = false }
+        let (push, _) = try #require(held(field))
+        field.behind = behind
+        field.answer(push, ok: false, reason: "clicked")
+        #expect(settled(field) == "so: Hello there")
     }
 
     @Test(arguments: [0.0, 0.1])

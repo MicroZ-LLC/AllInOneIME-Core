@@ -35,6 +35,17 @@ struct TypedBeforeClick {
         atTheEnd = context
     }
 
+    static func end(of typed: String, in context: WireContext) -> Int? {
+        guard let caret = context.selection?.lowerBound, let after = context.after.map({ Array($0.utf16) }) else { return nil }
+        let (before, typed) = (Array(context.before.utf16), Array(typed.utf16))
+        let places = (0...typed.count).reversed().filter { passed in
+            (passed <= before.count || caret > before.count) && after.starts(with: typed[passed...])
+                && before.suffix(passed).elementsEqual(typed[..<passed].suffix(before.count))
+        }
+        guard !typed.isEmpty, let place = places.first, place == typed.count || places.count == 1 else { return nil }
+        return caret + typed.count - place
+    }
+
     private static func isPlain(_ unit: UInt16) -> Bool {
         unit == 0x09 || unit >= 0x20 && ![0x85, 0x2028, 0x2029, 0xFFFC].contains(unit)
     }
@@ -73,6 +84,19 @@ extension ComposerSession {
         return typingStops(insertingRest: true)
     }
 
+    func typingClicked(_ push: UInt32) {
+        if typingOut?.push == push { typingOut?.clicked = true }
+    }
+
+    func typingLeaves(_ told: WireContext?) -> [Output] {
+        guard let out = typingOut, !out.settles else { return typingOut == nil ? [] : typingEnds(in: told ?? context) }
+        guard let told, !host.runsWhatIsTyped(self) else { return typingStops(insertingRest: true) }
+        let progress = [(out.typist, out.begun)] + (out.push == nil ? [] : [out.beforePush])
+        let places = progress.compactMap { place(of: out, typed: $0, in: told) }
+        let moved = !places.isEmpty && places.allSatisfy(\.hasMoved)
+        return moved ? typingIsDropped() : typingStops(insertingRest: true)
+    }
+
     func restFollowsClick() {
         guard let id = typingOut?.id else { return }
         guard !host.runsWhatIsTyped(self) else { return send(typingStops(insertingRest: true)) }
@@ -105,11 +129,16 @@ extension ComposerSession {
     }
 
     private func place(of out: TypingOut, in context: WireContext) -> TypedBeforeClick? {
-        guard out.focus == focusSerial, let start = out.start else { return nil }
-        let typed = out.typed(at: (out.typist, out.begun))
+        place(of: out, typed: (out.typist, out.begun), in: context)
+    }
+
+    private func place(of out: TypingOut, typed progress: TypingOut.Progress, in context: WireContext) -> TypedBeforeClick? {
+        guard out.focus == focusSerial, let start = context.keepsNoDraft ? 0 : out.start else { return nil }
+        let typed = out.typed(at: progress)
         return ["\n", "\r\n", "\r"].lazy.compactMap { newline in
             let typed = typed.replacingOccurrences(of: "\n", with: newline)
-            return TypedBeforeClick(typed, endsAt: start + typed.utf16.count, in: context)
+            let end = context.keepsNoDraft ? TypedBeforeClick.end(of: typed, in: context) : start + typed.utf16.count
+            return end.flatMap { TypedBeforeClick(typed, endsAt: $0, in: context) }
         }.first
     }
 

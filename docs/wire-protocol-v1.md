@@ -174,6 +174,7 @@ The first frame is `hello`. Its shape, and the shape of `welcome`, never change 
 - **`blur`:**
   - Sent before focusing the next context.
   - It is a request: the DLL waits for the answer (within the budget) and applies the result's outputs to the *old* context.
+  - It may carry the field's `ctx` as it was left. A text being typed out after a click goes in only where that `ctx` still has the caret at its end; without a `ctx`, or with the caret where it was, the rest goes in.
   - What is being typed in the panel (pinyin, a command not run yet) is kept for 10 minutes when the field tells its text (`ctx.after`): `panel shown:false`, and no text. Once the field has the focus again the engine reads it (an `apply` with no outputs); with the same text before and after the caret and the same selection, `panel shown:true` brings it back, else it is given up. So do typing in another field, another field of the same process that still has the focus after 0.3 s (a browser focuses others for a moment on the way back), a password field and `endComposition`. Nothing is kept for an empty field whose `blur` carries `reason: "anotherField"` (the focus went to another field of the same browser window, which may have the same context): two empty fields look alike. What was kept for an empty field goes with a later `blur` of that reason too. A field that tells no text keeps nothing: letters of pinyin half typed there go in as typed, unless `reason` is `"anotherField"`.
   - Today the core's policy there is `Composer.commitAll`: pending text goes in and running requests are cancelled; a command not run yet (`@improve helo` before ⏎), or one that ran, leaves nothing instead, nothing committed.
 - **`secureField`** (no `sid`, no field): the focus is in a password or another secure field. The engine drops the last result it keeps for 10 minutes; nothing else about the field is sent.
@@ -222,6 +223,7 @@ The first frame is `hello`. Its shape, and the shape of `welcome`, never change 
 | `selText` | sent only for a non-empty selection, capped at `limits.selection` |
 | `selTruncated` | true if `selText` was cut off |
 | `comp` | the length of our composition as the document has it now; omitted with no composition |
+| `keepsNoDraft` | true for a field that tells its text but can't keep what is half typed for later (an older program's Edit box behind Windows' bridge): a `blur` there puts letters in, as where no `after` is told |
 
 - **What the engine uses `comp` for:** it compares `comp` with what it set. A mismatch means the app took the text, which triggers `appTookMarkedText`.
 - **Where `ctx` comes from:** the DLL caches it in `ITfTextEditSink::OnEndEdit` (a read cookie on every edit) and after its own edit sessions. In a secure field the DLL sends **no keys at all**.
@@ -330,7 +332,9 @@ The first frame is `hello`. Its shape, and the shape of `welcome`, never change 
   - `notFocused`: the session isn't focused, or `focus` isn't the current serial;
   - `gone`: the context was popped;
   - `readOnly`;
-  - `denied`: `RequestEditSession` failed.
+  - `denied`: `RequestEditSession` failed;
+  - `clicked`: a mouse button was pressed in the app since the last text put in by an `apply`, moments ago. The engine
+    stops typing a text out, asks what the field holds, and puts the rest in where it belongs or not at all.
 
 **Ordering:**
 

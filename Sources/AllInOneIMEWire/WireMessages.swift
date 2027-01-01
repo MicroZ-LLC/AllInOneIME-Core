@@ -251,7 +251,9 @@ extension ClientFrame: Codable {
                 sid: try sid(), focus: try c.decodeIfPresent(UInt32.self, forKey: .focus) ?? 0,
                 field: try c.decodeIfPresent(WireField.self, forKey: .field))
         case "blur":
-            message = .blur(sid: try sid(), reason: try c.decodeIfPresent(String.self, forKey: .reason) ?? "")
+            message = .blur(
+                sid: try sid(), reason: try c.decodeIfPresent(String.self, forKey: .reason) ?? "",
+                ctx: try c.decodeIfPresent(WireContext.self, forKey: .ctx))
         case "close":
             message = .close(sid: try sid())
         case "keyDown", "keyUp":
@@ -286,6 +288,8 @@ extension ClientFrame: Codable {
         try c.encode(id, forKey: .id)
         try c.encode(message.type, forKey: .type)
         try c.encodeIfPresent(message.sid, forKey: .sid)
+        try c.encodeIfPresent(message.reason, forKey: .reason)
+        try c.encodeIfPresent(message.ctx, forKey: .ctx)
         switch message {
         case let .hello(hello):
             try hello.encode(to: encoder)
@@ -297,19 +301,14 @@ extension ClientFrame: Codable {
         case let .keyDown(frame), let .keyUp(frame):
             try c.encode(frame.t, forKey: .t)
             try c.encode(frame.key, forKey: .key)
-            try c.encodeIfPresent(frame.ctx, forKey: .ctx)
-        case let .endComposition(_, reason), let .blur(_, reason):
-            try c.encodeIfPresent(reason.isEmpty ? nil : reason, forKey: .reason)
         case let .caret(_, rect, hwnd, exact, font):
             try c.encode(rect, forKey: .rect)
             try c.encodeIfPresent(hwnd, forKey: .hwnd)
             try c.encodeIfPresent(exact ? nil : false, forKey: .exact)
             try c.encodeIfPresent(font, forKey: .font)
-        case let .applied(re, ok, reason, ctx):
+        case let .applied(re, ok, _, _):
             try c.encode(re, forKey: .re)
             try c.encode(ok, forKey: .ok)
-            try c.encodeIfPresent(reason, forKey: .reason)
-            try c.encodeIfPresent(ctx, forKey: .ctx)
         case let .settingsSet(field, value, revision, shown):
             try c.encode(field, forKey: .field)
             try c.encode(value, forKey: .value)
@@ -325,7 +324,7 @@ extension ClientFrame: Codable {
             try c.encode(action.name, forKey: .action)
             try c.encodeIfPresent(action.item, forKey: .item)
             try c.encodeIfPresent(action.value, forKey: .value)
-        case .close, .secureField, .ping, .settingsGet, .panelGet, .unknown:
+        case .blur, .close, .endComposition, .secureField, .ping, .settingsGet, .panelGet, .unknown:
             break
         }
     }

@@ -233,11 +233,11 @@ public final class WireServer: @unchecked Sendable {
         case let .focus(sid, serial, field):
             return focused(sid, serial, field, on: connection).map { error($0.0, $0.1) } ?? []
 
-        case let .blur(sid, reason):
+        case let .blur(sid, reason, ctx):
             guard let record = connection.sessions[sid] else { return error(.noSession, "no session \(sid)") }
             if connection.focused == sid { connection.focused = nil }
-            let held = connection.held.removeValue(forKey: sid) ?? []
-            return result(false, held + (record.session?.blur(toAnotherField: reason == "anotherField") ?? []))
+            let (held, told) = (connection.held.removeValue(forKey: sid) ?? [], ctx.flatMap { check($0) == nil ? $0 : nil })
+            return result(false, held + (record.session?.blur(toAnotherField: reason == "anotherField", told: told) ?? []))
 
         case let .close(sid):
             guard let record = connection.sessions.removeValue(forKey: sid) else { return error(.noSession, "no session \(sid)") }

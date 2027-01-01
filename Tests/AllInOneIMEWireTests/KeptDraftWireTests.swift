@@ -60,6 +60,19 @@ struct KeptDraftWireTests {
         #expect(app.panelShown && session.composer.markedText == typed && app.commits.isEmpty)
     }
 
+    @Test func aWordHalfTypedWhereNothingCanWaitGoesInAsLetters() throws {
+        let app = try WireAutocompleteApp(offers: false)
+        let session = try #require(app.host.session)
+        session.composer.engine = FakeEngine()
+        session.composer.setInputMode(.chinese)
+        try app.type("niha")
+        session.context?.keepsNoDraft = true
+        try leave(app)
+        #expect(!app.panelShown && app.commits.joined() == "niha" && session.draftPlace == nil)
+        let told = try WireJSON.encode(WireContext(before: "a"))
+        #expect(!String(decoding: told, as: UTF8.self).contains("keepsNoDraft"))
+    }
+
     @Test(arguments: ["secure", "ended"])
     func aWordKeptGoesNowhereBeforeItsFieldIsRead(_ how: String) throws {
         let app = try WireAutocompleteApp(offers: false)
