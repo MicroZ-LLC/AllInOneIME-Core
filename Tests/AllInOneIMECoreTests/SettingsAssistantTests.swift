@@ -123,6 +123,29 @@ struct SettingsAssistantTests {
         #expect(done.actions.withLock { $0 } == [.downloadPack(.chinese)])
     }
 
+    @Test func aFixIsTheShownOneAfterTheResultsChanged() async throws {
+        let (done, missing) = (Done(), Locked<[Language]>(initialState: [.korean]))
+        let (rig, _) = try rig(#""inputLanguages": ["en", "zh", "ko"]"#, done: done) { _, facts in
+            var facts = facts
+            facts.packs = [.chinese: .installed, .korean: .installed]
+            for language in missing.withLock({ $0 }) { facts.packs[language] = .missing }
+            return facts
+        }
+        func packs() -> [SettingsDocument.Item] {
+            rig.field("check.findings")?.items?.filter { $0.actions == ["fix.downloadPack"] } ?? []
+        }
+        #expect(await send(rig, "check.run", "check.run") == nil)
+        try await wait { packs().count == 1 }
+        let shown = try #require(packs().first?.id)
+        missing.withLock { $0 = [.chinese, .korean] }
+        #expect(await send(rig, "check.run", "check.run") == nil)
+        try await wait { packs().count == 2 }
+        #expect(Set(packs().map(\.id)).count == 2 && packs().last?.id == shown)
+        #expect(await send(rig, "check.findings", "fix.openPrivacy", item: shown) != nil, "it does not offer that")
+        #expect(await send(rig, "check.findings", "fix.downloadPack", item: shown) == nil)
+        #expect(done.actions.withLock { $0 } == [.downloadPack(.korean)], "what was clicked, not what took its row")
+    }
+
     @Test func aBrokenConfigIsStillChecked() async throws {
         let (rig, _) = try rig()
         try Data("{ broken".utf8).write(to: rig.url)

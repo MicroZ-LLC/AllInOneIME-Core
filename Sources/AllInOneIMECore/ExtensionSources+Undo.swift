@@ -13,12 +13,13 @@ extension ExtensionSourceManager {
         discard(staged)
     }
 
-    func goesBack(to status: ExtensionSourceStatus) async throws -> ExtensionSourceStatus {
-        guard let commit = status.commit else { return status }
+    func goesBack(to status: ExtensionSourceStatus) async throws {
+        guard let commit = status.commit else { return }
         let folder = ExtensionSources.cloneFolder(for: status.url, root: root)
+        let head = try await git.run(ExtensionSources.noHooks + ["rev-parse", "--verify", "-q", "HEAD"], in: folder)
+        guard head.status == 0, head.output.trimmingCharacters(in: .whitespacesAndNewlines) != commit else { return }
         let result = try await git.run(
-            ExtensionSources.noHooks + ["checkout", "-q", "--detach", "--end-of-options", commit], in: folder)
+            ExtensionSources.noHooks + ["reset", "-q", "--hard", "--end-of-options", commit], in: folder)
         guard result.status == 0 else { throw ExtensionSourceError.git(result.errors) }
-        return status
     }
 }

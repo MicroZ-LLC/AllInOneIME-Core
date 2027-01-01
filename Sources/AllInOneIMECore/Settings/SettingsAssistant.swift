@@ -354,8 +354,9 @@ public final class SettingsAssistant: Sendable {
         }
     }
 
-    func fix(_ index: Int) -> String? {
-        guard let access, let fix = state.withLock({ $0.findings.indices.contains(index) ? $0.findings[index].fix : nil }) else {
+    func fix(_ id: String, _ action: String) -> String? {
+        let found = state.withLock { $0.findings }
+        guard let access, let fix = zip(Self.ids(found), found).first(where: { $0.0 == id })?.1.fix, fix.action == action else {
             return nil
         }
         switch fix {

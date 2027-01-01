@@ -112,7 +112,9 @@ public final class SourceSettings: Sendable {
     typealias Work = @Sendable (ExtensionSourceManager, ExtensionSourceStatus) async throws -> ExtensionSourceStatus
 
     @discardableResult
-    private func perform(_ source: ExtensionSource, quiet: Bool = false, _ work: Work) async -> (any Error)? {
+    private func perform(
+        _ source: ExtensionSource, quiet: Bool = false, thenSaving save: @Sendable () -> (any Error)? = { nil }, _ work: Work
+    ) async -> (any Error)? {
         guard state.withLock({ $0.busy.insert(source.url).inserted }) else { return Busy() }
         access?.changed()
         defer {
@@ -120,15 +122,16 @@ public final class SourceSettings: Sendable {
             access?.changed()
         }
         guard let status = statuses()[source.url] else { return ExtensionSourceError.notTrusted }
+        let manager = manager(quiet: quiet)
         do {
-            let worked = try await work(manager(quiet: quiet), status)
-            do { try keep(worked, for: source.url) } catch {
-                if worked.commit != status.commit { _ = try? await manager(quiet: quiet).goesBack(to: status) }
-                throw error
-            }
-            return nil
+            try keep(try await work(manager, status), for: source.url)
+            guard let unsaved = save() else { return nil }
+            try? await manager.goesBack(to: status)
+            try? keep(status, for: source.url)
+            return unsaved
         } catch {
             var failed = statuses()[source.url] ?? status
+            try? await manager.goesBack(to: failed)
             failed.error = error.localizedDescription
             if case ExtensionSourceError.notFastForward = error { failed.fastForward = false }
             do { try keep(failed, for: source.url) } catch let unsaved {
@@ -159,15 +162,13 @@ public final class SourceSettings: Sendable {
         target.pin = nil
         let following = target
         Task.detached { [self] in
-            let before = statuses()[source.url]
-            let error = await perform(following) { manager, status in
+            let save: @Sendable () -> (any Error)? = { [self] in access?.change { Self.pin(source.url, to: pin, in: &$0) } }
+            let error = await perform(following, thenSaving: save) { manager, status in
                 if let pin { return try await manager.pin(source, to: pin, status) }
                 return try await manager.update(following, status)
             }
             if pin == nil, case ExtensionSourceError.notFastForward? = error { return review(following) }
-            let unsaved = error == nil ? access?.change { Self.pin(source.url, to: pin, in: &$0) } : nil
-            if unsaved != nil, let before { await perform(source) { manager, _ in try await manager.goesBack(to: before) } }
-            if let error = error ?? unsaved { state.withLock { $0.trouble = .pin(error) } }
+            if let error { state.withLock { $0.trouble = .pin(error) } }
             access?.changed()
         }
     }
