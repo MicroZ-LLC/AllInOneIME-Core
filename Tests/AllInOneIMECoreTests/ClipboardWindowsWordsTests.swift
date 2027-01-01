@@ -19,15 +19,16 @@ struct ClipboardWindowsWordsTests {
         let first = [.first, .firstInCommand].contains(showing), inCommand = [.inCommand, .firstInCommand].contains(showing)
         let texts = showing == .link ? ["https://example.com/?utm_source=mail&id=1", "beta"] : (1...(showing == .paged ? 12 : 3)).map { "item \($0)" }
         let items = texts.enumerated().map { ClipboardHistoryItem(text: $1, copiedAt: Self.now - Double($0)) }
-        let services = ClipboardHistoryServices(state: { .recording }, items: { items }, canPassPasteKey: { true },
-                                                firstShowing: { first }, now: { Self.now })
-        let list = ClipboardList(services: services, loadSettings: { .default }, deliver: { _ in })
-        guard case let .read(id)? = list.key(FakeHost.controlV, inCommand: inCommand).actions.first else { return "not opened" }
-        _ = list.received(.clipboard(.text(texts[0]), id: id))
+        let host = ClipboardHistorySessionTests().host(clipboard: .text(texts[0]))
+        host.session.composer.modifierRoles = Platform.current.terms.roles
+        host.clipboardHistory = items
+        host.session.services.clipboardHistory.firstShowing = { first }
+        if inCommand { ClipboardHistorySessionTests().pickImprove(host) }
+        #expect(host.press(FakeHost.controlV))
         let typed: [Showing: KeyEvent] = [.selecting: FakeHost.shiftDown, .filtered: KeyEvent(keyCode: 0x22, characters: "i"),
                                           .noMatch: KeyEvent(keyCode: 0x07, characters: "x")]
-        if let key = typed[showing] { #expect(list.key(key, inCommand: false).handled == true) }
-        return try #require(list.panel()).footer
+        if let key = typed[showing] { #expect(host.press(key)) }
+        return try #require(host.panel).footer
     }
 
     func service(_ platform: SettingsPlatform, _ text: String = "{}") throws -> (SettingsService, URL) {

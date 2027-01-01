@@ -426,7 +426,8 @@ public final class WireServer: @unchecked Sendable {
             allowsForeground: connection.capabilities.contains(Hello.allowForeground),
             enqueue: { queue.async($0) }, log: environment.log)
         (session.thread, session.drafts) = (connection.thread, environment.drafts)
-        session.pushOutputs = { [unowned self, unowned session, unowned connection] outputs in
+        session.pushOutputs = { [weak self, weak session, weak connection] outputs in
+            guard let self, let session, let connection else { return }
             session.lastPush = self.pushApply(outputs, for: session, on: connection)
         }
         session.askField = { [weak self, weak session, weak connection] in
@@ -434,17 +435,6 @@ public final class WireServer: @unchecked Sendable {
             return send([], for: session, on: connection)
         }
         return session
-    }
-
-    @discardableResult func pushApply(_ outputs: [Output], for session: ComposerSession, on connection: Connection) -> UInt32? {
-        guard connection.isOpen, connection.focused == session.sid, session.isFocused else { return nil }
-        let compositionsOnly = outputs.allSatisfy { if case .composition = $0 { return true } else { return false } }
-        if compositionsOnly, connection.unacked.values.contains(where: { $0.sid == session.sid }) {
-            connection.held[session.sid] = outputs
-            return nil
-        }
-        if let held = connection.held.removeValue(forKey: session.sid) { send(held, for: session, on: connection) }
-        return send(outputs, for: session, on: connection)
     }
 
     @discardableResult func send(_ outputs: [Output], for session: ComposerSession, on connection: Connection) -> UInt32? {

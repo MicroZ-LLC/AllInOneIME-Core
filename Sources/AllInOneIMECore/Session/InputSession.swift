@@ -429,11 +429,7 @@ public final class InputSession {
         }
         (typeOutRate, typeOutVaries, typeOutMistakes) = (config.typeOutRate, config.typeOutVaries, config.typeOutMistakes)
         applyAgent(config)
-        setCommandList(
-            catalog.catalog(
-                config, plugins: pluginsRescanned(), index: services.loadExtensions(config, true), absent: services.absentCommands
-            ).commands,
-            recheck: true)
+        setCommandList(catalogNow(config, plugins: pluginsRescanned(), rescan: true).commands, recheck: true)
         UIText.choice = config.uiLanguage
         composer.messages = .make(language: UIText.language, terms: terms)
         (agentMessages, chatMessages) = (nil, nil)
@@ -467,6 +463,10 @@ public final class InputSession {
             learningApplied()
         }
         emit(.keyboardLayout)
+    }
+
+    private func catalogNow(_ config: Config, plugins: [InstalledPlugin], rescan: Bool) -> (commands: [Command], changed: Bool) {
+        catalog.catalog(config, plugins: plugins, index: services.loadExtensions(config, rescan), absent: services.absentCommands)
     }
 
     func codePack(_ config: Config) -> CodingLanguagePack? {
@@ -540,8 +540,7 @@ public final class InputSession {
         let listOpen = composer.oneAt != nil || composer.paletteQuery != nil
         guard !composer.isComposing || listOpen else { return }
         let config = services.loadSettings()
-        let (commands, changed) = catalog.catalog(
-            config, plugins: services.plugins(false), index: services.loadExtensions(config, false), absent: services.absentCommands)
+        let (commands, changed) = catalogNow(config, plugins: services.plugins(false), rescan: false)
         guard changed else { return }
         setCommandList(commands, recheck: false)
         if listOpen { showPanel() }
@@ -642,8 +641,7 @@ public final class InputSession {
                 config.commandTrigger, config.magicChord, config.commandTriggerOn
             )
             (UIText.commandTrigger, UIText.magicChord) = (config.commandTrigger, config.magicChord)
-            let (commands, changed) = catalog.catalog(
-                config, plugins: services.plugins(false), index: services.loadExtensions(config, false), absent: services.absentCommands)
+            let (commands, changed) = catalogNow(config, plugins: services.plugins(false), rescan: false)
             applyAgent(config)
             if changed || agentChanged && !checkedCommands.isEmpty {
                 setCommandList(changed ? commands : checkedCommands, recheck: false)
@@ -1201,24 +1199,6 @@ public final class InputSession {
     deinit {
         wokenPage?.release()
         services.suggestions.store.listen(ObjectIdentifier(self), nil)
-    }
-
-    private func saveToNotes(_ text: String) {
-        let destination = services.noteDestination(services.loadSettings().notes)
-        let name = destination.nameAtOnce
-        if destination.leavesDevice, nothingLeavesDevice() {
-            log.notice("@note: not sent to Notion while secure input is on")
-            if let effects = composer.restoreDraft(.note, text: text) { perform(effects) } else { emit(.copy(text)) }
-            say(composer.messages.secureInputNote)
-            return
-        }
-        log.notice("@note: saving \(text.count) chars to \(String(describing: type(of: destination)))")
-        let zhName = UIText.afterChineseWord(name)
-        let progress = tr("正在存到\(zhName)…", "Saving to \(name)…")
-        say(progress, lasting: Self.progressNoticeLimit)
-        tasks.saveNote(
-            NoteDraft(text: text), to: destination, progress: progress, fieldSession: fieldSession, saved: services.noteSaved,
-            needsTheUser: services.needsTheUser, errorKind: errorKinds)
     }
 
     var errorKinds: @Sendable (Error) -> String {

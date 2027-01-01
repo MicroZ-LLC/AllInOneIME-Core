@@ -81,7 +81,9 @@ extension ComposerSession {
     }
 
     func pastesPicked(_ text: String) -> Bool {
-        guard pasting.picks, !pasting.keysFollow, text == pasting.text, clipboardIsAsShown, !host.runsWhatIsTyped(self) else { return false }
+        guard pasting.picks, !pasting.keysFollow, text == pasting.text, clipboardIsAsShown, !host.runsWhatIsTyped(self) else {
+            return false
+        }
         return pastesItself()
     }
 

@@ -68,7 +68,7 @@ public final class ComposerSession: @unchecked Sendable {
         watchField()
         watchHeldKeys()
         watchClipboard()
-        input.takesEffect = { [unowned self] in takes($0) }
+        input.takesEffect = { [weak self] in self?.takes($0) ?? false }
     }
 
     private final class Mailbox: @unchecked Sendable {

@@ -53,7 +53,6 @@ public struct ClipboardHistoryServices {
     @Wired public var imageFile: (String) -> URL?
     @Wired public var clipboardIsNewest: () -> Bool
     @Wired public var clipboardIsAsShown: () -> Bool = { true }
-    var takesHeldKeys: (([KeyEvent]) -> Void)?
 
     public init(
         state: (() -> ClipboardHistoryState)? = nil, items: (() -> [ClipboardHistoryItem])? = nil, canPassPasteKey: (() -> Bool)? = nil,

@@ -14,4 +14,15 @@ extension WireServer {
         }
         return problem
     }
+
+    @discardableResult func pushApply(_ outputs: [Output], for session: ComposerSession, on connection: Connection) -> UInt32? {
+        guard connection.isOpen, connection.focused == session.sid, session.isFocused else { return nil }
+        let compositionsOnly = outputs.allSatisfy { if case .composition = $0 { return true } else { return false } }
+        if compositionsOnly, connection.unacked.values.contains(where: { $0.sid == session.sid }) {
+            connection.held[session.sid] = outputs
+            return nil
+        }
+        if let held = connection.held.removeValue(forKey: session.sid) { send(held, for: session, on: connection) }
+        return send(outputs, for: session, on: connection)
+    }
 }

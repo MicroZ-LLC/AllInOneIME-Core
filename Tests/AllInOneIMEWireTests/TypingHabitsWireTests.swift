@@ -14,6 +14,7 @@ private final class HabitsHost: WireHost, @unchecked Sendable {
         HeldKeyProbe(clicked: { [unowned self] in defer { clicked = false }; return clicked })
     }
     var words: [String] = []
+    let queue = TestQueue()
     let clock = AllInOneIMEWire.ManualClock()
 
     init(_ config: Config) {
@@ -60,7 +61,8 @@ private final class Desk {
     private static func session(_ host: HabitsHost, app: String, process: String) -> ComposerSession {
         ComposerSession(
             sid: 1, field: WireField(app: app, process: process, scopes: [0], layout: "00000409"), peer: .trustedClient,
-            composer: Composer(), keepsComposer: false, host: host, allowsForeground: false, enqueue: { $0() })
+            composer: Composer(), keepsComposer: false, host: host, allowsForeground: false, 
+            enqueue: { [queue = host.queue] in queue.add($0) })
     }
 
     func openAnew() {
@@ -78,6 +80,7 @@ private final class Desk {
     }
 
     private var context: WireContext? {
+        host.queue.drain()
         guard readable else { return nil }
         let caret = document.utf16.count
         return WireContext(sel: [caret, caret], before: String(document.suffix(32)))
@@ -113,7 +116,10 @@ private final class Desk {
         }
     }
 
-    func said(_ text: String) -> Int { host.notices.filter { $0.contains(text) }.count }
+    func said(_ text: String) -> Int {
+        host.queue.drain()
+        return host.notices.filter { $0.contains(text) }.count
+    }
 }
 
 struct TypingHabitsWireTests {

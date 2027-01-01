@@ -18,6 +18,23 @@ enum WindowsPC {
 
 final class WindowsAutocompleteLineRig {
     enum Cloud { case signedOut, signedIn, signedInWithoutAgreement }
+    enum Standing { case here, notYet, elsewhere }
+
+    enum Action: Equatable {
+        case show(String)
+        case hide
+        case put(String)
+        case read(id: Int)
+        case wait(token: Int, seconds: TimeInterval)
+        case notice(String)
+    }
+
+    struct Field: Equatable {
+        var before: String
+        var after: String?
+        var selection: Range<Int>?
+        var selects = false
+    }
 
     static let notepad = "win:notepad.exe"
     static let tab = KeyEvent(keyCode: VirtualKey.tab, characters: "\t")
@@ -27,15 +44,20 @@ final class WindowsAutocompleteLineRig {
 
     let http = StubHTTP()
     let config: Locked<Config>
-    let line: AutocompleteLine
+    let session: InputSession
     var before = ""
     var after: String? = ""
     var selects = false
     private(set) var ghost: String?
-    private(set) var actions: [AutocompleteLine.Action] = []
+    private(set) var actions: [Action] = []
     private(set) var reads = 0
     private var waits: [Int] = []
-    private var received = 0
+    private var questions: [SessionOutput] = []
+    private var afterKey = ""
+    private var info = FieldInfo()
+    private var place: Field?
+    private let moved = Locked(initialState: false)
+    private let interface = UIText.ScopedInterface(choice: "en")
     private let time = Locked<TimeInterval>(initialState: 1000)
     private let events = Locked<[SessionEvent]>(initialState: [])
 
@@ -53,20 +75,57 @@ final class WindowsAutocompleteLineRig {
             loadCredentials: { _ in throw ProviderError.missingKey(.bedrock) },
             loadKey: { provider, _ in provider == .hosted && signedIn ? "test-session-not-a-real-one" : nil },
             loadJargon: { _ in [] }, hasAWSProfile: { _ in false })
-        line = AutocompleteLine(store: AutocompleteStore(), converter: converter, loadSettings: { config.withLock { $0 } },
-                                uptime: { time.withLock { $0 } }, deliver: { event in events.withLock { $0.append(event) } })
+        var services = SessionServices(converter: converter, loadSettings: { config.withLock { $0 } })
+        services.uptime = { time.withLock { $0 } }
+        services.buttonUsedWithin = { [moved] _ in moved.withLock { $0 } }
+        let composer = Composer(engine: LatinEngine())
+        composer.modifierRoles = .windows
+        session = Self.onWindows(interface) {
+            InputSession(composer: composer, services: services, deliver: { event in events.withLock { $0.append(event) } })
+        }
     }
 
-    deinit { line.close() }
+    deinit { _ = handle(.close) }
+
+    private static func onWindows<T>(_ interface: UIText.ScopedInterface, _ body: () -> T) -> T {
+        var platform = Platform.current
+        platform.terms = .windows
+        return UIText.$scopedInterface.withValue(interface) { Platform.$override.withValue(platform, operation: body) }
+    }
 
     static func completion(_ text: String) -> StubURLProtocol.Response {
         StubURLProtocol.Response(status: 200, headers: ["Content-Type": "text/event-stream"],
                                  chunks: [Data("data: {\"text\":\"\(text)\"}\n\ndata: {\"stop\":\"end_turn\"}\n\n".utf8)])
     }
 
-    var field: AutocompleteLine.Field {
+    var field: Field {
         let caret = before.utf16.count
-        return AutocompleteLine.Field(before: before, after: after, selection: selects ? 0..<caret : caret..<caret, selects: selects)
+        return Field(before: before, after: after, selection: selects ? 0..<caret : caret..<caret, selects: selects)
+    }
+
+    var shown: String? {
+        guard let suggestion = session.autocomplete.suggestion, !suggestion.hidden else { return nil }
+        return suggestion.text
+    }
+
+    func standing(in field: Field) -> Standing {
+        guard let shownFor = session.autocomplete.suggestion?.kept, !field.selects,
+              field.after.map(Autocomplete.following) ?? shownFor.after == shownFor.after else { return .elsewhere }
+        if field.before == shownFor.before { return .here }
+        return field.before == String(shownFor.before.dropLast()) ? .notYet : .elsewhere
+    }
+
+    private var context: FieldContext {
+        let now = field, beforeCaret = now.selects ? "" : now.before
+        var told = FieldContext(read: [.secure, .passwordField, .selection, .beforeCaret, .selectedRange], secure: info.secure)
+        told.selectedRange = now.selection
+        told.selection = now.selects ? Composer.Selection(text: now.before, range: now.selection) : nil
+        told.beforeCaret = beforeCaret.isEmpty ? .nothing : .text(beforeCaret)
+        if let after = now.after {
+            told.read.insert(.text)
+            told.text = FieldText(before: beforeCaret, after: after)
+        }
+        return told
     }
 
     var asksTheCloud: Bool {
@@ -74,29 +133,35 @@ final class WindowsAutocompleteLineRig {
     }
 
     func focus(_ app: String = notepad, terminal: Bool = false, secure: Bool = false, keepsNothing: Bool = false) {
-        take(line.focus(FieldInfo(app: app, terminal: terminal, secure: secure), keepsNothing: keepsNothing))
+        info = FieldInfo(app: app, terminal: terminal, secure: secure)
+        info.keepsNothing = keepsNothing
+        place = nil
+        send(.focus(info))
     }
 
     func focusAndLookUpTheSignIn() async {
         focus()
-        #expect(await settle { received > 0 }, "the sign-in is looked up")
+        #expect(await settle { session.autocomplete.fastRoute != nil }, "the sign-in is looked up")
     }
 
     @discardableResult
     func press(_ event: KeyEvent) -> Bool {
-        let (handled, actions) = line.key(event, in: field)
-        take(actions)
-        guard !handled else { return true }
-        let typed = event.modifiers.contains(.control) ? "" : event.printableText ?? ""
-        before += typed
-        take(line.typed(event, handled: false, inserted: typed, composing: false))
-        return false
+        let now = field, caretMoved = now.selects || (place.map { $0 != now } ?? false)
+        moved.withLock { $0 = caretMoved }
+        let response = handle(.key(event, context))
+        moved.withLock { $0 = false }
+        take(response.outputs)
+        if !response.handled { before += event.printableText ?? "" }
+        before += afterKey
+        (afterKey, place) = ("", field)
+        answerQuestions()
+        return response.handled
     }
 
     func type(_ text: String) {
         for character in text {
             pass(0.15)
-            press(KeyEvent(keyCode: 0, characters: String(character)))
+            press(KeyEvent(keyCode: character == " " ? VirtualKey.space : 0, characters: String(character)))
         }
     }
 
@@ -111,15 +176,18 @@ final class WindowsAutocompleteLineRig {
         pass(1)
         let ended = waits
         waits = []
-        for token in ended { take(line.received(.timer(.autocomplete(token)))) }
+        for token in ended { send(.timer(.autocomplete(token))) }
     }
 
     func changeSettings(_ change: (inout Config) -> Void) {
         config.withLock { change(&$0) }
-        take(line.settingsChanged())
+        send(.configChanged)
     }
 
-    func leave() { take(line.leave()) }
+    func leave() {
+        place = nil
+        send(.blur)
+    }
 
     func settle(_ seconds: TimeInterval = 20, _ holds: () -> Bool) async -> Bool {
         let end = Date().addingTimeInterval(seconds)
@@ -128,8 +196,7 @@ final class WindowsAutocompleteLineRig {
                 defer { events = [] }
                 return events
             }
-            for event in arrived { take(line.received(event)) }
-            received += arrived.count
+            for event in arrived { send(event) }
             if holds() { return true }
             guard Date() < end else { return false }
             try? await Task.sleep(for: .milliseconds(5))
@@ -138,19 +205,63 @@ final class WindowsAutocompleteLineRig {
 
     func nothingGoes() async -> Bool { await !settle(0.3) { !http.allRequests.isEmpty } }
 
-    private func take(_ actions: [AutocompleteLine.Action]) {
-        self.actions += actions
-        for action in actions {
-            switch action {
-            case let .show(text): ghost = text
-            case .hide: ghost = nil
-            case let .put(text): before += text
-            case let .wait(token, _): waits.append(token)
-            case .notice: break
-            case let .read(id):
+    private func handle(_ event: SessionEvent) -> SessionResponse { Self.onWindows(interface) { session.handle(event) } }
+
+    private func send(_ event: SessionEvent) {
+        take(handle(event).outputs)
+        answerQuestions()
+    }
+
+    private func take(_ outputs: [SessionOutput]) {
+        for output in outputs {
+            switch output {
+            case let .ghost(text): show(text)
+            case let .offer(offer): show(offer?.text)
+            case let .commit(text):
+                actions.append(.put(text))
+                before += text
+            case let .commitAfterKey(text):
+                actions.append(.put(text))
+                afterKey += text
+            case let .startTimer(.autocomplete(token), seconds):
+                actions.append(.wait(token: token, seconds: seconds))
+                waits.append(token)
+            case let .notice(text): actions.append(.notice(text))
+            case let .readField(id, _):
+                actions.append(.read(id: id))
                 reads += 1
-                take(line.read(field, id: id))
+                questions.append(output)
+            case .readPasswordField, .readCaretOffset, .readBeforeRun, .readSelection: questions.append(output)
+            default: break
             }
+        }
+    }
+
+    private func show(_ text: String?) {
+        if let text { actions.append(.show(text)) } else { actions.append(.hide) }
+        ghost = text
+    }
+
+    private func answerQuestions() {
+        while !questions.isEmpty {
+            let asked = questions
+            questions = []
+            for question in asked {
+                if let event = answer(to: question) { take(handle(event).outputs) }
+            }
+        }
+    }
+
+    private func answer(to question: SessionOutput) -> SessionEvent? {
+        switch question {
+        case let .readField(id, focus):
+            if !selects { place = field }
+            return .field(context, id: id, focus: focus)
+        case let .readPasswordField(focus): return .passwordField(info.secure, focus: focus)
+        case let .readCaretOffset(id, focus): return .caretOffset(field.selection?.lowerBound, id: id, focus: focus)
+        case let .readBeforeRun(id, focus): return .beforeRun(selects ? "" : before, id: id, focus: focus)
+        case let .readSelection(id): return .selection(context.selection, id: id)
+        default: return nil
         }
     }
 }

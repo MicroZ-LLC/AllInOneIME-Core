@@ -56,8 +56,11 @@ public struct SessionServices {
     @Wired public var searchFiles: @Sendable (_ query: String, _ history: OpenHistory) async -> [SearchResult] = { _, _ in [] }
     @Wired public var instantResults: (_ query: String, _ history: OpenHistory) -> [SearchResult] = { _, _ in [] }
     @Wired public var searchFileNames: @Sendable (_ query: String, _ history: OpenHistory) async -> [SearchResult] = { _, _ in [] }
-    @Wired public var runInTerminal: (_ arguments: [String], _ prompt: String) throws -> Void = { _, _ in throw SessionServicesError.unsupported }
-    @Wired public var continueInAgent: (_ arguments: [String], _ prompt: String) throws -> Void = { _, _ in throw SessionServicesError.unsupported
+    @Wired public var runInTerminal: (_ arguments: [String], _ prompt: String) throws -> Void = { _, _ in
+        throw SessionServicesError.unsupported
+    }
+    @Wired public var continueInAgent: (_ arguments: [String], _ prompt: String) throws -> Void = { _, _ in
+        throw SessionServicesError.unsupported
     }
     @Wired public var continueClaudeSession: (_ followUp: String) async throws -> Void = { _ in throw SessionServicesError.unsupported }
     @Wired public var agentInstalled: (AgentKind, _ custom: [String]) -> Bool = { _, _ in false }
@@ -75,7 +78,8 @@ public struct SessionServices {
     @Wired public var runProgram: @Sendable (CustomCommand, String) -> AsyncThrowingStream<ConversionUpdate, Error> = { command, input in
         CommandRunner.run(command, input: input)
     }
-    @Wired public var runPlugin: @Sendable (InstalledPlugin, String, Language) -> AsyncThrowingStream<ConversionUpdate, Error> = { _, _, _ in
+    @Wired public var runPlugin: @Sendable (InstalledPlugin, String, Language) -> AsyncThrowingStream<ConversionUpdate, Error> = {
+        _, _, _ in
         AsyncThrowingStream { $0.finish(throwing: SessionServicesError.unsupported) }
     }
     @Wired public var loadExtensions: (Config, _ rescan: Bool) -> ExtensionIndex = { _, _ in .empty }
@@ -104,7 +108,8 @@ public struct SessionServices {
             _ ended: @escaping @Sendable () -> Void
         ) -> Void = { _, _, _ in }
     @Wired public var jargon: (Config) -> [JargonEntry] = { _ in [] }
-    @Wired public var issueDiagnostics: (Config, _ plugins: Int, _ extensions: Int) -> IssueReport.Diagnostics = { config, plugins, extensions in
+    @Wired public var issueDiagnostics: (Config, _ plugins: Int, _ extensions: Int) -> IssueReport.Diagnostics = {
+        config, plugins, extensions in
         IssueReport.Diagnostics(
             config: config, macOS: "-", architecture: "-", interfaceLanguage: config.uiLanguage ?? UIText.language,
             languagePacks: [], plugins: plugins, extensions: extensions)
@@ -139,6 +144,8 @@ public struct SessionServices {
     @Wired public var recentProblems: () -> [String] = { [] }
     @Wired public var reportScreenshot: (_ typed: Bool) -> ReportScreenshot = { _ in .none }
     @Wired public var sendReport: ReportDelivery.Send = { _ in throw SessionServicesError.unsupported }
+
+    var takesReminders: Bool { _addReminder.isWired }
 
     public init(converter: Converter = Converter(), loadSettings: @escaping () -> Config = { .default }) {
         self.converter = converter

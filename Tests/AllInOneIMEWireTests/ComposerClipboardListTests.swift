@@ -14,6 +14,16 @@ struct ComposerClipboardListTests {
         #expect(app.session.input.shownPanel()?.rows.compactMap(\.fullText) == ["copied just now", "gamma", "beta"])
     }
 
+    @Test(arguments: [("v", [.control, .rightControl], true), ("V", [.control, .leftControl, .capsLock], true),
+                      ("v", [.control, .leftControl, .shift, .leftShift], false), ("v", [.control, .leftControl, .option, .leftOption], false),
+                      ("v", [.command, .leftCommand], false), ("v", [], false), ("c", [.control, .leftControl], false)] as [(String, Modifiers, Bool)])
+    func onlyVWithControlAloneOpensTheList(letter: String, modifiers: Modifiers, opens: Bool) {
+        let app = ClipboardApp()
+        app.press(WireKey(vk: letter == "c" ? 0x43 : 0x56, scan: 0x2F, text: modifiers.isEmpty ? letter : "",
+                          textIgnoringModifiers: letter, modifiers: modifiers))
+        #expect(app.host.asked.count == (opens ? 1 : 0))
+    }
+
     @Test(arguments: Refusal.allCases)
     func whereTheListIsNotOfferedTheKeyGoesToTheApp(refusal: Refusal) {
         let peer = refusal == .untrustedPeer ? WirePeer(integrity: .low) : .trustedClient

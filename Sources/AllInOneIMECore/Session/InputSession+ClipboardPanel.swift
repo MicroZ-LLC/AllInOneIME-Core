@@ -1,7 +1,7 @@
 import Foundation
 
 extension InputSession {
-    func clipboardPanel(beside active: Composer? = nil) -> PanelModel? {
+    func clipboardPanel() -> PanelModel? {
         let filtered = !clipboard.filter.isEmpty
         guard clipboard.shown, !clipboard.rows.isEmpty || filtered else { return nil }
         let t = InterfaceWords(language: UIText.language)
@@ -12,7 +12,7 @@ extension InputSession {
         let selected = selection.count > 1 ? Set(texts) : []
         let now = services.clipboardHistory.now()
         let passes = clipboard.command || clipboard.passesPasteKey
-        let command = clipboardCommandPanel(active ?? composer)
+        let command = clipboardCommandPanel(composer)
         let length = command == nil ? Self.clipboardRowLength : Self.clipboardRowLengthBeside
         let rows = window.map { index in
             let row = clipboardShownRow(clipboard.rows[index])
