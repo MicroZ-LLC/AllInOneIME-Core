@@ -13,13 +13,19 @@ extension ExtensionSourceManager {
         discard(staged)
     }
 
-    func goesBack(to status: ExtensionSourceStatus) async throws {
-        guard let commit = status.commit else { return }
-        let folder = ExtensionSources.cloneFolder(for: status.url, root: root)
-        let head = try await git.run(ExtensionSources.noHooks + ["rev-parse", "--verify", "-q", "HEAD"], in: folder)
-        guard head.status == 0, head.output.trimmingCharacters(in: .whitespacesAndNewlines) != commit else { return }
-        let result = try await git.run(
-            ExtensionSources.noHooks + ["reset", "-q", "--hard", "--end-of-options", commit], in: folder)
-        guard result.status == 0 else { throw ExtensionSourceError.git(result.errors) }
+    func head(of source: ExtensionSource) async throws -> String {
+        try await run(["rev-parse", "--verify", "-q", "HEAD"], on: source).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    func goesBack(to head: String, _ source: ExtensionSource) async throws {
+        guard try await self.head(of: source) != head else { return }
+        _ = try await run(["reset", "-q", "--hard", "--end-of-options", head], on: source)
+    }
+
+    private func run(_ arguments: [String], on source: ExtensionSource) async throws -> String {
+        let folder = ExtensionSources.cloneFolder(for: source.url, root: root)
+        let result = try await git.run(ExtensionSources.noHooks + arguments, in: folder)
+        guard result.status == 0 else { throw ExtensionSourceError.git(ExtensionSources.gitMessage(result)) }
+        return result.output
     }
 }
