@@ -34,7 +34,7 @@ struct InlineAnswerTests {
     @Test(arguments: [
         ("3+5=", "8"), ("23 * 17 =", " 391"), ("3+5＝", "8"), ("一共3+5=", "8"), ("total 3+5=", "8"), ("（1+2）×3=", "9"),
         ("50%=", "0.5"), ("2^10=", "1024"), ("- 3+5=", "8"), ("1. 3+5=", "8"), ("-3+5=", "2"), ("10÷4=", "2.5"), ("first\n3+5=", "8"),
-        ("note, 3+5=", "8"),
+        ("note, 3+5=", "8"), ("3+5= ", "8"), ("23 * 17 = ", "391"),
     ])
     func aSumIsAnsweredAfterItsEqualsSign(_ typed: String, _ answer: String) {
         #expect(Self.text(typed) == answer)
@@ -43,7 +43,7 @@ struct InlineAnswerTests {
 
     @Test(arguments: [
         "3+5", "5=", "a=", "3+5==", "3!=", "x=3=", "x=3+5=", "1/0=", "3+=", "https://a.com/3/5=", "https://a.com?q&3+5=", "x + 3 =",
-        "a3+5=", "f(3+5)=", "1,000+5=", "$3+5=", "room 12 3+5=", "2026-12-23=", "12:30+5=", "3+5= ", "=", "",
+        "a3+5=", "f(3+5)=", "1,000+5=", "$3+5=", "room 12 3+5=", "2026-12-23=", "12:30+5=", "3+5=  ", "=", "",
     ])
     func noSumElsewhere(_ typed: String) { #expect(Self.text(typed) == nil) }
 
