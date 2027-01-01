@@ -71,7 +71,7 @@ struct SwitchKeyTests {
         #expect(a.sync(at: t(8)).applied.isEmpty && b.sync(at: t(9)).uploaded.isEmpty)
     }
 
-    @Test func underTheInputLanguagesOnTheMacOnly() throws {
+    @Test func underTheInputLanguagesOnEveryPlatform() throws {
         let folder = TestScratch.temporary("switch-key-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -100,7 +100,7 @@ struct SwitchKeyTests {
         #expect(after.fields.first { $0.id == "inputLanguages" }?.help
                 == inItsLanguage(mac) { UIText.inputLanguagesHelp(.capsLock, switches: true) })
         let windows = SettingsService(store: SettingsStore(configURL: url), platform: .windows, library: library)
-        #expect(windows.document().field("switchKey") == nil)
+        #expect(windows.document().field("switchKey")?.choices?.map(\.value) == [.string("shift"), .string("capsLock")])
     }
 
     @Test func theInterfaceNamesTheKeyChosen() {
