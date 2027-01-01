@@ -17,7 +17,7 @@ extension WireServer {
         }
         if let other = connection.focused, other != sid, let session = connection.sessions[other]?.session {
             environment.log("connection \(connection.id): session \(sid) focused without a blur of \(other)")
-            _ = session.blur()
+            _ = session.blur(toAnotherField: true)
             connection.held[other] = nil
         }
         let session = record.session ?? makeSession(sid, record, on: connection)

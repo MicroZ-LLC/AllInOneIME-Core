@@ -67,6 +67,24 @@ struct LayoutTypingTests {
         #expect(press(session, Self.e) == (true, "e"))
     }
 
+    @Test(arguments: ["private", "secure", "layout", "scopes"])
+    func anAccentWaitsOnlyInTheFieldItWasTypedIn(_ change: String) {
+        let session = session()
+        _ = session.focus(serial: 1, field: nil)
+        let before = session.field
+        #expect(press(session, Self.hat) == (true, ""))
+        var changed = before
+        switch change {
+        case "private": changed.scopes = [WireField.privateScope]
+        case "secure": changed.secure = true
+        case "layout": changed.layout += "x"
+        default: changed.scopes = [1]
+        }
+        _ = session.focus(serial: 1, field: changed)
+        if change == "secure" { _ = session.focus(serial: 1, field: before) }
+        #expect(press(session, Self.e) == (true, change == "scopes" ? "ê" : "e"))
+    }
+
     @Test(arguments: [[hat], [hat, backspace]])
     func anAccentTypedWithShiftEndsTheHold(_ keys: [WireKey]) {
         let session = session()

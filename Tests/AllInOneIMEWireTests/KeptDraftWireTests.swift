@@ -15,8 +15,8 @@ struct KeptDraftWireTests {
         return (app, session)
     }
 
-    private func leave(_ app: WireAutocompleteApp) throws {
-        for message in try app.send(.blur(sid: 1)) {
+    private func leave(_ app: WireAutocompleteApp, toAnotherField: Bool = false) throws {
+        for message in try app.send(.blur(sid: 1, reason: toAnotherField ? "anotherField" : "")) {
             guard case let .result(_, _, outputs) = message else { continue }
             app.apply(outputs)
         }
@@ -34,6 +34,16 @@ struct KeptDraftWireTests {
         #expect(app.panelShown && session.composer.shownDraft == typed && session.draftPlace == nil)
         try app.type("o")
         #expect(session.composer.shownDraft == typed + "o" && app.commits.isEmpty)
+    }
+
+    @Test(arguments: [("Dear team\n", "", true), ("", "", false), ("", "more", true)])
+    func anEmptyBoxLeftForAnotherOfItsPageKeepsNothing(_ before: String, _ after: String, _ comesBack: Bool) throws {
+        let app = try WireAutocompleteApp(offers: false)
+        (app.before, app.after) = (before, after)
+        try app.type("@improve helo")
+        try leave(app, toAnotherField: true)
+        try app.focus()
+        #expect(app.panelShown == comesBack && app.commits.isEmpty)
     }
 
     @Test func aWordHalfTypedComesBackToo() throws {

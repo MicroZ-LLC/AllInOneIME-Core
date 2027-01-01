@@ -108,7 +108,7 @@ extension ComposerSession {
         let rest = out.typist?.stopping(insertingRest: insertingRest, in: field, waiting: false) ?? (insertingRest ? out.rest : "")
         remembersTypos(out)
         let outputs = field.outputs + (rest.isEmpty ? [] : put(rest))
-        if insertingRest { typingUnsure = TypingUnsure(out, told: told, in: context, then: outputs) }
+        if insertingRest { typingUnsure = TypingUnsure(out, told: told, in: context, then: outputs, keysBefore: keysTyped) }
         return outputs
     }
 

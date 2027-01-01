@@ -86,6 +86,8 @@ public final class ComposerSession: @unchecked Sendable {
                 context = nil
                 if newField != old { (typingUnsure, privacyTurn) = (nil, privacyTurn + 1) }
             }
+            if newField.keepsNothing != old.keepsNothing { typingForgotten() }
+            if newField.keepsNothing != old.keepsNothing || newField.layout != old.layout { deadKey = nil }
             applyIdentity()
             if isFocused, newField.secure && !old.secure || leavesPrivate { outputs += typedGoesIn() }
         }
@@ -130,7 +132,7 @@ public final class ComposerSession: @unchecked Sendable {
         return outputs { input.apply(composer.passwordFieldTakesOver()) }
     }
 
-    func blur() -> [Output] {
+    func blur(toAnotherField: Bool = false) -> [Output] {
         guard isFocused else { return [] }
         leaving = true
         defer { leaving = false }
@@ -138,7 +140,7 @@ public final class ComposerSession: @unchecked Sendable {
         holding.ends()
         deadKey = nil
         let typed = typingStops(insertingRest: true)
-        input.keepsDrafts = draftMayWait
+        input.keepsDrafts = draftMayWait && !(toAnotherField && looksEmpty)
         let left = outputs { input.handle(.blur).outputs }
         draftWaits()
         ghostShowing.left()

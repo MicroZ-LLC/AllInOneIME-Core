@@ -101,10 +101,10 @@ import Testing
     func aPrivateFieldTeachesNothingAboutTypos(_ seconds: Double) {
         let field = Field { ($0.typeOutRate, $0.typeOutMistakes) = (40, true) }
         field.takesFixes = false
-        field.typeOut(String(repeating: "the quick brown fox jumps over the lazy dog and runs away again. ", count: 12))
         var hidden = field.session.field
         hidden.scopes = [WireField.privateScope]
         field.base.send(.focus(sid: 1, focus: 1, field: hidden))
+        field.typeOut(String(repeating: "the quick brown fox jumps over the lazy dog and runs away again. ", count: 12))
         field.run(seconds)
         _ = field.session.typingStops(insertingRest: false)
         #expect(field.commits > 20 && !field.host.learned.typosOff(in: hidden.app))
@@ -280,6 +280,17 @@ import Testing
         #expect(field.text == before + "é" + (leaves ? "" : "x"))
     }
 
+    @Test(arguments: [false, true])
+    func aFirstCharacterRefusedIsNotPutInFrontOfOtherText(_ leaves: Bool) throws {
+        let field = Field(), push = try held(field, at: "", of: "é")
+        field.apply(leaves ? outputs(field.base.send(.blur(sid: 1))) : field.base.type("x"))
+        field.text = "Something else"
+        field.answer(push, ok: false)
+        if leaves { _ = field.base.send(.focus(sid: 1, focus: 2, field: nil)) }
+        field.run(5) { _ in false }
+        #expect(field.text == "Something else")
+    }
+
     @Test(arguments: [1, 3], [false, true])
     func whatPutsItBackIsTriedAgainWhenRefusedToo(_ times: Int, _ leaves: Bool) throws {
         let field = Field("so: "), push = try held(field, at: "so: Hel")
@@ -328,6 +339,19 @@ import Testing
         field.typeOut("Hello there")
         field.run { $0.text == "Hel" }
         field.apply(outputs(field.base.send(.focus(sid: 1, focus: 1, field: WireField(app: "win:notepad.exe", secure: true)))))
+        field.apply(leaves ? outputs(field.base.send(.blur(sid: 1))) : field.base.type("x"))
+        field.run(5) { _ in false }
+        #expect(field.text == "Hel" && field.session.typingOut == nil)
+    }
+
+    @Test(arguments: [false, true])
+    func aFieldThatTurnsPrivateGetsNothingOfTheRest(_ leaves: Bool) {
+        let field = Field()
+        field.typeOut("Hello there")
+        field.run { $0.text == "Hel" }
+        var hidden = field.session.field
+        hidden.scopes = [WireField.privateScope]
+        field.apply(outputs(field.base.send(.focus(sid: 1, focus: 1, field: hidden))))
         field.apply(leaves ? outputs(field.base.send(.blur(sid: 1))) : field.base.type("x"))
         field.run(5) { _ in false }
         #expect(field.text == "Hel" && field.session.typingOut == nil)

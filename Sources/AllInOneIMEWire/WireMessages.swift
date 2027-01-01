@@ -251,7 +251,7 @@ extension ClientFrame: Codable {
                 sid: try sid(), focus: try c.decodeIfPresent(UInt32.self, forKey: .focus) ?? 0,
                 field: try c.decodeIfPresent(WireField.self, forKey: .field))
         case "blur":
-            message = .blur(sid: try sid())
+            message = .blur(sid: try sid(), reason: try c.decodeIfPresent(String.self, forKey: .reason) ?? "")
         case "close":
             message = .close(sid: try sid())
         case "keyDown", "keyUp":
@@ -298,8 +298,8 @@ extension ClientFrame: Codable {
             try c.encode(frame.t, forKey: .t)
             try c.encode(frame.key, forKey: .key)
             try c.encodeIfPresent(frame.ctx, forKey: .ctx)
-        case let .endComposition(_, reason):
-            try c.encode(reason, forKey: .reason)
+        case let .endComposition(_, reason), let .blur(_, reason):
+            try c.encodeIfPresent(reason.isEmpty ? nil : reason, forKey: .reason)
         case let .caret(_, rect, hwnd, exact, font):
             try c.encode(rect, forKey: .rect)
             try c.encodeIfPresent(hwnd, forKey: .hwnd)
@@ -325,7 +325,7 @@ extension ClientFrame: Codable {
             try c.encode(action.name, forKey: .action)
             try c.encodeIfPresent(action.item, forKey: .item)
             try c.encodeIfPresent(action.value, forKey: .value)
-        case .blur, .close, .secureField, .ping, .settingsGet, .panelGet, .unknown:
+        case .close, .secureField, .ping, .settingsGet, .panelGet, .unknown:
             break
         }
     }

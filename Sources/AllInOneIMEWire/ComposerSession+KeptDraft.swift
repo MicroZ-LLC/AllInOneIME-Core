@@ -47,6 +47,11 @@ extension WireServer {
 extension ComposerSession {
     var draftMayWait: Bool { !textStaysHere && context?.after != nil }
 
+    var looksEmpty: Bool {
+        guard let context else { return true }
+        return context.before.isEmpty && context.selText.isEmpty && context.after?.isEmpty ?? true
+    }
+
     func draftWaits() {
         guard input.keepsDraft else { return draftPlace = nil }
         input.holdKeptDraft()

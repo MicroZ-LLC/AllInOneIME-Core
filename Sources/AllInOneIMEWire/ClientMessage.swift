@@ -4,7 +4,7 @@ public enum ClientMessage: Equatable, Sendable {
     case hello(Hello)
     case open(sid: UInt32, field: WireField)
     case focus(sid: UInt32, focus: UInt32, field: WireField?)
-    case blur(sid: UInt32)
+    case blur(sid: UInt32, reason: String = "")
     case close(sid: UInt32)
     case keyDown(KeyFrame)
     case keyUp(KeyFrame)
@@ -45,7 +45,7 @@ public enum ClientMessage: Equatable, Sendable {
 
     public var sid: UInt32? {
         switch self {
-        case let .open(sid, _), let .focus(sid, _, _), let .blur(sid), let .close(sid), let .endComposition(sid, _),
+        case let .open(sid, _), let .focus(sid, _, _), let .blur(sid, _), let .close(sid), let .endComposition(sid, _),
             let .caret(sid, _, _, _, _):
             return sid
         case let .keyDown(frame), let .keyUp(frame):
