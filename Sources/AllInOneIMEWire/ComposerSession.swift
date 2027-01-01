@@ -29,7 +29,10 @@ public final class ComposerSession: @unchecked Sendable {
     public var makeAutocomplete: ((ComposerSession) -> AutocompleteLine?)?
     var suggesting = Suggesting()
 
-    private var panelShown = false
+    private(set) var panelShown = false
+    private(set) var leaving = false
+    lazy var holding = ShiftHolding(host.shiftHold)
+    var hintsAtShiftHold = false
     private var secureNoticeShown = false
     private var alive = true
     private var keyInForeground: Bool?
@@ -84,13 +87,16 @@ public final class ComposerSession: @unchecked Sendable {
             secureNoticeShown = false
             context = nil
             host.sessionFocused(self)
-            outputs += autocompleteFocused()
+            outputs += autocompleteFocused() + translateModeFocused()
         }
         return outputs
     }
 
     func blur() -> [Output] {
         guard isFocused else { return [] }
+        leaving = true
+        defer { leaving = false }
+        shiftHoldEnds()
         let outputs = clipboardLeft() + autocompleteLeft() + map(composer.leaveField(), from: .async) + hidePanel()
         (isFocused, context) = (false, nil)
         host.fieldLeft(in: self)
@@ -112,6 +118,8 @@ public final class ComposerSession: @unchecked Sendable {
     }
 
     func endComposition(reason: String) -> [Output] {
+        leaving = true
+        defer { leaving = false }
         let effects = reason == "timeout" ? composer.appTookMarkedText() : composer.leaveField()
         return clipboardLeft() + autocompleteLeft() + map(effects, from: .async) + hidePanel()
     }
@@ -137,17 +145,19 @@ public final class ComposerSession: @unchecked Sendable {
             if frame.key.isRepeat { return (false, []) }
             return (false, flagsChanged(key, t: frame.t))
         }
+        shiftHoldEnds()
         var gate: [Output] = []
         if field.secure {
             gate = clipboardLeft()
             if composer.isComposing { gate += map(composer.passwordFieldTakesOver(), from: .key) }
             if !secureNoticeShown, !key.text.isEmpty {
                 secureNoticeShown = true
-                host.perform(.notice(Self.secureNotice), in: self)
+                host.perform(.notice(host.worded(Self.secureNotice, in: self)), in: self)
             }
             return (false, gate)
         }
         secureNoticeShown = false
+        if composer.translateMode != nil { host.typedWhileTranslating(in: self) }
         if let written = composer.selection?.range, let now = frame.ctx?.selection, now != written {
             log("session \(sid): the selection moved under a command: given up")
             gate += map(composer.selectionMoved(), from: .key)
@@ -161,7 +171,7 @@ public final class ComposerSession: @unchecked Sendable {
         if suggestion.handled { return (true, gate) }
         let response = composer.handleKeyDown(event)
         gate += map(response.effects, from: .key)
-        return (response.handled, gate + autocompleteAfterKey(event, response))
+        return (response.handled, gate + autocompleteAfterKey(event, response) + translateChipBack())
     }
 
     func keyUp(_ frame: KeyFrame) -> (handled: Bool, outputs: [Output]) {
@@ -174,6 +184,7 @@ public final class ComposerSession: @unchecked Sendable {
         guard !field.secure else { return [] }
         let change = ModifierChange(key: key.key, modifiers: key.modifiers, timestamp: Double(t) / 1000)
         if let outputs = clipboardModifiers(change) { return outputs }
+        shiftMoved(change)
         return map(composer.handleFlagsChanged(key: change.key, modifiers: change.modifiers, timestamp: change.timestamp), from: .key)
     }
 
@@ -259,7 +270,7 @@ public final class ComposerSession: @unchecked Sendable {
     private func panel(shown: Bool) -> [Output] {
         host.panel(shown: shown, in: self)
         waitForOneAtList()
-        return tellPanel(shown || suggesting.up)
+        return tellPanel(shown || suggesting.up || showsTranslateChip)
     }
 
     func tellPanel(_ shown: Bool) -> [Output] {
@@ -273,12 +284,12 @@ public final class ComposerSession: @unchecked Sendable {
 
     private func refusal(of effect: Composer.Effect, from origin: Origin) -> String? {
         guard Self.isPrivileged(effect) else { return nil }
-        if !peer.trusted { return Self.untrustedNotice }
+        if !peer.trusted { return host.worded(Self.untrustedNotice, in: self) }
         if origin == .key {
             if keyInForeground == nil { keyInForeground = host.ownsForeground(peer) }
-            if keyInForeground == false { return Self.backgroundNotice }
+            if keyInForeground == false { return host.worded(Self.backgroundNotice, in: self) }
         } else if case .readFrontContext = effect, !host.ownsForeground(peer) {
-            return Self.backgroundNotice
+            return host.worded(Self.backgroundNotice, in: self)
         }
         return nil
     }
@@ -344,9 +355,9 @@ public final class ComposerSession: @unchecked Sendable {
         String(String(describing: effect).prefix { $0 != "(" })
     }
 
-    static let secureNotice = "Secure input: the input method is paused, keys go straight in"
-    static let untrustedNotice = "Not available in this app (it runs sandboxed)"
-    static let backgroundNotice = "Not run: the app isn't in the foreground"
+    public static let secureNotice = "Secure input: the input method is paused, keys go straight in"
+    public static let untrustedNotice = "Not available in this app (it runs sandboxed)"
+    public static let backgroundNotice = "Not run: the app isn't in the foreground"
 
     private func applyIdentity() {
         if let app = peer.app { field.app = app }

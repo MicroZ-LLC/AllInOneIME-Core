@@ -44,6 +44,9 @@ final class ManualQueue: WireQueue, @unchecked Sendable {
 final class TestHost: WireHost, @unchecked Sendable {
     var provider: ScriptedProvider?
     var foreground = true
+    var translating: TranslateMode.Session?
+    var holdsToTranslate = true
+    var timers: ManualClock?
     private let lock = NSLock()
     private var log: [String] = []
     private var known: [UInt32: ComposerSession] = [:]
@@ -92,6 +95,20 @@ final class TestHost: WireHost, @unchecked Sendable {
     func ownsForeground(_ peer: WirePeer) -> Bool { foreground }
 
     func sessionClosed(_ session: ComposerSession) { provider?.cancel(in: session) }
+
+    var shiftHold: ShiftHoldProbe { ShiftHoldProbe(now: { [weak self] in self?.timers?.now ?? 0 }) }
+
+    func holdingShiftTranslates(in session: ComposerSession) -> Bool { holdsToTranslate }
+
+    func shiftHeld(_ due: TranslateMode.ShiftHold.Due, in session: ComposerSession) { record("shift held: \(due)") }
+
+    func shiftHoldEnded(in session: ComposerSession) { record("shift hold ended") }
+
+    func translateSession(in session: ComposerSession) -> TranslateMode.Session? { translating }
+
+    func later(_ seconds: TimeInterval, _ work: @escaping @Sendable () -> Void) {
+        if let timers { _ = timers.after(seconds, work) } else { SystemClock().after(seconds, work) }
+    }
 }
 
 final class TestEngine: @unchecked Sendable {

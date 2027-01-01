@@ -20,6 +20,13 @@ public protocol WireHost: AnyObject, Sendable {
     func pressPaste(in session: ComposerSession) -> Bool
     func pastesWithAnotherKey(_ session: ComposerSession) -> Bool
     func ghostChanged(in session: ComposerSession)
+    func worded(_ notice: String, in session: ComposerSession) -> String
+    var shiftHold: ShiftHoldProbe { get }
+    func holdingShiftTranslates(in session: ComposerSession) -> Bool
+    func shiftHeld(_ due: TranslateMode.ShiftHold.Due, in session: ComposerSession)
+    func shiftHoldEnded(in session: ComposerSession)
+    func translateSession(in session: ComposerSession) -> TranslateMode.Session?
+    func typedWhileTranslating(in session: ComposerSession)
     func later(_ seconds: TimeInterval, _ work: @escaping @Sendable () -> Void)
 }
 
@@ -42,6 +49,13 @@ extension WireHost {
     public func runsWhatIsTyped(_ session: ComposerSession) -> Bool { ComposerSession.isTerminal(session.field.process) }
     public func usesSelection(_ session: ComposerSession) -> Bool { true }
     public func ghostChanged(in session: ComposerSession) {}
+    public func worded(_ notice: String, in session: ComposerSession) -> String { notice }
+    public var shiftHold: ShiftHoldProbe { ShiftHoldProbe() }
+    public func holdingShiftTranslates(in session: ComposerSession) -> Bool { false }
+    public func shiftHeld(_ due: TranslateMode.ShiftHold.Due, in session: ComposerSession) {}
+    public func shiftHoldEnded(in session: ComposerSession) {}
+    public func translateSession(in session: ComposerSession) -> TranslateMode.Session? { nil }
+    public func typedWhileTranslating(in session: ComposerSession) {}
     public func later(_ seconds: TimeInterval, _ work: @escaping @Sendable () -> Void) { SystemClock().after(seconds, work) }
 }
 
