@@ -8,6 +8,13 @@ extension PanelPresenter {
         return model
     }
 
+    func plainFooter(_ composer: Composer) -> String {
+        guard composer.wordsToPick else { return t.tr("\(terms.enter) 放进去", "\(terms.enter) puts it in") }
+        return composer.magicChord.map { MagicKeyText.pinyinFooter(chord: $0, language: language) }
+            ?? t.tr("空格 选词 · 开头打 @ 用命令", "Space picks · type @ first for commands")
+            .replacingOccurrences(of: "@", with: composer.commandTrigger)
+    }
+
     func lettersFooter(_ composer: Composer) -> String {
         composer.typesZhuyin
             ? t.tr("空格 选词 · \(terms.enter) 放进去", "Space picks · \(terms.enter) puts it in")
