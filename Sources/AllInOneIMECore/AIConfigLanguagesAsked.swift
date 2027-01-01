@@ -23,6 +23,13 @@ extension AIConfig {
         }
     }
 
+    static func readable(_ note: String, _ env: Environment) -> Bool {
+        func isCJK(_ text: String) -> Bool { text.contains(where: AIConfigFit.Words.isCJK) }
+        let interface = ["zh", "ja", "ko"].contains(String(env.language.prefix(2)))
+        return note.contains(where: \.isLetter)
+            && (env.typedText.isEmpty || [interface, isCJK(env.typedText)].contains(isCJK(note)))
+    }
+
     struct LanguagesAsked {
         let sentence: String
         let words: AIConfigFit.Words
@@ -63,6 +70,10 @@ extension AIConfig {
             case .setting(.inputLanguages):
                 return namesLanguages && !onlyTranslates
                     || addsNamedScripts(change.value.strings?.compactMap(AIConfig.inputLanguage), to: config.inputLanguages)
+            case .setting(.typeOutRate):
+                guard case let .number(rate) = change.value, !says(Self.turningWords) else { return true }
+                let (faster, slower) = (says(Self.fasterWords), says(Self.slowerWords))
+                return faster == slower || (faster ? rate >= config.typeOutRate : rate <= config.typeOutRate)
             default: return true
             }
         }
@@ -135,6 +146,20 @@ extension AIConfig {
         static let addingWords = [
             "add", "also", "as well", "too", "还要", "還要", "追加", "추가", "hinzu", "auch", "ajout", "aussi", "añad", "agreg",
             "también", "adicion", "também",
+        ]
+
+        static let fasterWords = [
+            "faster", "quicker", "speed up", "快一点", "快一點", "快点", "快點", "快些", "快一些", "更快", "加快", "调快", "調快", "速く", "빠르게", "더 빨리",
+            "schneller", "plus vite", "plus rapide", "accélère", "más rápido", "mais rápido",
+        ]
+
+        static let slowerWords = [
+            "slower", "slow down", "慢一点", "慢一點", "慢点", "慢點", "慢些", "慢一些", "更慢", "放慢", "调慢", "調慢", "遅く", "느리게", "더 천천히",
+            "langsamer", "plus lent", "ralentis", "más lento", "mais lento",
+        ]
+
+        static let turningWords = [
+            "too", "not", "don't", "太", "不", "别", "別", "すぎ", "너무", "zu", "nicht", "trop", "pas", "demasiado", "muito", "não",
         ]
 
         static let keepingWords = ["keep", "保留", "留着", "留著", "残し", "유지", "behalt", "gard", "conserv", "mant"]
