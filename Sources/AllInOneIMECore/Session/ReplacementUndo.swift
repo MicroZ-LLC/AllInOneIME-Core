@@ -14,7 +14,7 @@ public struct ReplacementUndo: Equatable, Sendable {
     public func caret(selected: Range<Int>?, read: (Range<Int>) -> String?) -> Int? {
         let restored = range(of: original), end = restored.upperBound
         guard let selected, selected != end..<end, restored.lowerBound <= selected.lowerBound, selected.upperBound <= end,
-            read(restored) == original
+            read(restored) == original, original.hasPrefix(put) || !isStillPut(read: read)
         else { return nil }
         return end
     }
