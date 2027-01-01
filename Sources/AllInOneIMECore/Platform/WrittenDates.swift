@@ -196,7 +196,7 @@ extension WrittenDates {
     }()
 
     private static let numbers = ReminderPattern(
-        "(?<![0-9/.\\-])(?:(?<year>20[0-9]{2})([/.\\-])(?<month>[0-9]{1,2})\\2(?<day>[0-9]{1,2})"
+        "(?<![0-9/.\\-])(?!24/7(?![0-9/]))(?:(?<year>20[0-9]{2})([/.\\-])(?<month>[0-9]{1,2})\\2(?<day>[0-9]{1,2})"
             + "|(?<first>[0-9]{1,2})/(?<second>[0-9]{1,2})(?:/(?<last>20[0-9]{2}|[0-9]{2}))?)(?![0-9/\\-]|\\.[0-9]|\\s*(?:cups?|of|tsp|tbsp|lbs?|inch|%|杯|磅|斤|勺|[个個]))",
         groups: ["year", "month", "day", "first", "second", "last"])
 

@@ -121,6 +121,14 @@ extension SettingsService {
         return Task.isCancelled ? .failure(Self.cancelled(action.field)) : Self.done(action, failure: failure)
     }
 
+    func stopsRun(_ action: SettingsAction) -> Bool {
+        changing {
+            let stopped = stopTrial(action.field) || stop(field: action.field, where: { action.item == nil || $0 == action.item })
+            if stopped { revisionValue += 1 }
+            return stopped
+        }
+    }
+
     func commandTryOut(_ action: SettingsAction) async -> Result<SettingsActionOutcome, SettingsProblem>? {
         guard action.field == CommandShelfSettings.field, action.name == SettingsAction.test, let commandShelf else { return nil }
         let (config, entries) = locked { (store.config, libraryEntries) }

@@ -14,13 +14,19 @@ extension ExtensionSourceManager {
         discard(staged)
     }
 
-    func head(of source: ExtensionSource) async throws -> String {
-        try await run(["rev-parse", "--verify", "-q", "HEAD"], on: source).trimmingCharacters(in: .whitespacesAndNewlines)
+    struct Checkout: Equatable {
+        let head: String
+        let changes: String
     }
 
-    func goesBack(to head: String, _ source: ExtensionSource) async throws {
-        guard try await self.head(of: source) != head else { return }
-        _ = try await run(["reset", "-q", "--hard", head], on: source)
+    func checkout(of source: ExtensionSource) async throws -> Checkout {
+        let head = try await run(["rev-parse", "--verify", "-q", "HEAD"], on: source).trimmingCharacters(in: .whitespacesAndNewlines)
+        return Checkout(head: head, changes: try await run(["status", "--porcelain", "--untracked-files=no"], on: source))
+    }
+
+    func goesBack(to checkout: Checkout, _ source: ExtensionSource) async throws {
+        guard try await self.checkout(of: source) != checkout else { return }
+        _ = try await run(["reset", "-q", "--hard", checkout.head], on: source)
     }
 
     private func run(_ arguments: [String], on source: ExtensionSource) async throws -> String {
