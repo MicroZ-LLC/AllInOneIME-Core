@@ -204,6 +204,43 @@ struct AIConfigLanguagesAskedTests {
                 == [.english, .chinese, .french])
     }
 
+    @Test(arguments: [
+        "add French", "加上法语", "also French please", "フランス語を追加して", "enable French", "I want to type in French", "启用法语",
+        "フランス語も使いたい", "프랑스어도 추가해 줘", "aktiviere Französisch",
+    ])
+    func addingALanguageDoesNotMakeItTheDefault(_ sentence: String) async throws {
+        let answered: [Language] = [.french, .english, .chinese]
+        #expect(try await inputs(sentence, answered: answered, inUse: [.english, .chinese]) == [.english, .chinese, .french])
+    }
+
+    @Test(arguments: ["add French", "加上法语", "keep French", "保留法语"])
+    func aLanguageInUseIsNotMovedByAddingOrKeepingIt(_ sentence: String) async throws {
+        let inUse: [Language] = [.english, .chinese, .french]
+        #expect(try await inputs(sentence, answered: [.french, .english, .chinese], inUse: inUse) == nil)
+        #expect(try await inputs(sentence, answered: [.chinese, .english, .french], inUse: inUse) == nil)
+    }
+
+    @Test(arguments: ["add French and make it the default", "add French and put it first", "加上法语，放在最前面", "加上法语，设为默认",
+                      "add French before English", "把法语加到最上面", "フランス語を一番上に追加して", "프랑스어를 맨 위에 추가해 줘",
+                      "Französisch ganz oben hinzufügen", "ajoute le français en tête", "añade francés al principio"])
+    func aLanguageAddedGoesFirstWhenTheSentenceAsks(_ sentence: String) async throws {
+        #expect(
+            try await inputs(sentence, answered: [.french, .english, .chinese], inUse: [.english, .chinese])
+                == [.french, .english, .chinese])
+    }
+
+    @Test(arguments: ["remove Korean", "去掉韩语", "remove Korean, keep Chinese and English", "只留中文和英文"])
+    func takingALanguageAwayLeavesTheOrder(_ sentence: String) async throws {
+        #expect(
+            try await inputs(sentence, answered: [.chinese, .english], inUse: [.english, .chinese, .korean]) == [.english, .chinese])
+    }
+
+    @Test(arguments: ["replace Korean with French", "把韩语换成法语"])
+    func aReplacementTakesNoOtherLanguagesPlace(_ sentence: String) async throws {
+        let inUse: [Language] = [.english, .chinese, .korean]
+        #expect(try await inputs(sentence, answered: [.french, .english, .chinese], inUse: inUse) == [.english, .chinese, .french])
+    }
+
     @Test(arguments: ["put English last", "把英语放到最后", "Chinese first"])
     func theOrderChangesWhenTheSentenceAsks(_ sentence: String) async throws {
         #expect(try await inputs(sentence, answered: [.chinese, .english], inUse: [.english, .chinese]) == [.chinese, .english])

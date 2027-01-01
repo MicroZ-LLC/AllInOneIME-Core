@@ -101,10 +101,21 @@ extension AIConfig {
             }
             let stay = inUse.filter { !gone.contains($0) }
             let added = known.filter { !inUse.contains($0) }
-            let firstIsAsked = added.isEmpty || known.first == stay.first || known.first.map(verbs.names) == true
+            let firstIsAsked =
+                known.first == stay.first || asksForOrder
+                || takesTheFirstPlace(known.first, verbs, gone: gone, from: inUse)
             let whole = stay.allSatisfy(known.contains) && firstIsAsked ? known : stay + added
             return whole.isEmpty || whole == inUse ? nil : Change(key: change.key, value: .array(whole.map { .string($0.rawValue) }))
         }
+
+        private func takesTheFirstPlace(_ language: Language?, _ verbs: LanguageVerbs, gone: [Language], from inUse: [Language]) -> Bool {
+            guard let language, let first = inUse.first else { return true }
+            guard inUse.contains(language) else { return gone.contains(first) && verbs.verb(of: language) != .adds }
+            return gone.isEmpty
+                && !Language.allCases.contains { verbs.names($0) && [.adds, .keeps].contains(verbs.verb(of: $0)) }
+        }
+
+        private var asksForOrder: Bool { asksForDefault || says(Self.orderWords) }
 
         private var namesLanguages: Bool {
             says(Self.names) || says(Self.languageWords)
@@ -156,6 +167,16 @@ extension AIConfig {
         static let defaultWords = [
             "default", "start", "默认", "默認", "预设", "預設", "デフォルト", "既定", "기본", "standard", "par défaut", "défaut", "predeterminad",
             "por defecto", "padrão",
+        ]
+
+        static let orderWords = [
+            "first", "last", "front", "order", "reorder", "top", "primary", "main", "beginning", "before", "ahead", "end", "switch to",
+            "最前", "最上", "前面", "前边", "前邊", "之前", "开头", "開頭", "置顶", "置頂", "首位", "首选", "首選", "第一", "优先", "優先",
+            "顺序", "順序", "排序", "最后", "最後", "后面", "後面", "末尾", "主要", "先頭", "最初", "順番", "一番", "トップ", "メイン",
+            "먼저", "첫", "맨 앞", "맨앞", "맨 위", "맨위", "순서", "우선", "주 언어", "맨 뒤", "맨뒤",
+            "zuerst", "erste", "zuletzt", "reihenfolge", "oben", "anfang", "ende", "haupt",
+            "premier", "première", "dernier", "ordre", "en tête", "début", "principal", "à la fin",
+            "primer", "último", "orden", "principio", "al final", "primeir", "ordem", "início", "topo", "no fim",
         ]
 
         static let anyCase: String.CompareOptions = [.regularExpression, .caseInsensitive]
