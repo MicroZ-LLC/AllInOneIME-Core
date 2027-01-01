@@ -72,6 +72,7 @@ struct TypingOut {
     var refusals = 0
     var clicked = false, settles = false
     var start: Int?
+    var walk: CaretWalk?
     var caretBack: Int?
 
     var hasGivenUp: Bool { refusals > Self.patience }
@@ -136,7 +137,7 @@ extension ComposerSession {
     func typingOutBeforeKey(_ key: ReadKey, _ told: WireContext?) -> (handled: Bool, outputs: [Output]) {
         typingAsksAgain()
         if key.key == .escape { restSent = nil }
-        guard typingOut != nil else { return (false, []) }
+        guard typingOut != nil, typingOut?.walk?.takes(key.key, key.modifiers) != true else { return (false, []) }
         return key.key == .escape ? (true, typingStops(insertingRest: false)) : (false, typingEnds(in: told))
     }
 

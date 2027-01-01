@@ -5,34 +5,20 @@ struct TypedBeforeClick {
     static let settles = 0.3
     static let compared = 20
 
-    let atTheEnd: WireContext
-    private let passed: [UInt16], between: [UInt16]
-
-    var hasMoved: Bool { !passed.isEmpty || !between.isEmpty }
+    let stepsToTheEnd: Int
 
     init?(_ typed: String, endsAt end: Int, in context: WireContext) {
         guard !typed.isEmpty, context.comp == nil, let selection = context.selection, selection.isEmpty else { return nil }
         let (caret, typed) = (selection.lowerBound, Array(typed.utf16))
-        var (before, after) = (Array(context.before.utf16), Array((context.after ?? "").utf16))
-        if caret <= end {
-            guard after.count >= end - caret else { return nil }
-            (passed, between) = (Array(after.prefix(end - caret)), [])
-            before += passed
-            after.removeFirst(passed.count)
-        } else {
-            guard before.count >= caret - end else { return nil }
-            (passed, between) = ([], Array(before.suffix(caret - end)))
-            before.removeLast(between.count)
-            after = between + after
-        }
-        guard (passed + between).allSatisfy(Self.isPlain), before.count >= min(typed.count, passed.count + Self.compared),
+        var before = Array(context.before.utf16)
+        let after = (context.after ?? "").utf16, passed = after.prefix(max(end - caret, 0)), between = before.suffix(max(caret - end, 0))
+        guard passed.count == max(end - caret, 0), between.count == max(caret - end, 0) else { return nil }
+        stepsToTheEnd = String(decoding: passed, as: UTF16.self).count - String(decoding: between, as: UTF16.self).count
+        before.removeLast(between.count)
+        before += passed
+        guard before.count >= min(typed.count, passed.count + Self.compared),
             zip(before.reversed(), typed.reversed()).allSatisfy({ Self.spaced($0) == Self.spaced($1) })
         else { return nil }
-        var context = context
-        context.sel = [end, end]
-        context.before = String(decoding: before, as: UTF16.self)
-        if context.after != nil { context.after = String(decoding: after, as: UTF16.self) }
-        atTheEnd = context
     }
 
     static func end(of typed: String, in context: WireContext) -> Int? {
@@ -46,24 +32,28 @@ struct TypedBeforeClick {
         return caret + typed.count - place
     }
 
-    private static func isPlain(_ unit: UInt16) -> Bool {
-        unit == 0x09 || unit >= 0x20 && ![0x85, 0x2028, 0x2029, 0xFFFC].contains(unit)
+    private static func spaced(_ unit: UInt16) -> UInt16 { unit == 0xA0 ? 0x20 : unit }
+}
+
+struct CaretWalk {
+    static let atOnce = 40
+    static let takes = 0.6
+
+    let isForward: Bool
+    private(set) var keys: Int
+    let left: Int
+
+    init(_ steps: Int) {
+        (isForward, keys) = (steps > 0, min(abs(steps), Self.atOnce))
+        left = steps - (steps > 0 ? keys : -keys)
     }
 
-    private static func spaced(_ unit: UInt16) -> UInt16 { unit == 0xA0 ? 0x20 : unit }
+    var back: Int { isForward ? -keys : keys }
 
-    func fromTheCaret(_ outputs: [Output]) -> [Output] {
-        guard hasMoved else { return outputs }
-        var (deletes, text) = (0, [UInt16]())
-        for case let .commit(new, before, _, _) in outputs {
-            deletes += max(before - text.count, 0)
-            text.removeLast(min(before, text.count))
-            text += new.utf16
-        }
-        guard deletes > 0 || !text.isEmpty else { return [] }
-        let kept = Array(passed.prefix(max(passed.count - deletes, 0)))
-        let put = String(decoding: kept + text + between, as: UTF16.self)
-        return [.commit(text: put, deleteBefore: between.count + max(deletes - passed.count, 0), deleteAfter: passed.count)]
+    mutating func takes(_ key: Key, _ modifiers: Modifiers) -> Bool {
+        guard keys > 0, key == .arrow(isForward ? .right : .left), modifiers.subtracting(.sides).isEmpty else { return false }
+        keys -= 1
+        return true
     }
 }
 
@@ -79,7 +69,7 @@ extension ComposerSession {
     func typingEnds(in told: WireContext?) -> [Output] {
         guard let out = typingOut, out.settles || clickedWhileTyping() else { return typingStops(insertingRest: true) }
         guard !host.runsWhatIsTyped(self) else { return typingStops(insertingRest: true) }
-        guard let told, let place = place(of: out, in: told), !place.hasMoved else { return typingIsDropped() }
+        guard let told, let place = place(of: out, in: told), place.stepsToTheEnd == 0 else { return typingIsDropped() }
         context = told
         return typingStops(insertingRest: true)
     }
@@ -93,7 +83,7 @@ extension ComposerSession {
         guard let told, !host.runsWhatIsTyped(self) else { return typingStops(insertingRest: true) }
         let progress = [(out.typist, out.begun)] + (out.push == nil ? [] : [out.beforePush])
         let places = progress.compactMap { place(of: out, typed: $0, in: told) }
-        let moved = !places.isEmpty && places.allSatisfy(\.hasMoved)
+        let moved = !places.isEmpty && places.allSatisfy { $0.stepsToTheEnd != 0 }
         return moved ? typingIsDropped() : typingStops(insertingRest: true)
     }
 
@@ -104,14 +94,22 @@ extension ComposerSession {
             guard let self, let out = typingOut, out.id == id, out.push == nil else { return }
             guard let context else { return restIsRefused(out) }
             guard !field.secure, let place = place(of: out, in: context) else { return send(typingIsDropped()) }
-            self.context = place.atTheEnd
+            guard out.walk?.left ?? place.stepsToTheEnd == place.stepsToTheEnd else { return send(typingIsDropped()) }
+            self.context = context
+            guard place.stepsToTheEnd == 0 else { return caretWalks(place.stepsToTheEnd) }
             let outputs = typingStops(insertingRest: true)
-            self.context = place.hasMoved ? nil : context
             guard !outputs.isEmpty else { return }
             (lastPush, restSent) = (nil, out)
-            send(place.fromTheCaret(outputs))
+            send(outputs)
             if let lastPush { puttingIn[lastPush] = { [weak self] in self?.restIsAnswered(id, ok: $0) } }
         }
+    }
+
+    private func caretWalks(_ steps: Int) {
+        let walk = CaretWalk(steps)
+        typingOut?.walk = walk
+        host.perform(.moveCaret(back: walk.back, after: nil), in: self)
+        typesNext(after: CaretWalk.takes)
     }
 
     private func restIsAnswered(_ id: Int, ok: Bool) {

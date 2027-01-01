@@ -54,6 +54,7 @@ final class TestHost: WireHost, @unchecked Sendable {
     let learned = LearnedStore(file: nil, autocomplete: AutocompleteStore(), temperature: TemperatureSupport(file: nil))
     let reportTrace = ReportTraceRecorder()
     var title = ""
+    let caretMoves = Locked<[Int]>(initialState: [])
     let conversationAsked = Locked<(@Sendable () -> Void)?>(initialState: nil)
     var capsLockCanGoOff = false
     private(set) var capsLockTurnedOff = 0
@@ -120,7 +121,10 @@ final class TestHost: WireHost, @unchecked Sendable {
     }
 
     func perform(_ output: SessionOutput, in session: ComposerSession) {
-        if case .moveCaret = output { record("sid \(session.sid): moveCaret") }
+        if case let .moveCaret(back, _) = output {
+            record("sid \(session.sid): moveCaret")
+            caretMoves.withLock { $0.append(back) }
+        }
         guard case let .notice(text) = output else { return }
         hinting = text == Self.shiftHint
         if !hinting { record("sid \(session.sid): notice \(text)") }

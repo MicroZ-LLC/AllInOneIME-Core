@@ -66,9 +66,33 @@ import Testing
     }
 
     @Test(arguments: ["\nbye", " \u{FFFC}bye"])
-    func linesAndPicturesAreNotWrittenAnew(_ next: String) {
+    func linesAndPicturesInBetweenStay(_ next: String) {
         let field = clicked { ($0.text, $0.behind) = ($0.text + next, 1) }
-        #expect(settled(field) == "so: Hel" + next)
+        #expect(settled(field) == "so: Hello there" + next)
+    }
+
+    @Test func aLongWayBackIsWalkedInParts() {
+        let field = Field(), words = String(repeating: "one two three ", count: 20)
+        field.typeOut(words)
+        field.run { $0.text.count == 200 }
+        field.clicked.withLock { $0 = true }
+        field.behind = 130
+        let commits = field.commits
+        #expect(settled(field) == words && field.commits == commits + 1)
+    }
+
+    @Test func aCaretThatDoesNotWalkGetsNothingAndIsNotMovedAgain() {
+        let field = clicked { ($0.behind, $0.takesArrows) = (2, false) }
+        #expect(settled(field) == "so: Hel")
+        #expect(field.host.performed.count { $0.hasSuffix("moveCaret") } == 1)
+    }
+
+    @Test(arguments: [0x58, 0x25] as [UInt16])
+    func aKeyOfTheUsersWhileTheCaretWalksGivesTheRestUp(_ vk: UInt16) {
+        let field = clicked { ($0.behind, $0.takesArrows) = (2, false) }
+        field.run(0.5) { _ in false }
+        field.apply(key(field, vk, vk == 0x58 ? "x" : ""))
+        #expect(settled(field) == "so: Hel")
     }
 
     @Test(arguments: ["\n", "\r\n", "\r"])
