@@ -310,6 +310,8 @@ struct Quality079PrivateWritersAcceptanceTests {
         .init(path: "AllInOneIMECore/PluginLibrary.swift", fragment: "encode(record).write(to: temporary", why: "a plugin installed"),
         .init(path: "AllInOneIMECore/GitProgram.swift", fragment: "for file in files { try Data().write(to: file) }",
               why: "git's output for the extension sources, for the run: commits, messages"),
+        .init(path: "AllInOneIMECore/ExtensionSources+Apart.swift", fragment: "manager.copyItem(at: item, to: copied)",
+              why: "an extension source's checkout copied for an update or a check: inside a folder made 0700 first, each file and folder ends with its own mode"),
         .init(path: "AllInOneIMECore/MarkdownNotes.swift", fragment: "data.write(to: file, options: .withoutOverwriting)", why: "a note saved into the user's folder (a vault)"),
         .init(path: "AllInOneIMECLI/CLI.swift", fragment: "data.write(to: URL(fileURLWithPath: path))", why: "the command line's output, to the user's path"),
         .init(path: "AllInOneIMECore/Platform/Windows/WindowsProcessLauncher.swift", fragment: "CreateFileW(", why: "the NUL device"),
