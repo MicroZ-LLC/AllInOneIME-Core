@@ -35,5 +35,5 @@
 433 Sources/AllInOneIMECore/WeekStats.swift
 608 Sources/AllInOneIMECore/WeekStatsText.swift
 452 Sources/AllInOneIMERime/Rime.swift
-476 Sources/AllInOneIMEWire/WireMessages.swift
+475 Sources/AllInOneIMEWire/WireMessages.swift
 519 Sources/AllInOneIMEWire/WireServer.swift
