@@ -412,7 +412,7 @@ public enum ExtensionStore {
     }
 
     static func foundProblem(_ file: ExtensionCache.File, at url: URL) -> ScriptCommand.Problem? {
-        if !file.executable { return .notExecutable }
+        if !file.executable, Platform.current.terms.device == .mac { return .notExecutable }
         if Platform.current.files.isQuarantined(url) { return .quarantined }
         return nil
     }

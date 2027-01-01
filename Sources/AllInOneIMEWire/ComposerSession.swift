@@ -9,7 +9,7 @@ public final class ComposerSession: @unchecked Sendable {
     public private(set) var field: WireField
     public private(set) var focusSerial: UInt32 = 0
     public private(set) var isFocused = false
-    public internal(set) var context: WireContext?
+    public internal(set) var context: WireContext? { didSet { if field.secure, context != nil { context = nil } } }
     public private(set) var caret: WireCaret?
     public let allowsForeground: Bool
 
@@ -109,7 +109,10 @@ public final class ComposerSession: @unchecked Sendable {
         if let kept = host.inputKept(for: self), kept.language.map(composer.inputLanguages.contains) ?? composer.hasCode {
             composer.setInput(kept)
         }
-        if textStaysHere { _ = input.fieldTold(nil) }
+        if textStaysHere {
+            _ = input.fieldTold(nil)
+            outputs += self.outputs { input.hideAgentResult() }
+        }
         outputs += self.outputs { input.apply(composer.setTranslateMode(host.translateSession(in: self))) }
         draftFocused()
         if panelShown { outputs += panelNow() }

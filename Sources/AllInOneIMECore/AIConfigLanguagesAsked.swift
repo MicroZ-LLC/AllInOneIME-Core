@@ -85,20 +85,22 @@ extension AIConfig {
 
         private func namesScript(_ language: Language) -> Bool { says(Self.scripts[language]) }
 
-        private func keepingInputLanguages(_ change: Change, inUse: [Language]) -> Change {
+        private func keepingInputLanguages(_ change: Change, inUse: [Language]) -> Change? {
             guard change.key == .setting(.inputLanguages), let codes = change.value.strings else { return change }
             let asked = codes.compactMap(AIConfig.inputLanguage)
-            let lost = inUse.filter { !asked.contains($0) }
-            guard asked.count == codes.count, !lost.isEmpty else { return change }
+            guard asked.count == codes.count, asked != inUse else { return change }
             let verbs = LanguageVerbs(sentence)
-            let onlyTheNamedStay = verbs.onlyTheNamedStay && asked.contains(where: verbs.names)
-            let gone = lost.filter { language in
-                guard verbs.names(language) else { return onlyTheNamedStay || !adds && !lost.contains(where: verbs.names) }
+            let known = asked.filter { inUse.contains($0) || verbs.names($0) || namesScript($0) }
+            let onlyTheNamedStay = verbs.onlyTheNamedStay && known.contains(where: verbs.names)
+            let gone = inUse.filter { language in
+                guard !known.contains(language) else { return false }
+                guard verbs.names(language) else { return onlyTheNamedStay }
                 let verb = verbs.verb(of: language)
                 return verb == .removes || verb == nil && !onlyTheNamedStay
             }
-            let whole = inUse.filter { !gone.contains($0) } + asked.filter { !inUse.contains($0) }
-            return Change(key: change.key, value: .array(whole.map { .string($0.rawValue) }))
+            let stay = inUse.filter { !gone.contains($0) }
+            let whole = stay.allSatisfy(known.contains) ? known : stay + known.filter { !inUse.contains($0) }
+            return whole.isEmpty || whole == inUse ? nil : Change(key: change.key, value: .array(whole.map { .string($0.rawValue) }))
         }
 
         private var namesLanguages: Bool {
@@ -118,8 +120,6 @@ extension AIConfig {
             let rest = sentence.replacingOccurrences(of: Self.translationDefault, with: " ", options: Self.anyCase)
             return LanguagesAsked(rest).says(Self.defaultWords)
         }
-
-        private var adds: Bool { says(Self.addingWords) || matches(Self.addingHan) }
 
         private func says(_ any: [String]?) -> Bool {
             any?.contains { words.contains($0) || plainWords.contains(Self.withoutAccents($0)) } ?? false
@@ -148,12 +148,6 @@ extension AIConfig {
 
         static let typingWords = [
             "type", "types", "typing", "打字", "打中", "打英", "打法", "打韩", "打韓", "tippe", "schreibe", "j'écris", "escribo", "escrevo",
-        ]
-
-        static let addingWords = [
-            "add", "also", "as well", "too", "enable", "turn on", "启用", "啟用", "开启", "開啟", "还要", "還要", "追加", "추가", "hinzu", "auch", "ajout",
-            "aussi", "añad", "agreg",
-            "también", "adicion", "também",
         ]
 
         static let defaultWords = [
@@ -188,7 +182,11 @@ extension AIConfig {
         ]
 
         static let addingHan = #"加(?!拿大|快|速|密|载|載)|[语語文]也|也(?:要|想|用|打|会|會)|[还還](?:想|需|用|打)|語も|어도"#
-        static let letters: [Language: String] = [.english: "英", .chinese: "中(?!午|间|間)|汉语|漢語", .french: "法(?=语|語|文)", .korean: "韩|韓"]
+        static let letters: [Language: String] = [
+            .english: "英", .chinese: "中(?!午|间|間)|[汉漢华華][语語]|(?<![韩韓英法外])[国國][语語]|普通[话話]|[Mm]andarin",
+            .french: "法(?=语|語|文|[、和跟]?[中英韩韓])|(?<=[中英韩韓][、和跟]?)法",
+            .korean: "韩|韓", .hindi: "印地|北印",
+        ]
         static let hanNames = #"[中英日韩韓法德俄西葡意泰越粤粵汉漢][语語文]"#
         static let shortNames = #"[中英日韩韓法德俄西葡泰越粤粵][、和跟,，/+ ]?[中英日韩韓法德俄西葡泰越粤粵](?![午意间間])"#
         static let codes = #"(?<![A-Za-z0-9])(?:EN|ZH|CN|JA|JP|KO|KR|FR|DE|ES|PT|RU)(?![A-Za-z0-9])"#

@@ -62,6 +62,7 @@ struct PromptPlatformTests {
         text.replacingOccurrences(of: #"\bmacOS\b"#, with: "Windows", options: .regularExpression)
             .replacingOccurrences(of: #"\bMac\b"#, with: "Windows PC", options: .regularExpression)
             .replacingOccurrences(of: "⌥Space", with: "Alt+Space")
+            .replacingOccurrences(of: #"(?<=\n)- iCloudSync\.enabled[^\n]*\n?"#, with: "", options: .regularExpression)
     }
 
     static func namesAMac(_ text: String) -> Bool {

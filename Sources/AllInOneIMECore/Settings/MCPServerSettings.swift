@@ -5,6 +5,7 @@ public final class MCPServerSettings: Sendable {
         case listing
         case listed(readOnly: Int, total: Int)
         case failed(MCPToolListError)
+        case notSaved(String)
     }
 
     private struct State {
@@ -14,12 +15,12 @@ public final class MCPServerSettings: Sendable {
         var listings: [String: Listing] = [:]
         var turns: [String: Int] = [:]
         var changed: @Sendable () -> Void = {}
-        var keep: Keep = { _, _, _, _ in }
+        var keep: Keep = { _, _, _, _ in nil }
         var isChecked: IsChecked = { _, _ in false }
     }
 
     typealias IsChecked = @Sendable (SessionAgent, String) -> Bool
-    typealias Keep = @Sendable (SessionAgent, String, [String], _ isLatest: () -> Bool) -> Void
+    typealias Keep = @Sendable (SessionAgent, String, [String], _ isLatest: () -> Bool) -> SettingsProblem?
 
     static let rereadAfter: TimeInterval = 10
 
@@ -106,8 +107,9 @@ public final class MCPServerSettings: Sendable {
             do {
                 let tools = try await list(server)
                 let readOnly = tools.filter(\.readOnly).map(\.name)
-                state.withLock { $0.keep }(agent, server.name, readOnly) { isLatest(key, turn) }
-                show(.listed(readOnly: readOnly.count, total: tools.count), key, turn)
+                let problem = state.withLock { $0.keep }(agent, server.name, readOnly) { isLatest(key, turn) }
+                let listed = Listing.listed(readOnly: readOnly.count, total: tools.count)
+                show(problem.map { .notSaved($0.message) } ?? listed, key, turn)
             } catch {
                 show(.failed(error as? MCPToolListError ?? .failed), key, turn)
             }
@@ -133,6 +135,7 @@ public final class MCPServerSettings: Sendable {
             return tr("\(total) 个工具都不是只读的，不会给 AI 对话", "None of its \(total) tools is read-only: none goes to the AI chat")
         case let .listed(readOnly, total): return tr("\(readOnly) 个只读工具（共 \(total) 个）", "\(readOnly) read-only tools (of \(total))")
         case let .failed(error): return Self.describe(error)
+        case let .notSaved(why): return why
         }
     }
 
@@ -201,7 +204,7 @@ extension SettingsService {
             newValue?.attach(
                 changed: { [weak self] in self?.statusesChanged() },
                 isChecked: { [weak self] agent, name in self?.isChecked(agent, name) ?? false },
-                keep: { [weak self] in self?.keepTools($0, $1, $2, isLatest: $3) })
+                keep: { [weak self] in self?.keepTools($0, $1, $2, isLatest: $3) ?? nil })
             hooks.withLock { $0.mcpServers = newValue }
         }
     }
@@ -210,13 +213,15 @@ extension SettingsService {
         locked { store.config.sessionMCP[agent.rawValue]?[name] != nil }
     }
 
-    private func keepTools(_ agent: SessionAgent, _ name: String, _ tools: [String], isLatest: () -> Bool) {
+    private func keepTools(_ agent: SessionAgent, _ name: String, _ tools: [String], isLatest: () -> Bool) -> SettingsProblem? {
         changing {
-            guard isLatest(), let now = store.config.sessionMCP[agent.rawValue]?[name], now != tools else { return }
-            _ = saving(nil) {
+            guard isLatest(), let now = store.config.sessionMCP[agent.rawValue]?[name], now != tools else { return nil }
+            let saved = saving(nil) {
                 store.config.check(tools, mcp: name, agent)
                 return nil
             }
+            guard case let .failure(problem) = saved else { return nil }
+            return problem
         }
     }
 }

@@ -115,6 +115,25 @@ struct ComposerSessionTests {
         #expect(!trace.trace.lines(at: .infinity).contains { $0.contains("letter") || $0.contains("digit") })
     }
 
+    @Test func textReadBeforeTheFieldTurnedPrivateIsNotKept() throws {
+        for secure in [false, true] {
+            let client = Client()
+            client.type("@i")
+            client.press(vk: 0x1B, scan: 0x01, text: "\u{1B}")
+            let session = try #require(client.engine.host.sessions[1])
+            _ = session.askField()
+            let push = try #require(client.engine.takePushes(for: client.connection).last)
+            var field = GoldenWriter.notepad
+            (field.scopes, field.secure) = ([secure ? 31 : WireField.privateScope], secure)
+            client.send(.focus(sid: 1, focus: session.focusSerial, field: field))
+            let context = WireContext(sel: [0, 6], before: "", selText: "secret")
+            client.send(.applied(re: try WireJSON.decode(EngineFrame.self, from: push).id, ok: true, reason: nil, ctx: context))
+            #expect(session.context == nil)
+            session.context = context
+            #expect((session.context == nil) == secure)
+        }
+    }
+
     @Test func refocusingKeepsTheDraftAndTheSerial() throws {
         let client = Client()
         client.type("@imp")

@@ -35,6 +35,27 @@ struct MCPServerSettingsTests {
         #expect(try rig.config().sessionMCP.isEmpty)
     }
 
+    #if !os(Windows)
+    @Test func toolsThatCannotBeSavedAreNotSaidToBeListed() async throws {
+        let rig = try SettingsRig(#""questionBackend": "codexSession""#), (late, go) = AsyncStream.makeStream(of: Void.self)
+        rig.service.mcpServers = MCPServerSettings(
+            found: { _ in [Self.server("github")] },
+            list: { _ in
+                for await _ in late { break }
+                return [MCPTool(name: "search", readOnly: true)]
+            })
+        try await wait { rig.field("ai.mcp")?.items != nil }
+        #expect(rig.set("ai.mcp.github", .bool(true)) == nil)
+        let folder = rig.url.deletingLastPathComponent().path
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder) }
+        go.finish()
+        try await wait { rig.field("ai.mcp")?.items?.first?.detail?.hasPrefix("Couldn't save: ") == true }
+        #expect(rig.field("ai.mcp")?.items?.first?.detail?.hasPrefix("Couldn't save: ") == true)
+        #expect(try rig.config().sessionMCP == ["codex": ["github": []]])
+    }
+    #endif
+
     @Test func aTurnedOffServerStaysOffWhenItsToolsComeLate() async throws {
         let rig = try SettingsRig(#""questionBackend": "codexSession""#)
         let (late, go) = AsyncStream.makeStream(of: Void.self)

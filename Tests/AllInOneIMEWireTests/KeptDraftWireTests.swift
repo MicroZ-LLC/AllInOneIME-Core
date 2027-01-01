@@ -71,7 +71,8 @@ struct KeptDraftWireTests {
     }
 
     @Test(arguments: [("hello", "different hello", false), ("hello", "hello", true), ("", "hello", false),
-                      (String(repeating: "a", count: 32), String(repeating: "a", count: 40), true)])
+                      (String(repeating: "a", count: 256), String(repeating: "a", count: 300), true),
+                      (String(repeating: "a", count: 40), String(repeating: "a", count: 50), false)])
     func withoutTheCaretsPlaceTheWholeTextBeforeItIsToBeTheSame(_ left: String, _ now: String, _ isSame: Bool) {
         func context(_ before: String, at caret: Int? = nil) -> WireContext {
             WireContext(sel: caret.map { [$0, $0] }, before: before, after: "")

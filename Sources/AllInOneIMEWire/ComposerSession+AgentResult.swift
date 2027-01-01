@@ -3,7 +3,7 @@ import AllInOneIMECore
 extension ComposerSession {
     private var isIdle: Bool {
         isFocused && !textStaysHere && !field.readOnly && !input.keepsDraft && input.shownPanel() == nil && composer.codeWord == nil
-            && !composer.isComposing
+            && !composer.isComposing && typingOut == nil && typingUnsure == nil
     }
 
     public func showAgentResult(_ result: AgentResult, shown: @escaping @Sendable (Bool) -> Void = { _ in }) {

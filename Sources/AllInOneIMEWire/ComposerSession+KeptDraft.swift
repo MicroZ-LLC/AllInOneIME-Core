@@ -96,7 +96,7 @@ extension ComposerSession {
         guard let left, let now, left.after != nil, now.after != nil, left.selText == now.selText else { return false }
         if let before = left.selection, let after = now.selection, before != after { return false }
         let shared = min(left.before.utf16.count, now.before.utf16.count)
-        let isCut = shared >= WireLimits().contextBefore - 1
+        let isCut = shared >= FieldLimits.maxContextBefore - 1
         guard isCut || left.selection != nil && now.selection != nil || left.before == now.before else { return false }
         guard shared > 0 else { return left.before.isEmpty && now.before.isEmpty }
         return left.before.utf16.suffix(shared).elementsEqual(now.before.utf16.suffix(shared))

@@ -57,7 +57,7 @@ struct AIConfigLanguagesAskedTests {
         #expect(try await keys(sentence, Self.outputs) == ["outputLanguages"])
     }
 
-    @Test(arguments: ["我只打中文和法语", "I type Chinese and French", "输入语言换成中文和法语", "中文和法语", "去掉英语，加上法语", "翻译成英文，打字用中文和法语"])
+    @Test(arguments: ["我只打中文和法语", "I only type Chinese and French", "去掉英语，加上法语", "翻译成英文，打字用中文和法语"])
     func anInputLanguageGoesWhenTheSentenceAsks(_ sentence: String) async throws {
         #expect(try await keys(sentence, Self.inputs) == ["inputLanguages"])
     }
@@ -169,6 +169,27 @@ struct AIConfigLanguagesAskedTests {
         #expect(try await inputs("add Korean", answered: [.french], inUse: [.english, .chinese], turns: proposed) == [.chinese, .korean, .french])
         let removed = turns(#"{"key": "inputLanguages", "value": ["en", "zh", "fr"]}"#, "remove English")
         #expect(try await inputs("add French", answered: [.chinese], inUse: [.english, .chinese], turns: removed) == [.chinese, .french])
+    }
+
+    @Test(arguments: [
+        "I want to type in French", "我想打法语", "中文和法语", "I type Chinese and French", "输入语言换成中文和法语", "我要用法语", "French please",
+    ])
+    func aLanguageTheSentenceDoesNotNameStays(_ sentence: String) async throws {
+        #expect(try await inputs(sentence, answered: [.french], inUse: [.english, .korean]) == [.english, .korean, .french])
+    }
+
+    @Test func shortNamesInARowAreEachNamed() async throws {
+        #expect(
+            try await inputs("中英法", answered: [.chinese, .english, .french], inUse: [.english, .korean])
+                == [.english, .korean, .chinese, .french])
+    }
+
+    @Test(arguments: ["add French", "加上法语", "I want to type in French"])
+    func aLanguageTheSentenceDoesNotNameIsNotAdded(_ sentence: String) async throws {
+        #expect(
+            try await inputs(sentence, answered: [.english, .chinese, .french, .hindi], inUse: [.english, .chinese])
+                == [.english, .chinese, .french])
+        #expect(try await inputs(sentence, answered: [.english, .chinese, .hindi], inUse: [.english, .chinese]) == nil)
     }
 
     @Test(arguments: ["今日中午见", "其中意思", "hide my ID"])

@@ -135,14 +135,19 @@ import Testing
 }
 
 @Suite struct SelectionKeptWireTests {
-    private func field(replaced: Bool) -> ConversationWireTests.Field {
+    private func field(replaced: Bool, before: WireField? = nil, after: WireField? = nil) -> ConversationWireTests.Field {
         let field = ConversationWireTests.Field(title: "")
+        func turns(into wire: WireField?) {
+            if let wire { _ = field.session.focus(serial: field.session.focusSerial, field: wire) }
+        }
+        turns(into: before)
         field.context = WireContext(sel: [0, 5], before: "", selText: "hello")
         let selection = Composer.Selection(text: "hello", range: 0..<5)
         let shift = WireKey(vk: 0x10, scan: 0x2A, text: "", modifiers: [])
         field.base.send(.keyUp(KeyFrame(sid: 1, t: field.base.t, key: shift, ctx: field.context)))
         field.session.feed { _ in [.replaceSelection("HELLO", selection)] }
         if replaced { field.context = WireContext(sel: [5, 5], before: "HELLO") }
+        turns(into: after)
         for _ in 0..<4 {
             field.answer()
             field.base.engine.clock.advance(by: 0.5)
@@ -153,6 +158,14 @@ import Testing
     @Test func anAppThatKeepsItsSelectionIsRemembered() {
         let field = field(replaced: false)
         #expect(field.host.learned.selectionOffApps == [field.session.field.app])
+    }
+
+    @Test(arguments: [true, false])
+    func aPrivateFieldTeachesNothingOfTheSelection(_ isPrivateFirst: Bool) {
+        var hidden = GoldenWriter.notepad
+        hidden.scopes = [WireField.privateScope]
+        let field = field(replaced: false, before: isPrivateFirst ? hidden : nil, after: isPrivateFirst ? nil : hidden)
+        #expect(field.host.learned.selectionOffApps == [])
     }
 
     @Test func anAppThatTakesTheResultIsNot() {

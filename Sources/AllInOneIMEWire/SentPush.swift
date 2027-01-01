@@ -3,4 +3,5 @@ struct SentPush {
     let bytes: Int
     let read: Bool
     let focus: UInt32
+    let field: WireField
 }
