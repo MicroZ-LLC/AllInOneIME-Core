@@ -392,23 +392,23 @@ struct TypingFixPrivacyAcceptanceTests {
         }
     }
 
-    @Test func aSumIsWorkedOutHereBehindTheFix() async {
+    @Test func aTypedSumIsAnsweredHereWithoutARequestAndItsLineStays() async {
         await T.english {
-            let r = T.rig("<fix>没人→每人</fix><value>480/3=</value>")
-            T.pause(r, "三个人一共480元，没人")
-            T.expectShown(r, ["没人", "每人", "160"])
+            let r = T.rig("<fix>没人→每人</fix>")
+            T.pause(r, "三个人一共480元，没人480/3=")
+            #expect(r.host.ghost == "160" && r.model.requests.isEmpty)
             r.take()
-            #expect(r.host.document == "三个人一共480元，每人160")
+            #expect(r.host.document == "三个人一共480元，没人480/3=160")
         }
     }
 
-    @Test(arguments: [true, false]) func aLinkGoneFromTheClipboardIsNotPutIn(fixes: Bool) async {
+    @Test func aLinkGoneFromTheClipboardIsNotPutIn() async {
         await T.english {
-            let r = T.rig((fixes ? "<fix>油箱→邮箱</fix>" : "") + "<value>link</value>"), now = Date()
+            let r = T.rig("<fix>连接→链接</fix>"), now = Date()
             r.host.keepClipboardHistory()
             (r.host.clipboardNow, r.host.clipboardHistory) = (now, [ClipboardHistoryItem(text: InlineAnswer082.link, copiedAt: now - 60)])
-            T.pause(r, T.slip)
-            T.expectShown(r, [InlineAnswer082.link])
+            T.pause(r, "文档连接：")
+            T.expectShown(r, ["连接", "链接", InlineAnswer082.link])
             #expect(r.model.requests.allSatisfy { !$0.text.contains("example.com/a/plan") })
             r.host.clipboardHistory = []
             r.clock.advance(0.5)
@@ -548,12 +548,12 @@ struct TypingFixSecondPassAcceptanceTests {
     @Test(arguments: ["https://example.com/wiki/Swift_(language)", "https://example.com/?token=YWJj=", "https://example.com/a"])
     func theWholeLinkGoesIn(_ link: String) async {
         await T.english {
-            let r = T.rig("<value>link</value>"), now = Date()
+            let r = T.rig("<fix>连接→链接</fix>"), now = Date()
             r.host.keepClipboardHistory()
             (r.host.clipboardNow, r.host.clipboardHistory) = (now, [ClipboardHistoryItem(text: link, copiedAt: now - 60)])
-            T.pause(r, "文档在这里，你看是")
+            T.pause(r, "文档连接：")
             r.take()
-            #expect(r.host.document == "文档在这里，你看是" + link)
+            #expect(r.host.document == "文档链接：" + link)
         }
     }
 
@@ -572,18 +572,6 @@ struct TypingFixSecondPassAcceptanceTests {
             T.pause(r, "👍🏽我的油箱和电化")
             r.take()
             #expect(r.host.document == "👍🏽我的邮箱和电话都发你了。")
-        }
-    }
-
-    @Test func theAddressTypedIntoIsFinishedByTab() async {
-        await T.english {
-            let r = T.rig("<value>mail</value>", account: T.mail)
-            T.pause(r, "Reach me any time at")
-            #expect(r.host.ghost == " " + T.mail)
-            r.host.type(" c")
-            #expect(r.host.ghost == String(T.mail.dropFirst()))
-            r.take()
-            #expect(r.host.document == "Reach me any time at " + T.mail)
         }
     }
 
