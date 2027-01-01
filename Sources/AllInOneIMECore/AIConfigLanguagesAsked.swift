@@ -13,20 +13,13 @@ extension AIConfigService {
 }
 
 extension AIConfig {
-    static func answer(_ changes: [Change]) -> String {
-        let list = changes.map { #"{"key": \#(JSONValue.string($0.key.path).json), "value": \#($0.value.json)}"# }
-        return #"{"changes": [\#(list.joined(separator: ", "))]}"#
+    static func answer(_ changes: [Change]) -> String? {
+        let list = changes.map { ["key": $0.key.path, "value": $0.value.foundation] as [String: Any] }
+        let options: JSONSerialization.WritingOptions = [.sortedKeys, .withoutEscapingSlashes]
+        return (try? JSONSerialization.data(withJSONObject: ["changes": list], options: options)).map {
+            String(decoding: $0, as: UTF8.self)
+        }
     }
-
-    static func withoutNoteThatItIsDone(_ answer: String, _ proposal: Proposal) -> String {
-        guard !proposal.changes.isEmpty, let note = proposal.note?.lowercased() else { return answer }
-        let saysNot =
-            note.range(of: negationPattern, options: .regularExpression) != nil
-            || (negationCJK + leftOutWords).contains(where: note.contains)
-        return saysNot ? answer : Self.answer(proposal.changes)
-    }
-
-    static let leftOutWords = ["cannot", "unable", "无法", "無法", "できません", "할 수 없", "없습니다", "impossible", "imposible", "impossível"]
 
     struct LanguagesAsked {
         let sentence: String
@@ -45,9 +38,10 @@ extension AIConfig {
             guard let proposal = try? AIConfig.parse(answer) else { return answer }
             let allowed = proposal.changes.filter { allows($0, config: context.config) }
             let changes = allowed.map { keepingInputLanguages($0, config: context.config) }
-            guard changes != proposal.changes else { return AIConfig.withoutNoteThatItIsDone(answer, proposal) }
-            let kept = namesAnySetting(context) ? changes : []
-            return AIConfig.answer(kept)
+            let untouched = changes == proposal.changes
+            if untouched, changes.isEmpty || proposal.note == nil { return answer }
+            let kept = untouched || namesAnySetting(context) ? changes : []
+            return AIConfig.answer(kept) ?? #"{"changes": []}"#
         }
 
         private func namesAnySetting(_ context: AIConfigPrompt.Context) -> Bool {
