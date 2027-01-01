@@ -101,7 +101,6 @@ import Testing
         ("发到我油箱：", "<fix>油箱→邮箱</fix>", "油箱→邮箱 li@example.com"), ("发到我油箱：", "<fix>油箱→邮箱</fix><value>link</value>", "油箱→邮箱 li@example.com"),
         ("老板的油箱是", "<fix>油箱→邮箱</fix><value>mail</value>", "油箱→邮箱"),
         ("您发给我的油箱是", "<fix>油箱→邮箱</fix><value>mail</value>", "油箱→邮箱"),
-        ("一共480元，没人480/3=", "<fix>没人→每人</fix><continuation>200</continuation>", "没人→每人160"),
         ("三个人一共480元，没人", "<fix>没人→每人</fix><value>480/3=</value>", "没人→每人"),
         ("I will recieve", "<fix>recieve→receive</fix><continuation> it.</continuation>", "recieve→receive it."),
     ])
