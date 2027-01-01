@@ -62,7 +62,8 @@ struct TypingOut {
     var beforePush: Progress = (nil, false)
     var isDue = false
     var refusals = 0
-    var clicked = false
+    var clicked = false, settles = false
+    var start: Int?
     var caretBack: Int?
 
     var hasGivenUp: Bool { refusals > Self.patience }
@@ -76,7 +77,7 @@ struct TypingOut {
     }
 
     func start(in context: WireContext?) -> Int? {
-        typist.map { $0.start - text.prefix(1).utf16.count } ?? context?.selection?.lowerBound
+        start ?? typist.map { $0.start - text.prefix(1).utf16.count } ?? context?.selection?.lowerBound
     }
 
     mutating func answered(ok: Bool) {
@@ -95,7 +96,7 @@ struct TypingOut {
 
 extension ComposerSession {
     func typeOut(_ text: String) -> [Output] {
-        let before = typingStops(insertingRest: true)
+        let before = typingIsLeft()
         typingUnsure = nil
         let terminal = host.runsWhatIsTyped(self)
         guard !text.isEmpty, isFocused, !leaving, !terminal || !Composer.actsInTerminal(text) else { return before + put(text) }
@@ -123,16 +124,15 @@ extension ComposerSession {
 
     func typingForgotten() { (typingOut, typingUnsure) = (nil, nil) }
 
-    func typingOutBeforeKey(_ key: ReadKey) -> (handled: Bool, outputs: [Output]) {
+    func typingOutBeforeKey(_ key: ReadKey, _ told: WireContext?) -> (handled: Bool, outputs: [Output]) {
         typingAsksAgain()
         guard typingOut != nil else { return (false, []) }
-        let stops = key.key == .escape || clickedWhileTyping()
-        return (key.key == .escape, typingStops(insertingRest: !stops))
+        return key.key == .escape ? (true, typingStops(insertingRest: false)) : (false, typingEnds(in: told))
     }
 
-    private func clickedWhileTyping() -> Bool { clicked() || typingOut?.clicked == true }
+    func clickedWhileTyping() -> Bool { clicked() || typingOut?.clicked == true }
 
-    private func typesNext(after delay: Double) {
+    func typesNext(after delay: Double) {
         guard let id = typingOut?.id else { return }
         host.later(delay) { [weak self] in
             self?.whenAlive { [weak self] in
@@ -143,21 +143,24 @@ extension ComposerSession {
 
     private func typesOn() {
         guard var out = typingOut else { return }
-        guard isFocused, !field.secure, !clickedWhileTyping() else { return send(typingStops(insertingRest: false)) }
+        guard isFocused, !field.secure else { return send(typingStops(insertingRest: false)) }
         guard out.push == nil else {
             typingOut?.isDue = true
             return
         }
         guard !out.hasGivenUp else { return }
+        guard !out.settles else { return restFollowsClick() }
+        guard !clickedWhileTyping() else { return typingSettles() }
         let before = (out.typist, out.begun)
         let field = WireTypingField(context, after: out.typist)
         var delay = TypingOut.pause
         if !out.begun {
-            out.begun = true
+            (out.begun, out.start) = (true, context?.selection?.lowerBound)
             field.type(String(out.text.prefix(1)))
         } else if out.typist == nil {
             let typist = out.makeTypist(from: field)
             (out.typist, delay) = (typist, typist.nextDelay ?? delay)
+            out.start = field.caret.map { $0 - out.text.prefix(1).utf16.count }
         } else if var typist = out.typist {
             let progress = typist.step(in: field)
             out.typist = typist

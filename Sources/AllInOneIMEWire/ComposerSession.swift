@@ -140,7 +140,7 @@ public final class ComposerSession: @unchecked Sendable {
         capsLockUp()
         holding.ends()
         deadKey = nil
-        let typed = typingStops(insertingRest: true)
+        let typed = typingIsLeft()
         input.keepsDrafts = draftMayWait && !(toAnotherField && looksEmpty)
         let left = outputs { input.handle(.blur).outputs }
         draftWaits()
@@ -194,7 +194,7 @@ public final class ComposerSession: @unchecked Sendable {
         if case .modifier = key.key {
             return (false, frame.key.isRepeat ? [] : modifiersChanged(key, frame))
         }
-        let ended = outputs { input.shiftHoldEnds() }, typed = typingOutBeforeKey(key)
+        let ended = outputs { input.shiftHoldEnds() }, typed = typingOutBeforeKey(key, frame.ctx)
         if typed.handled { return (true, ended + typed.outputs) }
         drafts?.typedIn(self)
         let before = ended + typed.outputs + settleDraft(frame.ctx)

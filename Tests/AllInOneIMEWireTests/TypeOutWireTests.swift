@@ -7,7 +7,7 @@ import Testing
     final class Field {
         let base = ComposerSessionTests.Client()
         var text: String
-        var answers = true, takesFixes = true, selected = 0
+        var answers = true, takesFixes = true, selected = 0, behind = 0
         var refuses: (Field) -> Bool = { _ in false }
         let clicked = Locked(initialState: false)
         private(set) var commits = 0
@@ -25,13 +25,17 @@ import Testing
         }
 
         var context: WireContext {
-            WireContext(sel: [text.utf16.count, text.utf16.count + selected], before: String(text.suffix(32)))
+            let caret = text.utf16.count - behind
+            return WireContext(
+                sel: [caret, caret + selected], before: String(text.dropLast(behind).suffix(32)), after: String(text.suffix(behind)))
         }
 
         func apply(_ outputs: [Output]) {
-            for case let .commit(new, before, _, _) in outputs {
+            for case let .commit(new, before, after, _) in outputs {
                 commits += 1
-                text = takesFixes || before == 0 ? String(text.dropLast(before)) + new : text
+                let rest = text.suffix(behind).dropFirst(after)
+                text = takesFixes || before == 0 ? text.dropLast(behind).dropLast(before) + new + rest : text
+                behind = rest.count
             }
         }
 
@@ -126,15 +130,6 @@ import Testing
         hurried.run { $0.text == "Hel" }
         hurried.apply(hurried.base.type("x"))
         #expect(hurried.text == "Hello there" && hurried.session.typingOut == nil)
-    }
-
-    @Test func aClickStopsItWhereItIs() {
-        let field = Field()
-        field.typeOut("Hello there")
-        field.run { $0.text == "Hel" }
-        field.clicked.withLock { $0 = true }
-        field.run(5) { _ in false }
-        #expect(field.text == "Hel" && field.session.typingOut == nil)
     }
 
     @Test func aFieldThatTellsNothingStillHasItAll() {

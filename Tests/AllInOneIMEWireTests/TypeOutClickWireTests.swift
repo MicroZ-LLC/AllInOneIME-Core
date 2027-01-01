@@ -1,0 +1,129 @@
+@testable import AllInOneIMECore
+@testable import AllInOneIMEWire
+import Foundation
+import Testing
+
+@Suite struct TypeOutClickWireTests {
+    typealias Field = TypeOutWireTests.Field
+
+    private func outputs(_ frames: [EngineMessage]) -> [Output] {
+        frames.flatMap { if case let .result(_, _, outputs) = $0 { outputs } else { [Output]() } }
+    }
+
+    private func clicked(_ before: String = "so: ", at typed: String = "Hel", then change: (Field) -> Void = { _ in }) -> Field {
+        let field = Field(before)
+        field.typeOut("Hello there")
+        field.run { $0.text == before + typed }
+        field.clicked.withLock { $0 = true }
+        change(field)
+        return field
+    }
+
+    private func settled(_ field: Field) -> String {
+        field.run(5) { _ in false }
+        #expect(field.session.typingOut == nil)
+        return field.text
+    }
+
+    private func key(_ field: Field, _ vk: UInt16, _ text: String, told: Bool = true) -> [Output] {
+        outputs(field.base.send(.keyDown(KeyFrame(
+            sid: 1, t: 2000, key: WireKey(vk: vk, scan: 1, text: text, textIgnoringModifiers: text, modifiers: []),
+            ctx: told ? field.context : nil))))
+    }
+
+    @Test(arguments: ["H", "Hel"])
+    func aClickInTheSameFieldPutsTheRestInAMomentLater(_ typed: String) {
+        let field = clicked(at: typed), commits = field.commits
+        field.run(0.25) { _ in false }
+        #expect(field.text == "so: " + typed && field.session.typingOut != nil)
+        #expect(settled(field) == "so: Hello there" && field.commits == commits + 1)
+    }
+
+    @Test(arguments: [1, 3, 5])
+    func theRestGoesWhereItWasThoughTheCaretIsFurtherUp(_ behind: Int) {
+        let field = clicked { $0.behind = behind }
+        #expect(settled(field) == "so: Hello there" && field.behind == 0)
+    }
+
+    @Test func theRestGoesWhereItWasThoughTheCaretIsFurtherOn() {
+        let field = clicked { $0.text += " bye" }
+        #expect(settled(field) == "so: Hello there bye")
+    }
+
+    @Test func textAfterTheTypedOneIsKept() {
+        let field = clicked { ($0.text, $0.behind) = ($0.text + " bye", 6) }
+        #expect(settled(field) == "so: Hello there bye" && field.behind == 4)
+    }
+
+    @Test(arguments: ["", "Password", "My Hel", "so: hel", "so: He"])
+    func anotherFieldsTextTakesNothing(_ text: String) {
+        #expect(settled(clicked { $0.text = text }) == text)
+    }
+
+    @Test func aFieldThatTellsNothingOrHasASelectionTakesNothing() {
+        #expect(settled(clicked { $0.answers = false }) == "so: Hel")
+        #expect(settled(clicked { $0.selected = 2 }) == "so: Hel")
+    }
+
+    @Test func linesAreNotWrittenAnew() {
+        let field = clicked { ($0.text, $0.behind) = ($0.text + "\nbye", 1) }
+        #expect(settled(field) == "so: Hel\nbye")
+    }
+
+    @Test func aFieldThatTurnsPrivateMeanwhileTakesNothing() {
+        let field = clicked()
+        field.run(0.1) { _ in false }
+        var hidden = field.session.field
+        hidden.scopes = [WireField.privateScope]
+        _ = field.base.send(.focus(sid: 1, focus: 2, field: hidden))
+        #expect(settled(field) == "so: Hel")
+    }
+
+    @Test func aTypoUnderWayIsPutRightWhereItWas() {
+        let words = "The quick brown fox jumps over the lazy dog near the river bank today"
+        for stop in (0..<240).map({ 2 + $0 % 60 }) {
+            let field = Field { $0.typeOutMistakes = true }
+            field.typeOut(words)
+            field.run { $0.commits >= stop }
+            field.clicked.withLock { $0 = true }
+            field.behind = min(2, field.text.count)
+            #expect(settled(field) == words, "after \(stop)")
+        }
+    }
+
+    @Test func aKeyPutsATypoUnderWayRightToo() {
+        let words = "The quick brown fox jumps over the lazy dog near the river bank today"
+        for stop in (0..<240).map({ 2 + $0 % 60 }) {
+            let field = Field { $0.typeOutMistakes = true }
+            field.typeOut(words)
+            field.run { $0.commits >= stop }
+            field.apply(key(field, 0x58, "x"))
+            #expect(field.text == words, "after \(stop)")
+            #expect(!field.host.learned.typosOff(in: field.session.field.app))
+        }
+    }
+
+    @Test(arguments: [0.0, 0.1])
+    func aKeyPutsTheRestInFirstWhereTheCaretStillIs(_ later: Double) {
+        let field = clicked()
+        field.run(later) { _ in false }
+        field.apply(key(field, 0x58, "x"))
+        #expect(field.text == "so: Hello there" && field.session.typingOut == nil)
+    }
+
+    @Test(arguments: [false, true])
+    func aKeyElsewhereOrEscGivesTheRestUp(_ escapes: Bool) {
+        let field = clicked { $0.behind = escapes ? 0 : 2 }
+        field.run(0.1) { _ in false }
+        field.apply(escapes ? key(field, 0x1B, "") : key(field, 0x58, "x"))
+        #expect(settled(field) == "so: Hel")
+    }
+
+    @Test(arguments: [0.0, 0.1])
+    func leavingTheFieldPutsTheRestIn(_ later: Double) {
+        let field = clicked()
+        field.run(later) { _ in false }
+        field.apply(outputs(field.base.send(.blur(sid: 1))))
+        #expect(settled(field) == "so: Hello there")
+    }
+}
