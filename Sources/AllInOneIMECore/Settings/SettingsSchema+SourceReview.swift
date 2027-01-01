@@ -37,11 +37,9 @@ extension SettingsSchema {
             case SourceAction.choose: sources.choose(action.item ?? "")
             case SettingsAction.retry: sources.review(draft.source)
             case SourceAction.enable:
-                if let error = sources.enable(in: &store.config, sha256: digests) {
+                if let error = sources.enable(in: store, sha256: digests) {
                     return .failure(SettingsProblem(.failed, field: id, message: SourceText.describe(error)))
                 }
-                store.save()
-                if let error = store.saveError { return .failure(SettingsProblem(.failed, field: id, message: error)) }
             default: sources.dismiss()
             }
             return .success(SettingsActionOutcome())

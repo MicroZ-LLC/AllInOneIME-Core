@@ -174,7 +174,7 @@ The first frame is `hello`. Its shape, and the shape of `welcome`, never change 
 - **`blur`:**
   - Sent before focusing the next context.
   - It is a request: the DLL waits for the answer (within the budget) and applies the result's outputs to the *old* context.
-  - What is being typed in the panel (pinyin, a command not run yet) is kept for 10 minutes when the field tells its text (`ctx.after`) or is empty (nothing in `before`, no selection): `panel shown:false`, and no text. Once the field has the focus again the engine reads it (an `apply` with no outputs); with the same text before the caret and the same selection, `panel shown:true` brings it back, else it is given up. So do typing in another field, the focus in another field of the same process, a password field and `endComposition`.
+  - What is being typed in the panel (pinyin, a command not run yet) is kept for 10 minutes when the field tells its text (`ctx.after`): `panel shown:false`, and no text. Once the field has the focus again the engine reads it (an `apply` with no outputs); with the same text before the caret and the same selection, `panel shown:true` brings it back, else it is given up. So do typing in another field, the focus in another field of the same process, a password field and `endComposition`.
   - Today the core's policy there is `Composer.commitAll`: pending text goes in and running requests are cancelled; a command not run yet (`@improve helo` before ⏎), or one that ran, leaves nothing instead, nothing committed.
 - **`secureField`** (no `sid`, no field): the focus is in a password or another secure field. The engine drops the last result it keeps for 10 minutes; nothing else about the field is sent.
 - **`close`:** on `OnPopContext`, `OnUninitDocumentMgr` or `Deactivate`.
@@ -218,7 +218,7 @@ The first frame is `hello`. Its shape, and the shape of `welcome`, never change 
 |---|---|
 | `sel` | the document selection `[start, end]` in absolute ACP; omitted when unknown |
 | `before` | up to `limits.contextBefore` UTF-16 units before the selection start, or before our composition if one exists. The core needs only the last grapheme (the start-of-line check for the Magic key; while a key combination, `magicChord`, is set it is the only Magic key and needs no `before`); 32 units covers the longest common clusters. |
-| `after` | up to `limits.contextAfter` UTF-16 units after the selection's end. Empty (`""`): nothing follows. Omitted when the document can't say (a transitory context, a failed read) or the engine gave no `contextAfter`: the engine then doesn't know what follows. |
+| `after` | up to `limits.contextAfter` UTF-16 units after the selection's end. Empty (`""`): nothing follows. Omitted when the document can't say (a transitory context, but for an empty box of a browser or an app built on one, where it is `""`; a failed read) or the engine gave no `contextAfter`: the engine then doesn't know what follows. |
 | `selText` | sent only for a non-empty selection, capped at `limits.selection` |
 | `selTruncated` | true if `selText` was cut off |
 | `comp` | the length of our composition as the document has it now; omitted with no composition |

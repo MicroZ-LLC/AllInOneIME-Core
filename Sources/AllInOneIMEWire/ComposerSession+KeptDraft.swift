@@ -45,11 +45,7 @@ extension WireServer {
 }
 
 extension ComposerSession {
-    var draftMayWait: Bool { !textStaysHere && context.map(Self.tellsPlace) ?? false }
-
-    private static func tellsPlace(_ context: WireContext) -> Bool {
-        context.after != nil || context.before.isEmpty && context.selText.isEmpty && context.selection?.isEmpty ?? true
-    }
+    var draftMayWait: Bool { !textStaysHere && context?.after != nil }
 
     func draftWaits() {
         guard input.keepsDraft else { return draftPlace = nil }
@@ -97,7 +93,9 @@ extension ComposerSession {
     func dropDraftSoon() { whenAlive { [self] in dropDraft() } }
 
     static func isSamePlace(_ left: WireContext?, _ now: WireContext?) -> Bool {
-        guard let left, let now, tellsPlace(left), tellsPlace(now), left.selText == now.selText else { return false }
+        guard let left, let now, let after = left.after, after.isEmpty == now.after?.isEmpty, left.selText == now.selText else {
+            return false
+        }
         if let before = left.selection, let after = now.selection, before != after { return false }
         let shared = min(left.before.utf16.count, now.before.utf16.count)
         let isCut = shared >= FieldLimits.maxContextBefore - 1

@@ -218,6 +218,50 @@ struct SourceSettingsTests {
         #expect(source(rig)?.detail?.contains("Loaded: @goodbye") == true)
     }
 
+    @Test func anAddingWhoseConfigCannotBeSavedLeavesTheOldCheckout() async throws {
+        let (rig, repository) = try await rig()
+        try await addTrusted(rig, repository)
+        try repository.write("", command: "goodbye")
+        try await repository.commit("Another command")
+        let sources = try #require(rig.service.sources), before = sources.statuses()
+        var again = try #require(try rig.config().extensionSources.first)
+        again.branch = "main"
+        sources.review(again)
+        try await wait("reviewed") { draft(rig)?.items?.last?.title.hasPrefix("@goodbye") == true }
+        let folder = rig.url.deletingLastPathComponent()
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path) }
+        #expect(await send(rig, "source.enable", field: "extensions.source")?.message.hasPrefix("Couldn't save") == true)
+        #expect(sources.statuses() == before && source(rig)?.detail?.contains("Loaded: @hello") == true)
+        #expect(draft(rig)?.actions == ["source.enable", "dismiss"], "what was reviewed can be tried again")
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path)
+        #expect(await send(rig, "source.enable", field: "extensions.source") == nil)
+        #expect(source(rig)?.detail?.contains("Loaded: @goodbye") == true && draft(rig) == nil)
+    }
+
+    @Test(arguments: ["old", ""])
+    func aPinWhoseStateCannotBeSavedLeavesTheOldCheckout(_ pin: String) async throws {
+        let (rig, repository) = try await rig()
+        try await repository.run("tag", "old")
+        try repository.write("", command: "goodbye")
+        try await repository.commit("Another command")
+        try await addTrusted(rig, repository)
+        if pin.isEmpty {
+            #expect(rig.set("extensions.source.pin." + repository.url, .string("old")) == nil)
+            try await wait("pinned") { (try? rig.config().extensionSources.first?.pin) == "old" }
+        }
+        let loaded = pin.isEmpty ? "Loaded: @hello" : "Loaded: @goodbye", kept = try rig.config().extensionSources
+        #expect(source(rig)?.detail?.contains(loaded) == true)
+        let folder = rig.service.extensionSourcesFolder
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path) }
+        #expect(rig.set("extensions.source.pin." + repository.url, .string(pin)) == nil)
+        try await wait("said") { rig.field("extensions.sources")?.status?.hasPrefix("The pin wasn't changed") == true }
+        #expect(source(rig)?.detail?.contains(loaded) == true)
+        #expect(try rig.config().extensionSources == kept)
+    }
+
     @Test(arguments: ["source.check", "source.update"])
     func aCheckOrUpdateWhoseResultCannotBeSavedSaysSo(_ action: String) async throws {
         let (rig, repository) = try await rig()
@@ -234,6 +278,7 @@ struct SourceSettingsTests {
         defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path) }
         #expect(await send(rig, action, repository.url) == nil)
         try await wait("said") { rig.field("extensions.sources")?.status?.hasPrefix("The source's state couldn't be saved: ") == true }
+        #expect(source(rig)?.detail?.contains("Loaded: @hello") == true, "what runs is what the saved state says")
     }
     #endif
 }

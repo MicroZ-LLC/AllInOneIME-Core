@@ -90,6 +90,48 @@ import Testing
         }
     }
 
+    @Test func aSwitchInAPrivateFieldIsNotLearnedOnceItTurnsOrdinary() {
+        for isPrivate in [false, true] {
+            let field = Field()
+            field.comeBack(title: "Ann - Slack", focus: 2)
+            field.switchTo(.chinese)
+            field.switchTo(.english)
+            field.comeBack(title: "Bob - Slack", focus: 3)
+            let ordinary = field.session.field
+            var hidden = ordinary
+            hidden.scopes = [isPrivate ? WireField.privateScope : 1]
+            field.base.send(.blur(sid: 1))
+            field.base.send(.focus(sid: 1, focus: 4, field: hidden))
+            field.switchTo(.chinese)
+            field.host.title = "Ann - Slack"
+            field.base.send(.focus(sid: 1, focus: 4, field: ordinary))
+            field.answer()
+            field.comeBack(title: "Bob - Slack", focus: 5)
+            field.switchTo(isPrivate ? .chinese : .english)
+            field.comeBack(title: "Ann - Slack", focus: 6)
+            #expect(field.input == .language(isPrivate ? .english : .chinese), "private: \(isPrivate)")
+        }
+    }
+
+    @Test(arguments: [[true, false], [false, true], [false, true, false]])
+    func aLateAnswerNeverCrossesIntoOrOutOfAPrivateField(_ turns: [Bool]) throws {
+        let field = Field()
+        let ordinary = field.session.field
+        var hidden = ordinary
+        hidden.scopes = [WireField.privateScope]
+        field.base.send(.focus(sid: 1, focus: 2, field: turns[0] ? hidden : ordinary))
+        field.answer()
+        field.session.feed { _ in [.commit("x")] }
+        field.base.engine.runUntilIdle()
+        let push = try #require(field.base.engine.takePushes(for: field.base.connection).last)
+        let id = try WireJSON.decode(EngineFrame.self, from: push).id
+        for isPrivate in turns.dropFirst() {
+            field.base.send(.focus(sid: 1, focus: 2, field: isPrivate ? hidden : ordinary))
+        }
+        field.base.send(.applied(re: id, ok: true, reason: nil, ctx: WireContext(sel: [6, 6], before: "secret")))
+        #expect(field.session.context?.before != "secret")
+    }
+
     @Test func aFieldThatChangesAfterTypingBelongsToTheChatItShowsNow() {
         let field = Field()
         field.comeBack(title: "Ann - Slack", focus: 2)

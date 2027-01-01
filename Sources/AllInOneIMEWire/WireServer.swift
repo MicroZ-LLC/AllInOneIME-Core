@@ -442,7 +442,7 @@ public final class WireServer: @unchecked Sendable {
         let frame = connection.frame(.apply(sid: session.sid, focus: session.focusSerial, outputs: outputs))
         guard let data = encode(frame) else { return nil }
         connection.unacked[frame.id] = SentPush(
-            sid: session.sid, bytes: data.count, read: outputs.isEmpty, focus: session.focusSerial, field: session.field)
+            sid: session.sid, bytes: data.count, read: outputs.isEmpty, focus: session.focusSerial, privacyTurn: session.privacyTurn)
         connection.unackedBytes += data.count
         guard connection.unacked.count <= configuration.unackedFrames, connection.unackedBytes <= configuration.unackedBytes else {
             environment.log("connection \(connection.id): \(connection.unacked.count) pushes unacknowledged: dropped")

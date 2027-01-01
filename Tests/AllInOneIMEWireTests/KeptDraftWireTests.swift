@@ -160,21 +160,18 @@ struct KeptDraftWireTests {
 
     @Test func aFieldThatTellsNoTextKeepsNothing() throws {
         let app = try WireAutocompleteApp(offers: false)
-        (app.before, app.after) = ("Hi ", nil)
+        (app.before, app.after) = ("", nil)
         try app.type("@improve helo")
         try leave(app)
         #expect(app.host.session?.composer.wantsPanel == false)
     }
 
-    @Test(arguments: [("", true), ("typed since", false)])
-    func anEmptyBoxKeepsItWithoutKnowingWhatFollows(_ before: String, _ comesBack: Bool) throws {
-        let app = try WireAutocompleteApp(offers: false)
-        (app.before, app.after) = ("", nil)
-        try app.type("@improve helo")
-        let session = try #require(app.host.session)
+    @Test(arguments: [("", "", true), ("typed since", "", false), ("", "there by now", false)])
+    func anEmptyBoxKeepsItWhileItStaysEmpty(_ before: String, _ after: String, _ comesBack: Bool) throws {
+        let (app, session) = try half(before: "")
         try leave(app)
         #expect(session.composer.wantsPanel && app.commits.isEmpty)
-        app.before = before
+        (app.before, app.after) = (before, after)
         try app.focus()
         #expect(app.panelShown == comesBack && session.composer.wantsPanel == comesBack && app.commits.isEmpty)
     }

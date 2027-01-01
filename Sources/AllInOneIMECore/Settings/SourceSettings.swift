@@ -121,7 +121,11 @@ public final class SourceSettings: Sendable {
         }
         guard let status = statuses()[source.url] else { return ExtensionSourceError.notTrusted }
         do {
-            try keep(try await work(manager(quiet: quiet), status), for: source.url)
+            let worked = try await work(manager(quiet: quiet), status)
+            do { try keep(worked, for: source.url) } catch {
+                if worked.commit != status.commit { _ = try? await manager(quiet: quiet).goesBack(to: status) }
+                throw error
+            }
             return nil
         } catch {
             var failed = statuses()[source.url] ?? status
@@ -229,25 +233,37 @@ extension SourceSettings {
         if let clone { manager().discard(clone) }
     }
 
-    func enable(in config: inout Config, sha256: (URL) -> String?) -> (any Error)? {
+    func enable(in store: SettingsStore, sha256: (URL) -> String?) -> (any Error)? {
         guard let draft, case let .review(clone, review) = draft.step, review.bundle != nil else { return nil }
         var source = draft.source
         source.path = review.path.isEmpty ? nil : review.path
         do {
-            let before = statuses()
+            let before = statuses()[clone.status.url]
             try manager().install(clone) { status in
                 var status = status
                 status.trusted = true
                 try keep(status, for: status.url)
-                ExtensionSources.quarantine(&config, statuses: before.merging([status.url: status]) { $1 }, root: root)
+                do { try add(source, to: store, sha256: sha256) } catch {
+                    try? keep(before, for: status.url)
+                    throw error
+                }
             }
         } catch { return error }
-        ExtensionSources.enable(source, in: &config, root: root)
-        let commands = ExtensionSources.extensions(of: source, root: root)
-        config.approveAddedSource(
-            source.url, extensions: commands, root: root, digest: { ExtensionDigest.of($0, root: root, sha256: sha256) })
         state.withLock { ($0.draft, $0.drafts) = (nil, $0.drafts + 1) }
         return nil
+    }
+
+    private func add(_ source: ExtensionSource, to store: SettingsStore, sha256: (URL) -> String?) throws {
+        var config = store.config
+        ExtensionSources.quarantine(&config, statuses: statuses(), root: root)
+        ExtensionSources.enable(source, in: &config, root: root)
+        config.approveAddedSource(
+            source.url, extensions: ExtensionSources.extensions(of: source, root: root), root: root,
+            digest: { ExtensionDigest.of($0, root: root, sha256: sha256) })
+        let failed = store.failedSaves
+        store.config = config
+        store.save()
+        if store.failedSaves != failed, let message = store.saveError { throw SettingsProblem(.failed, field: nil, message: message) }
     }
 
     func forget(_ source: ExtensionSource) {

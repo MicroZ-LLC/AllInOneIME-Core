@@ -51,7 +51,7 @@ extension InputSession {
     }
 
     public func fieldChanged(_ info: FieldInfo) -> [SessionOutput] {
-        let (typed, userSwitched) = (autoLanguage.typed, autoLanguage.userSwitched)
+        let (typed, userSwitched) = (autoLanguage.typed, autoLanguage.userSwitched && !field.keepsNothing)
         return collect {
             _ = handle(.focus(info))
             (autoLanguage.typed, autoLanguage.userSwitched) = (typed, userSwitched)

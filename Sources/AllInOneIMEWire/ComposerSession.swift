@@ -29,7 +29,7 @@ public final class ComposerSession: @unchecked Sendable {
     var deadKey: String?
     private(set) var panelShown = false
     var capsLockGoesOff = false
-    private(set) var leaving = false
+    private(set) var leaving = false, privacyTurn = 0
     var holding = KeyHolding()
     private(set) var holdsKey = false
     var inputMode = InputModeTelling()
@@ -84,7 +84,7 @@ public final class ComposerSession: @unchecked Sendable {
             let leavesPrivate = old.keepsNothing && !newField.keepsNothing
             if newField.keepsNothing || leavesPrivate {
                 context = nil
-                if newField != old { typingUnsure = nil }
+                if newField != old { (typingUnsure, privacyTurn) = (nil, privacyTurn + 1) }
             }
             applyIdentity()
             if isFocused, newField.secure && !old.secure || leavesPrivate { outputs += typedGoesIn() }
