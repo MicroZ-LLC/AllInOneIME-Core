@@ -102,9 +102,9 @@ public final class AIConfigService: Sendable {
         guided.prewarm()
     }
 
-    public func ask(
-        _ sentence: String, turns: [Refinement.Turn] = [], context: AIConfigPrompt.Context, tools: Tools? = nil,
-        sendingInstead: (@Sendable (Provider) async -> Void)? = nil
+    func modelsAnswer(
+        _ sentence: String, turns: [Refinement.Turn], context: AIConfigPrompt.Context, tools: Tools?,
+        sendingInstead: (@Sendable (Provider) async -> Void)?
     ) async throws -> Answer {
         let onDevice = self.onDevice
         let config = context.config
