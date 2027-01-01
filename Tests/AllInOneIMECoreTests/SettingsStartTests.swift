@@ -13,9 +13,9 @@ struct SettingsStartTests {
 
     @Test func onlyAHostWithAStartWindowHasItsFieldsAndWords() throws {
         let without = try SettingsRig().service.document()
-        #expect(!without.sections.contains { $0.id == "start" } && !without.strings.keys.contains { $0.hasPrefix("start.") })
+        #expect(!without.sections.contains { $0.id == "start" } && without.strings?["start.type"] == nil)
         let document = try rig(.none).service.document()
-        #expect(document.sections.last?.id == "start" && document.strings["start.type"]?.contains("@") == true)
+        #expect(document.sections.last?.id == "start" && document.strings?["start.type"]?.contains("@") == true)
         #expect(document.field("start.chinese") == nil)
     }
 

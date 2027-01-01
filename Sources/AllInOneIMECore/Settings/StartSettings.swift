@@ -30,6 +30,8 @@ extension SettingsSchema {
         guard let start else { return [] }
         var fields: [Field] = []
         startChinese(start, &fields)
+        let ready = aiFacts(sessionAvailability ?? [:]).status(config.ai, config: config).isReady
+        add(Field(id: "start.ai", kind: .info, label: tr("接上 AI", "Connect an AI"), value: .bool(ready)), to: &fields)
         var examples = Field(id: "start.try", kind: .items, label: tr("试一试", "Try it"))
         examples.actions = [SettingsAction.typeExample]
         examples.items = StartSettings.examples.map {
