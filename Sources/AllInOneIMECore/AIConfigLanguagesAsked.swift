@@ -13,6 +13,21 @@ extension AIConfigService {
 }
 
 extension AIConfig {
+    static func answer(_ changes: [Change]) -> String {
+        let list = changes.map { #"{"key": \#(JSONValue.string($0.key.path).json), "value": \#($0.value.json)}"# }
+        return #"{"changes": [\#(list.joined(separator: ", "))]}"#
+    }
+
+    static func withoutNoteThatItIsDone(_ answer: String, _ proposal: Proposal) -> String {
+        guard !proposal.changes.isEmpty, let note = proposal.note?.lowercased() else { return answer }
+        let saysNot =
+            note.range(of: negationPattern, options: .regularExpression) != nil
+            || (negationCJK + leftOutWords).contains(where: note.contains)
+        return saysNot ? answer : Self.answer(proposal.changes)
+    }
+
+    static let leftOutWords = ["cannot", "unable", "无法", "無法", "できません", "할 수 없", "없습니다", "impossible", "imposible", "impossível"]
+
     struct LanguagesAsked {
         let sentence: String
         let words: AIConfigFit.Words
@@ -30,10 +45,9 @@ extension AIConfig {
             guard let proposal = try? AIConfig.parse(answer) else { return answer }
             let allowed = proposal.changes.filter { allows($0, config: context.config) }
             let changes = allowed.map { keepingInputLanguages($0, config: context.config) }
-            guard changes != proposal.changes else { return answer }
+            guard changes != proposal.changes else { return AIConfig.withoutNoteThatItIsDone(answer, proposal) }
             let kept = namesAnySetting(context) ? changes : []
-            let list = kept.map { #"{"key": \#(JSONValue.string($0.key.path).json), "value": \#($0.value.json)}"# }
-            return #"{"changes": [\#(list.joined(separator: ", "))]}"#
+            return AIConfig.answer(kept)
         }
 
         private func namesAnySetting(_ context: AIConfigPrompt.Context) -> Bool {
