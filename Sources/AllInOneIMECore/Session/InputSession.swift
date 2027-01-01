@@ -193,8 +193,7 @@ public final class InputSession {
             case .configChanged:
                 settingsChanged()
             case let .ghostNotShown(text):
-                autocompleteNotShown(text)
-                pinyinOfferNotShown(text)
+                offerNotShown(text)
             case .close:
                 closedKeptDraftAndAutocomplete()
                 caretPanelsHide()
@@ -610,8 +609,7 @@ public final class InputSession {
         secureNoticeShown = false
         if learningAsksPasswordField(for: event, in: context.field ?? field) { askPasswordField() }
         performBeforeKey(selectionReadEnds(before: event, context) + composer.voiceEnded(before: event))
-        if let taken = autocompleteBeforeKey(event) { return taken }
-        if let taken = pinyinOfferBeforeKey(event, context) { return taken }
+        if let taken = autocompleteBeforeKey(event) ?? pinyinOfferBeforeKey(event, context) { return taken }
         if let taken = clipboardTakesKey(event, context) { return taken }
         if let taken = suggestionsBeforeKey(event, context) { return taken }
         ensureLevelOne()

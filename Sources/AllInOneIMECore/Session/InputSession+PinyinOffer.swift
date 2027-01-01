@@ -118,7 +118,12 @@ extension InputSession {
         pinyinOffer.convert(typed).flatMap { pinyinOffer.declined.contains(Self.declinedKey($0.letters)) ? nil : $0 }
     }
 
-    func pinyinOfferNotShown(_ text: String) {
+    func offerNotShown(_ text: String) {
+        autocompleteNotShown(text)
+        pinyinOfferNotShown(text)
+    }
+
+    private func pinyinOfferNotShown(_ text: String) {
         guard let offer = pinyinOffer.offer, Self.pinyinOfferText(offer.chinese) == text else { return }
         log.notice("typed pinyin: no room to show the offer")
         pinyinOfferEnded()

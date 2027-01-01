@@ -110,9 +110,7 @@ extension PanelPresenter {
                 comment: named(.reminder), kind: .candidate, icon: IconToken.command(.reminder),
                 action: t.tr("加到提醒事项", "add to Reminders"))
         case let .chinese(chinese):
-            return Row(
-                label: "", text: t.tr("转成中文：\(chinese)", "Turn into Chinese: \(chinese)"), comment: "", kind: .candidate,
-                icon: IconToken(.scriptInsert, color: .blue), action: t.tr("替换", "replace"))
+            return chineseRow(chinese)
         case let .reselect(row):
             return reselectRow(row)
         case .askFront, .write(.question):
@@ -131,6 +129,12 @@ extension PanelPresenter {
                 label: "", text: t.tr("按这句话改选中的文字", "Rewrite the selection as it says"), comment: named(.improve),
                 kind: .candidate, icon: IconToken.command(.improve), action: t.tr("执行", "do it"))
         }
+    }
+
+    private func chineseRow(_ chinese: String) -> PanelModel.Row {
+        PanelModel.Row(
+            label: "", text: t.tr("转成中文：\(chinese)", "Turn into Chinese: \(chinese)"), comment: "", kind: .candidate,
+            icon: IconToken(.scriptInsert, color: .blue), action: t.tr("替换", "replace"))
     }
 
     private static func opening(_ name: String, _ t: InterfaceWords) -> String {
