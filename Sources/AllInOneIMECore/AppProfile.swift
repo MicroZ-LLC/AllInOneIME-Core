@@ -139,7 +139,7 @@ extension Config {
         return usable.contains(defaultInput) ? defaultInput : usable.first ?? defaultInput
     }
 
-    static let chineseApps: Set<String> = ["com.tencent.xinwechat"]
+    static let chineseApps: Set<String> = ["com.tencent.xinwechat", "win:weixin.exe", "win:wechat.exe"]
 
     public func startingInput(in app: String?, among usable: [Language], code: Bool) -> Input {
         if code, profile(for: app)?.startingInput == .code { return .code }
