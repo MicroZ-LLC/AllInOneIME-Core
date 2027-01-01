@@ -40,6 +40,9 @@ public final class ComposerSession: @unchecked Sendable {
     lazy var keptResult = makeKeptResult()
     public private(set) var keysTyped = 0
     private var secureNoticeShown = false
+    var drafts: DraftKeeper?
+    var keptDraft: KeptDraft?
+    var keptDrafts = 0
     private var alive = true
     private var keyInForeground: Bool?
 
@@ -100,6 +103,7 @@ public final class ComposerSession: @unchecked Sendable {
             typingFocused()
             if field.secure { keptResult?.forgets() }
             outputs += autocompleteFocused() + translateModeFocused()
+            draftFocused()
         }
         return outputs
     }
@@ -110,8 +114,11 @@ public final class ComposerSession: @unchecked Sendable {
         defer { leaving = false }
         shiftHoldEnds()
         typingLeft()
-        let outputs = clipboardLeft() + autocompleteLeft() + map(composer.leaveField(), from: .async) + hidePanel()
+        let left = clipboardLeft() + autocompleteLeft()
+        let draft = keptDraft != nil || keepDraft() ? [] : map(composer.leaveField(), from: .async)
+        let outputs = left + draft + hidePanel()
         keptResult?.follow()
+        keptDraft?.asked = nil
         (isFocused, context) = (false, nil)
         host.fieldLeft(in: self)
         return outputs
@@ -134,6 +141,7 @@ public final class ComposerSession: @unchecked Sendable {
 
     func endComposition(reason: String) -> [Output] {
         leaving = true
+        keptDraft = nil
         let effects = reason == "timeout" ? composer.appTookMarkedText() : composer.leaveField()
         let outputs = clipboardLeft() + autocompleteLeft() + map(effects, from: .async) + hidePanel()
         keptResult?.follow()
@@ -144,6 +152,7 @@ public final class ComposerSession: @unchecked Sendable {
     func applied(context: WireContext?, focus: UInt32, read: UInt32? = nil) {
         guard isFocused, focus == focusSerial else { return }
         if let context { self.context = context }
+        send(draftRead(context, answering: read))
         if let read { autocompleteRead(context, answering: read) }
     }
 
@@ -162,6 +171,16 @@ public final class ComposerSession: @unchecked Sendable {
             if frame.key.isRepeat { return (false, []) }
             return (false, flagsChanged(key, t: frame.t))
         }
+        drafts?.typedIn(self)
+        let back = settleKeptDraft(frame.ctx)
+        if !back.isEmpty {
+            let (handled, outputs) = keyPressed(frame, key)
+            return (handled, back + outputs)
+        }
+        return keyPressed(frame, key)
+    }
+
+    private func keyPressed(_ frame: KeyFrame, _ key: ReadKey) -> (handled: Bool, outputs: [Output]) {
         shiftHoldEnds()
         keysTyped += 1
         var gate: [Output] = []
@@ -203,7 +222,7 @@ public final class ComposerSession: @unchecked Sendable {
     }
 
     private func flagsChanged(_ key: ReadKey, t: UInt64) -> [Output] {
-        guard !field.secure else { return [] }
+        guard !field.secure, keptDraft == nil else { return [] }
         let change = ModifierChange(key: key.key, modifiers: key.modifiers, timestamp: Double(t) / 1000)
         if let outputs = clipboardModifiers(change) { return outputs }
         shiftMoved(change)
@@ -300,7 +319,8 @@ public final class ComposerSession: @unchecked Sendable {
         return [.panel(shown: false)]
     }
 
-    private func panel(shown: Bool) -> [Output] {
+    private func panel(shown wanted: Bool) -> [Output] {
+        let shown = wanted && keptDraft == nil
         host.panel(shown: shown, in: self)
         waitForOneAtList()
         return tellPanel(shown || suggesting.up || showsTranslateChip)

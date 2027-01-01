@@ -48,11 +48,10 @@ struct OneAtListPauseWireTests {
     }
 
     @Test func aFieldLeftOpensNothing() throws {
-        let (app, session) = try typed("@im")
+        let (app, _) = try typed("@im")
         try app.send(.blur(sid: 1))
         let panels = app.panels
         app.pass(1)
-        #expect(!session.composer.wantsPanel)
         #expect(app.panels == panels)
     }
 

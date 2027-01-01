@@ -1,0 +1,150 @@
+@testable import AllInOneIMECore
+@testable import AllInOneIMEWire
+import AllInOneIMETestSupport
+import Foundation
+import Testing
+
+struct KeptDraftWireTests {
+    private func half(_ draft: String = "@improve helo", field: WireField = GoldenWriter.notepad,
+                      before: String = "Dear team\n") throws -> (app: WireAutocompleteApp, session: ComposerSession) {
+        let app = try WireAutocompleteApp(offers: false, field: field)
+        app.before = before
+        try app.type(draft)
+        let session = try #require(app.host.session)
+        #expect(app.panelShown && session.composer.wantsPanel)
+        return (app, session)
+    }
+
+    private func leave(_ app: WireAutocompleteApp) throws {
+        for message in try app.send(.blur(sid: 1)) {
+            guard case let .result(_, _, outputs) = message else { continue }
+            app.apply(outputs)
+        }
+    }
+
+    @Test(arguments: ["Dear team\n", ""])
+    func aCommandHalfTypedComesBackWithItsField(before: String) throws {
+        let (app, session) = try half(before: before)
+        let typed = session.composer.shownDraft
+        try leave(app)
+        #expect(!app.panelShown && app.commits.isEmpty)
+        app.pass(30)
+        #expect(!app.panelShown)
+        try app.focus()
+        #expect(app.panelShown && session.composer.shownDraft == typed && session.keptDraft == nil)
+        try app.type("o")
+        #expect(session.composer.shownDraft == typed + "o" && app.commits.isEmpty)
+    }
+
+    @Test func aWordHalfTypedComesBackToo() throws {
+        let app = try WireAutocompleteApp(offers: false)
+        let session = try #require(app.host.session)
+        session.composer.engine = FakeEngine()
+        session.composer.setInputMode(.chinese)
+        try app.type("niha")
+        #expect(app.panelShown && session.composer.isComposing)
+        let typed = session.composer.markedText
+        try leave(app)
+        #expect(!app.panelShown && app.commits.isEmpty)
+        try app.focus()
+        #expect(app.panelShown && session.composer.markedText == typed && app.commits.isEmpty)
+    }
+
+    @Test func aKeyBeforeTheFieldIsReadGoesIntoTheCommand() throws {
+        let (app, session) = try half()
+        let typed = session.composer.shownDraft
+        try leave(app)
+        app.answersReads = false
+        try app.focus()
+        #expect(!app.panelShown)
+        try app.type("o")
+        #expect(app.panelShown && session.composer.shownDraft == typed + "o")
+    }
+
+    @Test func itIsGivenUpWhereTheTextIsAnother() throws {
+        let (app, session) = try half()
+        try leave(app)
+        app.before = "Another chat "
+        try app.focus()
+        #expect(!app.panelShown && !session.composer.wantsPanel && app.commits.isEmpty)
+        #expect(try !app.press(WireAutocompleteApp.key("o")))
+    }
+
+    @Test func itIsGivenUpAfterTenMinutes() throws {
+        let (app, session) = try half()
+        try leave(app)
+        app.pass(599)
+        #expect(session.composer.wantsPanel)
+        app.pass(2)
+        #expect(!session.composer.wantsPanel)
+        try app.focus()
+        #expect(!app.panelShown)
+    }
+
+    @Test func leftTwiceTheTimeStartsAgain() throws {
+        let (app, _) = try half()
+        try leave(app)
+        app.pass(500)
+        try app.focus()
+        #expect(app.panelShown)
+        try leave(app)
+        app.pass(200)
+        try app.focus()
+        #expect(app.panelShown)
+    }
+
+    @Test func anotherFieldOfTheAppEndsIt() throws {
+        let (app, session) = try half()
+        try leave(app)
+        try app.send(.open(sid: 2, field: GoldenWriter.notepad))
+        try app.send(.focus(sid: 2, focus: 1, field: nil))
+        #expect(!session.composer.wantsPanel && session.keptDraft == nil)
+    }
+
+    @Test func typingInAnotherAppEndsItButLookingAtOneDoesNot() throws {
+        let (app, session) = try half()
+        try leave(app)
+        let other = try #require(app.server.connect(WirePeer(pid: 9, integrity: .medium)))
+        let key = KeyFrame(sid: 1, t: 1, key: try WireAutocompleteApp.key("h"), ctx: nil)
+        let sent: [ClientMessage] = [.hello(Hello(client: "test")), .open(sid: 1, field: GoldenWriter.notepad),
+                                     .focus(sid: 1, focus: 1, field: nil), .keyDown(key)]
+        for (number, message) in sent.enumerated() {
+            #expect(session.composer.wantsPanel)
+            _ = app.server.receive(try WireJSON.encode(ClientFrame(id: UInt32(number + 1), message)), on: other)
+            try app.handlePushes()
+        }
+        #expect(!session.composer.wantsPanel && !app.panelShown)
+    }
+
+    @Test func aPasswordFieldEndsIt() throws {
+        let (app, session) = try half()
+        try leave(app)
+        var password = GoldenWriter.notepad
+        password.secure = true
+        try app.focus(password)
+        #expect(!session.composer.wantsPanel && !app.panelShown)
+    }
+
+    @Test func theUserAwayEndsIt() throws {
+        let (app, session) = try half()
+        try leave(app)
+        app.server.dropKeptDraft()
+        try app.handlePushes()
+        #expect(!session.composer.wantsPanel)
+    }
+
+    @Test func aFieldThatTellsNoTextKeepsNothing() throws {
+        let app = try WireAutocompleteApp(offers: false)
+        app.after = nil
+        try app.type("@improve helo")
+        try leave(app)
+        #expect(app.host.session?.composer.wantsPanel == false)
+    }
+
+    @Test func aCommandAlreadySentIsNotKept() throws {
+        let (app, session) = try half()
+        try app.press(WireKey(vk: 0x0D, scan: 0x1C, text: "\r"))
+        try leave(app)
+        #expect(!session.composer.wantsPanel && session.keptDraft == nil)
+    }
+}

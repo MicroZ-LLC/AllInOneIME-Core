@@ -17,6 +17,13 @@ extension Composer {
             && pendingAccent == nil && hangul.isEmpty && codeWord == nil && draftCommand?.kind != .note
     }
 
+    public func keepsDraftForField() -> Bool {
+        if dropsCommandDraft || oneAt != nil { typePendingAccent() }
+        guard waitsForField else { return false }
+        modifierChangesMissed()
+        return true
+    }
+
     func engineChanged() {
         let composed = engineState.isComposing
         engineState = engine?.snapshot() ?? .empty

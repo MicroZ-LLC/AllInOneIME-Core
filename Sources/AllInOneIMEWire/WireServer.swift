@@ -64,11 +64,14 @@ public final class WireServer: @unchecked Sendable {
     private var settingsQueueMade: WireQueue?
     private var settingsCheckQueued = false
     private var panelShown: (any WirePanel)?
+    let drafts = DraftKeeper()
 
     public var panel: (any WirePanel)? {
         get { lock.guarded { panelShown } }
         set { lock.guarded { panelShown = newValue } }
     }
+
+    public func dropKeptDraft() { drafts.dropAll() }
 
     var openConnections: [Connection] { lock.guarded { Array(connections.values) } }
 
@@ -479,6 +482,7 @@ public final class WireServer: @unchecked Sendable {
             allowsForeground: connection.capabilities.contains(Hello.allowForeground),
             enqueue: { queue.async($0) }, log: environment.log)
         session.thread = connection.thread
+        session.drafts = drafts
         session.pushOutputs = { [unowned self, unowned session, unowned connection] outputs in
             self.pushApply(outputs, for: session, on: connection)
         }

@@ -303,7 +303,7 @@ enum GoldenScenarios {
         w.send(["type": "settingsSet", "field": "maxTokens", "value": 1500])
         w.comment("Refused, with why: out of its bounds; a field the Mac has and Windows doesn't; nothing changes")
         w.send(["type": "settingsSet", "field": "maxTokens", "value": 50])
-        w.send(["type": "settingsSet", "field": "menuBarIcon", "value": false])
+        w.send(["type": "settingsSet", "field": "iCloudSync", "value": false])
         w.comment("Null is a value: the base URL unset, the default applies (as it did: nothing changed, nobody told)")
         w.send(["type": "settingsSet", "field": "anthropic.baseURL", "value": .null])
         w.comment("Made on the document of an older revision (the settings changed since): stale, nothing changes")
