@@ -246,9 +246,9 @@ public final class ComposerSession: @unchecked Sendable {
             case .updateMarkedText:
                 if !effects.contains(.showPanel), !effects.contains(.hidePanel) { outputs += panelNow() }
             case let .commit(text), let .replaceSelection(text, _), let .typeOut(text):
-                outputs.append(.commit(text: intoField(text)))
+                outputs += put(text)
             case let .commitAfterKey(text):
-                outputs.append(.commit(text: intoField(text), afterKey: true))
+                outputs += put(text, afterKey: true)
             case .showPanel:
                 outputs += panel(shown: true)
             case .hidePanel:

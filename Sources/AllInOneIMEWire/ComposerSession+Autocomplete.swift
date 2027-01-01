@@ -155,7 +155,7 @@ extension ComposerSession {
                 host.ghostChanged(in: self)
                 outputs += tellPanel(composer.wantsPanel || SessionText.panelInput(composer) != nil || clipboardShown || showsTranslateChip)
             case let .put(text):
-                outputs.append(.commit(text: intoField(text)))
+                outputs += put(text)
             case let .read(id):
                 suggesting.reading = id
                 suggesting.confirming = 0

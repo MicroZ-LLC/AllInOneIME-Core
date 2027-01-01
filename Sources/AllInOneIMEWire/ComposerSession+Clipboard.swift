@@ -80,7 +80,7 @@ extension ComposerSession {
         let response = composer.handleKeyDown(event)
         let outputs = map(response.effects, from: origin)
         guard !response.handled, let text = event.printableText else { return outputs }
-        return outputs + [.commit(text: intoField(text))]
+        return outputs + put(text)
     }
 
     private func pastesAgainWithAnotherKey(_ event: KeyEvent) -> Bool {
@@ -151,11 +151,7 @@ extension ComposerSession {
 
     private func clipboardPut(_ text: String, typedOn: Bool, from origin: Origin) -> [Output] {
         if clipboardGoesInCommand, let effects = composer.pasteAnywhere(.text(text)) { return map(effects, from: origin) }
-        if host.runsWhatIsTyped(self) { return [.commit(text: intoField(text))] }
+        if host.runsWhatIsTyped(self) { return put(text) }
         return !typedOn && text == clipboardNow && clipboardIsAsShown && pastesItself() ? [] : [.commit(text: text)]
-    }
-
-    func intoField(_ text: String) -> String {
-        Composer.actsInTerminal(text) && host.runsWhatIsTyped(self) ? Composer.oneLine(text) : text
     }
 }

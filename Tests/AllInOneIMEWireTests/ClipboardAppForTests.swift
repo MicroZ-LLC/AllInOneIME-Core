@@ -8,6 +8,8 @@ final class ClipboardHost: WireHost, @unchecked Sendable {
     var takesPaste = true
     var pastesWithItsOwnKey = false
     var runsText = false
+    var linesArePasted = false
+    private(set) var linesPasted: [String] = []
     var readsSelection = true
     var version: UInt32? = 7
     private(set) var asked: [Int] = []
@@ -32,6 +34,8 @@ final class ClipboardHost: WireHost, @unchecked Sendable {
 
     func readKeptImage(id: String, paste: Int, in session: ComposerSession) { imagesForCommand.append((id, paste)) }
     func runsWhatIsTyped(_ session: ComposerSession) -> Bool { runsText }
+    func pastesLines(in session: ComposerSession) -> Bool { linesArePasted }
+    func pasteLines(_ text: String, in session: ComposerSession) { linesPasted.append(text) }
     func usesSelection(_ session: ComposerSession) -> Bool { readsSelection }
     func offersClipboardList(in session: ComposerSession) -> Bool { offers }
     func pastesWithAnotherKey(_ session: ComposerSession) -> Bool { pastesWithItsOwnKey }

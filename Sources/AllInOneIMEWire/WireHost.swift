@@ -19,6 +19,8 @@ public protocol WireHost: AnyObject, Sendable {
     func offersClipboardList(in session: ComposerSession) -> Bool
     func pressPaste(in session: ComposerSession) -> Bool
     func pastesWithAnotherKey(_ session: ComposerSession) -> Bool
+    func pastesLines(in session: ComposerSession) -> Bool
+    func pasteLines(_ text: String, in session: ComposerSession)
     func ghostChanged(in session: ComposerSession)
     func worded(_ notice: String, in session: ComposerSession) -> String
     var shiftHold: ShiftHoldProbe { get }
@@ -57,6 +59,8 @@ extension WireHost {
     public func pastesWithAnotherKey(_ session: ComposerSession) -> Bool { false }
     public func runsWhatIsTyped(_ session: ComposerSession) -> Bool { ComposerSession.isTerminal(session.field.process) }
     public func usesSelection(_ session: ComposerSession) -> Bool { true }
+    public func pastesLines(in session: ComposerSession) -> Bool { false }
+    public func pasteLines(_ text: String, in session: ComposerSession) {}
     public func ghostChanged(in session: ComposerSession) {}
     public func worded(_ notice: String, in session: ComposerSession) -> String { notice }
     public var shiftHold: ShiftHoldProbe { ShiftHoldProbe() }

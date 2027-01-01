@@ -449,15 +449,7 @@ struct SettingsSchema {
                 }
                 store.setBedrockModelId(id)
             }
-            var profiles = AWSSharedConfig.profileNames()
-            if !profiles.contains(config.awsProfile) { profiles.insert(config.awsProfile, at: 0) }
-            add(
-                choice(
-                    "bedrock.awsProfile", "AWS Profile", value: .string(config.awsProfile),
-                    choices: profiles.map { (Choice($0, $0), nil) }), to: &fields
-            ) { value in
-                store.config.awsProfile = value.string ?? store.config.awsProfile
-            }
+            awsProfileField(&fields)
             add(
                 text(
                     "bedrock.region", tr("区域", "Region"), value: config.region,
