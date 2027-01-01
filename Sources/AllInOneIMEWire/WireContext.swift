@@ -20,8 +20,10 @@ public struct WireContext: Codable, Equatable, Sendable {
         self.comp = comp
     }
 
+    private static let longestText = Int(Int32.max)
+
     public var selection: Range<Int>? {
-        guard let sel, sel.count == 2, sel[0] >= 0, sel[1] >= sel[0] else { return nil }
+        guard let sel, sel.count == 2, sel[0] >= 0, sel[1] >= sel[0], sel[1] <= Self.longestText else { return nil }
         return sel[0]..<sel[1]
     }
 

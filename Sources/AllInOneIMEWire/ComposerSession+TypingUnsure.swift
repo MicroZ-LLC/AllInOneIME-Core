@@ -21,7 +21,9 @@ struct TypingUnsure {
     }
 
     func repair(_ context: WireContext) -> Output? {
-        guard shown != wanted, context.comp == nil, context.selText.isEmpty, let caret = context.selection?.lowerBound else { return nil }
+        guard shown != wanted, context.comp == nil, context.selText.isEmpty, let selection = context.selection, selection.isEmpty
+        else { return nil }
+        let caret = selection.lowerBound
         let (before, same) = (Array(context.before.utf16), shown.commonPrefix(with: wanted, options: .literal).utf16.count)
         let after = caret - start - shown.utf16.count
         guard after >= 0, before.count >= caret - start - same else { return nil }

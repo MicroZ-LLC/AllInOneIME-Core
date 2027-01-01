@@ -335,12 +335,6 @@ extension InputSession {
         }
     }
 
-    func holdHintEnds() {
-        guard let hint = suggesting.hint else { return }
-        suggesting.hint = nil
-        _ = endNotice(hint)
-    }
-
     func suggestionsModifiersMissed(shiftDown: Bool) {
         shiftHold.resync(shiftDown: shiftDown)
         suggesting.shift += 1
@@ -384,9 +378,7 @@ extension InputSession {
     }
 
     func suggestionsBeforeKey(_ event: KeyEvent, _ context: FieldContext) -> Bool? {
-        shiftHold.keyDown()
-        suggesting.shift += 1
-        holdHintEnds()
+        endShiftHold()
         suggesting.lastKeyAt = services.uptime()
         suggesting.selected = context.read.contains(.selectedRange) ? context.selectedRange : nil
         suggesting.selectedToken = suggesting.token

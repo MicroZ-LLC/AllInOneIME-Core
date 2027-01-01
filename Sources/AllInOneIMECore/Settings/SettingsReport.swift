@@ -56,6 +56,7 @@ public final class SettingsReport: Sendable {
                 let isShown = self.state.withLock { state in
                     guard state.number == number else { return false }
                     (state.sending, state.outcome) = (nil, outcome)
+                    if case .sent = outcome { state.words = "" }
                     return true
                 }
                 if isShown { changed() }
@@ -67,14 +68,11 @@ public final class SettingsReport: Sendable {
         state.withLock { state in
             state.sending?.cancel()
             state.number += 1
-            (state.sending, state.outcome) = (nil, nil)
+            (state.words, state.sending, state.outcome) = ("", nil, nil)
         }
     }
 
-    func post(_ words: String, config: Config) -> String? {
-        state.withLock { $0.words = words }
-        return host.post(report(config, words: words).url)
-    }
+    func post(_ words: String, config: Config) -> String? { host.post(report(config, words: words).url) }
 
     func copy(_ config: Config) -> Bool {
         let report = report(config)

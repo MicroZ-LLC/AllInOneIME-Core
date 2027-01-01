@@ -6,7 +6,7 @@ import Testing
 struct WiredServicesTests {
     @Test func aServiceTheSystemNeverGaveIsNamed() {
         let services = SessionServices()
-        #expect(services.unwired.isSuperset(of: ["errorKind", "recordUse", "suggestions.codingPacks", "clipboardHistory.items"]))
+        #expect(services.unwired.isSuperset(of: ["errorKind", "recordOpen", "suggestions.codingPacks", "clipboardHistory.items"]))
         #expect(!services.unwired.contains("loadSettings"))
     }
 
@@ -15,6 +15,6 @@ struct WiredServicesTests {
         services.errorKind = { _ in "" }
         services.suggestions.codingPacks = { [] }
         #expect(services.unwired.isDisjoint(with: ["errorKind", "suggestions.codingPacks"]))
-        #expect(services.unwired.contains("recordUse"))
+        #expect(services.unwired.contains("recordOpen"))
     }
 }

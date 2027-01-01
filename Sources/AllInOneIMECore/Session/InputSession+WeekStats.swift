@@ -48,7 +48,7 @@ extension Composer.Effect {
 
 extension InputSession {
     func countRun(_ name: String, in effects: [Composer.Effect]) {
-        guard name != Command.stats.name, !name.hasPrefix("insert:"), !nothingLeavesDevice() else { return }
+        guard name != Command.stats.name, !name.hasPrefix("insert:"), !countsNothing else { return }
         let command = composer.commands.first { $0.name == name } ?? ([Command.edit] + Command.builtins).first { $0.name == name }
         let run = WeekStatsRuns.Run(
             id: name, source: command.map(WeekStats.CommandSource.init) ?? .own, app: app,
@@ -59,7 +59,7 @@ extension InputSession {
 
     func runAnswered(_ request: Int, fromCache: Bool) {
         let runs = weekStatsRuns.answered(request)
-        guard !nothingLeavesDevice() else { return }
+        guard !countsNothing else { return }
         for run in runs where stillThere(run) { record(run, fromCache: fromCache) }
     }
 
@@ -92,7 +92,7 @@ extension InputSession {
     }
 
     func countClipboardPaste() {
-        guard !nothingLeavesDevice() else { return }
+        guard !countsNothing else { return }
         services.weekStats.recordClipboardPaste()
     }
 
@@ -101,8 +101,10 @@ extension InputSession {
         return showNotice(copied ? words.imageCopied : words.imageNotCopied)
     }
 
+    private var countsNothing: Bool { nothingLeavesDevice() || currentField.keepsNothing }
+
     func countTyped(_ text: String) {
-        guard !nothingLeavesDevice() else { return }
+        guard !countsNothing else { return }
         services.weekStats.recordTypedCharacters(WeekStatsRuns.characters(in: text))
     }
 }

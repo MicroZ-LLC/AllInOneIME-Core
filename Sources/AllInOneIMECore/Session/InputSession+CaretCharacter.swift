@@ -161,7 +161,7 @@ extension InputSession {
 
     private func characterBeforeTrigger(in context: FieldContext) -> Character? {
         if context.selectedRange?.isEmpty == false { return nil }
-        guard !(context.field ?? field).textStaysHere, context.read.contains(.beforeCaret) else { return rememberedBeforeTrigger() }
+        guard !(context.field ?? field).staysUnread, context.read.contains(.beforeCaret) else { return rememberedBeforeTrigger() }
         switch context.beforeCaret {
         case .unknown: return rememberedBeforeTrigger()
         case .nothing: return nil

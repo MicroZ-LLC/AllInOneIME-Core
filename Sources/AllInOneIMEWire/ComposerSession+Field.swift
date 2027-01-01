@@ -4,12 +4,15 @@ import Foundation
 extension ComposerSession {
     public var fieldInfo: FieldInfo {
         var info = FieldInfo(app: appInUse, terminal: host.runsWhatIsTyped(self), secure: field.secure)
-        info.keepsNothing = field.keepsNothing || PasswordManagers.contains("win:" + field.process)
+        info.keepsNothing = field.keepsNothing
+        info.holdsPasswords = PasswordManagers.contains("win:" + field.process)
         info.offersText = peer.trusted && !field.readOnly
         return info
     }
 
     public var textStaysHere: Bool { fieldInfo.textStaysHere }
+
+    public var staysUnread: Bool { fieldInfo.staysUnread }
 
     private var appInUse: String {
         let program = "win:" + field.process.lowercased()

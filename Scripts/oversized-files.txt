@@ -21,8 +21,8 @@
 416 Sources/AllInOneIMECore/Redaction.swift
 1211 Sources/AllInOneIMECore/Reminder.swift
 492 Sources/AllInOneIMECore/ScriptCommand.swift
-828 Sources/AllInOneIMECore/Session/InputSession+Suggestions.swift
-1172 Sources/AllInOneIMECore/Session/InputSession.swift
+821 Sources/AllInOneIMECore/Session/InputSession+Suggestions.swift
+1127 Sources/AllInOneIMECore/Session/InputSession.swift
 515 Sources/AllInOneIMECore/Session/PanelPresenter.swift
 495 Sources/AllInOneIMECore/Session/SessionTasks.swift
 728 Sources/AllInOneIMECore/Settings/SettingsSchema.swift

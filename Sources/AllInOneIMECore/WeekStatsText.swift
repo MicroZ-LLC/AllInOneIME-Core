@@ -395,7 +395,7 @@ struct WeekStatsWords: Sendable {
         plural(
             count,
             [
-                "%@ 天都用了", "Used on %@ day", "%@ 天都用了", "%@ 日間使用", "%@일 사용", "An %@ Tag genutzt",
+                "用了 %@ 天", "Used on %@ day", "用了 %@ 天", "%@ 日間使用", "%@일 사용", "An %@ Tag genutzt",
                 "Utilisé %@ jour", "Usado %@ día", "Usado em %@ dia",
             ],
             [

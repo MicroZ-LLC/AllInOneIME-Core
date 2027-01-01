@@ -67,6 +67,14 @@ struct LayoutTypingTests {
         #expect(press(session, Self.e) == (true, "e"))
     }
 
+    @Test func anAccentTypedWithShiftEndsTheHold() {
+        let session = session()
+        _ = press(session, WireKey(vk: 0x10, scan: 0x2A, text: "", modifiers: [.shift, .leftShift]))
+        #expect(session.input.shiftHold.held != nil)
+        #expect(press(session, Self.hat) == (true, ""))
+        #expect(session.input.shiftHold.held == nil)
+    }
+
     @Test func theMagicKeyOfTheLayoutOpensTheCommands() {
         let session = session()
         let key = WireKey(vk: 0x30, scan: 0x0B, text: "0", modifiers: [.option, .rightOption])

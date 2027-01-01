@@ -19,7 +19,9 @@ struct ClipboardWindowsWordsTests {
         let first = [.first, .firstInCommand].contains(showing), inCommand = [.inCommand, .firstInCommand].contains(showing)
         let texts = showing == .link ? ["https://example.com/?utm_source=mail&id=1", "beta"] : (1...(showing == .paged ? 12 : 3)).map { "item \($0)" }
         let items = texts.enumerated().map { ClipboardHistoryItem(text: $1, copiedAt: Self.now - Double($0)) }
-        let host = ClipboardHistorySessionTests().host(clipboard: .text(texts[0]))
+        let settings = ClipboardHistorySessionTests.Settings()
+        settings.config.uiLanguage = UIText.language
+        let host = ClipboardHistorySessionTests().host(clipboard: .text(texts[0]), settings: settings)
         host.session.composer.modifierRoles = Platform.current.terms.roles
         host.clipboardHistory = items
         host.session.services.clipboardHistory.firstShowing = { first }

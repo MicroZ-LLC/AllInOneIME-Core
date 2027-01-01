@@ -73,6 +73,30 @@ import Testing
         #expect(field.input == .language(.english))
     }
 
+    @Test func aSwitchBeforeTheChatIsReadIsItsOwnToo() {
+        let field = Field()
+        field.base.send(.blur(sid: 1))
+        field.base.send(.focus(sid: 1, focus: 2, field: nil))
+        field.switchTo(.chinese)
+        field.answer()
+        field.comeBack(title: "Bob - Slack", focus: 3)
+        field.switchTo(.english)
+        field.comeBack(title: "Ann - Slack", focus: 4)
+        #expect(field.input == .language(.chinese))
+    }
+
+    @Test func aFieldToldAnewKeepsTheInputSwitchedTo() {
+        let field = Field()
+        field.comeBack(title: "Ann - Slack", focus: 2, before: "我们")
+        #expect(field.input == .language(.chinese))
+        field.switchTo(.english)
+        var changed = field.session.field
+        changed.readOnly = true
+        field.base.send(.focus(sid: 1, focus: 2, field: changed))
+        field.answer()
+        #expect(field.input == .language(.english))
+    }
+
     @Test func eachConversationComesBackInItsOwnInput() {
         let field = Field()
         field.comeBack(title: "Ann - Slack", focus: 2)
@@ -135,14 +159,14 @@ import Testing
 }
 
 @Suite struct SelectionKeptWireTests {
-    private func field(replaced: Bool, before: WireField? = nil, after: WireField? = nil) -> ConversationWireTests.Field {
+    private func field(replaced: Bool, range: Range<Int> = 0..<5, before: WireField? = nil, after: WireField? = nil) -> ConversationWireTests.Field {
         let field = ConversationWireTests.Field(title: "")
         func turns(into wire: WireField?) {
             if let wire { _ = field.session.focus(serial: field.session.focusSerial, field: wire) }
         }
         turns(into: before)
         field.context = WireContext(sel: [0, 5], before: "", selText: "hello")
-        let selection = Composer.Selection(text: "hello", range: 0..<5)
+        let selection = Composer.Selection(text: "hello", range: range)
         let shift = WireKey(vk: 0x10, scan: 0x2A, text: "", modifiers: [])
         field.base.send(.keyUp(KeyFrame(sid: 1, t: field.base.t, key: shift, ctx: field.context)))
         field.session.feed { _ in [.replaceSelection("HELLO", selection)] }
@@ -157,6 +181,11 @@ import Testing
 
     @Test func anAppThatKeepsItsSelectionIsRemembered() {
         let field = field(replaced: false)
+        #expect(field.host.learned.selectionOffApps == [field.session.field.app])
+    }
+
+    @Test func soIsOneThatTakesNoTextAfterItsSelection() {
+        let field = field(replaced: false, range: 5..<5)
         #expect(field.host.learned.selectionOffApps == [field.session.field.app])
     }
 

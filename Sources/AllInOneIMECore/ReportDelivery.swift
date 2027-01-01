@@ -18,6 +18,8 @@ public struct ReportMessage: Codable, Equatable, Sendable {
         self.written = written ?? [title, body]
     }
 
+    public static func == (one: Self, other: Self) -> Bool { one.title == other.title && one.body == other.body }
+
     private static func cut(_ text: String, to limit: Int) -> String {
         guard text.utf16.count > limit else { return text }
         var end = text.utf16.index(text.startIndex, offsetBy: limit - 1)

@@ -19,9 +19,9 @@ private final class CountingHost: WireHost, @unchecked Sendable {
 }
 
 struct CountedTests {
-    private func session(_ host: CountingHost) -> ComposerSession {
+    private func session(_ host: CountingHost, scopes: [Int] = [0]) -> ComposerSession {
         let session = ComposerSession(
-            sid: 1, field: WireField(app: "win:notepad.exe", process: "notepad.exe", scopes: [0], layout: "00000409"),
+            sid: 1, field: WireField(app: "win:notepad.exe", process: "notepad.exe", scopes: scopes, layout: "00000409"),
             peer: WirePeer(pid: 7, integrity: .medium), composer: Composer(), keepsComposer: false, host: host, allowsForeground: false,
             enqueue: { $0() })
         _ = session.focus(serial: 1, field: nil)
@@ -33,6 +33,13 @@ struct CountedTests {
         let key = WireKey(vk: 0x41, scan: 0x1E, text: "a", textIgnoringModifiers: "a")
         _ = session(host).keyDown(KeyFrame(sid: 1, t: 1, key: key, ctx: WireContext(sel: [0, 0])))
         #expect(host.stats.snapshot(for: .current).charactersTyped == 1)
+    }
+
+    @Test func aLetterInAPrivateFieldIsNotCounted() {
+        let host = CountingHost()
+        let key = WireKey(vk: 0x41, scan: 0x1E, text: "a", textIgnoringModifiers: "a")
+        _ = session(host, scopes: [WireField.privateScope]).keyDown(KeyFrame(sid: 1, t: 1, key: key, ctx: WireContext(sel: [0, 0])))
+        #expect(host.stats.snapshot(for: .current).charactersTyped == 0)
     }
 
     @Test func aCommandRunIsCounted() {

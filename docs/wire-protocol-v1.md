@@ -465,18 +465,14 @@ The first frame is `hello`. Its shape, and the shape of `welcome`, never change 
   - API: `receive(_ body: Data, on: ConnectionID) -> [Data]`, plus a `push` closure.
   - It owns the connections, the sessions, trust, the rate limits and one serial queue per connection.
   - Errors are listed in §3.
-- `ComposerSession+Autocomplete.swift`: suggestions after the caret (`AutocompleteLine`, the core's). The gray text is the
-  engine's own window, so it never crosses the pipe: `panel` `shown` asks for the caret, Tab's text is a `commit`.
 - `WireHost.swift`: `WireHost`, what the engine does for a session, and `WirePeer`, who the client is.
-- `ComposerSession.swift`: the adapter used until `InputSession` (plan step 8) exists.
-  - Builds a `KeyEvent(key:usage:…)` from `WindowsKeyCodes`.
-  - Sets `readSelection` and `characterBeforeCaret` from `ctx`, `secureInputActive` from `field.secure`, and `appTakesKeysAfterInsert` from a list of terminals.
-  - Maps Effects:
-    - `updateMarkedText` → `composition` (UTF-16 caret; style `draft`, or `converted` at level two; empty when `draftInPanel`);
-    - `commit` / `commitAfterKey` / `replaceSelection` → `commit`;
-    - `showPanel` / `hidePanel` → the engine panel plus `panel` (on change only);
-    - everything else → a `WireHost` protocol, the engine's equivalent of `perform`.
-  - Later `InputSession` replaces it, and `SessionOutput` maps one-to-one.
+- `ComposerSession.swift`: a client's `sid` on top of the core's `InputSession`, which decides everything the Mac's typing
+  decides too. What is only here is what a client over the pipe needs:
+  - `ComposerSession+Field.swift` and `+Keys.swift`: the field and each key as `SessionEvent`s (`WindowsKeyCodes`, `ctx`).
+  - `ComposerSession+Outputs.swift`: `SessionOutput`s as `commit`, `panel` and pushes; the rest goes to the `WireHost`.
+  - `ComposerSession+Privileges.swift`: what an untrusted client, or one not in the foreground, is refused (§8).
+  - `ComposerSession+Ghost.swift`: the gray text after the caret is the engine's own window, so it never crosses the pipe:
+    `panel` `shown` asks for the caret, Tab's text is a `commit`.
 - **Pipe listener:** `PipeListener` lives in `AllInOneIMEWindows` (Windows only).
 - **Golden tests:** `AllInOneIMEWireTests` replays `Core/Tests/AllInOneIMEWireTests/WireGoldens/*.jsonl` with a scripted provider, a manual clock and a task runner that runs until idle after each `>` line.
 - **Real pipe (M2):** `allinoneime-cli wire-replay` replays the same files over the real pipe.
@@ -853,7 +849,7 @@ given and sends back what the user did. It opens no sessions.
 
 ## Open questions
 
-1. **Adapter or InputSession first?** `InputSession` (plan step 8) doesn't exist yet. Until it does, `ComposerSession` has to copy the gate in `InputController.handleKeyDown` (807–900): secure input, `MarkedTextWatch`, `selectionMoved`, catalog reload. We need to decide what goes into the adapter and what waits for step 8.
+1. **Adapter or InputSession first?** Settled: `ComposerSession` is on `InputSession`. The question was: until it exists, `ComposerSession` has to copy the gate in `InputController.handleKeyDown` (807–900): secure input, `MarkedTextWatch`, `selectionMoved`, catalog reload. We need to decide what goes into the adapter and what waits for step 8.
 2. **Dead keys.** The Mac composes dead keys in the shell (`DeadKeyComposer` plus a `KeyTranslator`). On Windows, the engine would need a `KeyTranslator` built from the reported KLID (`LoadKeyboardLayout` inside the engine). That translator isn't written, so it's unproven.
 3. **Alt combinations.** It isn't confirmed whether `WM_SYSKEYDOWN` (Alt combinations, F10) reaches `ITfKeyEventSink`. The Ctrl-tap action key doesn't depend on it, but an `isSystem` field may be needed.
 4. **Rime and threads.** Running one serial queue per connection assumes librime is safe to use from several threads at once. If it isn't, everything goes on one engine queue, and a slow session delays every app's keys.

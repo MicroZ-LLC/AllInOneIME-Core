@@ -56,7 +56,7 @@ extension SettingsServiceTests {
             (key.contains(" a terminal") || key.contains("terminal window"))
                 && !key.hasPrefix("Now and then")
         }
-        #expect(windowsKeys.count == 11, "\(windowsKeys.sorted())")
+        #expect(windowsKeys.count == 10, "\(windowsKeys.sorted())")
         for key in windowsKeys {
             #expect(traditional(key).contains("終端機視窗") && !traditional(key).contains("「終端機」"), "\(key): \(traditional(key))")
         }

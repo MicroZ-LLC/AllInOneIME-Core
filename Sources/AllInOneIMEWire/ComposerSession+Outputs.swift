@@ -13,7 +13,9 @@ extension ComposerSession {
     }
 
     public func told(_ event: SessionEvent, from origin: Origin = .async) {
-        whenAlive { [self] in deliver(event, from: origin) }
+        whenAlive { [self] in
+            if origin != .click || takesClicks { deliver(event, from: origin) }
+        }
     }
 
     public func choose(_ choice: Int) { clicked(choice) { .pick($0) } }
@@ -22,9 +24,11 @@ extension ComposerSession {
 
     public func redraw() { whenAlive { [self] in send(panelNow()) } }
 
+    private var takesClicks: Bool { isFocused && !input.keepsDraft }
+
     private func clicked(_ choice: Int, _ event: @escaping @Sendable (Int) -> SessionEvent) {
         whenAlive { [self] in
-            guard let row = input.panelUp()?.shown.rows.firstIndex(where: { $0.choice == choice }) else { return }
+            guard takesClicks, let row = input.panelUp()?.shown.rows.firstIndex(where: { $0.choice == choice }) else { return }
             deliver(event(row), from: .click)
         }
     }
@@ -165,12 +169,14 @@ extension ComposerSession {
         guard !check.expected.isEmpty, context?.before.hasSuffix(check.expected) == true else {
             return check.otherwise.isEmpty ? [] : put(check.otherwise)
         }
-        return [.commit(text: text, deleteBefore: check.expected.utf16.count)]
+        let runs = Composer.actsInTerminal(text) && host.runsWhatIsTyped(self)
+        return [.commit(text: runs ? Composer.oneLine(text) : text, deleteBefore: check.expected.utf16.count)]
     }
 
     private func replaces(_ text: String, _ range: Range<Int>?) -> [Output] {
         guard let selected = selected(in: context) else { return put(text) }
-        if let range, range.isEmpty, range.lowerBound == selected.range?.upperBound { return put(selected.text + text) }
+        let adds = range.map { $0.isEmpty && $0.lowerBound == selected.range?.upperBound } ?? false
+        let text = adds ? selected.text + text : text
         learnsIfNotReplaced(selected, by: text)
         return put(text)
     }

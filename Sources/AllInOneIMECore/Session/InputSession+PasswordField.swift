@@ -84,11 +84,11 @@ extension InputSession {
     }
 
     func selectionMayBeRead() -> Bool {
-        usesSelection(in: app, config: services.loadSettings()) && !fieldTextStaysHere && fieldMayBeReadOrAsks()
+        usesSelection(in: app, config: services.loadSettings()) && !currentField.staysUnread && fieldMayBeReadOrAsks()
     }
 
     func selectionMayBeReadAfterKey() -> Bool {
-        selectionMayBeRead() || usesSelection(in: app, config: services.loadSettings()) && !fieldTextStaysHere && readTellsField
+        selectionMayBeRead() || usesSelection(in: app, config: services.loadSettings()) && !currentField.staysUnread && readTellsField
     }
 
     func selectionFollowsKey() -> Bool {
@@ -104,7 +104,7 @@ extension InputSession {
     }
 
     private func selectionNeedsPermission() -> Bool {
-        !services.frontContextAllowed() && usesSelection(in: app, config: services.loadSettings()) && !fieldTextStaysHere
+        !services.frontContextAllowed() && usesSelection(in: app, config: services.loadSettings()) && !currentField.staysUnread
             && passwordField != .yes && !secureInputActive()
     }
 

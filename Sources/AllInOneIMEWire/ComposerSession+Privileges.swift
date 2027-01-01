@@ -12,6 +12,8 @@ extension ComposerSession {
         return !Self.writes(effect) && host.takes(effect, in: self)
     }
 
+    var followsTyping: Bool { peer.trusted && (origin == .key ? typedInForeground : host.ownsForeground(peer)) }
+
     private func refusal(of effect: Composer.Effect) -> String? {
         guard Self.isPrivileged(effect) else { return nil }
         if !peer.trusted { return host.worded(Self.untrustedNotice, in: self) }

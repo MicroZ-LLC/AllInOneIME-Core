@@ -24,6 +24,13 @@ extension InputSession {
             secureInput: fieldIsPrivate(unknown: true, untold: true), config: services.loadSettings)
     }
 
+    public func terminalTold(_ terminal: Bool) {
+        guard field.terminal != terminal else { return }
+        field.terminal = terminal
+        keyField?.terminal = terminal
+        englishModeWords = EnglishModeWords()
+    }
+
     func learned(_ typed: String, _ englishWords: EnglishWordsEngine) -> Bool {
         guard services.suggestions.settingsValid() else {
             services.englishWordsHeld.hold(typed, in: app)

@@ -224,6 +224,29 @@ import Testing
         #expect(field.text == "so: Hello there" && field.session.typingUnsure == nil)
     }
 
+    @Test(arguments: [false, true])
+    func aCharacterRefusedIsNotPutIntoAFieldThatTurnedPrivate(_ answersLate: Bool) throws {
+        let field = Field("so: "), push = try held(field, at: "so: Hel")
+        field.apply(outputs(field.base.send(.blur(sid: 1))))
+        if !answersLate { answer(push, field, ok: false) }
+        var hidden = field.session.field
+        hidden.scopes = [WireField.privateScope]
+        _ = field.base.send(.focus(sid: 1, focus: 2, field: hidden))
+        if answersLate { answer(push, field, ok: false) }
+        field.run(5) { _ in false }
+        #expect(field.session.field.keepsNothing && field.text == "so: Helo there")
+        #expect(field.session.typingUnsure == nil)
+    }
+
+    @Test func aCharacterRefusedIsNotPutOverASelection() throws {
+        let field = Field("so: ")
+        _ = try held(field, at: "so: Hel")
+        field.apply(field.base.type("x"))
+        let unsure = try #require(field.session.typingUnsure), end = field.text.utf16.count
+        #expect(unsure.repair(WireContext(sel: [end, end], before: field.text)) != nil)
+        #expect(unsure.repair(WireContext(sel: [end, end + 2], before: field.text)) == nil)
+    }
+
     @Test func aCharacterTakenBeforeTheAnswerComesIsNotPutInTwice() throws {
         let field = Field(), push = try held(field, at: "Hel")
         field.apply([.commit(text: "l")])

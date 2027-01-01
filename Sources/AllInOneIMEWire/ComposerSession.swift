@@ -39,7 +39,7 @@ public final class ComposerSession: @unchecked Sendable {
     var typingOut: TypingOut?, typedOut = 0, typingUnsure: TypingUnsure?
     var puttingIn: [UInt32: @Sendable (Bool) -> Void] = [:]
     var fieldReads: [UInt32: (WireContext?) -> Void] = [:]
-    var alive = true
+    public internal(set) var alive = true
     private var lingering: ComposerSession?
     private var keyInForeground: Bool?
 
@@ -69,6 +69,7 @@ public final class ComposerSession: @unchecked Sendable {
         watchHeldKeys()
         watchClipboard()
         input.takesEffect = { [weak self] in self?.takes($0) ?? false }
+        input.followsTyping = { [weak self] in self?.followsTyping ?? false }
     }
 
     private final class Mailbox: @unchecked Sendable {
@@ -80,7 +81,10 @@ public final class ComposerSession: @unchecked Sendable {
         let old = field
         if let newField {
             field = newField
-            if newField.keepsNothing { context = nil }
+            if newField.keepsNothing {
+                context = nil
+                if newField != old { typingUnsure = nil }
+            }
             applyIdentity()
             if isFocused, newField.secure, !old.secure { outputs += passwordFieldTakesOver() }
         }
@@ -96,16 +100,16 @@ public final class ComposerSession: @unchecked Sendable {
         host.fieldChanged(in: self)
         guard field != old else { return outputs }
         typingUnsure = nil
-        return outputs + fieldFocused()
+        return outputs + fieldFocused(again: true)
     }
 
-    private func fieldFocused() -> [Output] {
+    private func fieldFocused(again: Bool = false) -> [Output] {
         (fieldReads, inputMode.told) = ([:], nil)
         ghostShowing.left()
         typingUnsureFocused()
         if draftPlace.map({ $0.field != field }) ?? false { dropDraft() }
         let info = fieldInfo
-        var outputs = outputs { input.handle(.focus(info)).outputs }
+        var outputs = outputs { again ? input.fieldChanged(info) : input.handle(.focus(info)).outputs }
         if let kept = host.inputKept(for: self), kept.language.map(composer.inputLanguages.contains) ?? composer.hasCode {
             composer.setInput(kept)
         }
@@ -171,6 +175,7 @@ public final class ComposerSession: @unchecked Sendable {
 
     func caretReported(rect: [Int], hwnd: UInt64?, exact: Bool, font: String?) {
         caret = WireCaret(rect: rect, hwnd: hwnd, exact: exact, font: font)
+        input.terminalTold(host.runsWhatIsTyped(self))
         host.caretMoved(in: self)
         ghostCaretMoved()
     }
@@ -184,10 +189,10 @@ public final class ComposerSession: @unchecked Sendable {
         if case .modifier = key.key {
             return (false, frame.key.isRepeat ? [] : modifiersChanged(key, frame))
         }
-        let typed = typingOutBeforeKey(key)
-        if typed.handled { return typed }
+        let ended = outputs { input.shiftHoldEnds() }, typed = typingOutBeforeKey(key)
+        if typed.handled { return (true, ended + typed.outputs) }
         drafts?.typedIn(self)
-        let before = typed.outputs + settleDraft(frame.ctx)
+        let before = ended + typed.outputs + settleDraft(frame.ctx)
         let (handled, outputs) = typedOnLayout(frame, key)
         return (handled, before + outputs)
     }
