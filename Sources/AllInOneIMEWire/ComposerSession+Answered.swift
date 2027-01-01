@@ -4,7 +4,9 @@ import Foundation
 extension ComposerSession {
     func staysPrivate() {
         if field.keepsNothing { context = nil }
-        if field.keepsNothing || textStaysHere { keptResult?.forgetsTicket() }
+        guard field.keepsNothing || textStaysHere else { return }
+        keptResult?.forgetsTicket()
+        if let line = suggesting.line, line.agentResultShown { send(autocompleteActions(line.hideAgentResult())) }
     }
 
     func identityChanged() {
@@ -17,7 +19,7 @@ extension ComposerSession {
     func applied(_ push: UInt32, ok: Bool, context: WireContext?, sent: SentPush) {
         typingAnswered(push, ok: ok)
         puttingIn.removeValue(forKey: push)?(ok)
-        guard isFocused, sent.focus == focusSerial else { return }
+        guard isFocused, sent.focus == focusSerial, !field.keepsNothing || sent.field == field else { return }
         let read = sent.read ? push : nil
         if let context { self.context = context }
         send(draftRead(context, answering: read))

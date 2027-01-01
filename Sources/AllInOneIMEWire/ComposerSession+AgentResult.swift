@@ -6,6 +6,7 @@ extension ComposerSession {
     private var isIdle: Bool {
         isFocused && !field.keepsNothing && !textStaysHere && !field.readOnly && keptDraft == nil && !composing
             && !composer.wantsPanel && !clipboardShown && composer.codeWord == nil
+            && typingOut == nil && typingUnsure == nil
     }
 
     public func showAgentResult(_ result: AgentResult, shown: @escaping @Sendable (Bool) -> Void = { _ in }) {

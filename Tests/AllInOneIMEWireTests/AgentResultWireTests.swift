@@ -99,6 +99,44 @@ struct AgentResultWireTests {
         #expect(put.withLock { $0 } == [false])
     }
 
+    @Test(arguments: [WireField.privateScope, 31])
+    func aResultShownGoesAwayWhenTheFieldTurnsPrivate(_ scope: Int) throws {
+        let (app, session) = try field()
+        #expect(try show(app, session) && app.panelShown)
+        var hidden = GoldenWriter.notepad
+        (hidden.scopes, hidden.secure) = ([scope], scope != WireField.privateScope)
+        try app.send(.focus(sid: 1, focus: session.focusSerial, field: hidden))
+        try app.handlePushes()
+        #expect(!session.agentResultShown && !app.panelShown && app.before.isEmpty)
+    }
+
+    @Test func aResultWaitsWhileAnotherIsTypedOut() throws {
+        let field = TypeOutWireTests.Field(), put = Locked(initialState: [Bool]())
+        func putsIn() {
+            field.session.putIn("Done") { did in put.withLock { $0.append(did) } }
+            field.base.engine.runUntilIdle()
+        }
+        field.typeOut("Hello there")
+        field.run { $0.text == "Hel" }
+        putsIn()
+        #expect(put.withLock { $0 } == [false])
+        field.run()
+        #expect(field.text == "Hello there")
+        putsIn()
+        field.run(1) { _ in false }
+        #expect(field.text == "Hello thereDone" && put.withLock { $0 } == [false, true])
+    }
+
+    @Test func anAnswerWithABadContextStillSettlesWhatWasPutIn() throws {
+        let field = TypeOutWireTests.Field(), put = Locked(initialState: [Bool]()), (engine, app) = (field.base.engine, field.base)
+        field.session.putIn("Done") { did in put.withLock { $0.append(did) } }
+        engine.runUntilIdle()
+        let push = try #require(engine.takePushes(for: app.connection).last), id = try WireJSON.decode(EngineFrame.self, from: push).id
+        let answers = app.send(.applied(re: id, ok: true, reason: nil, ctx: WireContext(sel: [1], before: "Done")))
+        guard case .error(re: _, code: .badMessage, message: _, versions: _) = answers.first else { return #expect(Bool(false), "\(answers)") }
+        #expect(put.withLock { $0 } == [true] && field.session.context?.before != "Done")
+    }
+
     @Test func aPrivateFieldOrATerminalGetsNoResult() throws {
         var hidden = GoldenWriter.notepad, terminal = GoldenWriter.notepad
         hidden.scopes = [WireField.privateScope]

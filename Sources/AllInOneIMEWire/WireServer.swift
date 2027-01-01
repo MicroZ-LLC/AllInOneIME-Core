@@ -282,19 +282,7 @@ public final class WireServer: @unchecked Sendable {
             return []
 
         case let .applied(re, ok, reason, ctx):
-            let sent = connection.unacked.removeValue(forKey: re)
-            connection.unackedBytes -= sent?.bytes ?? 0
-            if let ctx, let problem = check(ctx, read: sent?.read == true) { return error(.badMessage, problem) }
-            guard let sent else { return [] }
-            if !ok { environment.log("connection \(connection.id): apply \(re) refused: \((reason ?? "-").prefix(16))") }
-            guard let session = connection.sessions[sent.sid]?.session else { return [] }
-            session.applied(re, ok: ok, context: ctx, sent: sent)
-            if !connection.unacked.values.contains(where: { $0.sid == sent.sid }),
-                let held = connection.held.removeValue(forKey: sent.sid)
-            {
-                send(held, for: session, on: connection)
-            }
-            return []
+            return applied(re, ok: ok, reason: reason, ctx, on: connection).map { error(.badMessage, $0) } ?? []
 
         case .settingsGet, .settingsSet, .settingsAction:
             guard connection.settings, let service = settings else {
@@ -458,11 +446,12 @@ public final class WireServer: @unchecked Sendable {
         return send(outputs, for: session, on: connection)
     }
 
-    @discardableResult private func send(_ outputs: [Output], for session: ComposerSession, on connection: Connection) -> UInt32? {
+    @discardableResult func send(_ outputs: [Output], for session: ComposerSession, on connection: Connection) -> UInt32? {
         guard connection.isOpen else { return nil }
         let frame = connection.frame(.apply(sid: session.sid, focus: session.focusSerial, outputs: outputs))
         guard let data = encode(frame) else { return nil }
-        connection.unacked[frame.id] = SentPush(sid: session.sid, bytes: data.count, read: outputs.isEmpty, focus: session.focusSerial)
+        connection.unacked[frame.id] = SentPush(
+            sid: session.sid, bytes: data.count, read: outputs.isEmpty, focus: session.focusSerial, field: session.field)
         connection.unackedBytes += data.count
         guard connection.unacked.count <= configuration.unackedFrames, connection.unackedBytes <= configuration.unackedBytes else {
             environment.log("connection \(connection.id): \(connection.unacked.count) pushes unacknowledged: dropped")
