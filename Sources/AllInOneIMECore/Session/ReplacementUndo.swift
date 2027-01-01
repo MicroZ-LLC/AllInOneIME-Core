@@ -24,7 +24,8 @@ public struct ReplacementUndo: Equatable, Sendable {
         guard let selected else { return .elsewhere }
         if selected == caretBehindPut { return isBack || read(range(of: put)) == put ? .untold : .elsewhere }
         guard isBack, restored.lowerBound <= selected.lowerBound, selected.upperBound <= restored.upperBound else { return .elsewhere }
-        if selected.isEmpty { return selected.lowerBound == restored.upperBound ? .elsewhere : .short(by: restored.upperBound - selected.lowerBound) }
+        let missing = restored.upperBound - selected.lowerBound
+        if selected.isEmpty { return missing == 0 ? .elsewhere : .short(by: missing) }
         return selected.upperBound == restored.upperBound ? .selected : .elsewhere
     }
 
