@@ -2,6 +2,8 @@ import AllInOneIMECore
 import Foundation
 
 final class DraftKeeper: @unchecked Sendable {
+    static let settles = 0.3
+
     private let lock = NSLock()
     private weak var owner: ComposerSession?
 
@@ -68,12 +70,20 @@ extension ComposerSession {
     }
 
     func draftFocused() {
-        if field.secure { drafts?.dropAll() } else { drafts?.focused(self) }
+        if field.secure { drafts?.dropAll() } else { staysFocused { [self] in drafts?.focused(self) } }
         guard let place = draftPlace else { return }
         guard place.field == field, !textStaysHere else { return dropDraft() }
         askField { [weak self] context in
             guard let self, draftPlace?.number == place.number else { return }
             send(settleDraft(context))
+        }
+    }
+
+    private func staysFocused(_ then: @escaping @Sendable () -> Void) {
+        host.later(DraftKeeper.settles) { [weak self, serial = focusSerial] in
+            self?.whenAlive { [weak self] in
+                if let self, isFocused, focusSerial == serial { then() }
+            }
         }
     }
 

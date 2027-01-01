@@ -164,6 +164,32 @@ struct KeptDraftWireTests {
         try leave(app)
         try app.send(.open(sid: 2, field: GoldenWriter.notepad))
         try app.send(.focus(sid: 2, focus: 1, field: nil))
+        app.pass(0.4)
+        #expect(!session.composer.wantsPanel && session.draftPlace == nil)
+    }
+
+    @Test(arguments: [0.02, 0.2])
+    func anotherFieldOfTheAppFocusedForAMomentOnTheWayBackDoesNot(_ moment: Double) throws {
+        let (app, session) = try half()
+        try leave(app)
+        try app.send(.open(sid: 2, field: GoldenWriter.notepad))
+        for focus in 1...2 {
+            try app.send(.focus(sid: 2, focus: UInt32(focus), field: nil))
+            app.pass(moment)
+            try app.send(.blur(sid: 2, reason: "anotherField"))
+        }
+        try app.focus()
+        app.pass(0.4)
+        #expect(app.panelShown && session.composer.wantsPanel && session.draftPlace == nil && app.commits.isEmpty)
+    }
+
+    @Test func typingInAnotherFieldOfTheAppEndsItAtOnce() throws {
+        let (app, session) = try half()
+        try leave(app)
+        try app.send(.open(sid: 2, field: GoldenWriter.notepad))
+        try app.send(.focus(sid: 2, focus: 1, field: nil))
+        try app.send(.keyDown(KeyFrame(sid: 2, t: 1, key: try WireAutocompleteApp.key("h"), ctx: nil)))
+        try app.handlePushes()
         #expect(!session.composer.wantsPanel && session.draftPlace == nil)
     }
 
