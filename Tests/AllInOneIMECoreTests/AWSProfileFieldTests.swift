@@ -8,7 +8,8 @@ struct AWSProfileFieldTests {
         let (service, _) = try ClipboardWindowsWordsTests().service(.windows, json)
         let field = try #require(service.document().field("bedrock.awsProfile"))
         let status = AWSCredentialResolver.shared.status(profile: "nobodys-profile")
-        #expect(field.status?.hasPrefix(status.line(language: UIText.language)) == true, "\(field.status ?? "-")")
+        let line = status.line(language: UIText.language).replacingOccurrences(of: "~/.aws/", with: #"%USERPROFILE%\.aws\"#)
+        #expect(field.status?.hasPrefix(line) == true, "\(field.status ?? "-")")
         #expect(field.value == .string("nobodys-profile"))
         #expect(field.choices?.first { $0.label == "nobodys-profile" } != nil)
     }

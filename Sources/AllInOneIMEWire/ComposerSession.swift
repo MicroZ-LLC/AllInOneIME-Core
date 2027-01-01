@@ -4,6 +4,7 @@ import Foundation
 public final class ComposerSession: @unchecked Sendable {
     public let sid: UInt32
     public let peer: WirePeer
+    var thread = WireThread.unknown
     public let composer: Composer
     public private(set) var field: WireField
     public private(set) var focusSerial: UInt32 = 0
@@ -79,6 +80,7 @@ public final class ComposerSession: @unchecked Sendable {
             applyIdentity()
             if isFocused { outputs += autocompleteFocused() }
             if newField.secure, !wasSecure, isFocused {
+                keptResult?.forgets()
                 outputs += clipboardLeft()
                 if composer.isComposing { outputs += map(composer.passwordFieldTakesOver(), from: .async) }
             }
@@ -95,6 +97,7 @@ public final class ComposerSession: @unchecked Sendable {
             context = nil
             host.sessionFocused(self)
             typingFocused()
+            if field.secure { keptResult?.forgets() }
             outputs += autocompleteFocused() + translateModeFocused()
         }
         return outputs
@@ -107,6 +110,7 @@ public final class ComposerSession: @unchecked Sendable {
         shiftHoldEnds()
         typingLeft()
         let outputs = clipboardLeft() + autocompleteLeft() + map(composer.leaveField(), from: .async) + hidePanel()
+        keptResult?.follow()
         (isFocused, context) = (false, nil)
         host.fieldLeft(in: self)
         return outputs
@@ -120,6 +124,7 @@ public final class ComposerSession: @unchecked Sendable {
             default: host.perform(effect, in: self)
             }
         }
+        keptResult?.follow()
         autocompleteClosed()
         alive = false
         (isFocused, context) = (false, nil)
@@ -128,9 +133,11 @@ public final class ComposerSession: @unchecked Sendable {
 
     func endComposition(reason: String) -> [Output] {
         leaving = true
-        defer { leaving = false }
         let effects = reason == "timeout" ? composer.appTookMarkedText() : composer.leaveField()
-        return clipboardLeft() + autocompleteLeft() + map(effects, from: .async) + hidePanel()
+        let outputs = clipboardLeft() + autocompleteLeft() + map(effects, from: .async) + hidePanel()
+        keptResult?.follow()
+        leaving = false
+        return outputs + translateChipBack()
     }
 
     func applied(context: WireContext?, focus: UInt32, read: UInt32? = nil) {
@@ -157,7 +164,6 @@ public final class ComposerSession: @unchecked Sendable {
         shiftHoldEnds()
         var gate: [Output] = []
         if field.secure {
-            keptResult?.forgets()
             gate = clipboardLeft()
             if composer.isComposing { gate += map(composer.passwordFieldTakesOver(), from: .key) }
             if !secureNoticeShown, !key.text.isEmpty {
@@ -188,6 +194,7 @@ public final class ComposerSession: @unchecked Sendable {
     }
 
     func keyUp(_ frame: KeyFrame) -> (handled: Bool, outputs: [Output]) {
+        keyInForeground = nil
         if let context = frame.ctx { self.context = context }
         guard let key = Self.read(frame.key), case .modifier = key.key, !field.secure else { return (false, []) }
         return (false, flagsChanged(key, t: frame.t))
@@ -249,6 +256,8 @@ public final class ComposerSession: @unchecked Sendable {
                 outputs += put(text)
             case let .commitAfterKey(text):
                 outputs += put(text, afterKey: true)
+            case let .moveCaret(back):
+                if let steps = caretSteps(back, after: effects) { host.perform(.moveCaret(back: steps), in: self) }
             case .showPanel:
                 outputs += panel(shown: true)
             case .hidePanel:
@@ -303,12 +312,18 @@ public final class ComposerSession: @unchecked Sendable {
 
     private var composing: Bool { SessionText.panelInput(composer) != nil }
 
+    var typedInForeground: Bool {
+        if let keyInForeground { return keyInForeground }
+        let owns = host.ownsForeground(peer)
+        keyInForeground = owns
+        return owns
+    }
+
     private func refusal(of effect: Composer.Effect, from origin: Origin) -> String? {
         guard Self.isPrivileged(effect) else { return nil }
         if !peer.trusted { return host.worded(Self.untrustedNotice, in: self) }
         if origin == .key {
-            if keyInForeground == nil { keyInForeground = host.ownsForeground(peer) }
-            if keyInForeground == false { return host.worded(Self.backgroundNotice, in: self) }
+            if !typedInForeground { return host.worded(Self.backgroundNotice, in: self) }
         } else if case .readFrontContext = effect, !host.ownsForeground(peer) {
             return host.worded(Self.backgroundNotice, in: self)
         }
@@ -336,44 +351,6 @@ public final class ComposerSession: @unchecked Sendable {
         default:
             return []
         }
-    }
-
-    static func isPrivileged(_ effect: Composer.Effect) -> Bool {
-        switch effect {
-        case let .startRefine(refinement, _):
-            return isConversationRound(refinement)
-        case .startCommand, .search, .open, .openLink, .runInTerminal, .continueInClaudeCode, .continueInAgent, .continueInCodex,
-            .continueClaudeSession, .launchInTerminal, .startBackgroundAgent, .listAgents, .openSettings, .openSettingsAt, .saveNote,
-            .previewReminder, .addReminder, .startRun, .startScript, .startBackgroundScript, .sendMessage,
-            .rememberQuestion, .reask, .startPlan, .copy, .copyWeekStatsImage, .readClipboard, .readFrontContext,
-            .recognizeText, .startVoice, .armVoice, .report:
-            return true
-        case .updateMarkedText, .commit, .commitAfterKey, .replaceSelection, .typeOut, .startConversion,
-            .detachScript, .refreshList, .commandUsed, .candidateRemoved, .frontPause, .cancelConversion, .showPanel,
-            .hidePanel, .notice, .inputLanguageChanged, .stopVoice, .cancelVoice, .startTranslateMode, .moveCaret:
-            return false
-        }
-    }
-
-    static func isConversationRound(_ refinement: Refinement) -> Bool {
-        switch refinement.request {
-        case .writing: return true
-        case let .command(command, _): return command == .question || command.isAICommand
-        }
-    }
-
-    static func takesForeground(_ effect: Composer.Effect) -> Bool {
-        switch effect {
-        case .open, .openLink, .runInTerminal, .continueInClaudeCode, .continueInAgent, .continueInCodex, .continueClaudeSession,
-            .launchInTerminal, .openSettings, .openSettingsAt:
-            return true
-        default:
-            return false
-        }
-    }
-
-    public static func kind(of effect: Composer.Effect) -> String {
-        String(String(describing: effect).prefix { $0 != "(" })
     }
 
     public static let secureNotice = "Secure input: the input method is paused, keys go straight in"

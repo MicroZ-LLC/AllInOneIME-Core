@@ -5,6 +5,7 @@ extension ComposerSession {
     func makeKeptResult() -> KeptResultFollower? {
         guard let store = host.keptResults else { return nil }
         let kept = KeptResultFollower(composer: composer, store: store)
+        kept.isShown = { true }
         kept.said = { [weak self] in self.map { $0.host.resultSaid(in: $0) } ?? KeptResult.Said() }
         kept.reopened = { [weak self] said in
             if let self { host.resultReopened(said, in: self) }
@@ -15,6 +16,7 @@ extension ComposerSession {
     private var element: Int {
         var hasher = Hasher()
         hasher.combine(peer.pid)
+        hasher.combine(thread)
         hasher.combine(sid)
         return hasher.finalize()
     }
@@ -34,7 +36,7 @@ extension ComposerSession {
     }
 
     func typingBeforeKey(_ key: KeyEvent, _ now: WireContext?) -> String? {
-        keptResult?.beforeKey(in: textStaysHere ? nil : field.app, element: element)
+        keptResult?.beforeKey(in: textStaysHere || field.keepsNothing ? nil : field.app, element: element)
         if hintShown {
             hintShown = false
             host.endNotice(in: self)
@@ -47,7 +49,7 @@ extension ComposerSession {
         tell(typing.afterKey(key, handled: response.handled, inserted: committed(response.effects) + typed))
         if let learned { host.perform(.notice(learned), in: self) }
         keptResult?.follow()
-        host.followed(in: self)
+        if peer.trusted, typedInForeground { host.followed(in: self) }
     }
 
     func typingFollows(_ effects: [Composer.Effect], from origin: Origin) {

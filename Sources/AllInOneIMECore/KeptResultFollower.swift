@@ -2,6 +2,7 @@ import Foundation
 
 package final class KeptResultFollower {
     package var said: () -> KeptResult.Said = { KeptResult.Said() }
+    package lazy var isShown: () -> Bool = { [weak self] in self?.composer.isLevelTwo ?? false }
     package var reopened: (KeptResult.Said) -> Void = { _ in }
 
     private unowned let composer: Composer
@@ -46,8 +47,6 @@ package final class KeptResultFollower {
     private func keep(_ result: KeptResult, ticket: FieldTicket) {
         if let before = composer.replyState.kept.shown, before.clears != store.clears, before.result.state == result.state { return }
         composer.replyState.kept.shown = (result, store.clears)
-        store.keep(result, ticket: ticket, app: app, session: ObjectIdentifier(self)) { [weak self] in
-            self?.composer.isLevelTwo ?? false
-        }
+        store.keep(result, ticket: ticket, app: app, session: ObjectIdentifier(self)) { [weak self] in self?.isShown() ?? false }
     }
 }

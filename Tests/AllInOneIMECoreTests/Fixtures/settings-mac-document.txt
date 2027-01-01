@@ -168,7 +168,6 @@ sections[input].fields[translateAsYouType].help = "Hold Shift on its own for 2 s
 sections[input].fields[translateAsYouType].id = "translateAsYouType"
 sections[input].fields[translateAsYouType].kind = "toggle"
 sections[input].fields[translateAsYouType].label = "Translate as You Type (hold Shift 2 seconds)"
-sections[input].fields[translateAsYouType].platforms[0] = "mac"
 sections[input].fields[translateAsYouType].value = true
 sections[input].fields[candidateLayout].choices[=vertical].label = "Vertical"
 sections[input].fields[candidateLayout].choices[=vertical].value = "vertical"
@@ -1274,7 +1273,6 @@ sections[input].fields[translateAsYouType].help = "单独按住 Shift 2 秒开�
 sections[input].fields[translateAsYouType].id = "translateAsYouType"
 sections[input].fields[translateAsYouType].kind = "toggle"
 sections[input].fields[translateAsYouType].label = "边打边译（长按 Shift 2 秒）"
-sections[input].fields[translateAsYouType].platforms[0] = "mac"
 sections[input].fields[translateAsYouType].value = true
 sections[input].fields[candidateLayout].choices[=vertical].label = "竖排"
 sections[input].fields[candidateLayout].choices[=vertical].value = "vertical"
