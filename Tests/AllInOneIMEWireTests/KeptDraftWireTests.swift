@@ -60,6 +60,24 @@ struct KeptDraftWireTests {
         #expect(app.panelShown && session.composer.markedText == typed && app.commits.isEmpty)
     }
 
+    @Test(arguments: ["secure", "ended"])
+    func aWordKeptGoesNowhereBeforeItsFieldIsRead(_ how: String) throws {
+        let app = try WireAutocompleteApp(offers: false)
+        let session = try #require(app.host.session)
+        session.composer.engine = FakeEngine()
+        session.composer.setInputMode(.chinese)
+        try app.type("niha")
+        try leave(app)
+        app.answersReads = false
+        try app.focus()
+        var hidden = session.field
+        hidden.secure = true
+        let message: ClientMessage = how == "secure"
+            ? .focus(sid: 1, focus: session.focusSerial, field: hidden) : .endComposition(sid: 1, reason: "terminated")
+        for case let .result(_, _, outputs) in try app.send(message) { app.apply(outputs) }
+        #expect(app.commits.isEmpty && !session.composer.isComposing && session.draftPlace == nil)
+    }
+
     @Test func aKeyBeforeTheFieldIsReadGoesIntoTheCommand() throws {
         let (app, session) = try half()
         let typed = session.composer.shownDraft

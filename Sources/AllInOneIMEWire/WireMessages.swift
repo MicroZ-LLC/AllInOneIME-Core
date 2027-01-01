@@ -32,9 +32,9 @@ public struct WireField: Codable, Equatable, Sendable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         app = try c.decodeIfPresent(String.self, forKey: .app) ?? ""
         process = try c.decodeIfPresent(String.self, forKey: .process) ?? ""
-        secure = try c.decodeIfPresent(Bool.self, forKey: .secure) ?? false
         readOnly = try c.decodeIfPresent(Bool.self, forKey: .readOnly) ?? false
         scopes = try c.decodeIfPresent([Int].self, forKey: .scopes) ?? []
+        secure = try c.decodeIfPresent(Bool.self, forKey: .secure) ?? false || !Self.passwordScopes.isDisjoint(with: scopes)
         layout = try c.decodeIfPresent(String.self, forKey: .layout) ?? ""
     }
 

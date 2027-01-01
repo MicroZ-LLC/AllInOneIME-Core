@@ -181,4 +181,10 @@ struct SelectionCharacterBeforeCaretTests {
         let typed = press(trigger, in: WireContext(sel: [2, 2], before: "你好"))
         #expect(typed.draft.isEmpty && typed.selection == nil, "\(trigger): \(typed.draft)")
     }
+
+    @Test(arguments: [31, 63, 64, 65, 66, WireField.privateScope, 0])
+    func aPasswordScopeAloneMakesAFieldSecure(_ scope: Int) throws {
+        let field = try WireJSON.decode(WireField.self, from: Data("{\"app\":\"win:a.exe\",\"scopes\":[0,\(scope)]}".utf8))
+        #expect(field.secure == WireField.passwordScopes.contains(scope))
+    }
 }

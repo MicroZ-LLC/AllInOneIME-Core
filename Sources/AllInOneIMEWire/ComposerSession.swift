@@ -128,6 +128,7 @@ public final class ComposerSession: @unchecked Sendable {
 
     private func typedGoesIn() -> [Output] {
         typingForgotten()
+        dropDraft()
         holding.ends()
         return outputs { input.apply(composer.passwordFieldTakesOver()) }
     }
@@ -169,8 +170,8 @@ public final class ComposerSession: @unchecked Sendable {
     }
 
     func endComposition(reason: String) -> [Output] {
+        dropDraft()
         leaving = true
-        draftPlace = nil
         let outputs = outputs { input.handle(reason == "timeout" ? .cancel : .commit).outputs } + hidePanel()
         leaving = false
         return outputs + translateChipBack()

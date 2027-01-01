@@ -80,7 +80,7 @@ The first frame is `hello`. Its shape, and the shape of `welcome`, never change 
 - **Limits:** the engine may raise `contextBefore` (up to 256) and `selection` here. Two more are there only when the
   engine offers autocomplete: `contextAfter` (up to 200: how much of the text after the caret `ctx.after` has) and
   `readBefore` (how much `ctx.before` has in the answer to a read, §7). Without them the DLL sends no `after`, and the
-  engine asks for no read.
+  answer to a read has no more than a key's `ctx`.
 
 ### 2.5 Keepalive, restart, reconnect
 
@@ -323,8 +323,9 @@ The first frame is `hello`. Its shape, and the shape of `welcome`, never change 
 - The reader thread posts each `apply` to the TSF thread. That thread calls `RequestEditSession(tid, s, TF_ES_ASYNCDONTCARE | TF_ES_READWRITE)` on the session's context.
 - After `DoEditSession`, it replies `applied` with the new `ctx`.
 - **A read:** an `apply` without `outputs` changes nothing and asks what the field holds now. Its `applied` has `before`
-  up to `limits.readBefore` units long. The engine sends one after a key the app took itself, to see the character
-  arrive before it shows a suggestion, and sends none unless `welcome` had `readBefore`.
+  up to `limits.readBefore` units long (`limits.contextBefore` when that is more). The engine sends one after a key the
+  app took itself, to see the character arrive before it shows a suggestion, and also once a field has the focus, for a
+  draft kept there and the chat it shows, and to put back a character the field refused.
 - **Refusals:** it replies `ok:false` with a `reason`:
   - `notFocused`: the session isn't focused, or `focus` isn't the current serial;
   - `gone`: the context was popped;
