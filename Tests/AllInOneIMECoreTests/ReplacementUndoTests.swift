@@ -11,24 +11,30 @@ import Testing
         }
     }
 
-    @Test func onlyAnUndoOfWhatIsStillThereIsFollowed() {
-        #expect(Self.undo.isStillPut(read: Self.reads("Did you receive it? Yes.")))
-        #expect(!Self.undo.isStillPut(read: Self.reads("Did you recieve it?")))
-        #expect(!ReplacementUndo(original: "", put: "a", start: 0).isStillPut(read: Self.reads("a")))
+    @Test func onlyAnUndoRightBehindWhatWasPutIsFollowed() {
+        let put = Self.reads("Did you receive it? Yes.")
+        #expect(Self.undo.isJustPut(selected: 24..<24, read: put))
+        #expect(!Self.undo.isJustPut(selected: 19..<19, read: put) && !Self.undo.isJustPut(selected: 11..<24, read: put))
+        #expect(!Self.undo.isJustPut(selected: nil, read: put) && !Self.undo.isJustPut(selected: 24..<24, read: Self.reads("Did you recieve it? No!!!")))
+        #expect(!ReplacementUndo(original: "", put: "a", start: 0).isJustPut(selected: 1..<1, read: Self.reads("a")))
     }
+
+    @Test(arguments: [("Did you receive it? Yes.", true), ("Did you receive it? Yes. Ok", false), ("Did you receive it? Yes.\n", false)])
+    func textBehindWhatWasPutIsSeen(_ text: String, _ isAtTheEnd: Bool) { #expect(Self.undo.isAtTheEnd(read: Self.reads(text)) == isAtTheEnd) }
 
     @Test(arguments: [
         (11..<19, .selected), (14..<19, .selected), (11..<11, .short(by: 8)), (14..<14, .short(by: 5)), (19..<19, .elsewhere), (3..<3, .elsewhere),
-        (11..<14, .elsewhere), (11..<24, .elsewhere), (24..<24, .elsewhere),
+        (11..<14, .elsewhere), (11..<24, .elsewhere), (24..<24, .untold),
     ] as [(Range<Int>, ReplacementUndo.Seen)])
     func whereTheCaretIsInWhatCameBack(_ selected: Range<Int>, _ seen: ReplacementUndo.Seen) {
         #expect(Self.undo.seen(selected: selected, read: Self.reads("Did you recieve it?")) == seen)
     }
 
-    @Test func aFieldThatStillTellsWhatWasPutIsAsBefore() {
-        let before = Self.reads("Did you receive it? Yes.")
-        #expect(Self.undo.seen(selected: 24..<24, read: before) == .asBefore)
-        #expect(Self.undo.seen(selected: 11..<24, read: before) == .elsewhere && Self.undo.seen(selected: 19..<19, read: before) == .elsewhere)
+    @Test func theOldCaretIsNoNews() {
+        #expect(Self.undo.seen(selected: 24..<24, read: Self.reads("Did you receive it? Yes.")) == .untold)
+        #expect(Self.undo.seen(selected: 19..<19, read: Self.reads("Did you receive it? Yes.")) == .elsewhere)
+        let asLong = ReplacementUndo(original: "ieve it?", put: "eive it?", start: 11)
+        #expect(asLong.seen(selected: 19..<19, read: Self.reads("Did you recieve it?")) == .untold)
     }
 
     @Test(arguments: ["", "Did you recx"]) func anotherTextKeepsItsCaret(_ text: String) {
@@ -37,9 +43,9 @@ import Testing
 
     @Test func whatOnlyBeginsLikeTheOriginalIsNotUndoneYet() {
         let longer = ReplacementUndo(original: "con", put: "console", start: 0)
-        #expect(longer.seen(selected: 7..<7, read: Self.reads("console")) == .asBefore && longer.seen(selected: 0..<3, read: Self.reads("con")) == .selected)
+        #expect(longer.seen(selected: 7..<7, read: Self.reads("console")) == .untold && longer.seen(selected: 0..<3, read: Self.reads("con")) == .selected)
         let shorter = ReplacementUndo(original: "console", put: "con", start: 0)
-        #expect(shorter.seen(selected: 3..<3, read: Self.reads("con")) == .asBefore && shorter.seen(selected: 0..<7, read: Self.reads("console")) == .selected)
+        #expect(shorter.seen(selected: 3..<3, read: Self.reads("con")) == .untold && shorter.seen(selected: 0..<7, read: Self.reads("console")) == .selected)
     }
 
     @Test func aFieldThatTellsNothingKeepsItsCaret() {
