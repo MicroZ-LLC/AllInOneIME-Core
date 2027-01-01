@@ -4,6 +4,7 @@ import Foundation
 struct TypedBeforeClick {
     static let settles = 0.3
     static let compared = 20
+    static let farthest = 200
 
     let stepsToTheEnd: Int
 
@@ -12,7 +13,7 @@ struct TypedBeforeClick {
         let (caret, typed) = (selection.lowerBound, Array(typed.utf16))
         var before = Array(context.before.utf16)
         let after = (context.after ?? "").utf16, passed = after.prefix(max(end - caret, 0)), between = before.suffix(max(caret - end, 0))
-        guard passed.count == max(end - caret, 0), between.count == max(caret - end, 0) else { return nil }
+        guard passed.count == max(end - caret, 0), between.count == max(caret - end, 0), between.count <= Self.farthest else { return nil }
         stepsToTheEnd = String(decoding: passed, as: UTF16.self).count - String(decoding: between, as: UTF16.self).count
         before.removeLast(between.count)
         before += passed
@@ -28,8 +29,15 @@ struct TypedBeforeClick {
             (passed <= before.count || caret > before.count) && after.starts(with: typed[passed...])
                 && before.suffix(passed).elementsEqual(typed[..<passed].suffix(before.count))
         }
-        guard !typed.isEmpty, let place = places.first, place == typed.count || places.count == 1 else { return nil }
+        guard !typed.isEmpty, let place = places.first, place == typed.count || places.count == 1, !repeats(typed, in: before + after)
+        else {
+            return nil
+        }
         return caret + typed.count - place
+    }
+
+    private static func repeats(_ typed: [UInt16], in text: [UInt16]) -> Bool {
+        text.count > typed.count && text.indices.dropLast(typed.count - 1).count { text[$0...].starts(with: typed) } > 1
     }
 
     private static func spaced(_ unit: UInt16) -> UInt16 { unit == 0xA0 ? 0x20 : unit }
@@ -51,7 +59,9 @@ struct CaretWalk {
     var back: Int { isForward ? -keys : keys }
 
     mutating func takes(_ key: Key, _ modifiers: Modifiers) -> Bool {
-        guard keys > 0, key == .arrow(isForward ? .right : .left), modifiers.subtracting(.sides).isEmpty else { return false }
+        guard keys > 0, key == .arrow(isForward ? .right : .left), modifiers.subtracting(.sides).subtracting(.capsLock).isEmpty else {
+            return false
+        }
         keys -= 1
         return true
     }

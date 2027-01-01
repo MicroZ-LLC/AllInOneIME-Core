@@ -81,6 +81,16 @@ import Testing
         #expect(settled(field) == words && field.commits == commits + 1)
     }
 
+    @Test func capsLockDoesNotStopTheCaretOnItsWay() {
+        let field = clicked { ($0.behind, $0.capsLock) = (2, true) }
+        #expect(settled(field) == "so: Hello there")
+    }
+
+    @Test func aClickFarBehindTheTextDropsTheRest() {
+        let field = clicked { $0.text += String(repeating: " bye", count: 60) }
+        #expect(settled(field) == "so: Hel" + String(repeating: " bye", count: 60))
+    }
+
     @Test func aCaretThatDoesNotWalkGetsNothingAndIsNotMovedAgain() {
         let field = clicked { ($0.behind, $0.takesArrows) = (2, false) }
         #expect(settled(field) == "so: Hel")
@@ -134,7 +144,8 @@ import Testing
         #expect(settled(field) == (behind < 9 ? "so: Hello there" : "so: Hel"))
     }
 
-    @Test(arguments: [("ab", "", 7), ("a", "b", 7), ("x", "ab", 7), ("x", "a", nil), ("aba", "", nil)] as [(String, String, Int?)])
+    @Test(arguments: [("ab", "", 7), ("a", "b", 7), ("x", "ab", 7), ("x", "a", nil), ("aba", "", nil), ("abxab", "", nil),
+                      ("xab", "ab", nil), ("ab", "ab", nil)] as [(String, String, Int?)])
     func whereTheTypedTextEndsIsReadAroundTheCaret(_ before: String, _ after: String, _ end: Int?) {
         let caret = end.map { $0 - after.utf16.count } ?? 5
         #expect(TypedBeforeClick.end(of: "ab", in: WireContext(sel: [caret, caret], before: before, after: after)) == end)

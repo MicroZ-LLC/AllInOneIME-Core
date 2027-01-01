@@ -9,7 +9,7 @@ import Testing
         var text: String
         var answers = true, takesFixes = true, selected = 0, behind = 0
         var refuses: (Field) -> Bool = { _ in false }
-        var readsRefused = 0, newline = "\n", isOldBox = false, takesArrows = true
+        var readsRefused = 0, newline = "\n", isOldBox = false, takesArrows = true, capsLock = false
         let clicked = Locked(initialState: false)
         private(set) var commits = 0
         private var answered: UInt32 = 0
@@ -69,7 +69,9 @@ import Testing
         private func walk() {
             for back in host.caretMoves.withLock({ moves in defer { moves = [] }; return moves }) {
                 for _ in 0..<abs(back) where takesArrows {
-                    let key = WireKey(vk: back > 0 ? 0x25 : 0x27, scan: 1, extended: true, text: "", textIgnoringModifiers: "", modifiers: [])
+                    let key = WireKey(
+                        vk: back > 0 ? 0x25 : 0x27, scan: 1, extended: true, text: "", textIgnoringModifiers: "",
+                        modifiers: capsLock ? .capsLock : [])
                     base.send(.keyDown(KeyFrame(sid: 1, t: 2000, key: key, ctx: context)))
                     behind += back.signum()
                 }
