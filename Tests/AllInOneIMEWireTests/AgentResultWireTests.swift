@@ -77,4 +77,38 @@ struct AgentResultWireTests {
         try other.handlePushes()
         #expect(other.before.isEmpty && put.withLock { $0 } == [true, false], "\(other.before)")
     }
+
+    @Test(arguments: [true, false])
+    func aResultIsInOnceTheFieldTookIt(_ takes: Bool) throws {
+        let field = TypeOutWireTests.Field(), put = Locked(initialState: [Bool]()), (engine, app) = (field.base.engine, field.base)
+        field.session.putIn("Done") { did in put.withLock { $0.append(did) } }
+        engine.runUntilIdle()
+        let push = try #require(engine.takePushes(for: app.connection).last)
+        #expect(put.withLock { $0 }.isEmpty)
+        let id = try WireJSON.decode(EngineFrame.self, from: push).id
+        _ = app.send(.applied(re: id, ok: takes, reason: takes ? nil : "denied", ctx: nil))
+        #expect(put.withLock { $0 } == [takes])
+    }
+
+    @Test func aResultOnItsWayAsTheAppEndsIsNotIn() throws {
+        let field = TypeOutWireTests.Field(), put = Locked(initialState: [Bool]())
+        field.session.putIn("Done") { did in put.withLock { $0.append(did) } }
+        field.base.engine.runUntilIdle()
+        #expect(put.withLock { $0 }.isEmpty)
+        _ = field.base.send(.close(sid: 1))
+        #expect(put.withLock { $0 } == [false])
+    }
+
+    @Test func aPrivateFieldOrATerminalGetsNoResult() throws {
+        var hidden = GoldenWriter.notepad, terminal = GoldenWriter.notepad
+        hidden.scopes = [WireField.privateScope]
+        (terminal.app, terminal.process) = ("win:windowsterminal.exe", "windowsterminal.exe")
+        for place in [hidden, terminal] {
+            let (app, session) = try field(place), put = Locked(initialState: [Bool]())
+            session.putIn("Done") { did in put.withLock { $0.append(did) } }
+            try app.handlePushes()
+            #expect(app.before.isEmpty && put.withLock { $0 } == [false], "\(place.app)")
+            #expect(try !show(app, session))
+        }
+    }
 }

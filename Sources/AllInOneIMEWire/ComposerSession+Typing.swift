@@ -29,6 +29,7 @@ extension ComposerSession {
                 learned: learned, config: { [host] in host.typingConfig })
         }
         typing.focused(field.secure ? nil : place)
+        if typingUnsure != nil { host.later(0) { [weak self] in self?.whenAlive { [weak self] in self?.typingAsksAgain() } } }
     }
 
     func typingLeft() {

@@ -163,6 +163,35 @@ struct SettingsAssistantTests {
         #expect(rig.service.assistant?.shown.connection == nil)
     }
 
+    @Test func aCheckThatWasStoppedSaysNothingOfTheNewerOne() async throws {
+        let (rig, _) = try rig(#""provider": "gemini""#)
+        let (begun, (late, go)) = (Locked(initialState: 0), AsyncStream.makeStream(of: Void.self)), ended = Locked(initialState: false)
+        rig.service.assistant?.attach(
+            SettingsAssistant.Access(
+                url: rig.url, keySource: { _ in .keychain },
+                test: { _ in
+                    let number = begun.withLock { $0 += 1; return $0 }
+                    guard number == 1 else { return .failed("the newer one") }
+                    for await _ in late { break }
+                    ended.withLock { $0 = true }
+                    return .failed("the stopped one")
+                }, changed: {}))
+        func says(_ words: String) -> Bool {
+            rig.field("check.findings")?.items?.contains { "\($0)".contains(words) } == true
+        }
+        #expect(await send(rig, "check.run", "check.run", "") == nil)
+        try await wait { begun.withLock { $0 } == 1 }
+        #expect(await send(rig, "check.run", "cancel") == nil)
+        #expect(await send(rig, "check.run", "check.run", "") == nil)
+        try await wait { says("the newer one") }
+        go.yield()
+        try await wait { ended.withLock { $0 } }
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(await send(rig, "check.findings", "probe") == nil)
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(says("the newer one") && !says("the stopped one"))
+    }
+
     #if !os(Windows)
     @Test func aRepairThatCannotBeSavedSaysSoAndStaysOffered() async throws {
         let (rig, _) = try rig(#""outputLanguages": ["en", "ja", "en"]"#)

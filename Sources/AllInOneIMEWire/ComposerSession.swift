@@ -48,8 +48,9 @@ public final class ComposerSession: @unchecked Sendable {
     var drafts: DraftKeeper?
     var keptDraft: KeptDraft?
     var keptDrafts = 0
-    var typingOut: TypingOut?, typedOut = 0
+    var typingOut: TypingOut?, typedOut = 0, typingUnsure: TypingUnsure?
     var conversation = ConversationInput(), fieldReads: [UInt32: (WireContext?) -> Void] = [:]
+    var puttingIn: [UInt32: @Sendable (Bool) -> Void] = [:]
     var alive = true
     private var keyInForeground: Bool?
 
@@ -88,8 +89,8 @@ public final class ComposerSession: @unchecked Sendable {
         if let newField {
             let old = field, wasSecure = old.secure
             field = newField
-            if newField.keepsNothing { context = nil }
             applyIdentity()
+            staysPrivate()
             if isFocused { outputs += autocompleteFocused() }
             if newField.secure, !wasSecure, isFocused {
                 keptResult?.forgets()
@@ -150,6 +151,7 @@ public final class ComposerSession: @unchecked Sendable {
         }
         keptResult?.follow()
         autocompleteClosed()
+        putInFails()
         alive = false
         (isFocused, context) = (false, nil)
         host.sessionClosed(self)

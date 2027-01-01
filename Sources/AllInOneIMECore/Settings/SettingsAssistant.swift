@@ -267,10 +267,10 @@ public final class SettingsAssistant: Sendable {
                     facts.connection = .running
                     keep(facts, number)
                     facts.connection = await connection(config, access)
-                    state.withLock { $0.tested = (config, facts.connection) }
+                    guard remembers((config, facts.connection), number) else { return }
                     keep(facts, number)
                 }
-                if !question.isEmpty { await explain(question, facts, number) }
+                if !question.isEmpty, isNewest(number) { await explain(question, facts, number) }
             }
             change { state in
                 guard state.checks == number else { return false }
@@ -279,6 +279,16 @@ public final class SettingsAssistant: Sendable {
             }
         }
         state.withLock { if $0.checks == number { $0.check = task } }
+    }
+
+    private func isNewest(_ number: Int) -> Bool { state.withLock { $0.checks == number } }
+
+    private func remembers(_ tested: (config: Config, connection: Doctor.Facts.Connection), _ number: Int) -> Bool {
+        state.withLock { state in
+            guard state.checks == number else { return false }
+            state.tested = tested
+            return true
+        }
     }
 
     private func facts(_ access: Access) async -> Doctor.Facts {

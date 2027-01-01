@@ -7,10 +7,12 @@ extension AIConfig {
         private typealias Found = (verb: Verb, range: Range<String.Index>)
 
         private let sentence: String
+        private let restricting: String
         private let verbs: [Found]
 
         init(_ sentence: String) {
             self.sentence = sentence
+            restricting = sentence.replacingOccurrences(of: Self.onlyRemoves, with: " ", options: LanguagesAsked.anyCase)
             let found = Self.patterns.enumerated().flatMap { order, pattern in
                 Self.ranges(of: pattern.words, in: sentence).map { (order: order, verb: pattern.verb, range: $0) }
             }
@@ -28,11 +30,11 @@ extension AIConfig {
         }
 
         var removesTheOthers: Bool {
-            !Self.ranges(of: Self.onlyThese, in: sentence).isEmpty
-                || Self.ranges(of: Self.others, in: sentence).contains { verb(at: $0) == .removes }
+            !Self.ranges(of: Self.onlyThese, in: restricting).isEmpty
+                || restricting == sentence && Self.ranges(of: Self.others, in: sentence).contains { verb(at: $0) == .removes }
         }
 
-        var namesOnlyOrAll: Bool { !Self.ranges(of: Self.onlyOrAll, in: sentence).isEmpty }
+        var namesOnlyOrAll: Bool { !Self.ranges(of: Self.onlyOrAll, in: restricting).isEmpty }
 
         private func verb(at mention: Range<String.Index>) -> Verb? {
             let before = verbs.last { $0.range.upperBound <= mention.lowerBound }
@@ -84,6 +86,11 @@ extension AIConfig.LanguageVerbs {
     private static let removingElsewhere =
         #"外し|外す|削除|消し|消す|消去|やめ|いらない|삭제|제거|빼|없애|\bentfern|\bl[oö]sch|\bohne\b|\bstatt\b|\bsupprim|\benl[eè]v"#
         + #"|\bretir|\bsans\b|\bau lieu|\bquit[ae]|\belimin|\bborr|\bsin\b|\btir[ae]|\bexclu|\bsem\b"#
+
+    private static let onlyRemoves =
+        #"\bonly (?:(?:want|need|have|wish) to |please )?(?:\#(removing))\w*|(?:\#(removing))\w* only\b"#
+        + #"|\bonly (?:[\w-]+ ){1,3}(?:(?:should|must|can|needs? to|has to|is to) be |gets? )(?:remov|delet|drop|disabl|turned off)\w*"#
+        + #"|[只仅僅](?:是|要|想|需要|需|能|会|會|把[^,，。;；\n留保]*?|将[^,，。;；\n留保]*?|將[^,，。;；\n留保]*?)*(?:\#(removing))"#
 
     private static let others =
         #"\bothers?\b|\bthe rest\b|\b(?:everything|all) else\b|其他|其它|其余|其餘|别的|別的|剩下|他の|ほかの|나머지|다른|\bandere|\bautres?\b"#

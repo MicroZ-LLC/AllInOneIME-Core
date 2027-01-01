@@ -10,6 +10,7 @@ import Testing
         var answers = true, takesFixes = true
         var refuses: (Field) -> Bool = { _ in false }
         private(set) var commits = 0
+        private var answered: UInt32 = 0
 
         var host: TestHost { base.engine.host }
         var session: ComposerSession { host.sessions[1]! }
@@ -49,10 +50,17 @@ import Testing
                     else { continue }
                     let refused = !outputs.isEmpty && refuses(self)
                     if !refused { apply(outputs) }
-                    base.send(.applied(
-                        re: frame.id, ok: !refused, reason: refused ? "denied" : nil, ctx: answers && !refused ? context : nil))
+                    answer(frame.id, ok: !refused, answers && !refused ? context : nil)
                 }
             }
+        }
+
+        func answer(_ push: UInt32, ok: Bool, _ context: WireContext? = nil) {
+            answered += 1
+            let applied = ClientMessage.applied(re: push, ok: ok, reason: ok ? nil : "denied", ctx: context)
+            guard let data = try? WireJSON.encode(ClientFrame(id: 100_000 + answered, applied)) else { return }
+            _ = base.engine.server.receive(data, on: base.connection)
+            base.engine.runUntilIdle()
         }
     }
 
@@ -173,6 +181,63 @@ import Testing
         _ = field.base.send(.applied(re: commits[0], ok: true, reason: nil, ctx: field.context))
         pass()
         #expect(commits.count == 2)
+    }
+
+    private func held(_ field: Field, at typed: String) throws -> UInt32 {
+        _ = field.session.askField()
+        field.run(0.1) { _ in false }
+        field.typeOut("Hello there")
+        field.run { $0.text == typed }
+        for _ in 0..<50 {
+            field.base.engine.clock.advance(by: 0.01)
+            field.base.engine.runUntilIdle()
+            if let push = field.base.engine.takePushes(for: field.base.connection).first {
+                return try WireJSON.decode(EngineFrame.self, from: push).id
+            }
+        }
+        return try #require(nil)
+    }
+
+    private func answer(_ push: UInt32, _ field: Field, ok: Bool) {
+        field.answer(push, ok: ok)
+        field.run(5) { _ in false }
+    }
+
+    @Test(arguments: ["", "Hel"])
+    func aCharacterRefusedOnceAKeyPutInTheRestIsPutBack(_ typed: String) throws {
+        let field = Field("so: "), push = try held(field, at: "so: " + typed)
+        field.apply(field.base.type("x"))
+        #expect(field.text == "so: " + typed + "Hello there".dropFirst(typed.count + 1))
+        field.text += "x"
+        answer(push, field, ok: false)
+        #expect(field.text == "so: Hello therex" && field.session.typingUnsure == nil)
+    }
+
+    @Test(arguments: ["", "Hel"])
+    func aCharacterRefusedOnceTheFieldWasLeftIsPutBackThere(_ typed: String) throws {
+        let field = Field("so: "), push = try held(field, at: "so: " + typed)
+        field.apply(outputs(field.base.send(.blur(sid: 1))))
+        answer(push, field, ok: false)
+        #expect(field.text == "so: " + typed + "Hello there".dropFirst(typed.count + 1))
+        _ = field.base.send(.focus(sid: 1, focus: 2, field: nil))
+        field.run(5) { _ in false }
+        #expect(field.text == "so: Hello there" && field.session.typingUnsure == nil)
+    }
+
+    @Test func aCharacterTakenBeforeTheAnswerComesIsNotPutInTwice() throws {
+        let field = Field(), push = try held(field, at: "Hel")
+        field.apply([.commit(text: "l")])
+        field.apply(field.base.type("x"))
+        answer(push, field, ok: true)
+        #expect(field.text == "Hello there" && field.session.typingUnsure == nil)
+    }
+
+    @Test func textThatChangedMeanwhileIsLeftAlone() throws {
+        let field = Field(), push = try held(field, at: "Hel")
+        field.apply(field.base.type("x"))
+        field.text = "Something else"
+        answer(push, field, ok: false)
+        #expect(field.text == "Something else")
     }
 
     @Test func aSnippetsCaretMovesOnceAllIsTyped() {
