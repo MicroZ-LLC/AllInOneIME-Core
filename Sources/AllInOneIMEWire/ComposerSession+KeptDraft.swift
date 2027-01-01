@@ -97,10 +97,16 @@ extension ComposerSession {
 
     func dropDraftSoon() { whenAlive { [self] in dropDraft() } }
 
+    private static func isSameStart(_ left: String, _ now: String) -> Bool {
+        let shared = min(left.utf16.count, now.utf16.count)
+        guard left == now || shared >= FieldLimits.after - 1 else { return false }
+        return left.utf16.prefix(shared).elementsEqual(now.utf16.prefix(shared))
+    }
+
     static func isSamePlace(_ left: WireContext?, _ now: WireContext?) -> Bool {
-        guard let left, let now, let after = left.after, after.isEmpty == now.after?.isEmpty, left.selText == now.selText else {
-            return false
-        }
+        guard let left, let now, let after = left.after, let afterNow = now.after, isSameStart(after, afterNow),
+            left.selText == now.selText
+        else { return false }
         if let before = left.selection, let after = now.selection, before != after { return false }
         let shared = min(left.before.utf16.count, now.before.utf16.count)
         let isCut = shared >= FieldLimits.maxContextBefore - 1

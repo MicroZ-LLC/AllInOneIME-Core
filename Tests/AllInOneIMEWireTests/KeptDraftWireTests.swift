@@ -6,9 +6,9 @@ import Testing
 
 struct KeptDraftWireTests {
     private func half(_ draft: String = "@improve helo", field: WireField = GoldenWriter.notepad,
-                      before: String = "Dear team\n") throws -> (app: WireAutocompleteApp, session: ComposerSession) {
+                      before: String = "Dear team\n", after: String = "") throws -> (app: WireAutocompleteApp, session: ComposerSession) {
         let app = try WireAutocompleteApp(offers: false, field: field)
-        app.before = before
+        (app.before, app.after) = (before, after)
         try app.type(draft)
         let session = try #require(app.host.session)
         #expect(app.panelShown && session.composer.wantsPanel)
@@ -122,6 +122,18 @@ struct KeptDraftWireTests {
         #expect(ComposerSession.isSamePlace(context(left), context(now)) == isSame)
         #expect(ComposerSession.isSamePlace(context(left, at: 5), context(now)) == isSame)
         #expect(!ComposerSession.isSamePlace(context(left, at: 5), context(now, at: 15)))
+    }
+
+    @Test(arguments: [("\nold text", "\nother text", false), ("\nsame", "\nsame", true), ("", "", true),
+                      (String(repeating: "a", count: 200), String(repeating: "a", count: 200), true),
+                      (String(repeating: "a", count: 200), "b" + String(repeating: "a", count: 199), false)])
+    func theTextAfterTheCaretIsToBeTheSameToo(_ left: String, _ now: String, _ comesBack: Bool) throws {
+        let (app, session) = try half(before: "", after: left)
+        try leave(app)
+        #expect(session.draftPlace != nil)
+        (app.before, app.after) = ("", now)
+        try app.focus()
+        #expect(app.panelShown == comesBack && session.composer.wantsPanel == comesBack && app.commits.isEmpty)
     }
 
     @Test func itIsGivenUpAfterTenMinutes() throws {
@@ -252,6 +264,19 @@ struct KeptDraftWireTests {
         var field = GoldenWriter.notepad
         field.scopes = [WireField.privateScope]
         try app.focus(field)
+        #expect(session.draftPlace == nil && !session.composer.wantsPanel && app.commits.isEmpty)
+    }
+
+    @Test(arguments: [(31, false), (31, true), (WireField.privateScope, false)])
+    func aSessionOpenedAgainAsAPrivateFieldKeepsNothing(_ scope: Int, _ whileFocused: Bool) throws {
+        let (app, session) = try half()
+        if !whileFocused { try leave(app) }
+        var field = GoldenWriter.notepad
+        field.scopes = [scope]
+        try app.send(.open(sid: 1, field: field))
+        if !whileFocused { try app.send(.focus(sid: 1, focus: 9, field: nil)) }
+        try app.handlePushes()
+        #expect(session.field.scopes == [scope] && session.field.keepsNothing)
         #expect(session.draftPlace == nil && !session.composer.wantsPanel && app.commits.isEmpty)
     }
 

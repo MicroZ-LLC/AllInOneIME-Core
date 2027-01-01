@@ -221,7 +221,7 @@ public final class WireServer: @unchecked Sendable {
         case let .open(sid, field):
             if let problem = Self.check(field) { return error(.badMessage, problem) }
             if let record = connection.sessions[sid] {
-                record.field = field
+                openedAgain(sid, record, as: field, on: connection)
                 return []
             }
             guard connection.sessions.count < configuration.sessionsPerConnection else {
