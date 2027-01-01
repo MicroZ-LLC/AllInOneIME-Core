@@ -51,7 +51,7 @@ extension LearnedStore {
     func habits(chinese: ChineseCharacters) -> [LearnedItem] {
         items(appName: { SettingsSchema.appName($0) }, chinese: chinese).filter { item in
             switch item.kind {
-            case .startingInput, .spacesMixedText: true
+            case .startingInput, .spacesMixedText, .noTemperature: true
             default: false
             }
         }
@@ -60,7 +60,10 @@ extension LearnedStore {
 
 extension LearnedItem.Kind {
     fileprivate var settingsID: String {
-        if case let .startingInput(app, _) = self { return "startsIn." + app.lowercased() }
-        return "spaces"
+        switch self {
+        case let .startingInput(app, _): "startsIn." + app.lowercased()
+        case let .noTemperature(provider, model): "noTemperature." + provider.rawValue + "." + model
+        default: "spaces"
+        }
     }
 }

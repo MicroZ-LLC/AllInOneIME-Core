@@ -279,6 +279,7 @@ The first frame is `hello`. Its shape, and the shape of `welcome`, never change 
 | `composition` | `text`, `caret`, `segments: [{from,to,style}]`, `typed` | Start the composition if needed, set its text, and set the selection to start + `caret`. Map each segment's `style` to a registered display attribute: `raw`, `draft`, `converted` or `target`. Parts not covered, and unknown styles, are `raw`. Empty `text` removes the text and ends the composition. `typed` (optional) is the draft as the user typed it, present only when that differs from the shown `text` (the Composer shows a command without its "@": "@improve helo" shows `improve › helo`). The DLL keeps `text` while composing; if it ends the composition on its own — a key timeout (§5.4) or a lost engine (§2.5) — it leaves `typed` in the document instead, so the user keeps what they typed, "@" and all. |
 | `panel` | `shown` | The engine is or isn't showing UI anchored at the caret. While `shown`, report `caret` (below). |
 | `allowForeground` | none | `AllowSetForegroundWindow(enginePid)`, before the engine opens a URL, path or terminal. Only for clients that announced `allowForeground`. |
+| `inputMode` | `input` | The input the next key is typed in, `zh`, `en`, `fr`, `ko`, `hi` or `code`: the DLL shows it in the taskbar (中/英). Sent when a field takes the focus and when the input changes, never in a secure field. Changes no text. Only for clients that announced `inputMode`. |
 
 **Caret reports (DLL → engine notification):**
 
@@ -375,7 +376,7 @@ The first frame is `hello`. Its shape, and the shape of `welcome`, never change 
   - an unknown type from the DLL gets `error unknownType`;
   - the DLL silently ignores unknown types from the engine.
 - **v1 capabilities:**
-  - client: `allowForeground`, `settings` (§12);
+  - client: `allowForeground`, `inputMode`, `settings` (§12);
   - engine: `keyUps`, `limits.contextBefore`, `limits.selection`, `limits.contextAfter`, `limits.readBefore`, `settings` (§12).
 - **v2:** breaking changes only. The client sends `versions:[1,2]`. The engine keeps one decoder and encoder per version, both mapping to the same internal model, and speaks the current version and the one before it: a DLL left in a long-running app after an update still connects.
 

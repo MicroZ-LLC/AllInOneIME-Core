@@ -41,5 +41,6 @@ extension SettingsSchema {
             value: .array(config.fuzzyPinyin.map(JSON.string)))
         fuzzy.choices = FuzzyPinyin.pairs.map { Choice($0.id, $0.label) }
         add(fuzzy, to: &fields) { store.setFuzzyPinyin(Self.strings($0)) }
+        removedCandidates(&fields)
     }
 }

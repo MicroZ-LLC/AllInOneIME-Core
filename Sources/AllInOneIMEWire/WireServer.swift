@@ -262,7 +262,7 @@ public final class WireServer: @unchecked Sendable {
             let session = record.session ?? makeSession(sid, record, on: connection)
             record.session = session
             connection.focused = sid
-            let outputs = session.focus(serial: serial, field: field)
+            let outputs = session.tellingInputMode(session.focus(serial: serial, field: field), to: connection.capabilities)
             if !outputs.isEmpty { pushApply(outputs, for: session, on: connection) }
             return []
 
@@ -294,7 +294,7 @@ public final class WireServer: @unchecked Sendable {
             let held = connection.held.removeValue(forKey: frame.sid) ?? []
             let answer: (handled: Bool, outputs: [Output])
             if case .keyDown = message { answer = session.keyDown(frame) } else { answer = session.keyUp(frame) }
-            return result(answer.handled, held + answer.outputs)
+            return result(answer.handled, session.tellingInputMode(held + answer.outputs))
 
         case let .endComposition(sid, reason):
             guard let record = connection.sessions[sid] else { return error(.noSession, "no session \(sid)") }

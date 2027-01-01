@@ -35,6 +35,7 @@ public final class ComposerSession: @unchecked Sendable {
     var hintsAtShiftHold = false
     lazy var typing = FieldTyping(composer: composer)
     var hintShown = false
+    var inputMode = InputModeTelling()
     lazy var keptResult = makeKeptResult()
     private var secureNoticeShown = false
     private var alive = true
@@ -220,8 +221,9 @@ public final class ComposerSession: @unchecked Sendable {
 
     func run(from origin: Origin, _ body: (Composer) -> [Composer.Effect]) {
         let effects = body(composer)
-        let outputs = map(effects, from: origin)
+        let mapped = map(effects, from: origin)
         typingFollows(effects, from: origin)
+        let outputs = tellingInputMode(mapped)
         guard !outputs.isEmpty else { return }
         guard isFocused else {
             log("session \(sid): \(outputs.count) outputs for a field no longer focused: dropped")

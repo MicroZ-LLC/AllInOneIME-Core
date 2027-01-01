@@ -20,6 +20,7 @@ extension ComposerSession {
     }
 
     func typingFocused() {
+        inputMode.told = nil
         let place = host.learnedHabits.map { learned in
             FieldTyping.Place(
                 app: field.app.isEmpty ? nil : field.app, field: host.learningField(in: self), program: "win:" + field.process,
