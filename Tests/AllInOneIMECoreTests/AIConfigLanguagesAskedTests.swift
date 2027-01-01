@@ -13,9 +13,12 @@ struct AIConfigLanguagesAskedTests {
         return config
     }()
 
-    func outcome(_ sentence: String, _ changes: String, note: String = "已修改语言") async throws -> (Outcome, String?) {
+    func outcome(_ sentence: String, _ changes: String, note: String = "已修改语言", turns: [Refinement.Turn] = []) async throws -> (
+        Outcome, String?
+    ) {
         let model = AIConfigTests.GuidedStub(answer: #"{"changes": [\#(changes)], "note": "\#(note)"}"#)
-        let answer = try await AIConfigService(client: ChatClient(apple: model)).ask(sentence, context: .init(config: Self.config))
+        let answer = try await AIConfigService(client: ChatClient(apple: model)).ask(
+            sentence, turns: turns, context: .init(config: Self.config))
         let proposal = try AIConfig.parse(answer.text)
         let env = AIConfig.Environment(chinese: true, typedText: sentence)
         let outcome = AIConfig.preview(proposal, config: Self.config, environment: env)
@@ -91,8 +94,53 @@ struct AIConfigLanguagesAskedTests {
         #expect(try await keys(sentence, Self.outputs).isEmpty)
     }
 
-    func inputs(_ sentence: String) async throws -> [Language]? {
-        guard case let .success(preview) = try await outcome(sentence, Self.inputs).0 else { return nil }
+    func inputs(_ sentence: String, turns: [Refinement.Turn] = []) async throws -> [Language]? {
+        guard case let .success(preview) = try await outcome(sentence, Self.inputs, turns: turns).0 else { return nil }
         return preview.edits.lazy.compactMap { if case let .inputLanguages(languages) = $0 { return languages } else { return nil } }.first
+    }
+
+    @Test(arguments: ["make the keyboard faster", "the input box is too big", "输入框大一点", "output slower", "输出慢一点", "pinyin hints off", "键盘快一点"])
+    func aWordAboutTypingAloneNamesNoLanguage(_ sentence: String) async throws {
+        #expect(try await inputs(sentence) == nil)
+        #expect(try await keys(sentence, Self.outputs).isEmpty)
+    }
+
+    @Test(arguments: ["I want pinyin", "我要用拼音打字"])
+    func pinyinAddsChineseAndTakesNothingAway(_ sentence: String) async throws {
+        var english = Self.config
+        english.inputLanguages = [.english]
+        func inputs(_ codes: String) async throws -> [AIConfig.Change] {
+            let model = AIConfigTests.GuidedStub(answer: #"{"changes": [{"key": "inputLanguages", "value": [\#(codes)]}]}"#)
+            let answer = try await AIConfigService(client: ChatClient(apple: model)).ask(sentence, context: .init(config: english))
+            return try AIConfig.parse(answer.text).changes
+        }
+        #expect(try await inputs(#""en", "zh""#).count == 1)
+        #expect(try await inputs(#""zh""#).isEmpty)
+        #expect(try await inputs(#""en", "zh", "fr""#).isEmpty)
+    }
+
+    func turns(_ answered: String, _ instruction: String) -> [Refinement.Turn] {
+        [.init(answer: ConversionResult(versions: [CandidateLine(#"{"changes": [\#(answered)]}"#)]), instruction: instruction)]
+    }
+
+    @Test(arguments: ["add French too", "再加一个法语", "add French but keep English"])
+    func addingALanguageInAFollowUpKeepsTheOnesInUse(_ instruction: String) async throws {
+        let row = #"{"key": "candidateLayout", "value": "horizontal"}"#
+        #expect(try await inputs("候选横排", turns: turns(row, instruction)) == [.english, .chinese, .french])
+    }
+
+    @Test func aFollowUpAddsToWhatWasProposedBefore() async throws {
+        let proposed = #"{"key": "inputLanguages", "value": ["zh"]}"#
+        #expect(try await inputs("我只打中文", turns: turns(proposed, "再加一个法语")) == [.chinese, .french])
+    }
+
+    @Test func aFollowUpThatReplacesStillReplaces() async throws {
+        let proposed = #"{"key": "inputLanguages", "value": ["en", "zh", "fr"]}"#
+        #expect(try await inputs("add French", turns: turns(proposed, "不要英文了，只打中文和法语")) == [.chinese, .french])
+    }
+
+    @Test func aFollowUpAboutSomethingElseLeavesTheProposedLanguages() async throws {
+        let proposed = #"{"key": "inputLanguages", "value": ["en", "zh", "ko"]}"#
+        #expect(try await inputs("输入再加韩语", turns: turns(proposed, "candidates in a row too")) == [.english, .chinese, .korean])
     }
 }
