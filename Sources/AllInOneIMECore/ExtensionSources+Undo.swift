@@ -15,13 +15,12 @@ extension ExtensionSourceManager {
     }
 
     func fetchWhole(for ref: String, in folder: URL) async throws {
-        func git(_ arguments: [String]) async throws -> GitResult {
-            try await self.git.run(ExtensionSources.noHooks + arguments, in: folder)
-        }
-        guard try await git(["rev-parse", "--verify", "-q", ref + "^{commit}"]).status != 0 else { return }
-        let shallow = try await git(["rev-parse", "--is-shallow-repository"]).output.contains("true")
-        let fetched = try await git(["fetch"] + (shallow ? ["--unshallow"] : []) + ["--no-tags", "--end-of-options", "origin"])
-        guard fetched.status == 0 else { throw ExtensionSourceError.git(ExtensionSources.gitMessage(fetched)) }
+        let known = try await git.run(ExtensionSources.noHooks + ["rev-parse", "--verify", "-q", ref + "^{commit}"], in: folder)
+        guard known.status != 0 else { return }
+        let shallow = try await call(ExtensionSources.noHooks + ["rev-parse", "--is-shallow-repository"], in: folder)
+            .output.contains("true")
+        let fetch = ["fetch"] + (shallow ? ["--unshallow"] : []) + ["--no-tags", "--end-of-options", "origin"]
+        try await call(ExtensionSources.noHooks + fetch, in: folder)
     }
 
     struct Checkout: Equatable {
@@ -36,7 +35,7 @@ extension ExtensionSourceManager {
 
     func goesBack(to checkout: Checkout, _ source: ExtensionSource) async throws {
         guard try await self.checkout(of: source) != checkout else { return }
-        _ = try await run(["reset", "-q", "--hard", checkout.head], on: source)
+        try await move(["reset", "-q", "--hard"], to: checkout.head, in: ExtensionSources.cloneFolder(for: source.url, root: root))
     }
 
     private func run(_ arguments: [String], on source: ExtensionSource) async throws -> String {

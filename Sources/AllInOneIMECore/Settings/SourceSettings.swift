@@ -168,6 +168,10 @@ public final class SourceSettings: Sendable {
         config.extensionSources[index].pin = pin
     }
 
+    private func savePin(_ pin: String?, of url: String) -> SettingsProblem? {
+        access?.change { SourceSettings.pin(url, to: pin, in: &$0) }
+    }
+
     func pin(_ source: ExtensionSource, to pin: String?) {
         guard pin != source.pin else { return }
         state.withLock { $0.trouble = nil }
@@ -175,8 +179,7 @@ public final class SourceSettings: Sendable {
         target.pin = nil
         let following = target
         Task.detached { [self] in
-            let save: @Sendable () -> (any Error)? = { [self] in access?.change { Self.pin(source.url, to: pin, in: &$0) } }
-            let error = await perform(following, thenSaving: save) { manager, status in
+            let error = await perform(following, thenSaving: { savePin(pin, of: source.url) }) { manager, status in
                 if let pin { return try await manager.pin(source, to: pin, status) }
                 return try await manager.update(following, status)
             }

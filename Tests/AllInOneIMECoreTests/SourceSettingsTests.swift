@@ -128,14 +128,16 @@ struct SourceSettingsTests {
 
     @Test func aCheckedSourceIsPinnedToWhereItIsAndToAnOlderCommit() async throws {
         let (rig, repository, added) = try await addedBeforeAnotherCommand()
-        let first = try #require(rig.service.sources?.statuses()[added.url]?.commit)
-        for step in ["source.check", "source.update", "source.check"] {
-            #expect(await send(rig, step, repository.url) == nil)
-            try await wait("\(step)") { rig.service.sources?.isBusy(added) == false }
-        }
-        try await wait("updated") { source(rig)?.detail?.contains("Loaded: @goodbye") == true }
+        let sources = try #require(rig.service.sources), first = try #require(sources.statuses()[added.url]?.commit)
+        #expect(await send(rig, "source.check", repository.url) == nil)
+        try await wait("found") { rig.field("extensions.sources")?.text == "1 update" && !sources.isBusy(added) }
+        #expect(await send(rig, "source.update", repository.url) == nil)
+        try await wait("updated") { source(rig)?.detail?.contains("Loaded: @goodbye") == true && !sources.isBusy(added) }
+        let checked = sources.statuses()[added.url]?.checked
+        #expect(await send(rig, "source.check", repository.url) == nil)
+        try await wait("checked") { sources.statuses()[added.url]?.checked != checked && !sources.isBusy(added) }
         #expect(await send(rig, "source.pin", repository.url) == nil)
-        try await wait("pinned") { (try? rig.config().extensionSources.first?.pin) != nil }
+        try await wait("pinned") { (try? rig.config().extensionSources.first?.pin) != nil && !sources.isBusy(added) }
         #expect(rig.set("extensions.source.pin." + repository.url, .string(String(first.prefix(12)))) == nil)
         try await wait("older") { source(rig)?.detail?.contains("Loaded: @hello") == true }
         #expect(rig.field("extensions.sources")?.status == nil)
@@ -234,7 +236,7 @@ struct SourceSettingsTests {
 
     private struct GitThatStopsHalfway: GitRunning {
         func run(_ arguments: [String], in directory: URL?) async throws -> GitResult {
-            let hard = arguments.firstIndex(of: "--hard").map { arguments[($0 + 1)...].first ?? "" }
+            let hard = arguments.contains("--hard") ? arguments.last : nil
             let head = try await GitProgram().run(["rev-parse", "HEAD"], in: directory).output.trimmingCharacters(in: .whitespacesAndNewlines)
             guard let directory, arguments.contains("checkout") || (hard != nil && hard != head) else {
                 return try await GitProgram().run(arguments, in: directory)
