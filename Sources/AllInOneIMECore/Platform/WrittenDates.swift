@@ -179,7 +179,11 @@ extension WrittenDates {
     private static let english: ReminderPattern = {
         let month =
             "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|(?-i:May)|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)"
-        let weekday = "mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:r(?:s(?:day)?)?)?|fri(?:day)?|saturday|sunday|(?-i:Sat|Sun)"
+        let follows = "at|by|in|from|to|and|with|morning|afternoon|evening|night|noon"
+        let alsoWords =
+            "(?-i:(?<=[^.!?\\n]\\s)(?:Mon|Tue))|(?<=\\b(?:on|this|next|last)\\s)(?:mon|tue)"
+            + "|(?:mon|tue)(?=\\.?\\s*(?:$|[0-9,;:!?)]|\\b(?:\(follows))\\b))"
+        let weekday = "monday|tues(?:day)?|\(alsoWords)|wed(?:nesday)?|thu(?:r(?:s(?:day)?)?)?|fri(?:day)?|saturday|sunday|(?-i:Sat|Sun)"
         let part = "(?:\\s+(?:in\\s+the\\s+)?(?<enpart>morning|afternoon|evening|night)\\b)?"
         return ReminderPattern(
             "\\b(?:(?:on\\s+)?(?<month>\(month))\\.?\\s+(?<day>[0-9]{1,2})(?:st|nd|rd|th)?\\b(?![:%])(?:,?\\s+(?<year>20[0-9]{2})\\b)?"
@@ -197,7 +201,11 @@ extension WrittenDates {
         groups: ["year", "month", "day", "first", "second", "last"])
 
     private static let european: ReminderPattern = {
+        let mornings = [
+            "morgen": "(?<!\\b(?:guten|heute|gestern|jeden|diesen|am)\\s)morgen", "mañana": "(?<!\\b(?:la|esta|cada)\\s)mañana",
+        ]
         let words = (Array(europeanDays.keys) + Array(europeanWeekdays.keys)).sorted { ($0.count, $0) > ($1.count, $1) }
+            .map { mornings[$0] ?? $0 }
         return ReminderPattern("(?<![\\p{L}-])(?<word>\(words.joined(separator: "|")))(?![\\p{L}-])", groups: ["word"])
     }()
 }
