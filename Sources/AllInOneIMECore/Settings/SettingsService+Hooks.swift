@@ -20,6 +20,15 @@ extension SettingsService {
         var notesFolder: URL?
         var commandShelf: CommandShelfSettings?
         var autocomplete: AutocompleteSettings?
+        var voiceInput: VoiceInputSettings?
+        var mcpServers: MCPServerSettings?
+        var files: SettingsFiles?
+        var sources: SourceSettings?
+        var assistant: SettingsAssistant?
+        var report: SettingsReport?
+        var start: StartSettings?
+        var openInTerminal: (@Sendable ([String]) -> String?)?
+        var agentInstalled: (@Sendable (AgentKind, _ custom: [String]) -> Bool)?
         var trial: Running?
         var sessionAvailability: @Sendable () -> [SessionAgent: ClaudeSession.Availability]? = { nil }
         var loadCredentials: Converter.CredentialLoader = {
@@ -81,6 +90,20 @@ extension SettingsService {
         set { hooks.withLock { $0.commandShelf = newValue } }
     }
 
+    public var openInTerminal: (@Sendable ([String]) -> String?)? {
+        get { hooks.withLock { $0.openInTerminal } }
+        set { hooks.withLock { $0.openInTerminal = newValue } }
+    }
+    public var voiceInput: VoiceInputSettings? {
+        get { hooks.withLock { $0.voiceInput } }
+        set { hooks.withLock { $0.voiceInput = newValue } }
+    }
+
+    public var agentInstalled: (@Sendable (AgentKind, _ custom: [String]) -> Bool)? {
+        get { hooks.withLock { $0.agentInstalled } }
+        set { hooks.withLock { $0.agentInstalled = newValue } }
+    }
+
     public func statusesChanged() { changing { revisionValue += 1 } }
 
     func downloadAction(_ action: SettingsAction) async -> Result<SettingsActionOutcome, SettingsProblem>? {
@@ -89,6 +112,8 @@ extension SettingsService {
         case let field where SettingsSchema.packFields.contains { $0.1 == field }:
             let language = SettingsSchema.packFields.first { $0.1 == action.field }?.0
             failure = await language.flatMap { languagePacks[$0] }?.install() ?? nil
+        case SettingsSchema.startChineseField: failure = await languagePacks[.chinese]?.install() ?? nil
+        case SettingsSchema.voiceModelField: failure = await voiceInput?.model.install() ?? nil
         case SettingsSchema.updateField: failure = await updates?.perform(action.name) ?? nil
         default: return nil
         }

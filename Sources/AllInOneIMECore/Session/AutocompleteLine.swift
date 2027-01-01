@@ -64,12 +64,15 @@ public final class AutocompleteLine {
         store: AutocompleteStore, converter: Converter, loadSettings: @escaping () -> Config,
         appName: @escaping (String) -> String? = { _ in nil }, uptime: (() -> TimeInterval)? = nil,
         inlineAnswerPlace: @escaping () -> InlineAnswer.Place = { .current }, rows: RowsServices? = nil,
-        addReminder: (@Sendable (ReminderDraft) async throws -> Void)? = nil, deliver: @escaping @Sendable (SessionEvent) -> Void
+        addReminder: (@Sendable (ReminderDraft) async throws -> Void)? = nil,
+        recentMessages: @escaping (_ app: String?) -> Autocomplete.MessagesReader? = { _ in nil },
+        deliver: @escaping @Sendable (SessionEvent) -> Void
     ) {
         var services = SessionServices(converter: converter, loadSettings: loadSettings)
         services.autocomplete = store
         services.appName = appName
         services.inlineAnswerPlace = inlineAnswerPlace
+        services.recentMessages = recentMessages
         if let addReminder { services.addReminder = addReminder } else { services.parseReminder = { ReminderDraft(title: $0) } }
         services.buttonUsedWithin = { [held] _ in held.moved }
         services.secureInputActive = { [held] in held.secure }

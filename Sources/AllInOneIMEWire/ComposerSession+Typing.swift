@@ -47,7 +47,9 @@ extension ComposerSession {
     func typingAfterKey(_ key: KeyEvent, _ response: Composer.Response, learned: String?) {
         let typed = response.handled || !key.modifiers.isDisjoint(with: [.command, .control]) ? "" : key.printableText ?? ""
         if !typed.isEmpty, composer.engine != nil { host.typed(typed, in: self) }
-        tell(typing.afterKey(key, handled: response.handled, inserted: committed(response.effects) + typed))
+        let inserted = committed(response.effects) + typed
+        tell(typing.afterKey(key, handled: response.handled, inserted: inserted))
+        conversationAfterKey(key, handled: response.handled, inserted: !inserted.isEmpty)
         if let learned { host.perform(.notice(learned), in: self) }
         keptResult?.follow()
         if peer.trusted, typedInForeground { host.followed(in: self) }
@@ -61,6 +63,7 @@ extension ComposerSession {
     }
 
     func inputSwitched(from before: Input) {
+        conversationSwitched()
         let switched = typing.switched(from: before)
         host.typedInEnglish(worthLearning(switched.words), in: self)
         guard let hint = switched.hintAfter else { return }
@@ -70,7 +73,8 @@ extension ComposerSession {
     }
 
     private func hintDue(_ token: Int) {
-        guard isFocused, !field.secure, !textStaysHere, !panelShown, let hint = typing.hintDue(token, key: .shift) else { return }
+        guard isFocused, !field.secure, !textStaysHere, !panelShown, let hint = typing.hintDue(token, key: host.typingConfig.switchKey)
+        else { return }
         hintShown = true
         host.perform(.notice(hint), in: self)
     }

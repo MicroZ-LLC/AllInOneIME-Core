@@ -275,7 +275,7 @@ struct CodeInputTests {
 
             let windows = SettingsService(store: SettingsStore(configURL: url), platform: .windows, library: PluginLibrary(directory: plugins),
                                           secrets: .inMemory())
-            #expect(windows.document().field("codingLanguage")?.help == "Windows doesn't type in Code yet: what you set here is kept for when it does.")
+            #expect(windows.document().field("codingLanguage")?.help == service.document().field("codingLanguage")?.help?.replacing("⏎", with: "Enter"))
         }
     }
 

@@ -188,7 +188,7 @@ extension InputSession {
         rememberOrHold()
     }
 
-    static func movesInField(_ key: KeyEvent) -> Bool {
+    public static func movesInField(_ key: KeyEvent) -> Bool {
         guard key.modifiers.isDisjoint(with: [.command, .option, .control]) else { return false }
         switch key.key {
         case .backspace, .forwardDelete, .arrow: return true

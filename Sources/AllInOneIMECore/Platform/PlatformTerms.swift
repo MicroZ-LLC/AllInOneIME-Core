@@ -51,6 +51,8 @@ public struct PlatformTerms: Hashable, Sendable {
 
     var computer: String { device == .mac ? "Mac" : "Windows PC" }
 
+    var longestLink: Int { device == .mac ? ChatHandoff.maxURLLength : 2081 }
+
     public var copy: String { command("C") }
 
     public var paste: String { shortcut(roles.pasteAnywhere ?? roles.primary, "V") }

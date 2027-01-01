@@ -185,7 +185,7 @@ struct ComposerClipboardListTests {
     }
 
     @Test(arguments: ["WindowsTerminal.exe", "notepad.exe"],
-          [.commit("ls\nrm notes\n"), .commitAfterKey("ls\nrm notes\n"), .typeOut("ls\nrm notes\n"),
+          [.commit("ls\nrm notes\n"), .commitAfterKey("ls\nrm notes\n"),
            .replaceSelection("ls\nrm notes\n", Composer.Selection(text: "x", range: nil))] as [Composer.Effect])
     func aCommandsResultRunsNothingInATerminal(process: String, effect: Composer.Effect) {
         let session = ClipboardApp.session(TestHost(), process: process)

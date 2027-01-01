@@ -228,7 +228,7 @@ public struct ModifierRoles: Hashable, Sendable {
 
     public static let windows = ModifierRoles(
         primary: .control, word: .control, lineEdge: nil, pasteAnywhere: nil,
-        voiceHold: .modifier(.control, .right), actionTap: .control,
+        voiceHold: .modifier(.control, .right), voiceToggle: .option, actionTap: .control,
         shapeCodeTap: ModifierKey(.control, .right))
 
     public func swappingPrimary(_ modifiers: Modifiers) -> Modifiers {

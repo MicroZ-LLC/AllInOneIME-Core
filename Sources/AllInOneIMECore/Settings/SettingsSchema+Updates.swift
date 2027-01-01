@@ -2,7 +2,10 @@ import Foundation
 
 extension SettingsSchema {
     mutating func updateFields(_ fields: inout [Field]) {
-        if platform == .windows, let updates { return add(updates, to: &fields) }
+        guard platform == .mac else {
+            if let updates { add(updates, to: &fields) }
+            return
+        }
         let store = store
         add(
             toggle(
@@ -22,23 +25,37 @@ extension SettingsSchema {
                     ),
                     config.installsUpdates, platforms: [.mac]), to: &fields
             ) { store.config.installsUpdates = Self.bool($0) }
-            add(
-                toggle(
-                    "notifiesUpdates", tr("有新版本时通知我", "Notify me when a new version is out"),
-                    tr(
-                        "没有自动安装的新版本，用系统通知提醒你，带「更新」和「不再提示」；不会弹出窗口。",
-                        "Reminders of a new version that isn't installed automatically, with Update and Don't Show Again; never a window."),
-                    config.notifiesUpdates, platforms: [.mac]), to: &fields
-            ) { store.config.notifiesUpdates = Self.bool($0) }
+            notifiesUpdates(&fields)
         }
+        betaUpdates(&fields)
+    }
+
+    mutating func notifiesUpdates(_ fields: inout [Field]) {
+        let store = store
         add(
             toggle(
-                "betaUpdates", tr("接收 beta 更新", "Get beta updates"),
+                "notifiesUpdates", tr("有新版本时通知我", "Notify me when a new version is out"),
                 tr(
-                    "比别人先用上新版本，可能会有问题。关掉以后留在现在这一版，等有更新的正式版再更新。",
-                    "New versions before everyone else, which may have problems. When off, this Mac stays on the version it has until a newer stable one is out."
-                ),
-                config.betaUpdates, platforms: [.mac]), to: &fields
-        ) { store.config.betaUpdates = Self.bool($0) }
+                    "没有自动安装的新版本，用系统通知提醒你，带「更新」和「不再提示」；不会弹出窗口。",
+                    "Reminders of a new version that isn't installed automatically, with Update and Don't Show Again; never a window."),
+                config.notifiesUpdates, platforms: [platform]), to: &fields
+        ) { store.config.notifiesUpdates = Self.bool($0) }
+    }
+
+    mutating func betaUpdates(_ fields: inout [Field]) {
+        let store = store
+        let help =
+            platform == .mac
+            ? tr(
+                "比别人先用上新版本，可能会有问题。关掉以后留在现在这一版，等有更新的正式版再更新。",
+                "New versions before everyone else, which may have problems. When off, this Mac stays on the version it has until a newer stable one is out."
+            )
+            : tr(
+                "比别人先用上新版本，可能会有问题。关掉以后留在现在这一版，等大家都能用的新版本出来再更新。",
+                "New versions before everyone else, which may have problems. When off, this PC stays on the version it has until a newer one is out for everyone."
+            )
+        add(toggle("betaUpdates", tr("接收 beta 更新", "Get beta updates"), help, config.betaUpdates, platforms: [platform]), to: &fields) {
+            store.config.betaUpdates = Self.bool($0)
+        }
     }
 }

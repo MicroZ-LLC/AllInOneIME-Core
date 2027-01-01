@@ -55,6 +55,36 @@ struct SettingsLanguagePacksTests {
 }
 
 @Suite(MemorySecrets())
+struct SettingsVoiceOnWindowsTests {
+    private func rig(_ on: Bool = true, _ state: LanguagePackSettings.State = .missing, hook: Bool = true) throws -> SettingsRig {
+        let rig = try SettingsRig(#""voiceInputOn": \#(on), "uiLanguage": "en""#)
+        guard hook else { return rig }
+        var model = LanguagePackSettings(state: { state }, install: { "No network" })
+        model.installed = { .init(version: "2026-06-05", bytes: 134_000_000) }
+        model.remove = { nil }
+        rig.service.voiceInput = VoiceInputSettings(model: model, problem: { "Windows keeps the microphone from apps" })
+        return rig
+    }
+
+    @Test func voiceInputIsOfferedWhereItCanListen() throws {
+        #expect(try !rig(hook: false).ids.contains("voiceInput"))
+        let off = try rig(false)
+        #expect(off.field("voiceInput")?.label == "Hold right Ctrl to talk, release to stop" && off.field("voiceInput")?.status == nil)
+        #expect(!off.ids.contains("voiceModel") && !off.ids.contains("voiceLimitMinutes"))
+        let on = try rig()
+        #expect(on.field("voiceInput")?.status == "Windows keeps the microphone from apps")
+        #expect(on.field("voiceModel")?.actions == ["install"] && on.ids.contains("voiceLimitMinutes"))
+        #expect(try rig(true, .downloading(0.42)).field("voiceModel")?.status == "Downloading 42%")
+        #expect(try rig(true, .installed).field("voiceModel")?.actions == ["removePack"])
+    }
+
+    @Test func itsModelIsDownloadedAndRemovedThere() async throws {
+        #expect(try await rig().perform("voiceModel", "install")?.message == "No network")
+        #expect(try await rig(true, .installed).perform("voiceModel", "removePack") == nil)
+    }
+}
+
+@Suite(MemorySecrets())
 struct SettingsPersonalDictionariesTests {
     private final class Dictionaries: Sendable {
         let shown = Locked(initialState: PersonalDictionarySettings.Shown())

@@ -30,12 +30,29 @@ public enum WindowsPrograms {
             guard let directory, !rooted else { return runnable(URL(fileURLWithPath: text), extensions) }
             return runnable(directory.appendingPathComponent(text), extensions)
         }
-        for folder in folders(inPath: path) {
-            if let found = runnable(URL(fileURLWithPath: folder, isDirectory: true).appendingPathComponent(program), extensions) {
-                return found
-            }
+        func named(_ name: String, in folders: [String]) -> URL? {
+            folders.lazy.compactMap {
+                runnable(URL(fileURLWithPath: $0, isDirectory: true).appendingPathComponent(name), extensions)
+            }.first
         }
-        return nil
+        let all = folders(inPath: path)
+        guard ["python", "python3"].contains(program.lowercased()) else { return named(program, in: all) }
+        let installed = all.filter { !isStoreAliases($0) }
+        return named(program, in: installed) ?? named("python", in: installed) ?? named("py", in: all) ?? pythonLauncher()
+            ?? named(program, in: all)
+    }
+
+    private static func isStoreAliases(_ folder: String) -> Bool {
+        folder.replacingOccurrences(of: "\\", with: "/").lowercased().contains("/microsoft/windowsapps")
+    }
+
+    private static func pythonLauncher() -> URL? {
+        let root = variable("SystemRoot", in: ProcessInfo.processInfo.environment) ?? #"C:\Windows"#
+        let local = variable("LOCALAPPDATA", in: ProcessInfo.processInfo.environment)
+        let places =
+            [URL(fileURLWithPath: root).appendingPathComponent("py.exe")]
+            + (local.map { [URL(fileURLWithPath: $0).appendingPathComponent("Programs/Python/Launcher/py.exe")] } ?? [])
+        return places.first { kind(of: $0) == .program }
     }
 
     static func folders(inPath path: String?) -> [String] {
@@ -195,12 +212,7 @@ public enum WindowsPrograms {
     }
 
     private static func python(_ file: URL, words: [String], environment: [String: String]?) throws -> [String] {
-        let root = variable("SystemRoot", in: ProcessInfo.processInfo.environment) ?? #"C:\Windows"#
-        let local = variable("LOCALAPPDATA", in: ProcessInfo.processInfo.environment)
-        let launchers =
-            [URL(fileURLWithPath: root).appendingPathComponent("py.exe")]
-            + (local.map { [URL(fileURLWithPath: $0).appendingPathComponent("Programs/Python/Launcher/py.exe")] } ?? [])
-        if let py = onPath("py", environment: environment) ?? launchers.first(where: { kind(of: $0) == .program }) {
+        if let py = onPath("py", environment: environment) ?? pythonLauncher() {
             return [windowsPath(py), windowsPath(file)]
         }
         guard let python = onPath("python", environment: environment) ?? onPath("python3", environment: environment) else {

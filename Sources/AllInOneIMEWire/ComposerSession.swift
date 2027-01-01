@@ -32,9 +32,11 @@ public final class ComposerSession: @unchecked Sendable {
     var suggesting = Suggesting()
 
     private(set) var panelShown = false
+    var capsLockGoesOff = false
     private(set) var leaving = false
     lazy var holding = ShiftHolding(host.shiftHold)
     var hintsAtShiftHold = false
+    lazy var voicing = VoiceHolding()
     lazy var typing = FieldTyping(composer: composer)
     var hintShown = false
     var inputMode = InputModeTelling()
@@ -44,6 +46,8 @@ public final class ComposerSession: @unchecked Sendable {
     var drafts: DraftKeeper?
     var keptDraft: KeptDraft?
     var keptDrafts = 0
+    var typingOut: TypingOut?, typedOut = 0
+    var conversation = ConversationInput(), fieldReads: [UInt32: (WireContext?) -> Void] = [:]
     var alive = true
     private var keyInForeground: Bool?
 
@@ -73,6 +77,7 @@ public final class ComposerSession: @unchecked Sendable {
         }
         composer.tellsBeforeCaret = { [weak self] in self?.context != nil }
         composer.secureInputActive = { [unowned self] in self.field.secure }
+        watchVoiceKey()
         applyIdentity()
     }
 
@@ -105,6 +110,7 @@ public final class ComposerSession: @unchecked Sendable {
             if field.secure { keptResult?.forgets() }
             outputs += autocompleteFocused() + translateModeFocused()
             draftFocused()
+            conversationFocused()
         }
         return outputs
     }
@@ -114,9 +120,12 @@ public final class ComposerSession: @unchecked Sendable {
         leaving = true
         defer { leaving = false }
         shiftHoldEnds()
+        capsLockUp()
+        voicing.arm += 1
         typingLeft()
         deadKey = nil
-        let left = clipboardLeft() + autocompleteLeft()
+        let heard = keptDraft == nil ? map(composer.leftWhileListening(.focusLost), from: .async) : []
+        let left = typingStops(insertingRest: true) + clipboardLeft() + autocompleteLeft() + heard
         let draft = keptDraft != nil || keepDraft() ? [] : map(composer.leaveField(), from: .async)
         let outputs = left + draft + hidePanel()
         keptResult?.follow()
@@ -154,7 +163,9 @@ public final class ComposerSession: @unchecked Sendable {
     func applied(context: WireContext?, focus: UInt32, read: UInt32? = nil) {
         guard isFocused, focus == focusSerial else { return }
         if let context { self.context = context }
+        typingOut?.heard = true
         send(draftRead(context, answering: read))
+        fieldAnswered(context, read)
         if let read { autocompleteRead(context, answering: read) }
     }
 
@@ -169,12 +180,15 @@ public final class ComposerSession: @unchecked Sendable {
         keyInForeground = nil
         defer { keyInForeground = nil }
         guard let key = Self.read(frame.key) else { return (false, []) }
+        if key.key == .capsLock { return (false, capsLockDown(key)) }
         if case .modifier = key.key {
             if frame.key.isRepeat { return (false, []) }
             return (false, flagsChanged(key, t: frame.t))
         }
+        let typed = typingOutBeforeKey(key)
+        if typed.handled { return typed }
         drafts?.typedIn(self)
-        let back = settleKeptDraft(frame.ctx)
+        let back = typed.outputs + settleKeptDraft(frame.ctx)
         if !back.isEmpty {
             let (handled, outputs) = typedOnLayout(frame, key)
             return (handled, back + outputs)
@@ -202,6 +216,7 @@ public final class ComposerSession: @unchecked Sendable {
             gate += map(composer.selectionMoved(), from: .key)
         }
         let event = key.event(modifiers: key.modifiers.subtracting(.sides))
+        gate += map(composer.voiceEnded(before: event), from: .key)
         let list = clipboardKey(event)
         gate += list.outputs
         if let handled = list.handled { return (handled, gate + autocompleteLeft()) }
@@ -212,7 +227,7 @@ public final class ComposerSession: @unchecked Sendable {
         gate += suggestion.outputs
         if suggestion.handled { return (true, gate) }
         let (learned, input) = (typingBeforeKey(event, frame.ctx), composer.input)
-        let response = composer.handleKeyDown(event)
+        let response = composer.handleKeyDownDrawingChatSelection(event)
         gate += map(response.effects, from: .key)
         typingAfterKey(event, response, learned: learned)
         if composer.input != input { inputSwitched(from: input) }
@@ -222,7 +237,9 @@ public final class ComposerSession: @unchecked Sendable {
     func keyUp(_ frame: KeyFrame) -> (handled: Bool, outputs: [Output]) {
         keyInForeground = nil
         if let context = frame.ctx { self.context = context }
-        guard let key = Self.read(frame.key), case .modifier = key.key, !field.secure else { return (false, []) }
+        let key = Self.read(frame.key)
+        if key?.key == .capsLock { capsLockUp() }
+        guard let key, case .modifier = key.key, !field.secure else { return (false, []) }
         return (false, flagsChanged(key, t: frame.t))
     }
 
@@ -231,8 +248,11 @@ public final class ComposerSession: @unchecked Sendable {
         let change = ModifierChange(key: key.key, modifiers: key.modifiers, timestamp: Double(t) / 1000)
         if let outputs = clipboardModifiers(change) { return outputs }
         shiftMoved(change)
+        voiceKeyMoved(change)
         let input = composer.input
-        let effects = composer.handleFlagsChanged(key: change.key, modifiers: change.modifiers, timestamp: change.timestamp)
+        composer.shiftTapSwitches = host.typingConfig.switchKey == .shift
+        let effects = armingUnheard(
+            composer.handleFlagsChanged(key: change.key, modifiers: change.modifiers, timestamp: change.timestamp))
         let outputs = map(effects, from: .key)
         typingFollows(effects, from: .click)
         if composer.input != input { inputSwitched(from: input) }
@@ -271,17 +291,24 @@ public final class ComposerSession: @unchecked Sendable {
             switch effect {
             case .updateMarkedText:
                 if !effects.contains(.showPanel), !effects.contains(.hidePanel) { outputs += panelNow() }
-            case let .commit(text), let .replaceSelection(text, _), let .typeOut(text):
+            case let .commit(text):
                 outputs += put(text)
+            case let .replaceSelection(text, selection):
+                outputs += put(text)
+                learnsIfNotReplaced(selection, by: text)
+            case let .typeOut(text):
+                outputs += typeOut(text)
             case let .commitAfterKey(text):
                 outputs += put(text, afterKey: true)
             case let .moveCaret(back):
-                if let steps = caretSteps(back, after: effects) { host.perform(.moveCaret(back: steps), in: self) }
+                let steps = caretSteps(back, after: effects)
+                if typingOut != nil { typingOut?.caretBack = steps } else if let steps { host.perform(.moveCaret(back: steps), in: self) }
             case .showPanel:
                 outputs += panel(shown: true)
             case .hidePanel:
                 outputs += panel(shown: composing || clipboardShown || rowsShown)
             default:
+                if case let .startVoice(id, _) = effect { voiceStarts(id) }
                 if let refusal = refusal(of: effect, from: origin) {
                     outputs += refuse(effect, refusal, from: origin)
                 } else {
@@ -338,40 +365,6 @@ public final class ComposerSession: @unchecked Sendable {
         let owns = host.ownsForeground(peer)
         keyInForeground = owns
         return owns
-    }
-
-    private func refusal(of effect: Composer.Effect, from origin: Origin) -> String? {
-        guard Self.isPrivileged(effect) else { return nil }
-        if !peer.trusted { return host.worded(Self.untrustedNotice, in: self) }
-        if origin == .key {
-            if !typedInForeground { return host.worded(Self.backgroundNotice, in: self) }
-        } else if case .readFrontContext = effect, !host.ownsForeground(peer) {
-            return host.worded(Self.backgroundNotice, in: self)
-        }
-        return nil
-    }
-
-    private func refuse(_ effect: Composer.Effect, _ notice: String, from origin: Origin) -> [Output] {
-        log("session \(sid): refused \(Self.kind(of: effect)) (\(peer.trusted ? "not in the foreground" : "untrusted client"))")
-        host.perform(.notice(notice), in: self)
-        switch effect {
-        case let .startCommand(_, _, id), let .search(_, id), let .listAgents(id), let .previewReminder(_, id),
-            let .startRun(_, _, id), let .startScript(_, _, _, id, _), let .reask(_, _, id), let .startPlan(_, _, id),
-            let .startRefine(_, id):
-            return map(composer.fail(notice, id: id), from: origin)
-        case let .readClipboard(id):
-            return map(composer.pasted(nil, id: id), from: origin)
-        case let .readFrontContext(id):
-            return map(composer.frontContextFailed(notice, id: id), from: origin)
-        case let .recognizeText(_, id):
-            return map(composer.recognitionFailed(notice, id: id), from: origin)
-        case let .startVoice(id, _):
-            return map(composer.voiceFailed(notice, id: id), from: origin)
-        case let .report(.send(report, id)):
-            return map(composer.reportRefused(report, id: id), from: origin)
-        default:
-            return []
-        }
     }
 
     public static let secureNotice = "Secure input: the input method is paused, keys go straight in"

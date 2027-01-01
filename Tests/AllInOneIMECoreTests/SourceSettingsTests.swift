@@ -1,0 +1,160 @@
+import AllInOneIMETestSupport
+import Foundation
+import Testing
+@testable import AllInOneIMECore
+
+struct RealPrograms: SuiteTrait, TestTrait, TestScoping {
+    var isRecursive: Bool { true }
+
+    func scopeProvider(for test: Test, testCase: Test.Case?) -> RealPrograms? { testCase == nil ? nil : self }
+
+    func provideScope(for test: Test, testCase: Test.Case?, performing function: @Sendable () async throws -> Void) async throws {
+        var platform = Platform.current
+        #if os(Windows)
+        platform.processes = WindowsProcessLauncher()
+        #else
+        platform.processes = FoundationProcessLauncher()
+        #endif
+        try await Platform.$override.withValue(platform) { try await function() }
+    }
+}
+
+@Suite(MemorySecrets(), RealPrograms())
+struct SourceSettingsTests {
+    private struct Repository {
+        let folder: URL
+        let git = GitProgram()
+
+        init(_ root: URL, bundles: [String]) async throws {
+            folder = root.appendingPathComponent("repository", isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try await run("init", "-q", "-b", "main")
+            for bundle in bundles { try write(bundle, command: "hello") }
+            try await commit("first")
+        }
+
+        var url: String { "file://" + (folder.path.hasPrefix("/") ? "" : "/") + folder.path }
+
+        func run(_ arguments: String...) async throws {
+            let own = ["-c", "user.name=Example", "-c", "user.email=example@example.com", "-c", "commit.gpgsign=false"]
+            let result = try await git.run(own + arguments, in: folder)
+            #expect(result.status == 0, "\(arguments): \(result.errors)")
+        }
+
+        func write(_ bundle: String, command: String) throws {
+            let place = bundle.isEmpty ? folder : folder.appendingPathComponent(bundle, isDirectory: true)
+            try FileManager.default.createDirectory(at: place, withIntermediateDirectories: true)
+            let name = bundle.isEmpty ? "tools" : bundle
+            let manifest = #"{"schemaVersion": 1, "name": "\#(name)", "title": "Title of \#(name)", "snippets": [{"name": "\#(command)", "text": "Hi"}]}"#
+            try Data(manifest.utf8).write(to: place.appendingPathComponent(ExtensionBundle.manifestName))
+        }
+
+        func commit(_ subject: String) async throws {
+            try await run("add", "-A")
+            try await run("commit", "-q", "-m", subject)
+        }
+    }
+
+    private func rig(_ bundles: [String] = [""]) async throws -> (SettingsRig, Repository) {
+        let (rig, root) = (try SettingsRig(), TestScratch.temporary("sources-\(UUID().uuidString)", isDirectory: true))
+        #expect(rig.field("extensions.sources") == nil, "no host that has git")
+        rig.service.sources = SourceSettings(root: rig.service.extensionSourcesFolder, reveal: { _ in nil })
+        return (rig, try await Repository(root, bundles: bundles))
+    }
+
+    private func wait(_ what: Comment, _ until: () -> Bool) async throws {
+        for _ in 0..<1500 where !until() { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(until(), what)
+    }
+
+    private func send(_ rig: SettingsRig, _ name: String, _ item: String? = nil, field: String = "extensions.sources") async -> SettingsProblem? {
+        SettingsRig.problem(await rig.service.perform(SettingsAction(field: field, name: name, item: item)))
+    }
+
+    private func add(_ rig: SettingsRig, _ value: [String: AIConfig.JSONValue]) async -> SettingsProblem? {
+        SettingsRig.problem(await rig.service.perform(SettingsAction(field: "extensions.sources", name: "add", value: .object(value))))
+    }
+
+    private func draft(_ rig: SettingsRig) -> SettingsDocument.Field? { rig.field("extensions.source") }
+
+    private func source(_ rig: SettingsRig) -> SettingsDocument.Item? { rig.field("extensions.sources")?.items?.first }
+
+    private func addTrusted(_ rig: SettingsRig, _ repository: Repository) async throws {
+        #expect(await add(rig, ["url": .string(repository.url)]) == nil)
+        try await wait("reviewed") { draft(rig)?.actions == ["source.enable", "dismiss"] }
+        #expect(await send(rig, "source.enable", field: "extensions.source") == nil)
+    }
+
+    @Test func aSourceIsReviewedThenEnabledThenUpdated() async throws {
+        let (rig, repository) = try await rig()
+        #expect(rig.field("extensions.sources")?.schema?.map(\.id) == ["url", "branch", "path", "pin"])
+        #expect(await add(rig, ["url": .string(repository.url)]) == nil)
+        try await wait("reviewed") { draft(rig)?.actions == ["source.enable", "dismiss"] }
+        #expect(draft(rig)?.label.contains("isn't signed") == true && draft(rig)?.items?.map(\.title) == ["Title of tools", "@hello · Insert text"])
+        #expect(try rig.config().extensionSources.isEmpty && source(rig) == nil, "nothing is added before Enable")
+
+        #expect(await send(rig, "source.enable", field: "extensions.source") == nil)
+        #expect(try rig.config().extensionSources.map(\.url) == [repository.url] && draft(rig) == nil)
+        #expect(source(rig)?.title == "Title of tools" && source(rig)?.detail?.contains("Loaded: @hello") == true)
+        #expect(await add(rig, ["url": .string(repository.url)])?.message == "This source is already added.")
+
+        try repository.write("", command: "goodbye")
+        try await repository.commit("Another command")
+        #expect(await send(rig, "source.check", repository.url) == nil)
+        try await wait("found") { rig.field("extensions.sources")?.text == "1 update" }
+        #expect(source(rig)?.actions?.first == "source.update" && source(rig)?.detail?.contains("Another command — Example") == true)
+        #expect(source(rig)?.detail?.contains("@goodbye") == false)
+        #expect(await send(rig, "source.update", repository.url) == nil)
+        try await wait("updated") { source(rig)?.detail?.contains("Loaded: @goodbye") == true }
+        #expect(rig.field("extensions.sources")?.text == nil)
+    }
+
+    @Test func aPinnedSourceStaysAndARemovedOneIsGone() async throws {
+        let (rig, repository) = try await rig()
+        try await addTrusted(rig, repository)
+        #expect(await send(rig, "source.pin", repository.url) == nil)
+        try await wait("pinned") { (try? rig.config().extensionSources.first?.pin) != nil }
+        #expect(source(rig)?.actions?.contains("source.check") == false && source(rig)?.detail?.contains("pinned to") == true)
+        #expect(rig.set("extensions.source.pin." + repository.url, .string("no-such-tag")) == nil)
+        try await wait("refused") { rig.field("extensions.sources")?.status?.hasPrefix("The pin wasn't changed") == true }
+        #expect(rig.set("extensions.source.pin." + repository.url, .string("")) == nil)
+        try await wait("followed again") { (try? rig.config().extensionSources.first?.pin) == .some(nil) }
+
+        #expect(await send(rig, "delete", repository.url) == nil)
+        #expect(try rig.config().extensionSources.isEmpty && rig.config().extensionFolders.isEmpty && source(rig) == nil)
+        let clone = ExtensionSources.cloneFolder(for: repository.url, root: rig.service.extensionSourcesFolder)
+        #expect(!FileManager.default.fileExists(atPath: clone.path))
+    }
+
+    @Test func oneOfSeveralBundlesIsPicked() async throws {
+        let (rig, repository) = try await rig(["one", "two"])
+        #expect(await add(rig, ["url": .string(repository.url)]) == nil)
+        try await wait("listed") { draft(rig)?.items?.count == 2 }
+        #expect(draft(rig)?.items?.map(\.id) == ["one", "two"])
+        #expect(await send(rig, "source.choose", "two", field: "extensions.source") == nil)
+        try await wait("reviewed") { draft(rig)?.items?.first?.title == "Title of two" }
+        #expect(await send(rig, "dismiss", field: "extensions.source") == nil)
+        #expect(draft(rig) == nil)
+        let staging = rig.service.extensionSourcesFolder.appendingPathComponent(".staging")
+        #expect(!FileManager.default.fileExists(atPath: staging.path), "what was cloned for a look is gone")
+    }
+
+    @Test func aBadAddressOrNoRepositorySaysWhy() async throws {
+        let (rig, repository) = try await rig()
+        #expect(await add(rig, ["url": .string("http://example.com/a.git")])?.message == "Plain http:// isn't used: use https:// or ssh.")
+        #expect(await add(rig, ["url": .string("https://me:secret@example.com/a.git")])?.message.contains("credential helper") == true)
+        #expect(await add(rig, ["url": .string(repository.url + "-missing")]) == nil)
+        try await wait("failed") { draft(rig)?.actions == ["retry", "dismiss"] }
+        #expect(draft(rig)?.status?.isEmpty == false && draft(rig)?.help?.contains("git ls-remote") == true)
+    }
+
+    @Test func aFolderNobodyReviewedIsNotLoaded() async throws {
+        let (rig, repository) = try await rig()
+        try await addTrusted(rig, repository)
+        let root = rig.service.extensionSourcesFolder
+        #expect(ExtensionSourceFolders().folders(try rig.config(), root: root).count == 1)
+        try FileManager.default.removeItem(at: root.appendingPathComponent(ExtensionSources.statusFileName))
+        #expect(ExtensionSourceFolders().folders(try rig.config(), root: root).isEmpty)
+        #expect(source(rig)?.actions == ["source.review", "delete"])
+    }
+}

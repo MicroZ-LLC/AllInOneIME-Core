@@ -25,7 +25,7 @@ struct SettingsServiceTests {
         let engine = try service(#"{"provider": "anthropic"}"#).0
         let windows = engine.document()
         let mac = try service(#"{"provider": "anthropic"}"#, platform: .mac).0.document()
-        let macOnly: Set = ["iCloudSync", "notifiesUpdates"], updates: Set = ["checkForUpdates", "installsUpdates"]
+        let macOnly: Set = ["iCloudSync"], updates: Set = ["checkForUpdates", "installsUpdates", "notifiesUpdates", "betaUpdates"]
         #expect(ids(windows).isDisjoint(with: macOnly.union(updates)))
         #expect(macOnly.union(updates).isSubset(of: ids(mac)))
         #expect(ids(windows).contains("agentPageContext") && ids(mac).contains("agentPageContext"))
@@ -40,8 +40,7 @@ struct SettingsServiceTests {
         let destination = try #require(windows.field("notes.destination"))
         #expect(destination.choices?.first { $0.value == .string("notes") }?.disabled == true)
         #expect(mac.field("notes.destination")?.choices?.first { $0.value == .string("notes") }?.disabled == nil)
-        #expect(windows.field("actionKey")?.choices?.map(\.value) == [.string("enter"), .string("space")])
-        #expect(mac.field("actionKey")?.choices?.count == 4)
+        #expect(windows.field("actionKey")?.choices?.count == 4 && mac.field("actionKey")?.choices?.count == 4)
     }
 
     @Test func theUpdateNotificationSwitchFollowsChecking() throws {

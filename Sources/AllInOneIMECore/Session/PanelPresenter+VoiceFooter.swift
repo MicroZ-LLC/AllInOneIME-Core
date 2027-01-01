@@ -5,7 +5,7 @@ extension PanelPresenter {
         let voice = terms.voiceKey
         let run = composer.draftCommand == nil ? nil : runNowKey(composer)
         if composer.listensHandsFree, let toggle = composer.modifierRoles.voiceToggle {
-            let pair = "\(voice) \(terms.name(toggle))"
+            let pair = Composer.Messages.voicePair(t, terms, toggle)
             guard let run else { return t.tr("再按 \(pair) 结束 · Esc 取消", "Press \(pair) again to stop · Esc cancel") }
             return t.tr("再按 \(pair) 结束 · \(run) 直接执行 · Esc 取消", "Press \(pair) again to stop · \(run) run now · Esc cancel")
         }

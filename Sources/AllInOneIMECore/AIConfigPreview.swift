@@ -415,7 +415,7 @@ extension AIConfig {
                 key: path, label: secret ? text.keyLabel(nil) : path,
                 status: .refused(secret ? text.secretRefused : path.hasPrefix("iCloudSync.") ? text.syncOnlyInSettings : text.notHere))
         case .iCloudSync:
-            return checkICloudSync(change.value, in: config, env: env, text: text)
+            return iCloudSyncRow(change.value, in: config, env: env, text: text)
         case .autocomplete:
             return checkAutocomplete(change.value, in: config, text: text)
         case .setting(.commandTrigger):

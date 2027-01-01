@@ -89,6 +89,36 @@ extension UIText {
             "action.signOut": tr("退出", "Sign Out"),
             "action.refresh": tr("刷新", "Refresh"),
             "action.reload": tr("立即刷新", "Refresh Now"),
+            "action.open": tr("打开", "Open"),
+            "action.new": tr("新建", "New"),
+            "action.ask": tr("发送", "Send"),
+            "action.apply": tr("应用", "Apply"),
+            "action.dismiss": tr("取消", "Cancel"),
+            "action.undo": tr("撤销", "Undo"),
+            "action.done": tr("完成", "Done"),
+            "action.report.send": tr("发送", "Send"),
+            "action.report.post": tr("在 GitHub 上公开提交…", "Post It Publicly on GitHub…"),
+            "action.report.copy": tr("复制报告", "Copy the Report"),
+            "action.probe": tr("刷新", "Refresh"),
+            "action.check.run": tr("检查", "Check"),
+            "action.fix.enableInputMethod": tr("重新启用输入法", "Enable Input Method"),
+            "action.fix.openPrivacy": tr("打开系统设置", "Open System Settings"),
+            "action.fix.downloadPack": tr("下载", "Download"),
+            "action.fix.repairConfig": tr("查看修改…", "Review Changes…"),
+            "action.fix.signIn": tr("登录…", "Sign In…"),
+            "action.fix.openKeyField": tr("添加密钥…", "Add Key…"),
+            "action.fix.turnOnAutocomplete": tr("打开", "Turn On"),
+            "action.fix.copyCommand": tr("复制命令", "Copy Command"),
+            "action.fix.checkForUpdates": tr("检查更新", "Check for Updates"),
+            "action.source.check": tr("立即检查", "Check Now"),
+            "action.source.update": tr("更新", "Update"),
+            "action.source.review": tr("检查并启用…", "Review…", key: "extensionSource.reviewAndEnable"),
+            "action.source.enable": tr("启用", "Enable"),
+            "action.source.reclone": tr("重新克隆…", "Re-clone…"),
+            "action.source.pin": tr("固定在当前提交", "Pin to This Commit"),
+            "action.source.reveal": tr("打开文件夹", "Open Folder"),
+            "action.source.choose": tr("选这个", "Use This One"),
+            "action.openInTerminal": tr("在终端窗口打开", "Open in a terminal"),
             "action.retry": tr("重试", "Retry"),
             "action.removePack": tr("移除…", "Remove…", key: "action.removeKey"),
             "action.subscribe": tr("订阅：$3/月 3000 次", "Subscribe: $3/month for 3000"),
@@ -213,6 +243,18 @@ extension UIText {
             tr(
                 "微信等 App 也在听 fn 时会一起录音：在那个 App 里关掉它的快捷键。",
                 "If another app also listens for fn (WeChat does by default), both record: turn its shortcut off."),
+        ].joined(separator: "\n")
+    }
+
+    public static var voiceInputLabelWindows: String { tr("按住右 Ctrl 说话，松开结束", "Hold right Ctrl to talk, release to stop") }
+    public static var voiceInputHelpWindows: String {
+        [
+            tr(
+                "或者一起按右 Ctrl 和 Alt 再松开，不用按住；再按一次结束。",
+                "Or press right Ctrl and Alt together and let go to talk hands-free; again to stop."),
+            tr(
+                "在这台电脑上识别，不上传。有些笔记本键盘没有右边的 Ctrl。",
+                "Recognized on this PC, never uploaded. Some laptop keyboards have no right Ctrl."),
         ].joined(separator: "\n")
     }
 

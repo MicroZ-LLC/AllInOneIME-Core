@@ -93,8 +93,8 @@ struct VoicePairTests {
         try await Features.$voiceInputInTests.withValue(true) { try await withInterfaceLanguage("en") { try body() } }
     }
 
-    @Test func theMacHasThePairAndWindowsNone() {
-        #expect(ModifierRoles.mac.voiceToggle == .control && ModifierRoles.windows.voiceToggle == nil)
+    @Test func eachPlatformHasItsPair() {
+        #expect(ModifierRoles.mac.voiceToggle == .control && ModifierRoles.windows.voiceToggle == .option)
     }
 
     @Test(arguments: [false, true], [Key.Side.left, .right])

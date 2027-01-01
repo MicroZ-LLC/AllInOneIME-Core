@@ -123,4 +123,9 @@ extension Composer.Messages {
         let key = terms.voiceKey
         return terms.voiceKeyHasSide ? t.tr("按住右 \(key) 说话", "Hold right \(key) to talk") : t.tr("按住 \(key) 说话", "Hold \(key) to talk")
     }
+
+    static func voicePair(_ t: InterfaceWords, _ terms: PlatformTerms, _ toggle: Key.ModifierKind) -> String {
+        let (key, other) = (terms.voiceKey, terms.name(toggle))
+        return terms.voiceKeyHasSide ? t.tr("右 \(key)+\(other)", "right \(key)+\(other)") : "\(key) \(other)"
+    }
 }

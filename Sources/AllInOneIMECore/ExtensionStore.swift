@@ -522,7 +522,7 @@ public enum ExtensionStore {
         return folders.sorted()
     }
 
-    @usableFromInline static func isScript(_ file: URL) -> Bool {
+    public static func isScript(_ file: URL) -> Bool {
         guard let read = ExtensionCache().read(file), read.metadata?.front == .raycast,
             case .success? = ScriptCommand.read(read.metadata, firstLine: read.firstLine, file: file, executable: read.executable),
             foundProblem(read, at: file) == nil

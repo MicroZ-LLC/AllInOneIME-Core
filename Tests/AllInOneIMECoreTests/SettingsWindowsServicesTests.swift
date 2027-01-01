@@ -255,7 +255,7 @@ struct SettingsCommandLineToolTests {
         }
     }
 
-    @Test(arguments: [(SettingsPlatform.windows, ["claude", "custom"]), (.mac, ["claude", "gemini", "kiro", "custom"])])
+    @Test(arguments: [(SettingsPlatform.windows, ["claude", "gemini", "kiro", "custom"]), (.mac, ["claude", "gemini", "kiro", "custom"])])
     func eachPlatformsAgents(platform: SettingsPlatform, agents: [String]) throws {
         let rig = try SettingsRig(platform: platform)
         #expect(rig.offered("agent") == agents)

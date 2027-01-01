@@ -1,0 +1,115 @@
+import AllInOneIMETestSupport
+@testable import AllInOneIMECore
+@testable import AllInOneIMEWire
+import Foundation
+import Testing
+
+@Suite struct ConversationWireTests {
+    final class Field {
+        let base = ComposerSessionTests.Client()
+        var context = WireContext(sel: [0, 0], before: "")
+
+        var host: TestHost { base.engine.host }
+        var session: ComposerSession { host.sessions[1]! }
+        var input: Input { session.composer.input }
+
+        init(title: String = "Ann - Slack") {
+            host.timers = base.engine.clock
+            host.learnedHabits = LearnedStore(
+                file: nil, autocomplete: AutocompleteStore(), temperature: TemperatureSupport(file: nil))
+            host.title = title
+            base.send(.caret(sid: 1, rect: [0, 0, 1, 20], hwnd: nil, exact: true))
+            session.composer.engine = FakeEngine()
+            session.feed {
+                $0.inputLanguages = [.english, .chinese]
+                $0.setInputMode(.english)
+                return []
+            }
+            base.engine.runUntilIdle()
+        }
+
+        func answer() {
+            for _ in 0..<4 {
+                host.conversationAsked.withLock { asked in defer { asked = nil }; return asked }?()
+                base.engine.runUntilIdle()
+                for push in base.engine.takePushes(for: base.connection) {
+                    guard let frame = try? WireJSON.decode(EngineFrame.self, from: push), case .apply = frame.message else { continue }
+                    base.send(.applied(re: frame.id, ok: true, reason: nil, ctx: context))
+                }
+            }
+        }
+
+        func comeBack(title: String, focus: UInt32, before: String = "") {
+            host.title = title
+            context = WireContext(sel: [before.utf16.count, before.utf16.count], before: before)
+            base.send(.blur(sid: 1))
+            base.send(.focus(sid: 1, focus: focus, field: nil))
+            answer()
+        }
+
+        func switchTo(_ language: Language) {
+            session.feed {
+                $0.setInput(.language(language))
+                return []
+            }
+            base.engine.runUntilIdle()
+            session.whenAlive { [session] in session.conversationSwitched() }
+            base.engine.runUntilIdle()
+        }
+    }
+
+    @Test func eachConversationComesBackInItsOwnInput() {
+        let field = Field()
+        field.comeBack(title: "Ann - Slack", focus: 2)
+        field.switchTo(.chinese)
+        field.comeBack(title: "Bob - Slack", focus: 3)
+        field.switchTo(.english)
+        field.comeBack(title: "(2) Ann - Slack", focus: 4)
+        #expect(field.input == .language(.chinese))
+        field.comeBack(title: "Bob - Slack", focus: 5)
+        #expect(field.input == .language(.english))
+    }
+
+    @Test func theTextBeforeTheCaretSaysWhichLanguage() {
+        let field = Field()
+        field.comeBack(title: "Notes", focus: 2, before: "今天下午我们开会讨论")
+        #expect(field.input == .language(.chinese))
+        field.comeBack(title: "Notes", focus: 3)
+        #expect(field.input == .language(.english), "back to how the app starts, with nothing to say otherwise")
+    }
+
+    @Test func whatIsTypedBeforeTheAnswerComesIsNotSwitched() {
+        let field = Field()
+        field.host.title = "Ann - Slack"
+        field.context = WireContext(sel: [10, 10], before: "今天下午我们开会讨论")
+        field.base.send(.blur(sid: 1))
+        field.base.send(.focus(sid: 1, focus: 2, field: nil))
+        field.base.type("a")
+        field.answer()
+        #expect(field.input == .language(.english))
+    }
+}
+
+@Suite struct SelectionKeptWireTests {
+    private func field(replaced: Bool) -> ConversationWireTests.Field {
+        let field = ConversationWireTests.Field(title: "")
+        field.context = WireContext(sel: [0, 5], before: "", selText: "hello")
+        let selection = Composer.Selection(text: "hello", range: 0..<5)
+        field.session.feed { _ in [.replaceSelection("HELLO", selection)] }
+        if replaced { field.context = WireContext(sel: [5, 5], before: "HELLO") }
+        for _ in 0..<4 {
+            field.answer()
+            field.base.engine.clock.advance(by: 0.5)
+        }
+        return field
+    }
+
+    @Test func anAppThatKeepsItsSelectionIsRemembered() {
+        let field = field(replaced: false)
+        #expect(field.host.learnedHabits?.selectionOffApps == [field.session.field.app])
+    }
+
+    @Test func anAppThatTakesTheResultIsNot() {
+        #expect(field(replaced: true).host.learnedHabits?.selectionOffApps == [])
+    }
+}

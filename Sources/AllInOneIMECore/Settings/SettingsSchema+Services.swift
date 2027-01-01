@@ -7,7 +7,7 @@ extension SettingsSchema {
         let clis = QuestionBackend.sessionAgents.map { agent in
             (
                 Choice(AIChoice.cli(agent).id, agent.displayName),
-                everywhere.contains(agent) ? nil : [SettingsPlatform.mac] as [SettingsPlatform]?
+                everywhere.contains(agent) || sessionAvailability?[agent] != nil ? nil : [SettingsPlatform.mac] as [SettingsPlatform]?
             )
         }
         let services = Provider.allCases.filter { offered.contains($0) || $0 == config.provider }.map { provider in

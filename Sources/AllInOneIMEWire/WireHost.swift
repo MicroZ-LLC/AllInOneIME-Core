@@ -32,16 +32,21 @@ public protocol WireHost: AnyObject, Sendable {
     var learnedHabits: LearnedStore? { get }
     var typingConfig: Config { get }
     func learningField(in session: ComposerSession) -> FieldInfo?
+    var conversationSalt: Data? { get }
+    func readConversation(in session: ComposerSession, _ done: @escaping @Sendable (ConversationRead) -> Void)
     func typedInEnglish(_ words: [String], in session: ComposerSession)
     func endNotice(in session: ComposerSession)
     func followed(in session: ComposerSession)
     var keptResults: KeptResultStore? { get }
     func resultSaid(in session: ComposerSession) -> KeptResult.Said
     func resultReopened(_ said: KeptResult.Said, in session: ComposerSession)
+    var voiceKey: VoiceKeyProbe { get }
     func later(_ seconds: TimeInterval, _ work: @escaping @Sendable () -> Void)
     func commandUsed(_ name: String, among effects: [Composer.Effect], in session: ComposerSession)
     func typed(_ text: String, in session: ComposerSession)
     func pasted(in session: ComposerSession)
+    func canTurnCapsLockOff(for session: ComposerSession) -> Bool
+    func turnCapsLockOff(for session: ComposerSession)
     func frenchLayout(in session: ComposerSession) -> TypingLayout?
 }
 
@@ -77,16 +82,23 @@ extension WireHost {
     public var learnedHabits: LearnedStore? { nil }
     public var typingConfig: Config { .default }
     public func learningField(in session: ComposerSession) -> FieldInfo? { nil }
+    public var conversationSalt: Data? { nil }
+    public func readConversation(in session: ComposerSession, _ done: @escaping @Sendable (ConversationRead) -> Void) {
+        done(ConversationRead())
+    }
     public func typedInEnglish(_ words: [String], in session: ComposerSession) {}
     public func endNotice(in session: ComposerSession) {}
     public func followed(in session: ComposerSession) {}
     public var keptResults: KeptResultStore? { nil }
     public func resultSaid(in session: ComposerSession) -> KeptResult.Said { KeptResult.Said() }
     public func resultReopened(_ said: KeptResult.Said, in session: ComposerSession) {}
+    public var voiceKey: VoiceKeyProbe { VoiceKeyProbe() }
     public func later(_ seconds: TimeInterval, _ work: @escaping @Sendable () -> Void) { SystemClock().after(seconds, work) }
     public func commandUsed(_ name: String, among effects: [Composer.Effect], in session: ComposerSession) {}
     public func typed(_ text: String, in session: ComposerSession) {}
     public func pasted(in session: ComposerSession) {}
+    public func canTurnCapsLockOff(for session: ComposerSession) -> Bool { false }
+    public func turnCapsLockOff(for session: ComposerSession) {}
 }
 
 public struct WirePeer: Equatable, Sendable {

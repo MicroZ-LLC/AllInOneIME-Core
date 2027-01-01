@@ -1,0 +1,284 @@
+import Foundation
+
+public final class SourceSettings: Sendable {
+    enum Step: Sendable {
+        case cloning
+        case pick(ExtensionSourceManager.Clone)
+        case review(ExtensionSourceManager.Clone, ExtensionSourceReview)
+        case failed(any Error)
+
+        var clone: ExtensionSourceManager.Clone? {
+            switch self {
+            case let .pick(clone), let .review(clone, _): return clone
+            case .cloning, .failed: return nil
+            }
+        }
+    }
+
+    enum Trouble: Sendable {
+        case pin(any Error)
+        case trash(String, folder: String)
+    }
+
+    struct Draft: Sendable {
+        var source: ExtensionSource
+        var step = Step.cloning
+    }
+
+    struct Access: Sendable {
+        var config: @Sendable () -> Config
+        var change: @Sendable (@Sendable (inout Config) -> Void) -> Void
+        var changed: @Sendable () -> Void
+        var plugins: @Sendable () -> [InstalledPlugin]
+    }
+
+    private struct State: Sendable {
+        var access: Access?
+        var busy: Set<String> = []
+        var draft: Draft?, drafts = 0
+        var trouble: Trouble?
+    }
+
+    let root: URL
+    let reveal: @Sendable (URL) -> String?
+    private let git: @Sendable (_ quiet: Bool) -> any GitRunning
+    private let state = Locked(initialState: State())
+    private let files = Locked(initialState: ())
+
+    public init(
+        root: URL = ExtensionSources.directory, git: @escaping @Sendable (_ quiet: Bool) -> any GitRunning = { GitProgram(quiet: $0) },
+        reveal: @escaping @Sendable (URL) -> String?
+    ) {
+        (self.root, self.git, self.reveal) = (root, git, reveal)
+    }
+
+    func attach(_ access: Access) { state.withLock { $0.access = access } }
+
+    var draft: Draft? { state.withLock { $0.draft } }
+    var trouble: Trouble? { state.withLock { $0.trouble } }
+    var access: Access? { state.withLock { $0.access } }
+
+    func isBusy(_ source: ExtensionSource) -> Bool { state.withLock { $0.busy.contains(source.url) } }
+    func manager(quiet: Bool = false) -> ExtensionSourceManager { ExtensionSourceManager(root: root, git: git(quiet)) }
+    func statuses() -> [String: ExtensionSourceStatus] { manager().statuses() }
+
+    public func updateCount(_ config: Config) -> Int {
+        guard !config.extensionSources.isEmpty else { return 0 }
+        let statuses = statuses()
+        return config.extensionSources.filter { $0.pin == nil && ExtensionSources.isTrusted($0, statuses[$0.url]) }
+            .reduce(0) { $0 + (statuses[$1.url]?.updates.count ?? 0) }
+    }
+
+    func keep(_ status: ExtensionSourceStatus?, for url: String) {
+        files.withLock { _ in
+            var all = statuses()
+            all[url] = status
+            try? manager().save(all)
+        }
+    }
+
+    public func start(
+        after delay: TimeInterval = ExtensionSources.firstCheckDelay, every interval: TimeInterval = ExtensionSources.checkInterval
+    ) {
+        Task.detached(priority: .utility) { [weak self] in
+            self?.manager().removeLeftovers()
+            self?.takeOutUnreviewed()
+            try? await Task.sleep(for: .seconds(delay))
+            while let self, !Task.isCancelled {
+                await checkAll()
+                try? await Task.sleep(for: .seconds(interval))
+            }
+        }
+    }
+
+    private func takeOutUnreviewed() {
+        let (statuses, root) = (statuses(), root)
+        access?.change { ExtensionSources.quarantine(&$0, statuses: statuses, root: root) }
+    }
+
+    func checkAll() async {
+        let statuses = statuses()
+        for source in access?.config().extensionSources ?? []
+        where ExtensionSources.shouldCheck(source, status: statuses[source.url], automatic: true) {
+            await perform(source, quiet: true) { try await $0.check(source, $1) }
+        }
+    }
+
+    typealias Work = @Sendable (ExtensionSourceManager, ExtensionSourceStatus) async throws -> ExtensionSourceStatus
+
+    @discardableResult
+    private func perform(_ source: ExtensionSource, quiet: Bool = false, _ work: Work) async -> (any Error)? {
+        guard state.withLock({ $0.busy.insert(source.url).inserted }) else { return nil }
+        access?.changed()
+        defer {
+            _ = state.withLock { $0.busy.remove(source.url) }
+            access?.changed()
+        }
+        guard let status = statuses()[source.url] else { return ExtensionSourceError.notTrusted }
+        do {
+            keep(try await work(manager(quiet: quiet), status), for: source.url)
+            return nil
+        } catch {
+            var failed = statuses()[source.url] ?? status
+            failed.error = error.localizedDescription
+            if case ExtensionSourceError.notFastForward = error { failed.fastForward = false }
+            keep(failed, for: source.url)
+            return error
+        }
+    }
+
+    func check(_ source: ExtensionSource) { Task.detached { [self] in await perform(source) { try await $0.check(source, $1) } } }
+
+    func update(_ source: ExtensionSource) { Task.detached { [self] in await perform(source) { try await $0.update(source, $1) } } }
+
+    func pin(_ source: ExtensionSource, to pin: String?) {
+        guard pin != source.pin else { return }
+        state.withLock { $0.trouble = nil }
+        var target = source
+        target.pin = nil
+        let following = target
+        Task.detached { [self] in
+            let error = await perform(following) { manager, status in
+                if let pin { return try await manager.pin(source, to: pin, status) }
+                return try await manager.update(following, status)
+            }
+            if pin == nil, case ExtensionSourceError.notFastForward? = error { return review(following) }
+            if let error {
+                state.withLock { $0.trouble = .pin(error) }
+                access?.changed()
+                return
+            }
+            access?.change { config in
+                guard let index = config.extensionSources.firstIndex(where: { $0.url == source.url }) else { return }
+                config.extensionSources[index].pin = pin
+            }
+            access?.changed()
+        }
+    }
+}
+
+extension SourceSettings {
+    func review(_ source: ExtensionSource) {
+        dismiss()
+        let number = state.withLock { state -> Int in
+            (state.draft, state.drafts) = (Draft(source: source), state.drafts + 1)
+            return state.drafts
+        }
+        access?.changed()
+        Task.detached { [self] in
+            let step: Step
+            do { step = try await staged(source) } catch { step = .failed(error) }
+            let isWanted = state.withLock { state in
+                guard state.drafts == number, state.draft != nil else { return false }
+                state.draft?.step = step
+                return true
+            }
+            if isWanted { access?.changed() } else if let clone = step.clone { manager().discard(clone) }
+        }
+    }
+
+    private func staged(_ source: ExtensionSource) async throws -> Step {
+        let clone = try await manager().stage(source)
+        if source.path == nil, clone.bundles.count > 1 { return .pick(clone) }
+        do {
+            let path = try ExtensionSources.resolveBundlePath(source.path, in: clone.folder)
+            return .review(clone, look(at: clone, path: path, source))
+        } catch {
+            manager().discard(clone)
+            throw error
+        }
+    }
+
+    private func look(at clone: ExtensionSourceManager.Clone, path: String, _ source: ExtensionSource) -> ExtensionSourceReview {
+        var others = access?.config() ?? .default
+        let own = ExtensionSources.comparable(ExtensionSources.bundleFolder(for: source, root: root).path)
+        others.extensionFolders.removeAll { ExtensionSources.comparable($0) == own }
+        return ExtensionSourceReview.make(
+            bundleFolder: path.isEmpty ? clone.folder : clone.folder.appendingPathComponent(path, isDirectory: true), path: path,
+            url: clone.status.url, commit: clone.status.commit, commitDate: clone.status.commitDate, config: others,
+            plugins: access?.plugins() ?? [], repository: clone.folder)
+    }
+
+    func choose(_ path: String) {
+        guard let draft, case let .pick(clone) = draft.step, clone.bundles.contains(path) else { return }
+        let number = state.withLock { $0.drafts }
+        Task.detached { [self] in
+            let review = look(at: clone, path: path, draft.source)
+            state.withLock { if $0.drafts == number { $0.draft?.step = .review(clone, review) } }
+            access?.changed()
+        }
+    }
+
+    func dismiss() {
+        let clone = state.withLock { state in
+            defer { (state.draft, state.drafts) = (nil, state.drafts + 1) }
+            return state.draft?.step.clone
+        }
+        if let clone { manager().discard(clone) }
+    }
+
+    func enable(in config: inout Config, sha256: (URL) -> String?) -> (any Error)? {
+        guard let draft, case let .review(clone, review) = draft.step, review.bundle != nil else { return nil }
+        var source = draft.source
+        source.path = review.path.isEmpty ? nil : review.path
+        do {
+            let before = statuses()
+            var status = try manager().install(clone).status
+            status.trusted = true
+            keep(status, for: status.url)
+            ExtensionSources.quarantine(&config, statuses: before.merging([status.url: status]) { $1 }, root: root)
+        } catch { return error }
+        ExtensionSources.enable(source, in: &config, root: root)
+        let commands = ExtensionSources.extensions(of: source, root: root)
+        config.approveAddedSource(
+            source.url, extensions: commands, root: root, digest: { ExtensionDigest.of($0, root: root, sha256: sha256) })
+        state.withLock { ($0.draft, $0.drafts) = (nil, $0.drafts + 1) }
+        return nil
+    }
+
+    func remove(_ source: ExtensionSource, from config: inout Config) {
+        var trouble: Trouble?
+        do { try manager().trash(source) } catch {
+            let folder = ExtensionStore.abbreviated(ExtensionSources.cloneFolder(for: source.url, root: root).path)
+            trouble = .trash(error.localizedDescription, folder: folder)
+        }
+        state.withLock { $0.trouble = trouble }
+        keep(nil, for: source.url)
+        ExtensionSources.remove(source, from: &config, root: root)
+    }
+}
+
+extension SettingsService {
+    public var sources: SourceSettings? {
+        get { hooks.withLock { $0.sources } }
+        set {
+            newValue?.attach(
+                SourceSettings.Access(
+                    config: { [weak self] in self.map { service in service.locked { service.store.config } } ?? .default },
+                    change: { [weak self] body in self?.changeSources(body) }, changed: { [weak self] in self?.statusesChanged() },
+                    plugins: { [weak self] in self.map { PluginStore.load(from: $0.library.directory).plugins } ?? [] }))
+            hooks.withLock { $0.sources = newValue }
+        }
+    }
+
+    func loadedExtensions() -> ExtensionIndex {
+        let (config, found) = (store.config, ExtensionSourceFolders.shared.found)
+        let folders =
+            sources == nil
+            ? ExtensionStore.folders(config, found: found)
+            : ExtensionSourceFolders.shared.folders(config, root: extensionSourcesFolder)
+        return ExtensionStore.load(folders, cache: extensionCache)
+    }
+
+    private func changeSources(_ body: (inout Config) -> Void) {
+        changing {
+            var config = store.config
+            body(&config)
+            guard config != store.config else { return }
+            _ = saving(nil) {
+                store.config = config
+                return nil
+            }
+        }
+    }
+}

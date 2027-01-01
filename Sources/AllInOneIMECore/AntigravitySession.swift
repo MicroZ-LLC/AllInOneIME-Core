@@ -15,7 +15,9 @@ public struct AntigravityBackend: SessionBackend {
             files: [
                 SessionFile(path: ".agents/agents/\(Self.agentName).md", content: Self.agent, enforced: true),
                 SessionFile(path: ".agents/agents/\(Self.offlineAgentName).md", content: Self.offlineAgent, enforced: true),
-                SessionFile(path: ".agents/\(Self.gateFile)", content: Self.gate, earlier: Self.earlierGates, enforced: true),
+                SessionFile(
+                    path: ".agents/\(AntigravityGate.current.file)", content: AntigravityGate.current.content,
+                    earlier: AntigravityGate.current.earlier, enforced: true),
             ],
             availability: [], resume: ["--conversation"], start: [], followUp: ["-i"], base: base,
             environment: [Self.sessionVariable: "antigravity"], signIn: signIn)
@@ -65,10 +67,11 @@ public struct AntigravityBackend: SessionBackend {
         \(Prompt.sessionDraftsRule)
         """
 
-    public static func hooks(in directory: URL) -> String {
-        let gate = directory.appendingPathComponent(".agents/\(gateFile)").path
-        let quoted = "'" + gate.replacingOccurrences(of: "'", with: #"'\''"#) + "'"
-        let command = AIConfig.JSONValue.string("/bin/sh " + quoted).json
+    public static func hooks(in directory: URL) -> String { hooks(in: directory, gate: .current) }
+
+    static func hooks(in directory: URL, gate: AntigravityGate) -> String {
+        let path = directory.appendingPathComponent(".agents/\(gate.file)").path
+        let command = AIConfig.JSONValue.string(gate.command(path)).json
         return """
             {
               "allinoneime-web-only": {
@@ -148,6 +151,8 @@ public struct AntigravityBackend: SessionBackend {
     static func keychainSignIn() -> Bool {
         #if canImport(Security)
         return loginKeychainHasSignIn()
+        #elseif os(Windows)
+        return credentialManagerHasSignIn()
         #else
         return false
         #endif

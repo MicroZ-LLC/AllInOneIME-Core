@@ -40,7 +40,8 @@ struct SettingsMagicChordTests {
     }
 
     @Test func aCombinationThatIsTheActionKeyIsRefused() throws {
-        let free = try SettingsRig(), taken = try SettingsRig(#""actionKey": "optionSpace""#)
+        let key = String(decoding: try JSONEncoder().encode(ActionKey.shortcut(MagicChord.recommended)), as: UTF8.self)
+        let free = try SettingsRig(), taken = try SettingsRig(#""actionKey": "# + key)
         var refused: [KeyShortcut] = []
         for id in free.offered("magicChord").dropFirst() {
             let wanted = try #require(try chord(free, id))

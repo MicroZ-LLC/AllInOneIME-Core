@@ -116,7 +116,7 @@ struct UpdateChannelsTests {
 }
 
 extension SettingsServiceTests {
-    @Test func theBetaSwitchIsTheMacsAndStaysWhenCheckingIsOff() throws {
+    @Test func theBetaSwitchStaysWhenCheckingIsOff() throws {
         let (mac, url) = try service(#"{"provider": "anthropic"}"#, platform: .mac)
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
         #expect(mac.document().field("betaUpdates")?.value == .bool(false))
@@ -125,7 +125,10 @@ extension SettingsServiceTests {
         #expect(try Config.load(from: url).betaUpdates && mac.document().field("betaUpdates")?.value == .bool(true))
         let (windows, folder) = try service(#"{"provider": "anthropic"}"#)
         defer { try? FileManager.default.removeItem(at: folder.deletingLastPathComponent()) }
-        windows.updates = UpdateSettings(version: "0.8.0", state: { .unknown }, perform: { _ in nil })
         #expect(!ids(windows.document()).contains("betaUpdates"))
+        windows.updates = UpdateSettings(version: "0.8.0", state: { .unknown }, perform: { _ in nil })
+        #expect((try? windows.set("betaUpdates", to: .bool(true)).get()) != nil)
+        #expect((try? windows.set("checkForUpdates", to: .bool(false)).get()) != nil)
+        #expect(try Config.load(from: folder).betaUpdates && windows.document().field("betaUpdates")?.value == .bool(true))
     }
 }

@@ -229,7 +229,7 @@ The first frame is `hello`. Its shape, and the shape of `welcome`, never change 
 ### 5.2 Which keys are sent
 
 - **Key-downs:** every key-down.
-- **Key-ups:** only those of modifier keys (VK 0x10–0x12, 0x5B, 0x5C, 0xA0–0xA5). These are enough for Shift-tap and Ctrl-tap detection. The engine routes modifier downs and ups to `handleFlagsChanged` (the modifiers after the change), and everything else to `handleKeyDown`.
+- **Key-ups:** only those of modifier keys (VK 0x10–0x12, 0x5B, 0x5C, 0xA0–0xA5) and of Caps Lock (0x14). These are enough for Shift-tap and Ctrl-tap detection, and to turn Caps Lock's light off where it switches languages. The engine routes modifier downs and ups to `handleFlagsChanged` (the modifiers after the change), and everything else to `handleKeyDown`.
 - **All key-ups:** if `welcome.capabilities` contains `keyUps`, the DLL sends every key-up.
 
 ### 5.3 Result
@@ -306,7 +306,9 @@ The first frame is `hello`. Its shape, and the shape of `welcome`, never change 
 - drawing candidates and notices (in its own window);
 - reading and writing the clipboard;
 - opening URLs and paths, terminals and agents, notes, reminders and messages;
-- AI, scripts and search (and voice, off for now: `Features.voiceInput`);
+- AI, scripts and search;
+- voice: the DLL sends right Ctrl's and Alt's key-downs and key-ups as any modifier's, and what was said comes back as
+  one `apply` with a `commit`;
 - **type out:** the engine pushes a series of `apply` frames, one `commit` per step, and fixes typos with `deleteBefore`. Each step waits for the previous `applied`. No `SendInput`.
 
 ## 7. Async pushes
@@ -610,7 +612,11 @@ given and sends back what the user did. It opens no sessions.
   open panel; `jargonFile`, `notes.folder`; on an `items` field, the path its `add` takes: `extensions.folders`),
   `textActions` (its actions that take a text the user types, sent as the action's `value`: `notes.notion`'s `test`
   takes the link, `add` the app or the folder; `placeholder` the box's hint), `schema` (what its items' `value` is,
-  below), `when` (in a `schema`).
+  below), `when` (in a `schema`), `records`.
+  - `records` (`choice`: `actionKey`, `magicChord`): the field also takes a key or combination the user presses, as
+    `press:<modifiers>:<usage>:<character>`: the modifiers held, as the keyboard has them (1 Shift, 2 Ctrl, 4 Alt, 8 Win),
+    the key's HID usage and the character its key cap shows (may be empty). One that can't be used is a `badValue` whose
+    message says why; one that can becomes a choice of its own, the one picked. A tap of Ctrl is the choice `optionTap`.
   - `items[].fields`: an item's own settings (an app's, an extension's switch and preferences), fields as any other:
     set and acted on by their `id`, which is unique in the document.
   - `text` (`words`): the list as the one line the field shows (", " between the words, or a command line); `settingsSet`
@@ -655,11 +661,11 @@ given and sends back what the user did. It opens no sessions.
   in use, the typing speed while typing out is on, fuzzy pinyin and the English words with Chinese among the input
   languages. After a change, draw the new document: fields come and go.
 - **Which platform:** a document is made for the client's platform (the engine's: `windows`). The Mac's own fields
-  aren't in Windows' document: `iCloudSync`, `notifiesUpdates`, `voiceInput` (while voice input is
-  on: off for now, `Features.voiceInput`, so in neither). What only an engine can do is there once it says so
+  aren't in Windows' document: `iCloudSync`, `notifiesUpdates`. What only an engine can do is there once it says so
   (`SettingsService`): updates (`update`, `checkForUpdates`, `installsUpdates`, `sendsInstallID`), the sign-in to
   AllInOneIME Cloud (`hosted.*`), the language packs (`chinesePack`, `koreanPack`, `hindiPack`), the user's own
-  pinyin dictionaries (`personalDictionaries`), French's keyboard layout (`keyboardLayout.fr`). Nor are the Mac's choices: the action keys `optionTap` and `optionSpace`, Apple Notes
+  pinyin dictionaries (`personalDictionaries`), French's keyboard layout (`keyboardLayout.fr`), voice
+  input (`voiceInput`, `voiceModel`, `voiceLimitMinutes`). Nor are the Mac's choices: the action keys `optionTap` and `optionSpace`, Apple Notes
   (`notes.destination` `notes`), the provider `apple` (Apple Intelligence), and
   `hosted` for an engine without its sign-in. A choice only the other platform has is shown, `disabled`, when it is the value now (Apple Notes, a new user's
   default). Messages (`@imessage`) has no setting. A field's `platforms`, when present, says where it applies. Its
@@ -674,7 +680,7 @@ given and sends back what the user did. It opens no sessions.
 | Section | Fields |
 |---|---|
 | `general` | `actionKey`, `commandTrigger` (the magic key), `typeOut`, `typeOutRate`, `typeOutVaries`, `typeOutMistakes`, `useSelection`, `rememberQuestions`, `clipboardHistory` (what was copied lately, listed by the paste keys), `clipboardHistoryLimit` (how many, while it is on), `suggestions`, `suggestionsInsert` (what a suggestion row inserts, under the Suggestions switch), `menuBarIcon` (the icon in the menu bar; on Windows, by the clock), `uiLanguage`, `checkForUpdates`, `installsUpdates` (install a new version by itself, while `checkForUpdates` is on); the Mac's: `iCloudSync`, `notifiesUpdates` (reminders of a new version that isn't installed automatically, while `checkForUpdates` is on); Windows': `magicChord` (a key combination as the magic key: `off`, or one of its `choices`), `update` (the version, and a newer one: `check`, `update`), `sendsInstallID` |
-| `input` | `inputLanguages`, `codingLanguage` (Code), `code.installed`, `code.library` (the coding packs), `candidateLayout`, `chineseCharacters`, `pinyinScheme`, `shapeCode`, `fuzzyPinyin`, `learnsEnglishWords`, `englishWords`; the Mac's: `voiceInput` (while voice input is on); Windows': `chinesePack`, `koreanPack`, `hindiPack` (while the language is typed: `install` while its pack isn't there; then its version and size, `update` when it needs one, `removePack`; `retry` while Chinese is off), `personalDictionaries` (an item each: `add` with a file's path, `remove`), `keyboardLayout.fr` (while French is typed: the layout it is typed on) |
+| `input` | `inputLanguages`, `codingLanguage` (Code), `code.installed`, `code.library` (the coding packs), `candidateLayout`, `chineseCharacters`, `pinyinScheme`, `shapeCode`, `fuzzyPinyin`, `learnsEnglishWords`, `englishWords`; `voiceInput` (on Windows its `status` says why it can't hear), `voiceLimitMinutes`; Windows': `chinesePack`, `koreanPack`, `hindiPack` (while the language is typed: `install` while its pack isn't there; then its version and size, `update` when it needs one, `removePack`; `retry` while Chinese is off), `voiceModel` (while voice input is on: `install`, or its version and size and `removePack`), `personalDictionaries` (an item each: `add` with a file's path, `remove`), `keyboardLayout.fr` (while French is typed: the layout it is typed on) |
 | `writing` | `ai.commands` (the AI commands: an item per preset, `preset:improve` and `preset:translate`, marked Preset, then per prompt command by its name; each item's `value` is `{"name", "summary", "prompt"}`, the list's `schema` those three fields; `save` and `delete` on an item, `restore` on an edited preset, `add` on a deleted preset to add it back, or on the list with a `value` for a new prompt command), `outputLanguages`, `improveTranslates`, `jargonFile` |
 | `provider` | `provider`; `<p>.model`, `<p>.key`, `<p>.baseURL`, `<p>.effort` for `anthropic`, `gemini`, `openai`; `bedrock.modelId`, `bedrock.awsProfile`, `bedrock.region`; `hosted.account` (`signIn`, `signOut`), `hosted.usage` (`refresh`), `hosted.subscription`; `provider.test` |
 | `request` | `maxTokens`, `temperature` (Bedrock), `timeoutSeconds` |
@@ -769,7 +775,7 @@ given and sends back what the user did. It opens no sessions.
 | `save` | `commands.custom` | `value` (the command's definition, as `config.json` has it and the field's `schema` describes; `argv` may be the command line as typed), `item` (its name before; none for a new one) | saves it with the command editor's rules: a name taken, an empty prompt … are `badValue` |
 | `delete` | `commands.custom` | `item` | deletes the command |
 | `test` | `commands.shelf`'s items that name it (an engine that draws the Commands page itself) | `item`; `value`: what is typed after the command | runs the plugin once, opening and inserting nothing: what it gives is the `message`. A later one, on any item, stops it, and so does `cancel`; the document doesn't show it as running |
-| `test` | `commands.custom`'s items (the Mac's document) | `item`; `value`: the sample (the text after the command, or the selection), or `{"sample": …, "confirmed": true}` | runs the command once on the sample as the action key would, with its limits, inserting and opening nothing: what it gives (a program's output, a link's address, a snippet's text, the AI's answer) is the `message` ("✓ …") and the item's `detail`; an AI instruction without `confirmed` is answered `confirm`, nothing sent |
+| `test` | `commands.custom`'s items (the Mac's document), and a definition being edited (both) | `item`; `value`: the sample (the text after the command, or the selection), or `{"sample": …, "confirmed": true}`; with `"definition"`, a `value` as `save` takes it, that one is run instead of a saved one, and its outcome isn't kept | runs the command once on the sample as the action key would, with its limits, inserting and opening nothing: what it gives (a program's output, a link's address, a snippet's text, the AI's answer) is the `message` ("✓ …") and the item's `detail`; an AI instruction without `confirmed` is answered `confirm`, nothing sent |
 | `add` | `apps.profiles`, `extensions.folders`, `ai.commands` | `value`: the app (its program, "notepad.exe", or its id), the folder's path, a new prompt command's `{"name", "summary", "prompt"}`; or `item`: a deleted preset | an app listed with its own fields (saved once one is set), a folder read for extensions, a prompt command, a preset added back |
 | `restore` | `ai.commands` | `item`: an edited preset (`preset:improve`) | its entry of `presetCommands` removed: the default again |
 | `remove` | `apps.profiles`, `extensions.folders` | `item` | the app's settings, the folder |

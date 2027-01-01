@@ -1,6 +1,17 @@
 import Foundation
 
 extension SettingsSchema {
+    mutating func extensionsSection() -> SettingsDocument.Section {
+        SettingsDocument.Section(
+            id: "extensions", title: tr("脚本扩展", "Script Extensions"),
+            footer: triggered(
+                tr(
+                    "每个脚本是一个 @ 命令，名字取自文件名（convert-timestamp.sh → @converttimestamp），写法见 docs/extensions.md。",
+                    "Each script is an @ command named after its file (convert-timestamp.sh → @converttimestamp); see docs/extensions.md."
+                )),
+            fields: scriptExtensions() + sourceFields())
+    }
+
     mutating func scriptExtensions() -> [Field] {
         var fields: [Field] = []
         let store = store
@@ -11,7 +22,7 @@ extension SettingsSchema {
         (folders.textActions, folders.picker) = ([SettingsAction.add], .folder)
         let windows = platform == .windows
         folders.placeholder = windows ? ExtensionStore.windowsShown(ExtensionStore.defaultFolder) : ExtensionStore.defaultFolder
-        let listed = ExtensionStore.folders(config, found: [])
+        let listed = ExtensionStore.folders(config, found: ExtensionSourceFolders.shared.found)
         folders.items = listed.map { folder in
             let detail = folder.found ? (folder.hidden ? tr("自动找到 · 已隐藏", "found · hidden") : tr("自动找到", "found")) : tr("添加的", "added")
             let action = folder.found ? (folder.hidden ? SettingsAction.show : SettingsAction.hide) : SettingsAction.remove
@@ -34,7 +45,7 @@ extension SettingsSchema {
                             environment: ProcessInfo.processInfo.environment)
                         : ExtensionStore.abbreviated(path))
             case SettingsAction.remove, SettingsAction.hide, SettingsAction.show:
-                let listed = ExtensionStore.folders(store.config, found: [])
+                let listed = ExtensionStore.folders(store.config, found: ExtensionSourceFolders.shared.found)
                 let item =
                     windows
                     ? action.item.map {

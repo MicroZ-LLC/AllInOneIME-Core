@@ -35,7 +35,7 @@ extension SettingsSchema {
         add(
             choice(
                 "switchKey", UIText.switchKeyLabel, UIText.switchKeyHelp(config.switchKey), value: .string(config.switchKey.rawValue),
-                choices: SwitchKey.allCases.map { (Choice($0.rawValue, UIText.name($0)), nil) }, platforms: [.mac]),
+                choices: SwitchKey.allCases.map { (Choice($0.rawValue, UIText.name($0)), nil) }),
             to: &fields
         ) { value in
             store.config.switchKey = value.string.flatMap(SwitchKey.init(rawValue:)) ?? store.config.switchKey

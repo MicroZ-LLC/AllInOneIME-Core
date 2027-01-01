@@ -41,7 +41,7 @@ extension SettingsSchema {
     mutating func languagePackFields(_ fields: inout [Field]) {
         for (language, id) in Self.packFields where config.inputLanguages.contains(language) {
             guard let pack = LanguagePack.for(language), let settings = languagePacks[language] else { continue }
-            languagePack(pack, id, settings).map { fields.append($0) }
+            downloadField(id, label: Self.label(of: pack), help: Self.help(for: pack), settings).map { fields.append($0) }
             guard let remove = settings.remove else { continue }
             let store = store
             handlers[id] = { action in
@@ -56,8 +56,8 @@ extension SettingsSchema {
         }
     }
 
-    private func languagePack(_ pack: LanguagePack, _ id: String, _ settings: LanguagePackSettings) -> Field? {
-        var field = Field(id: id, kind: .button, label: Self.label(of: pack), help: Self.help(for: pack))
+    func downloadField(_ id: String, label: String, help: String?, _ settings: LanguagePackSettings) -> Field? {
+        var field = Field(id: id, kind: .button, label: label, help: help)
         switch settings.state() {
         case .missing: field.actions = [SettingsAction.install]
         case let .downloading(share):

@@ -46,7 +46,16 @@ final class TestHost: WireHost, @unchecked Sendable {
     var foreground = true
     var translating: TranslateMode.Session?
     var holdsToTranslate = true
+    var voiceKey = VoiceKeyProbe()
     var timers: ManualClock?
+    var typingConfig = Config.default
+    var learnedHabits: LearnedStore?
+    let clicked = Locked(initialState: false)
+    var title = ""
+    let conversationAsked = Locked<(@Sendable () -> Void)?>(initialState: nil)
+    var capsLockCanGoOff = false
+    private(set) var capsLockTurnedOff = 0
+    let conversationSalt: Data? = Data("salt".utf8)
     private let lock = NSLock()
     private var log: [String] = []
     private var known: [UInt32: ComposerSession] = [:]
@@ -81,6 +90,7 @@ final class TestHost: WireHost, @unchecked Sendable {
             record("sid \(session.sid): request")
             return
         }
+        if case let .armVoice(delay) = effect { return session.armVoice(after: delay) }
         if case let .notice(text) = effect {
             record("sid \(session.sid): notice \(text)")
             return
@@ -90,17 +100,30 @@ final class TestHost: WireHost, @unchecked Sendable {
 
     func panel(shown: Bool, in session: ComposerSession) { remember(session) }
 
+    func canTurnCapsLockOff(for session: ComposerSession) -> Bool { capsLockCanGoOff }
+
+    func turnCapsLockOff(for session: ComposerSession) { capsLockTurnedOff += 1 }
+
     func caretMoved(in session: ComposerSession) { remember(session) }
 
     func ownsForeground(_ peer: WirePeer) -> Bool { foreground }
 
     func sessionClosed(_ session: ComposerSession) { provider?.cancel(in: session) }
 
-    var shiftHold: ShiftHoldProbe { ShiftHoldProbe(now: { [weak self] in self?.timers?.now ?? 0 }) }
+    var shiftHold: ShiftHoldProbe {
+        ShiftHoldProbe(
+            now: { [weak self] in self?.timers?.now ?? 0 },
+            clicked: { [clicked] in clicked.withLock { value in defer { value = false }; return value } })
+    }
 
     func holdingShiftTranslates(in session: ComposerSession) -> Bool { holdsToTranslate }
 
     func shiftHeld(_ due: TranslateMode.ShiftHold.Due, in session: ComposerSession) { record("shift held: \(due)") }
+
+    func readConversation(in session: ComposerSession, _ done: @escaping @Sendable (ConversationRead) -> Void) {
+        let read = ConversationRead(title: title, titleIsSpecific: !title.isEmpty)
+        conversationAsked.withLock { $0 = { done(read) } }
+    }
 
     func shiftHoldEnded(in session: ComposerSession) { record("shift hold ended") }
 

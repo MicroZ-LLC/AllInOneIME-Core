@@ -23,19 +23,6 @@ extension SettingsSchema {
         ) { value in
             store.setChineseCharacters(value.string.flatMap(ChineseCharacters.init(rawValue:)) ?? store.config.typedChinese)
         }
-        if config.typedPinyin.isPinyin {
-            add(
-                choice(
-                    "shapeCode", UIText.shapeCodeLabel, platform == .mac ? UIText.shapeCodeHelp : UIText.shapeCodeHelpWithoutTap,
-                    value: .string(config.typedShapeCode?.rawValue ?? "off"),
-                    choices: [(Choice("off", UIText.shapeCodeOff), nil)]
-                        + ShapeCode.allCases.map { (Choice($0.rawValue, $0.name(in: UIText.language)), nil) },
-                    platforms: [.mac, .windows]),
-                to: &fields
-            ) { value in
-                store.config.shapeCode = ShapeCode(setting: value.string)?.rawValue
-            }
-        }
         var fuzzy = Field(
             id: "fuzzyPinyin", kind: .choices, label: tr("模糊音", "Fuzzy pinyin"),
             help: tr(
@@ -43,7 +30,24 @@ extension SettingsSchema {
             value: .array(config.fuzzyPinyin.map(JSON.string)))
         fuzzy.choices = FuzzyPinyin.pairs.map { Choice($0.id, $0.label) }
         add(fuzzy, to: &fields) { store.setFuzzyPinyin(Self.strings($0)) }
+        shapeCode(&fields)
         removedCandidates(&fields)
         personalDictionaries(&fields)
+    }
+
+    private mutating func shapeCode(_ fields: inout [Field]) {
+        guard config.typedPinyin.isPinyin else { return }
+        let store = store
+        add(
+            choice(
+                "shapeCode", UIText.shapeCodeLabel, platform == .mac ? UIText.shapeCodeHelp : UIText.shapeCodeHelpWithoutTap,
+                value: .string(config.typedShapeCode?.rawValue ?? "off"),
+                choices: [(Choice("off", UIText.shapeCodeOff), nil)]
+                    + ShapeCode.allCases.map { (Choice($0.rawValue, $0.name(in: UIText.language)), nil) },
+                platforms: [.mac, .windows]),
+            to: &fields
+        ) { value in
+            store.config.shapeCode = ShapeCode(setting: value.string)?.rawValue
+        }
     }
 }
