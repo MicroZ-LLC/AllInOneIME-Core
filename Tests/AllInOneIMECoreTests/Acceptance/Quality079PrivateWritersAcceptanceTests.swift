@@ -253,6 +253,8 @@ struct Quality079PrivateWritersAcceptanceTests {
 
     static let allowed: [Allowed] = [
         .init(path: "AllInOneIMECore/Settings/SettingsStore.swift", fragment: "config.write(to: configURL)", why: "Config.write: private"),
+        .init(path: "AllInOneIMECore/Settings/SettingsSchema+Files.swift", fragment: "Data(JargonLibrary.template.utf8).write(to: url",
+              why: "a new jargon list: the app's template, made 0600 before it's opened"),
         .init(path: "AllInOneIMECore/AIConfig.swift", fragment: "config.write(to: url)", why: "Config.write: private"),
         .init(path: "AllInOneIMECore/ICloudSync+WriteConfig.swift", fragment: "config.write(to: url)", why: "Config.write: private"),
         .init(path: "AllInOneIMECore/EnglishWords.swift", fragment: "config.write(to: url)", why: "Config.write: private"),
@@ -287,10 +289,13 @@ struct Quality079PrivateWritersAcceptanceTests {
         .init(path: "AllInOneIMECore/LanguagePack.swift", fragment: "copyItem(at: source, to: temporary)", why: "a language pack installed"),
         .init(path: "AllInOneIMECore/LanguagePack.swift", fragment: "encode(manifest).write(to:", why: "a language pack installed"),
         .init(path: "AllInOneIMECore/LanguagePack.swift", fragment: "encode(record).write(to: temporary", why: "a language pack installed"),
+        .init(path: "AllInOneIMECore/LanguagePack+NextStart.swift", fragment: "Data().write(to: removal(pack))", why: "an empty mark"),
         .init(path: "AllInOneIMECore/LanguagePackLibrary.swift", fragment: "createFile(atPath: destination.path", why: "a pack's download"),
         .init(path: "AllInOneIMECore/LanguagePackLibrary.swift", fragment: "FileHandle(forWritingTo: destination)", why: "a pack's download"),
         .init(path: "AllInOneIMECore/PluginLibrary.swift", fragment: "data.write(to: temporary.appendingPathComponent(file))", why: "a plugin installed"),
         .init(path: "AllInOneIMECore/PluginLibrary.swift", fragment: "encode(record).write(to: temporary", why: "a plugin installed"),
+        .init(path: "AllInOneIMECore/GitProgram.swift", fragment: "for file in files { try Data().write(to: file) }",
+              why: "git's output for the extension sources, for the run: commits, messages"),
         .init(path: "AllInOneIMECore/MarkdownNotes.swift", fragment: "data.write(to: file, options: .withoutOverwriting)", why: "a note saved into the user's folder (a vault)"),
         .init(path: "AllInOneIMECLI/CLI.swift", fragment: "data.write(to: URL(fileURLWithPath: path))", why: "the command line's output, to the user's path"),
         .init(path: "AllInOneIMECore/Platform/Windows/WindowsProcessLauncher.swift", fragment: "CreateFileW(", why: "the NUL device"),
