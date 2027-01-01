@@ -187,6 +187,7 @@ public final class ComposerSession: @unchecked Sendable {
             if frame.key.isRepeat { return (false, []) }
             return (false, flagsChanged(key, t: frame.t))
         }
+        shiftHoldEnds()
         let typed = typingOutBeforeKey(key)
         if typed.handled { return typed }
         drafts?.typedIn(self)
@@ -199,7 +200,6 @@ public final class ComposerSession: @unchecked Sendable {
     }
 
     func keyPressed(_ frame: KeyFrame, _ key: ReadKey) -> (handled: Bool, outputs: [Output]) {
-        shiftHoldEnds()
         keysTyped += 1
         var gate: [Output] = []
         if field.secure {

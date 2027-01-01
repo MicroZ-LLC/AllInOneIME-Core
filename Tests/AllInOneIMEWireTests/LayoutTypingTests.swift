@@ -12,6 +12,7 @@ struct LayoutTypingTests {
         func perform(_ effect: Composer.Effect, in session: ComposerSession) {}
         func panel(shown: Bool, in session: ComposerSession) {}
         func later(_ seconds: TimeInterval, _ work: @escaping @Sendable () -> Void) {}
+        func holdingShiftTranslates(in session: ComposerSession) -> Bool { true }
 
         func frenchLayout(in session: ComposerSession) -> TypingLayout? {
             guard hasLayout else { return nil }
@@ -31,9 +32,9 @@ struct LayoutTypingTests {
 
     private static let q = WireKey(vk: 0x51, scan: 0x10, text: "q")
     private static let e = WireKey(vk: 0x45, scan: 0x12, text: "e")
-    private static let hat = WireKey(vk: 0xDB, scan: 0x1A, text: "[")
+    static let hat = WireKey(vk: 0xDB, scan: 0x1A, text: "[")
     private static let space = WireKey(vk: 0x20, scan: 0x39, text: " ")
-    private static let backspace = WireKey(vk: 0x08, scan: 0x0E, text: "\u{8}")
+    static let backspace = WireKey(vk: 0x08, scan: 0x0E, text: "\u{8}")
     private static let left = WireKey(vk: 0x25, scan: 0x4B, extended: true)
 
     private func session(_ language: Language = .french, secure: Bool = false, host: Host = Host()) -> ComposerSession {
@@ -65,6 +66,17 @@ struct LayoutTypingTests {
         #expect(press(session, Self.e) == (true, "e"))
         #expect(press(session, Self.hat) == (true, "") && press(session, Self.left) == (false, "^"))
         #expect(press(session, Self.e) == (true, "e"))
+    }
+
+    @Test(arguments: [[hat], [hat, backspace]])
+    func anAccentTypedWithShiftEndsTheHold(_ keys: [WireKey]) {
+        let session = session()
+        let shift = WireKey(vk: 0x10, scan: 0x2A, text: "", textIgnoringModifiers: "", modifiers: [.shift, .leftShift])
+        if keys.count > 1 { _ = press(session, keys[0]) }
+        _ = press(session, shift)
+        #expect(session.holding.hold.held != nil)
+        _ = press(session, keys[keys.count - 1])
+        #expect(session.holding.hold.held == nil)
     }
 
     @Test func theMagicKeyOfTheLayoutOpensTheCommands() {

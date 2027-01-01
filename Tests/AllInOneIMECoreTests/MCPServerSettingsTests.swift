@@ -113,6 +113,31 @@ struct MCPServerSettingsTests {
         #expect(try rig.config().sessionMCP["codex"]?["tools"] == ["two"])
     }
 
+    @Test(arguments: [true, false])
+    func aServerDefinedAnewThatCannotBeListedKeepsNoTools(_ comesBack: Bool) async throws {
+        let rig = try SettingsRig(#""questionBackend": "codexSession""#)
+        let (command, time) = (Locked<String?>(initialState: "one"), Locked(initialState: Date(timeIntervalSince1970: 0)))
+        rig.service.mcpServers = MCPServerSettings(
+            found: { _ in command.withLock { $0 }.map { [MCPServer(name: "tools", transport: .stdio(command: $0, args: [], env: [:]))] } ?? [] },
+            list: { server in
+                guard case .stdio("one", _, _) = server.transport else { throw MCPToolListError.failed }
+                return [MCPTool(name: "read", readOnly: true)]
+            }, now: { time.withLock { $0 } })
+        try await wait { rig.field("ai.mcp")?.items != nil }
+        #expect(rig.set("ai.mcp.tools", .bool(true)) == nil)
+        try await wait { (try? rig.config().sessionMCP["codex"]?["tools"]) == ["read"] }
+        if comesBack {
+            command.withLock { $0 = nil }
+            time.withLock { $0 += 60 }
+            try await wait { rig.field("ai.mcp")?.items == nil }
+            #expect(try rig.config().sessionMCP["codex"]?["tools"] == [])
+        }
+        command.withLock { $0 = "two" }
+        time.withLock { $0 += 60 }
+        try await wait { rig.field("ai.mcp")?.items?.first?.detail == "Couldn't list its tools" }
+        #expect(try rig.config().sessionMCP["codex"]?["tools"] == [])
+    }
+
     @Test func aServerThatComesBackListsItsToolsAnew() async throws {
         let rig = try SettingsRig(#""questionBackend": "codexSession""#)
         let (tool, time) = (Locked<String?>(initialState: "one"), Locked(initialState: Date(timeIntervalSince1970: 0)))

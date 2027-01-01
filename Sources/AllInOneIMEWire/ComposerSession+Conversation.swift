@@ -85,6 +85,7 @@ extension ComposerSession {
 
     func conversationSwitched() {
         (conversation.typed, conversation.carriedFrom) = (true, nil)
+        if conversation.decides { conversation.held = true }
         rememberInput()
     }
 

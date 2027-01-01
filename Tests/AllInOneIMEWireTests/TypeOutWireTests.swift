@@ -7,7 +7,7 @@ import Testing
     final class Field {
         let base = ComposerSessionTests.Client()
         var text: String
-        var answers = true, takesFixes = true
+        var answers = true, takesFixes = true, selected = 0
         var refuses: (Field) -> Bool = { _ in false }
         private(set) var commits = 0
         private var answered: UInt32 = 0
@@ -25,7 +25,7 @@ import Testing
         }
 
         var context: WireContext {
-            WireContext(sel: [text.utf16.count, text.utf16.count], before: String(text.suffix(32)))
+            WireContext(sel: [text.utf16.count, text.utf16.count + selected], before: String(text.suffix(32)))
         }
 
         func apply(_ outputs: [Output]) {
@@ -236,6 +236,15 @@ import Testing
         field.run(5) { _ in false }
         #expect(field.session.field.keepsNothing && field.text == "so: Helo there")
         #expect(field.session.typingUnsure == nil)
+    }
+
+    @Test func aCharacterRefusedIsNotPutOverASelection() throws {
+        let field = Field("so: "), push = try held(field, at: "so: Hel")
+        field.apply(field.base.type("x"))
+        field.text += "x"
+        field.selected = 3
+        answer(push, field, ok: false)
+        #expect(field.text == "so: Helo therex")
     }
 
     @Test func aCharacterTakenBeforeTheAnswerComesIsNotPutInTwice() throws {

@@ -17,11 +17,11 @@ private final class CountingHost: WireHost, @unchecked Sendable {
 }
 
 struct CountedTests {
-    private func session(_ host: CountingHost) -> ComposerSession {
+    private func session(_ host: CountingHost, scope: Int = 0) -> ComposerSession {
         let composer = Composer(engine: LatinEngine())
         composer.setInputMode(.english)
         let session = ComposerSession(
-            sid: 1, field: WireField(app: "win:notepad.exe", process: "notepad.exe", scopes: [0], layout: "00000409"),
+            sid: 1, field: WireField(app: "win:notepad.exe", process: "notepad.exe", scopes: [scope], layout: "00000409"),
             peer: WirePeer(pid: 7, integrity: .medium), composer: composer, host: host, allowsForeground: false,
             enqueue: { $0() })
         _ = session.focus(serial: 1, field: nil)
@@ -33,6 +33,13 @@ struct CountedTests {
         let key = WireKey(vk: 0x41, scan: 0x1E, text: "a", textIgnoringModifiers: "a")
         _ = session(host).keyDown(KeyFrame(sid: 1, t: 1, key: key, ctx: WireContext(sel: [0, 0])))
         #expect(host.letters == ["a"])
+    }
+
+    @Test func aLetterInAPrivateFieldIsNotTold() {
+        let host = CountingHost()
+        let key = WireKey(vk: 0x41, scan: 0x1E, text: "a", textIgnoringModifiers: "a")
+        _ = session(host, scope: WireField.privateScope).keyDown(KeyFrame(sid: 1, t: 1, key: key, ctx: WireContext(sel: [0, 0])))
+        #expect(host.letters.isEmpty)
     }
 
     @Test func aCommandRunIsToldWithWhatItStarted() {

@@ -61,6 +61,19 @@ struct KeptDraftWireTests {
         #expect(app.panelShown && session.composer.shownDraft == typed + "o")
     }
 
+    @Test func aClickThatComesOnceTheFieldWasLeftTakesNothingOfIt() throws {
+        let (app, session) = try half("@im")
+        let typed = session.composer.shownDraft
+        try leave(app)
+        session.choose(row: 0)
+        app.pass(1)
+        app.answersReads = false
+        try app.focus()
+        session.choose(row: 0)
+        app.pass(0.01)
+        #expect(session.composer.shownDraft == typed && app.commits.isEmpty)
+    }
+
     @Test func itIsGivenUpWhereTheTextIsAnother() throws {
         let (app, session) = try half()
         try leave(app)

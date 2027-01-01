@@ -47,7 +47,7 @@ extension ComposerSession {
 
     func typingAfterKey(_ key: KeyEvent, _ response: Composer.Response, learned: String?) {
         let typed = response.handled || !key.modifiers.isDisjoint(with: [.command, .control]) ? "" : key.printableText ?? ""
-        if !typed.isEmpty, composer.engine != nil { host.typed(typed, in: self) }
+        if !typed.isEmpty, composer.engine != nil, !field.keepsNothing { host.typed(typed, in: self) }
         let inserted = committed(response.effects) + typed
         tell(typing.afterKey(key, handled: response.handled, inserted: inserted))
         conversationAfterKey(key, handled: response.handled, inserted: !inserted.isEmpty)

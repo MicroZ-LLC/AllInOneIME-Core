@@ -21,7 +21,7 @@ extension ComposerSession {
 
     public func choose(row: Int) {
         enqueue { [self] in
-            guard alive else { return }
+            guard alive, isFocused, keptDraft == nil else { return }
             if !clipboardPicked(row), !rowPicked(row) { run(from: .click) { $0.pickClicked(row) } }
         }
     }

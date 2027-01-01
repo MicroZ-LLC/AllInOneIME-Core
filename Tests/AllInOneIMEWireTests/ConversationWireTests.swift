@@ -86,6 +86,19 @@ import Testing
         #expect(field.input == .language(.english))
     }
 
+    @Test func aSwitchBeforeTheChatIsReadIsItsOwnToo() {
+        let field = Field()
+        field.host.title = "Ann - Slack"
+        field.base.send(.blur(sid: 1))
+        field.base.send(.focus(sid: 1, focus: 2, field: nil))
+        field.switchTo(.chinese)
+        field.answer()
+        field.comeBack(title: "Bob - Slack", focus: 3)
+        field.switchTo(.english)
+        field.comeBack(title: "Ann - Slack", focus: 4)
+        #expect(field.input == .language(.chinese))
+    }
+
     @Test func theTextBeforeTheCaretSaysWhichLanguage() {
         let field = Field()
         field.comeBack(title: "Notes", focus: 2, before: "今天下午我们开会讨论")
