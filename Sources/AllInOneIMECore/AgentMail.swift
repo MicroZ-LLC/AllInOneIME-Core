@@ -2,21 +2,28 @@ import Foundation
 
 public struct AgentMailText: Equatable, Sendable {
     private let asked: [Unicode.Scalar]
+    private let caret: Range<Int>?
 
-    public init(_ text: String) { asked = Array(text.unicodeScalars) }
+    public init?(_ text: String, selected caret: Range<Int>?) {
+        guard caret?.isEmpty != false else { return nil }
+        asked = Array(text.unicodeScalars)
+        self.caret = caret
+    }
 
-    public func added(in now: String) -> String? {
+    public func told(_ now: String, selected: Range<Int>?) -> String {
+        guard let added = added(in: now) else { return AgentField.isEmpty(now) ? Self.noLongerThere : now }
+        return added.isEmpty && selected != caret ? Self.noLongerThere : added
+    }
+
+    private static let noLongerThere = String(AgentBoxContent.image)
+
+    func added(in now: String) -> String? {
         let text = Array(now.unicodeScalars)
         guard text.count >= asked.count else { return nil }
         let before = zip(asked, text).prefix { $0 == $1 }.count
         let after = zip(asked[before...].reversed(), text.reversed()).prefix { $0 == $1 }.count
         guard before + after == asked.count else { return nil }
         return String(String.UnicodeScalarView(text[before..<(text.count - after)]))
-    }
-
-    public func told(_ now: String) -> String? {
-        if let added = added(in: now) { return added }
-        return AgentField.isEmpty(now) ? nil : now
     }
 }
 

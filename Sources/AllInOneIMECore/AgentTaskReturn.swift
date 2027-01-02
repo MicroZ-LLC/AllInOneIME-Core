@@ -4,7 +4,7 @@ public struct AgentTaskReturn: Equatable, Sendable {
     public enum Stage: Equatable, Sendable { case working, waiting, putIn }
 
     private let chat: String?
-    private var isMail = false
+    public private(set) var isMail = false
     public private(set) var stage: Stage
 
     private init(chat: String?, stage: Stage) { (self.chat, self.stage) = (chat, stage) }

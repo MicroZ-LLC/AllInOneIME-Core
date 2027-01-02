@@ -212,6 +212,16 @@ public struct AgentReturns: Sendable {
         if let text = entry.unseen { givenUp.append(Draft(id: entry.id, text: text)) }
     }
 
+    public mutating func giveUpIfChanged(_ mail: AgentField) {
+        guard AgentPlace.isMail(mail.app), mail.text != nil, !mail.isEmpty, !mail.composing else { return }
+        for index in here(mail).reversed() where isReady(entries[index]) { giveUp(entries.remove(at: index)) }
+    }
+
+    public mutating func giveUp(_ id: String) {
+        guard let index = entries.firstIndex(where: { $0.id == id }), entries[index].unseen != nil else { return }
+        giveUp(entries.remove(at: index))
+    }
+
     public mutating func takeGivenUp() -> [Draft] {
         defer { givenUp = [] }
         return givenUp

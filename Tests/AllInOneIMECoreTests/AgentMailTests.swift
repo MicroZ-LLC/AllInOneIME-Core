@@ -9,8 +9,10 @@ struct AgentMailTests {
     static let place = FieldPlace(window: "Re: Q3 - numbers", label: "Message body")
     static let result = "Hi Bob,\nhere they are."
 
-    static func field(_ now: String, pane: AgentPane = box, front: Bool = false) -> AgentField {
-        AgentField(app: outlook, place: place, pane: pane, text: AgentMailText(mail).told(now), inFront: front, selected: 0..<0)
+    static let asked = AgentMailText(mail, selected: 0..<0)
+
+    static func field(_ now: String, pane: AgentPane = box, front: Bool = false, caret: Int = 0) -> AgentField {
+        AgentField(app: outlook, place: place, pane: pane, text: asked?.told(now, selected: caret..<caret), inFront: front, selected: caret..<caret)
     }
 
     static func finished(_ seen: String = mail) throws -> AgentReturns {
@@ -23,17 +25,23 @@ struct AgentMailTests {
     }
 
     @Test(arguments: [("", "Hi"), ("Hi\n", ""), ("\n", "x\n")])
-    func whatWasAddedIsToldWhereverItStands(before: String, added: String) {
-        let text = AgentMailText(before + Self.mail)
+    func whatWasAddedIsToldWhereverItStands(before: String, added: String) throws {
+        let text = try #require(AgentMailText(before + Self.mail, selected: 0..<0))
         #expect(text.added(in: before + added + Self.mail)?.count == added.count)
-        #expect(text.added(in: before + Self.mail)?.isEmpty == true)
+        #expect(text.told(before + Self.mail, selected: 0..<0).isEmpty)
     }
 
-    @Test func aMailThatLostOrChangedWordsIsTheUsers() {
-        let text = AgentMailText(Self.mail)
+    @Test func aMailThatLostOrChangedWordsIsTheUsers() throws {
+        let text = try #require(Self.asked)
         #expect(text.added(in: Self.mail.replacingOccurrences(of: "Ann", with: "Bea")) == nil)
-        #expect(text.told("Best,") == "Best,", "told whole: it isn't free")
-        #expect(text.told("") == nil && text.told("\n") == nil, "an emptied mail isn't the mail it was asked in")
+        #expect(text.told("Best,", selected: 0..<0) == "Best,", "told whole: it isn't free")
+        for emptied in ["", "\n"] { #expect(!AgentField.isEmpty(text.told(emptied, selected: 0..<0)), "an emptied mail isn't the mail it was asked in") }
+    }
+
+    @Test func aCaretPutElsewhereKeepsTheResultOutOfTheQuote() throws {
+        #expect(Self.field(Self.mail).isEmpty && !Self.field(Self.mail, caret: 30).isEmpty)
+        #expect(Self.asked?.told("Hi" + Self.mail, selected: 2..<2) == "Hi", "the caret follows what was put in")
+        #expect(AgentMailText(Self.mail, selected: 2..<5) == nil, "selected words would be replaced")
     }
 
     @Test func theResultGoesIntoAMailThatHoldsASignatureAndAQuote() throws {
@@ -54,6 +62,20 @@ struct AgentMailTests {
             let draft = returns.draft(for: Self.field(now, front: front))
             #expect(draft == nil, "in front: \(front)")
         }
+        returns.giveUpIfChanged(Self.field(now))
+        let told = returns.takeGivenUp().map(\.text)
+        #expect(told == [Self.result] && returns.isEmpty, "the user is told the result instead")
+    }
+
+    @Test func aMailThatIsStillFreeOrStillWaitedForIsNotGivenUp() throws {
+        var returns = try Self.finished()
+        returns.giveUpIfChanged(Self.field(Self.mail))
+        #expect(!returns.isEmpty)
+        var working = AgentReturns()
+        working.began("a", at: try #require(AgentPlace(app: Self.outlook, place: Self.place, pane: Self.box)), now: Date())
+        working.giveUpIfChanged(Self.field("Hi" + Self.mail))
+        working.giveUp("a")
+        #expect(!working.isEmpty, "the words may be gone again when the task ends")
     }
 
     @Test func anotherMailGetsNothing() throws {
