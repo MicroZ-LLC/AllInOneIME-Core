@@ -368,6 +368,26 @@ import Testing
         #expect(field.text == text + "Hello there".dropFirst(text == "so: " ? 0 : 3))
     }
 
+    @Test(arguments: [([0, 3], "", "so:"), (nil, "", "Hel"), ([2, 2], "so", ""), ([5, 5], "", "")] as [([Int]?, String, String)])
+    func aPlaceToldWithoutWhatFollowsItCountsOnLeaving(_ sel: [Int]?, _ before: String, _ selected: String) {
+        let field = clicked()
+        var told = field.context
+        (told.after, told.before, told.sel, told.selText) = (nil, before, sel, selected)
+        field.apply(outputs(field.base.send(.blur(sid: 1, ctx: told))))
+        #expect(settled(field) == "so: Hel")
+    }
+
+    @Test func leavingByAClickElsewhereIsNotTakenForAMoveToTheSameWordEarlier() throws {
+        let field = Field("Hello. ")
+        field.isOldBox = true
+        field.typeOut("Hello there")
+        field.run { $0.text.count > 7 }
+        let (_, sent) = try #require(held(field))
+        field.clicked.withLock { $0 = true }
+        field.apply(sent + outputs(field.base.send(.blur(sid: 1, ctx: field.context))))
+        #expect(field.text == "Hello. Hello there")
+    }
+
     @Test func leavingWhileALetterIsOnItsWayPutsNothingWhereTheClickWas() throws {
         let field = clicked()
         field.clicked.withLock { $0 = false }

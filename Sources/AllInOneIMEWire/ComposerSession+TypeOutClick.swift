@@ -119,10 +119,18 @@ extension ComposerSession {
     }
 
     private func staysAfterClick(_ places: [TypedBeforeClick], _ typed: [String], in told: WireContext) -> Bool {
-        if let newest = places.first { return newest.stepsToTheEnd == 0 }
-        let tellsNothing = told.after == nil
-        let isAsLastTold = told.selection?.isEmpty == true && told.selection == context?.selection && told.before == context?.before
-        return tellsNothing || isAsLastTold || standsAtTheCaret(typed.filter { !$0.isEmpty }, in: told)
+        let stands = standsAtTheCaret(typed.filter { !$0.isEmpty }, in: told)
+        if let newest = places.first {
+            let onItsWay = (typed.first?.count ?? 0) - (typed.last?.count ?? 0)
+            return newest.stepsToTheEnd == 0 || stands && newest.stepsToTheEnd != onItsWay
+        }
+        let tellsNothing = told.after == nil && (told.before + told.selText).isEmpty && (told.selection ?? 0..<0) == 0..<0
+        return tellsNothing || stands || isAsLastTold(told)
+    }
+
+    private func isAsLastTold(_ told: WireContext) -> Bool {
+        guard let context, let caret = told.selection, caret.isEmpty, caret == context.selection else { return false }
+        return told.before.hasSuffix(context.before) || context.before.hasSuffix(told.before)
     }
 
     private func standsAtTheCaret(_ typed: [String], in told: WireContext) -> Bool {
