@@ -25,6 +25,36 @@ struct VoiceModeTests {
         #expect(mode.phase == .ready && mode.text.isEmpty)
     }
 
+    private func unsure() -> VoiceMode {
+        var mode = recording(stoppedIn: "A")
+        _ = finish(&mode, "你好。", field: "A")
+        mode.notSeen(now: 3)
+        return mode
+    }
+
+    @Test func textNotSeenInTheFieldStaysUntilItIsDealtWith() {
+        var mode = unsure()
+        #expect(mode.phase == .unsure)
+        #expect(mode.tick(now: 1000, limit: 600, nothingHeard: "").isEmpty)
+        #expect(mode.phase == .unsure && mode.text == "你好。")
+        #expect(mode.copy() == [.copy("你好。")])
+        #expect(mode.phase == .ready && mode.text.isEmpty)
+    }
+
+    @Test func textNotSeenInTheFieldCanBePutAgain() {
+        var mode = unsure()
+        #expect(mode.putKept() == [.put("你好。")])
+        mode.placed(now: 4)
+        #expect(mode.phase == .placed)
+    }
+
+    @Test func textNotSeenInTheFieldIsNotPutTwiceByTheNextRecording() {
+        var mode = unsure()
+        #expect(mode.press(field: "A", now: 5) == [.start(id: 2)])
+        _ = mode.press(field: "A", now: 6)
+        #expect(finish(&mode, "再见。", field: "A", id: 2) == [.put("再见。")])
+    }
+
     @Test(arguments: [("A", "B"), ("A", nil), (nil, "A"), (nil, nil)] as [(String?, String?)])
     func aFieldLeftOrMissingKeepsTheText(stopped: String?, now: String?) {
         var mode = recording(stoppedIn: stopped)

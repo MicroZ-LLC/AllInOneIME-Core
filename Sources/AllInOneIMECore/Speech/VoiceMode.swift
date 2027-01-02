@@ -2,7 +2,7 @@ import Foundation
 
 public struct VoiceMode: Sendable {
     public enum Phase: Equatable, Sendable {
-        case ready, listening, finishing, placed, kept
+        case ready, listening, finishing, placed, unsure, kept
         case failed(String)
     }
 
@@ -35,7 +35,7 @@ public struct VoiceMode: Sendable {
         switch phase {
         case .finishing: return []
         case .listening: return stop(into: field, now: now)
-        case .placed: saved = ""
+        case .placed, .unsure: saved = ""
         case .ready, .kept, .failed: break
         }
         id += 1
@@ -78,7 +78,14 @@ public struct VoiceMode: Sendable {
         if phase == .kept { show(.placed, now: now) }
     }
 
-    public func putKept() -> [Action] { phase == .kept ? [.put(saved)] : [] }
+    public mutating func notSeen(now: TimeInterval) {
+        if phase == .kept { show(.unsure, now: now) }
+    }
+
+    public mutating func putKept() -> [Action] {
+        if phase == .unsure { phase = .kept }
+        return phase == .kept ? [.put(saved)] : []
+    }
 
     public mutating func copy() -> [Action] {
         guard !isRecording, !saved.isEmpty else { return [] }
