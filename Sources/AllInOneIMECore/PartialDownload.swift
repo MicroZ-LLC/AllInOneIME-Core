@@ -20,11 +20,22 @@ struct PartialDownload {
         start = continues ? max(0, kept - Self.overlap) : 0
         position = 0
         while position < start {
-            let piece = try reader.read(upToCount: Int(min(start - position, 1 << 20))) ?? Data()
-            guard !piece.isEmpty else { throw Self.unwritable }
-            hasher.update(data: piece)
-            position += Int64(piece.count)
+            let count = try Self.releasingEachPiece { [reader] in
+                let piece = try reader.read(upToCount: Int(min(start - position, 1 << 20))) ?? Data()
+                hasher.update(data: piece)
+                return piece.count
+            }
+            guard count > 0 else { throw Self.unwritable }
+            position += Int64(count)
         }
+    }
+
+    private static func releasingEachPiece(_ read: () throws -> Int) rethrows -> Int {
+        #if canImport(Darwin)
+        try autoreleasepool(invoking: read)
+        #else
+        try read()
+        #endif
     }
 
     static var unwritable: LanguagePackError { .unpack("can't write the download") }
@@ -53,8 +64,9 @@ struct PartialDownload {
             guard response?.value(forHTTPHeaderField: "Content-Range") == "bytes \(start)-\(size - 1)/\(size)" else {
                 throw DownloadNotContinued()
             }
-        case 416 where start > 0: throw DownloadNotContinued()
-        default: throw LanguagePackError.http(status: status, file: name)
+        default:
+            let refused = LanguagePackError.http(status: status, file: name)
+            throw start > 0 ? DownloadNotContinued(cause: refused) : refused
         }
     }
 
