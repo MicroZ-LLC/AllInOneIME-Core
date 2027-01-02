@@ -284,6 +284,19 @@ struct AIConfigLanguagesAskedTests {
         #expect(try await keys(sentence, #"{"key": "defaultInput", "value": "fr"}"#).isEmpty)
     }
 
+    @Test(arguments: ["keep French and put English first", "保留法语，把英语放在最前面", "keep French, English is the default"])
+    func theOrderAskedForOneLanguageIsNotAKeptOnes(_ sentence: String) async throws {
+        let inUse: [Language] = [.english, .chinese, .french]
+        #expect(try await inputs(sentence, answered: [.french, .english, .chinese], inUse: inUse) == nil)
+        #expect(try await keys(sentence, #"{"key": "defaultInput", "value": "fr"}"#).isEmpty)
+    }
+
+    @Test(arguments: ["keep French first", "keep French and make it the default", "keep French, but put it first", "保留法语，放在最前面"])
+    func aKeptLanguageGoesFirstWhenTheSentenceAsks(_ sentence: String) async throws {
+        let inUse: [Language] = [.english, .chinese, .french]
+        #expect(try await inputs(sentence, answered: [.french, .english, .chinese], inUse: inUse) == [.french, .english, .chinese])
+    }
+
     @Test(arguments: [
         "just enable French", "only enable French", "just turn French on", "I just want to enable French", "只启用法语就行", "nur Französisch aktivieren",
         "seulement activer le français", "solo activar francés", "só ativar francês",

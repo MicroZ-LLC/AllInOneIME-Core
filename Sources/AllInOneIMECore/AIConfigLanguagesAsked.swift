@@ -143,7 +143,8 @@ extension AIConfig {
 
         private func asksForOrder(of language: Language) -> Bool {
             let verbs = LanguageVerbs(sentence)
-            guard asksForOrder, verbs.verb(of: language) == .adds || verbs.enables(language) else { return asksForOrder }
+            let isAddedOrKept = [.adds, .keeps].contains(verbs.verb(of: language)) || verbs.enables(language)
+            guard asksForOrder, isAddedOrKept else { return asksForOrder }
             guard !matches(Self.sameDefault) else { return false }
             let ordering = LanguageVerbs.clauses(of: sentence).filter { LanguagesAsked($0).asksForOrder }
             return ordering.isEmpty || ordering.contains { LanguagesAsked($0).putsFirst(language) }
