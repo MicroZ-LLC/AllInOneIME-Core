@@ -231,6 +231,19 @@ import Testing
         #expect(settled(field) == "soNEW: Hel")
     }
 
+    @Test func aRestRefusedOnlyAfterTheNextResultIsNotTypedAgain() throws {
+        let field = clicked()
+        field.run { $0.session.typingOut?.settles == true }
+        let (read, _) = try #require(held(field))
+        field.answer(read, ok: true, field.context)
+        let (rest, outputs) = try #require(held(field))
+        #expect(!outputs.isEmpty && field.session.typingOut == nil)
+        field.typeOut("NEW")
+        field.run()
+        field.answer(rest, ok: false)
+        #expect(settled(field) == "so: HelNEW")
+    }
+
     @Test(arguments: [false, true])
     func aFieldFocusedAgainMeanwhileTakesNothing(_ tellsField: Bool) {
         let field = clicked()

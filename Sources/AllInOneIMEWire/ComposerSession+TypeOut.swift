@@ -108,7 +108,7 @@ extension ComposerSession {
         let terminal = host.runsWhatIsTyped(self)
         let moved = !terminal && typingOut != nil && clickedWhileTyping()
         let before = moved ? typingIsDropped() : typingStops(insertingRest: true)
-        typingUnsure = nil
+        (typingUnsure, restSent) = (nil, nil)
         guard !text.isEmpty, isFocused, !leaving, !terminal || !Composer.actsInTerminal(text) else { return before + put(text) }
         let config = input.services.loadSettings()
         let mistakes = config.typeOutMistakes && !terminal && !input.services.learned.typosOff(in: field.app)

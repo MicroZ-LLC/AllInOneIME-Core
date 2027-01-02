@@ -42,9 +42,10 @@ extension ExtensionSourceManager {
                 at: scratch, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
             if onlyToLook {
                 try FileManager.default.createDirectory(at: apart.folder, withIntermediateDirectories: false)
-                try Self.copy(folder.appendingPathComponent(".git"), to: apart.folder.appendingPathComponent(".git"))
+                try Self.copy(folder.appendingPathComponent(".git"), to: apart.folder.appendingPathComponent(".git"), under: ".git/")
             } else {
                 try Self.copy(folder, to: apart.folder)
+                guard try Self.files(in: apart.folder) == apart.original?.files else { throw ApartError.changedMeanwhile }
             }
         } catch {
             discard(apart)
@@ -77,14 +78,13 @@ extension ExtensionSourceManager {
 
     func discard(_ apart: Apart) { discard(Clone(folder: apart.root, status: ExtensionSourceStatus(url: ""), bundles: [])) }
 
-    private static func copy(_ folder: URL, to new: URL) throws {
+    private static func copy(_ folder: URL, to new: URL, under path: String = "") throws {
         let manager = FileManager.default
         try manager.createDirectory(at: new, withIntermediateDirectories: false)
-        let isGits = folder.lastPathComponent == ".git"
-        for name in try manager.contentsOfDirectory(atPath: folder.path) where !(isGits && name == "index.lock") {
+        for name in try manager.contentsOfDirectory(atPath: folder.path) where path + name != ".git/index.lock" {
             let (item, copied) = (folder.appendingPathComponent(name), new.appendingPathComponent(name))
             switch try kind(of: item) {
-            case .typeDirectory: try copy(item, to: copied)
+            case .typeDirectory: try copy(item, to: copied, under: path + name + "/")
             case .typeSocket: continue
             default: try manager.copyItem(at: item, to: copied)
             }
@@ -169,8 +169,8 @@ extension ExtensionSourceManager {
             guard ![".git/index", ".git/index.lock"].contains(name) else { continue }
             let kind = try kind(of: item)
             guard kind != .typeSocket else { continue }
-            let mode = (try manager.attributesOfItem(atPath: item.path)[.posixPermissions] as? NSNumber)?.intValue
-            files[name] = File(content: try content(of: item, kind), mode: mode)
+            let mode = try manager.attributesOfItem(atPath: item.path)[.posixPermissions] as? NSNumber
+            files[name] = File(content: try content(of: item, kind), mode: kind == .typeSymbolicLink ? nil : mode?.intValue)
             guard kind == .typeDirectory else { continue }
             files.merge(try self.files(in: item, under: name + "/")) { _, new in new }
         }

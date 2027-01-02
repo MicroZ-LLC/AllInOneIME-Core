@@ -27,6 +27,7 @@ public final class SourceSettings: Sendable {
 
     struct Draft: Sendable {
         var source: ExtensionSource
+        var had: ExtensionSource?
         var step = Step.cloning
     }
 
@@ -104,9 +105,10 @@ public final class SourceSettings: Sendable {
     }
 
     func checkAll() async {
-        let statuses = statuses()
-        for source in access?.config().extensionSources ?? []
-        where ExtensionSources.shouldCheck(source, status: statuses[source.url], automatic: true) {
+        for url in (access?.config().extensionSources ?? []).map(\.url) {
+            guard let source = access?.config().extensionSources.first(where: { $0.url == url }),
+                ExtensionSources.shouldCheck(source, status: statuses()[url], automatic: true)
+            else { continue }
             await perform(source, quiet: true, moves: false) { try await $0.check(source, $1) }
         }
     }
@@ -219,8 +221,9 @@ public final class SourceSettings: Sendable {
 extension SourceSettings {
     func review(_ source: ExtensionSource) {
         dismiss()
+        let had = access?.config().extensionSources.first { $0.url == source.url }
         let number = state.withLock { state -> Int in
-            (state.draft, state.drafts) = (Draft(source: source), state.drafts + 1)
+            (state.draft, state.drafts) = (Draft(source: source, had: had), state.drafts + 1)
             return state.drafts
         }
         access?.changed()
@@ -282,6 +285,11 @@ extension SourceSettings {
         source.path = review.path.isEmpty ? nil : review.path
         guard state.withLock({ $0.busy.insert(source.url).inserted }) else { return Busy() }
         defer { _ = state.withLock { $0.busy.remove(source.url) } }
+        let now = store.config.extensionSources.first { $0.url == source.url }
+        guard (now == nil) == (draft.had == nil), now?.pin == draft.had?.pin else {
+            dismiss()
+            return now == nil ? ExtensionSourceError.notAdded : ExtensionSourceManager.ApartError.changedMeanwhile
+        }
         do {
             let (before, manager) = (statuses()[clone.status.url], manager())
             try manager.install(

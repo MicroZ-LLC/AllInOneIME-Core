@@ -73,6 +73,19 @@ struct KeptDraftWireTests {
         #expect(!String(decoding: told, as: UTF8.self).contains("keepsNoDraft"))
     }
 
+    @Test(arguments: [true, false])
+    func whetherAWordWaitsGoesByTheTextToldOnLeaving(_ waits: Bool) throws {
+        let app = try WireAutocompleteApp(offers: false)
+        let session = try #require(app.host.session)
+        session.composer.engine = FakeEngine()
+        session.composer.setInputMode(.chinese)
+        try app.type("niha")
+        session.context = waits ? WireContext(before: "old") : WireContext(before: "old", after: "")
+        let told = WireContext(before: "new", after: waits ? "" : nil)
+        for case let .result(_, _, outputs) in try app.send(.blur(sid: 1, reason: "", ctx: told)) { app.apply(outputs) }
+        #expect(app.commits.joined() == (waits ? "" : "niha") && (session.draftPlace?.context?.before == "new") == waits)
+    }
+
     @Test(arguments: ["secure", "ended"])
     func aWordKeptGoesNowhereBeforeItsFieldIsRead(_ how: String) throws {
         let app = try WireAutocompleteApp(offers: false)

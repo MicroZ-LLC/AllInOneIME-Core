@@ -9,13 +9,14 @@ struct PinnedDownloadTests {
     private static let body = Data("the model".utf8)
     private static let sum = "36CC7E3D6F6200756C81E18470827E9DAC1C602FCD87761CBB0B8F015611C098"
 
-    private func run(_ responses: [StubURLProtocol.Response]) async throws -> (PinnedDownload.Failure?, String?) {
+    private func run(_ responses: [StubURLProtocol.Response], over old: String? = nil) async throws -> (PinnedDownload.Failure?, String?) {
         let host = "pinned-\(UUID().uuidString.lowercased()).example"
         StubURLProtocol.register(host: host, responses)
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [StubURLProtocol.self]
         let file = FileManager.default.temporaryDirectory.appendingPathComponent(host)
         defer { try? FileManager.default.removeItem(at: file) }
+        if let old { try Data(old.utf8).write(to: file) }
         let url = try #require(URL(string: "https://\(host)/model"))
         let pinned = PinnedDownload(url: url, bytes: Int64(Self.body.count), sha256: Self.sum)
         var failure: PinnedDownload.Failure?
@@ -30,6 +31,12 @@ struct PinnedDownloadTests {
     @Test func whatIsPinnedIsKept() async throws {
         let (failure, text) = try await run([answer()])
         #expect(failure == nil && text == "the model")
+    }
+
+    @Test func whatWasThereStaysUnlessTheDownloadIsWhole() async throws {
+        #expect(try await run([answer(200, Data("the modem".utf8))], over: "old") == (.altered, "old"))
+        #expect(try await run([answer(404, Data("no".utf8))], over: "old") == (.refused(status: 404), "old"))
+        #expect(try await run([answer()], over: "old") == (nil, "the model"))
     }
 
     @Test func anythingElseIsNotKept() async throws {

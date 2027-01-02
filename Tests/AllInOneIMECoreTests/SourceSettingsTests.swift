@@ -237,6 +237,53 @@ struct SourceSettingsTests {
         #expect(source(rig)?.detail?.contains("Loaded: @goodbye") == true && !sources.isBusy(added))
     }
 
+    @Test(arguments: [true, false])
+    func aReviewOfASourceThatChangedSinceIsNotEnabled(_ isRemoved: Bool) async throws {
+        let (rig, _, added) = try await addedBeforeAnotherCommand()
+        let sources = try #require(rig.service.sources)
+        sources.review(added)
+        try await wait("reviewed") { draft(rig)?.actions == ["source.enable", "dismiss"] }
+        if isRemoved {
+            #expect(await send(rig, "delete", added.url) == nil)
+        } else {
+            #expect(await send(rig, "source.pin", added.url) == nil)
+            try await wait("pinned") { (try? rig.config().extensionSources.first?.pin) != nil && !sources.isBusy(added) }
+        }
+        let before = try rig.config().extensionSources
+        #expect(await send(rig, "source.enable", field: "extensions.source") != nil)
+        #expect(try rig.config().extensionSources == before && draft(rig) == nil)
+    }
+
+    private struct GitOfSeveral: GitRunning {
+        let fetched: @Sendable () -> Void
+
+        func run(_ arguments: [String], in directory: URL?) async throws -> GitResult {
+            if arguments.contains("fetch") { fetched() }
+            return try await GitProgram().run(arguments, in: directory)
+        }
+    }
+
+    @Test func aSourceWhoseChecksAreTurnedOffMeanwhileIsNotChecked() async throws {
+        let (rig, _, added) = try await addedBeforeAnotherCommand()
+        let fetches = Locked(initialState: 0), other = ExtensionSource(url: added.url + "-other"), service = rig.service
+        let git = GitOfSeveral {
+            fetches.withLock { $0 += 1 }
+            _ = service.sources?.access?.change { config in
+                for index in config.extensionSources.indices { config.extensionSources[index].autoCheck = false }
+            }
+        }
+        let sources = SourceSettings(root: rig.service.extensionSourcesFolder, git: { _ in git }, reveal: { _ in nil })
+        rig.service.sources = sources
+        let clones = [added, other].map { ExtensionSources.cloneFolder(for: $0.url, root: sources.root) }
+        try FileManager.default.copyItem(at: clones[0], to: clones[1])
+        var status = try #require(sources.statuses()[added.url])
+        status.url = other.url
+        try sources.keep(status, for: other.url)
+        service.store.config.extensionSources.append(other)
+        await sources.checkAll()
+        #expect(fetches.withLock { $0 } == 1)
+    }
+
     private struct GitWithout: GitRunning {
         let commands: [String]
 
@@ -363,6 +410,17 @@ struct SourceSettingsTests {
         sources.update(added)
         try await wait("updated") { source(rig)?.detail?.contains("Loaded: @goodbye") == true && !sources.isBusy(added) }
         #expect(try String(contentsOf: notes, encoding: .utf8) == "mine")
+    }
+
+    @Test func aLockLeftInAnotherCloneInsideDoesNotHoldUpAnUpdate() async throws {
+        let (rig, _, added) = try await addedBeforeAnotherCommand()
+        let sources = try #require(rig.service.sources)
+        let inner = ExtensionSources.cloneFolder(for: added.url, root: sources.root).appendingPathComponent("tools/.git")
+        try FileManager.default.createDirectory(at: inner, withIntermediateDirectories: true)
+        try Data().write(to: inner.appendingPathComponent("index.lock"))
+        sources.update(added)
+        try await wait("updated") { source(rig)?.detail?.contains("Loaded: @goodbye") == true && !sources.isBusy(added) }
+        #expect(FileManager.default.fileExists(atPath: inner.appendingPathComponent("index.lock").path))
     }
 
     @Test func anUpdateThatWouldReplaceWhatWasEditedIsRefused() async throws {

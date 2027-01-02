@@ -24,14 +24,29 @@ public struct PinnedDownload: Sendable {
     public func run(
         to file: URL, configuration: URLSessionConfiguration = .ephemeral, progress: @escaping @Sendable (Double) -> Void
     ) async throws {
+        let (files, part) = (FileManager.default, file.appendingPathExtension("part-" + UUID().uuidString.prefix(8)))
         do {
             let hash = try await Download.run(
-                url, to: file, expectedSize: bytes, configuration: configuration, allowsLocalHTTP: allowsLocalHTTP, progress: progress)
+                url, to: part, expectedSize: bytes, configuration: configuration, allowsLocalHTTP: allowsLocalHTTP, progress: progress)
             guard hash == sha256 else { throw Failure.altered }
+            try put(part, at: file)
         } catch {
-            try? FileManager.default.removeItem(at: file)
+            try? files.removeItem(at: part)
             throw Self.failure(error)
         }
+    }
+
+    private func put(_ part: URL, at file: URL) throws {
+        let (files, old) = (FileManager.default, part.appendingPathExtension("old"))
+        let isThere = (try? files.attributesOfItem(atPath: file.path)[.type] as? FileAttributeType) == .typeRegular
+        do {
+            if isThere { try files.moveItem(at: file, to: old) }
+            do { try files.moveItem(at: part, to: file) } catch {
+                if isThere { try files.moveItem(at: old, to: file) }
+                throw error
+            }
+        } catch { throw Failure.disk }
+        if isThere { try? files.removeItem(at: old) }
     }
 
     private static func failure(_ error: Error) -> Failure {
