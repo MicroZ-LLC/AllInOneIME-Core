@@ -160,6 +160,7 @@ public final class SourceSettings: Sendable {
         _ source: ExtensionSource, _ status: ExtensionSourceStatus, _ manager: ExtensionSourceManager,
         _ save: @Sendable () -> (any Error)?, _ work: Work
     ) async throws {
+        let had = configured(source.url)
         let apart = try await manager.apart(source)
         defer { manager.discard(apart) }
         var there = manager
@@ -167,6 +168,7 @@ public final class SourceSettings: Sendable {
         try await manager.install(
             apart, try await work(there, status),
             saving: { new in
+                guard Self.isSame(had, configured(source.url)) else { throw ExtensionSourceManager.ApartError.changedMeanwhile }
                 try keep(new, for: source.url)
                 guard let why = save() else { return }
                 try? keep(status, for: source.url)
@@ -177,6 +179,12 @@ public final class SourceSettings: Sendable {
                 unsure.trusted = false
                 return (try? keep(unsure, for: source.url)) != nil
             })
+    }
+
+    private func configured(_ url: String) -> ExtensionSource? { access?.config().extensionSources.first { $0.url == url } }
+
+    private static func isSame(_ one: ExtensionSource?, _ other: ExtensionSource?) -> Bool {
+        [one?.url, one?.pin, one?.branch, one?.path] == [other?.url, other?.pin, other?.branch, other?.path]
     }
 
     func check(_ source: ExtensionSource) { looks(at: source, moves: false) { try await $0.check(source, $1) } }
@@ -221,7 +229,7 @@ public final class SourceSettings: Sendable {
 extension SourceSettings {
     func review(_ source: ExtensionSource) {
         dismiss()
-        let had = access?.config().extensionSources.first { $0.url == source.url }
+        let had = configured(source.url)
         let number = state.withLock { state -> Int in
             (state.draft, state.drafts) = (Draft(source: source, had: had), state.drafts + 1)
             return state.drafts
@@ -263,7 +271,10 @@ extension SourceSettings {
 
     func choose(_ path: String) {
         guard let draft, case let .pick(clone) = draft.step, clone.bundles.contains(path) else { return }
-        let number = state.withLock { $0.drafts }
+        let number = state.withLock { state -> Int in
+            state.drafts += 1
+            return state.drafts
+        }
         Task.detached { [self] in
             let review = look(at: clone, path: path, draft.source)
             state.withLock { if $0.drafts == number { $0.draft?.step = .review(clone, review) } }
@@ -285,8 +296,8 @@ extension SourceSettings {
         source.path = review.path.isEmpty ? nil : review.path
         guard state.withLock({ $0.busy.insert(source.url).inserted }) else { return Busy() }
         defer { _ = state.withLock { $0.busy.remove(source.url) } }
-        let now = store.config.extensionSources.first { $0.url == source.url }
-        guard [now?.url, now?.pin, now?.branch, now?.path] == [draft.had?.url, draft.had?.pin, draft.had?.branch, draft.had?.path] else {
+        let now = configured(source.url)
+        guard Self.isSame(draft.had, now) else {
             dismiss()
             return now == nil ? ExtensionSourceError.notAdded : ExtensionSourceManager.ApartError.changedMeanwhile
         }

@@ -231,6 +231,14 @@ import Testing
         #expect(settled(field) == "soNEW: Hel")
     }
 
+    @Test func aRefusedReadTellsNothing() throws {
+        let field = clicked()
+        field.run { $0.session.typingOut?.settles == true }
+        let (read, _) = try #require(held(field))
+        field.answer(read, ok: false, field.context)
+        #expect(field.session.typingOut?.refusals == 1)
+    }
+
     @Test func aRestRefusedOnlyAfterTheNextResultIsNotTypedAgain() throws {
         let field = clicked()
         field.run { $0.session.typingOut?.settles == true }

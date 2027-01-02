@@ -170,6 +170,18 @@ struct SourceSettingsTests {
         #expect(!FileManager.default.fileExists(atPath: staging.path), "what was cloned for a look is gone")
     }
 
+    @Test func theBundlePickedLastIsTheOneReviewed() async throws {
+        let (rig, repository) = try await rig(["one", "two"])
+        #expect(await add(rig, ["url": .string(repository.url)]) == nil)
+        try await wait("listed") { draft(rig)?.items?.count == 2 }
+        let sources = try #require(rig.service.sources)
+        sources.choose("one")
+        sources.choose("two")
+        try await wait("reviewed") { draft(rig)?.items?.first?.title == "Title of two" }
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(draft(rig)?.items?.first?.title == "Title of two")
+    }
+
     @Test func aBadAddressOrNoRepositorySaysWhy() async throws {
         let (rig, repository) = try await rig()
         #expect(await add(rig, ["url": .string("http://example.com/a.git")])?.message == "Plain http:// isn't used: use https:// or ssh.")
@@ -287,6 +299,22 @@ struct SourceSettingsTests {
         service.store.config.extensionSources.append(other)
         await sources.checkAll()
         #expect(fetches.withLock { $0 } == 1)
+    }
+
+    @Test(arguments: [nil, "new"])
+    func anUpdateOfASourceThatChangedMeanwhileIsNotPutIn(_ pin: String?) async throws {
+        let (rig, _, added) = try await addedBeforeAnotherCommand()
+        let service = rig.service
+        let git = GitOfSeveral {
+            _ = service.sources?.access?.change { $0.extensionSources[0].branch = "other" }
+        }
+        let sources = SourceSettings(root: rig.service.extensionSourcesFolder, git: { _ in git }, reveal: { _ in nil })
+        rig.service.sources = sources
+        let before = sources.statuses()[added.url]?.commit
+        if let pin { sources.pin(added, to: pin) } else { sources.update(added) }
+        try await wait("refused") { sources.statuses()[added.url]?.error?.contains("meanwhile") == true && !sources.isBusy(added) }
+        #expect(sources.statuses()[added.url]?.commit == before && source(rig)?.detail?.contains("Loaded: @hello") == true)
+        #expect(try rig.config().extensionSources.first?.pin == nil)
     }
 
     private struct GitWithout: GitRunning {

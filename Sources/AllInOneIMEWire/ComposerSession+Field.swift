@@ -60,6 +60,7 @@ extension ComposerSession {
     }
 
     func applied(_ push: UInt32, ok: Bool, context: WireContext?, sent: SentPush) {
+        let context = ok ? context : nil
         typingAnswered(push, ok: ok)
         puttingIn.removeValue(forKey: push)?(ok)
         guard isFocused, sent.focus == focusSerial, sent.privacyTurn == privacyTurn else { return }
