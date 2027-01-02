@@ -331,6 +331,43 @@ import Testing
         #expect(settled(field) == (behind == 0 ? "so: Hello there" : "so: Hel"))
     }
 
+    enum Unknown: CaseIterable { case selection, otherText, tooFar }
+
+    @Test(arguments: Unknown.allCases, [false, true])
+    func leavingRightAfterAClickPutsNothingWhereThePlaceIsNotKnown(_ why: Unknown, _ isOldBox: Bool) {
+        let field = clicked { $0.isOldBox = isOldBox }
+        switch why {
+        case .selection: field.selected = 2
+        case .otherText: field.text = "My notes"
+        case .tooFar: field.text += String(repeating: " bye", count: 60)
+        }
+        let text = field.text
+        field.apply(outputs(field.base.send(.blur(sid: 1, ctx: field.context))))
+        #expect(settled(field) == text)
+    }
+
+    @Test(arguments: [false, true])
+    func leavingByAClickElsewherePutsTheRestInThoughTheFieldTellsNothing(_ tellsPlaces: Bool) {
+        let field = clicked()
+        var told = field.context
+        (told.after, told.before) = (nil, tellsPlaces ? told.before : "")
+        if !tellsPlaces { told.sel = nil }
+        field.apply(outputs(field.base.send(.blur(sid: 1, ctx: told))))
+        #expect(field.text == "so: Hello there")
+    }
+
+    @Test(arguments: ["so: ", "so: Hel", "so: “Hel"])
+    func leavingByAClickElsewherePutsTheRestInWhereTheCaretIsAsLastTold(_ text: String) throws {
+        let field = Field("so: ")
+        field.typeOut("Hello there")
+        if text != "so: " { field.run { $0.text == "so: Hel" } }
+        field.clicked.withLock { $0 = true }
+        field.text = text
+        if text != "so: Hel" { field.session.context = field.context }
+        field.apply(outputs(field.base.send(.blur(sid: 1, ctx: field.context))))
+        #expect(field.text == text + "Hello there".dropFirst(text == "so: " ? 0 : 3))
+    }
+
     @Test func leavingWhileALetterIsOnItsWayPutsNothingWhereTheClickWas() throws {
         let field = clicked()
         field.clicked.withLock { $0 = false }

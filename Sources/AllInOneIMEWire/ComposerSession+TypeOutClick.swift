@@ -41,7 +41,7 @@ struct TypedBeforeClick {
     }
 
     static func stands(_ typed: String, rightBeforeTheCaretIn context: WireContext) -> Bool {
-        context.before.withPlainNewlines.hasSuffix(typed.withPlainNewlines)
+        context.selection?.isEmpty == true && context.before.withPlainNewlines.hasSuffix(typed.withPlainNewlines)
     }
 
     private static func starts(of typed: [UInt16], in text: [UInt16]) -> [Int] {
@@ -109,9 +109,24 @@ extension ComposerSession {
         guard let told, !host.runsWhatIsTyped(self) else { return typingStops(insertingRest: true) }
         let progress = [(out.typist, out.begun)] + (out.push == nil ? [] : [out.beforePush])
         let places = progress.compactMap { place(of: out, typed: $0, in: told) }
-        let stays = told.keepsNoDraft && progress.contains { TypedBeforeClick.stands(out.typed(at: $0), rightBeforeTheCaretIn: told) }
-        let moved = !stays && !places.isEmpty && places.allSatisfy { $0.stepsToTheEnd != 0 }
-        return moved ? typingIsDropped() : typingStops(insertingRest: true)
+        let typed = progress.map { out.typed(at: $0) }
+        let isWhereItWas = clickedWhileTyping() ? staysAfterClick(places, typed, in: told) : staysInPlace(places, typed, in: told)
+        return isWhereItWas ? typingStops(insertingRest: true) : typingIsDropped()
+    }
+
+    private func staysInPlace(_ places: [TypedBeforeClick], _ typed: [String], in told: WireContext) -> Bool {
+        places.isEmpty || places.contains { $0.stepsToTheEnd == 0 } || standsAtTheCaret(typed, in: told)
+    }
+
+    private func staysAfterClick(_ places: [TypedBeforeClick], _ typed: [String], in told: WireContext) -> Bool {
+        if let newest = places.first { return newest.stepsToTheEnd == 0 }
+        let tellsNothing = told.after == nil
+        let isAsLastTold = told.selection?.isEmpty == true && told.selection == context?.selection && told.before == context?.before
+        return tellsNothing || isAsLastTold || standsAtTheCaret(typed.filter { !$0.isEmpty }, in: told)
+    }
+
+    private func standsAtTheCaret(_ typed: [String], in told: WireContext) -> Bool {
+        told.keepsNoDraft && typed.contains { TypedBeforeClick.stands($0, rightBeforeTheCaretIn: told) }
     }
 
     func restFollowsClick() {
