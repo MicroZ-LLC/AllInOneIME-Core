@@ -1,15 +1,16 @@
 import Foundation
 
 extension TypedPinyin {
-    public func standing(in textBefore: String, isAllOfIt: Bool = true) -> TypedPinyin? {
+    public func standing(in textBefore: String, isAllOfIt: Bool = true, earlier: TypedEarlier = TypedEarlier()) -> TypedPinyin? {
         var text = Self.plain(textBefore.suffix(PinyinSelection.maxLetters + 1))
-        guard !letters.isEmpty, !isJoined(to: text) else { return nil }
+        let joined = isJoined(to: text)
+        guard !letters.isEmpty, !joined || earlier.count > 0 else { return nil }
         if !isAllOfIt || text.count < textBefore.count { text = String(text.drop { Self.isOfAWord($0) || $0 == "'" }) }
         var field = TypedPinyin()
         field.typed(text)
         guard !field.letters.isEmpty, field.blank == blank else { return nil }
-        let own = ownWords(of: field)
-        guard !own.isEmpty else { return nil }
+        let own = ownWords(of: field, earlier.words(before: self))
+        guard !own.isEmpty, !joined || own.count >= words.count else { return nil }
         return TypedPinyin(words: own, blank: blank, before: own.count == field.words.count ? field.before : .blank)
     }
 
@@ -17,13 +18,21 @@ extension TypedPinyin {
         text.lowercased().hasSuffix(letters.lowercased()) && Self.kind(of: text.dropLast(letters.count).last) == .text
     }
 
-    private func ownWords(of field: TypedPinyin) -> [String] {
-        var earlier = words[...], own: [String] = []
+    private func ownWords(of field: TypedPinyin, _ earlier: [String]) -> [String] {
+        var run = words[...], others = earlier, own: [String] = []
         for (at, word) in field.words.enumerated().reversed() {
             let begins = at == 0 && field.before != .blank
-            guard let found = earlier.lastIndex(where: { Self.isTyped(word, as: $0, begins: begins) }) else { break }
-            own.append(Self.cased(word, as: earlier[found]))
-            earlier = earlier[..<found]
+            func isIt(_ typed: String) -> Bool { Self.isTyped(word, as: typed, begins: begins) }
+            if let found = run.lastIndex(where: isIt) {
+                own.append(Self.cased(word, as: run[found]))
+                run = run[..<found]
+            } else if let found = others.lastIndex(where: isIt),
+                field.words.filter({ $0.lowercased() == word.lowercased() }).count <= (words + earlier).filter(isIt).count
+            {
+                own.append(Self.cased(word, as: others.remove(at: found)))
+            } else {
+                break
+            }
         }
         return own.reversed()
     }
