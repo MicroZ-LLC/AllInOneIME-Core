@@ -18,7 +18,9 @@ public struct CommandShelf: Equatable, Sendable {
             }
         }
 
-        public static func of(_ command: Command) -> Tile { command.isAddon ? .addon(command.name) : .builtin(command.name) }
+        public static func of(_ command: Command) -> Tile {
+            command.isAddon ? .addon(command.name) : .builtin(command.preset?.defaultName ?? command.name)
+        }
 
         public var tab: Tab {
             switch self {
@@ -27,9 +29,14 @@ public struct CommandShelf: Equatable, Sendable {
             case .add, .own, .refused: return .mine
             }
         }
+
+        var isFixed: Bool {
+            guard case let .builtin(name) = self else { return false }
+            return !PresetCommand.allCases.contains { $0.defaultName == name }
+        }
     }
 
-    public enum Heading: String, Sendable { case yours, installed, available, plugins, builtin, mine }
+    public enum Heading: String, Sendable { case removable, fixed, installed, available, plugins, builtin, mine }
 
     public struct Section: Equatable, Sendable {
         public var heading: Heading
@@ -91,8 +98,10 @@ public struct CommandShelf: Equatable, Sendable {
         var shelf = build(tab: .plugins, query: query, plugins: plugins, unloaded: unloaded, addons: addons, builtins: builtins, own: own)
         guard terms(query).isEmpty else { return shelf }
         let installed = shelf.sections.filter { $0.heading == .installed }.flatMap(\.tiles)
-        let yours = Section(heading: .yours, tiles: (builtins + own).map(\.tile) + installed + (adds ? [.add] : []))
-        shelf.sections = ([yours] + shelf.sections.filter { $0.heading == .available }).filter { !$0.tiles.isEmpty }
+        let had = (builtins + own).map(\.tile) + installed
+        let removable = Section(heading: .removable, tiles: had.filter { !$0.isFixed } + (adds ? [.add] : []))
+        let fixed = Section(heading: .fixed, tiles: had.filter(\.isFixed))
+        shelf.sections = ([removable, fixed] + shelf.sections.filter { $0.heading == .available }).filter { !$0.tiles.isEmpty }
         return shelf
     }
 

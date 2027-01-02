@@ -61,6 +61,7 @@ struct WireConversationPrivilegeTests {
     func aReportThatMayNotBeSentIsKeptAndThePanelSaysSo(integrity: WirePeer.Integrity) throws {
         let engine = TestEngine()
         let session = try openSession(in: engine, peer: WirePeer(pid: 9999, integrity: integrity))
+        session.composer.report.usesAI = { false }
         press(letters("reportissue") + [tab] + letters("flickers") + [enter], in: session)
         #expect(session.composer.phase == .choosing, "\(session.composer.phase)")
         press([enter], in: session)

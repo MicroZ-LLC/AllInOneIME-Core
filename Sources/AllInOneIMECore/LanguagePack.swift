@@ -118,7 +118,9 @@ public enum LanguagePackError: Error, LocalizedError, Equatable {
         case .cancelled: return "Cancelled"
         case let .removed(id): return "\(id) was removed meanwhile; nothing was installed"
         case .doesNotType:
-            return tr("新版本在这台 Mac 上打不出字，继续用装着的版本", "The new version did not type on this Mac; the installed one stays in use")
+            return Platform.current.terms.device == .mac
+                ? tr("新版本在这台 Mac 上打不出字，继续用装着的版本", "The new version did not type on this Mac; the installed one stays in use")
+                : tr("新版本在这台电脑上打不出字，继续用装着的版本", "The new version did not type on this PC; the installed one stays in use")
         }
     }
 

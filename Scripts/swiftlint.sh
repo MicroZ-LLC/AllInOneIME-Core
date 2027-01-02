@@ -2,8 +2,8 @@
 # SwiftLint at a pinned version, against today's violations: fails on a violation of .swiftlint.yml's rules that isn't
 # in .swiftlint.baseline.json, so new code has to meet the rules while old code is fixed as it is touched (a line of
 # a baselined violation that changes is new again). Downloads SwiftLint once from its GitHub release (macOS: the
-# universal portable binary; Linux: the static one), checks its SHA-256, and keeps it in ~/.cache/allinoneime (or
-# $ALLINONEIME_TOOL_CACHE): no Homebrew, nothing in the repository. Run by `make lint`.
+# universal portable binary; Linux: the one that loads the toolchain's SourceKit, as the static one skips custom_rules),
+# checks its SHA-256, and keeps it in ~/.cache/allinoneime (or $ALLINONEIME_TOOL_CACHE): no Homebrew, nothing in the repository. Run by `make lint`.
 # It lints the repository it is run in, from that repository's root: the .swiftlint.yml and .swiftlint.baseline.json
 # there. This repository's `make lint` runs it here; the macOS shell runs this same copy (from its checkout of this
 # package) in its own root, so the version and its checksums are kept in one place.
@@ -26,9 +26,9 @@ fi
 case "$(uname -s)-$(uname -m)" in
 Darwin-*) asset=portable_swiftlint.zip binary=swiftlint
           sha=c1e429b0599cf1b516f369a2d9ec04eaf0e436f3c12b637df8851fa52ff694d0 ;;
-Linux-x86_64) asset=swiftlint_linux_amd64.zip binary=swiftlint-static
+Linux-x86_64) asset=swiftlint_linux_amd64.zip binary=swiftlint
           sha=caeed6f4a679c35539ffaf124f6c4ab4a8416917f7d8796279dc52b74026059d ;;
-Linux-aarch64 | Linux-arm64) asset=swiftlint_linux_arm64.zip binary=swiftlint-static
+Linux-aarch64 | Linux-arm64) asset=swiftlint_linux_arm64.zip binary=swiftlint
           sha=9ffa52f478e6d8eb485d37d14715ffac90abc81c58f3370d598bf75be05605f8 ;;
 *) echo "swiftlint: no SwiftLint $VERSION download for $(uname -sm)" >&2; exit 2 ;;
 esac
@@ -71,7 +71,17 @@ EOF
     exec "$swiftlint" lint --quiet --strict
     ;;
 '')
-    if ! "$swiftlint" lint --quiet --strict --baseline "$baseline"; then
+    said=$(mktemp)
+    status=0
+    "$swiftlint" lint --quiet --strict --baseline "$baseline" 2>"$said" || status=$?
+    cat "$said" >&2
+    if grep -q 'Skipping enabled rule' "$said"; then
+        rm -f "$said"
+        echo "swiftlint: an enabled rule didn't run (above): this machine has no SourceKit for it" >&2
+        exit 1
+    fi
+    rm -f "$said"
+    if [ "$status" != 0 ]; then
         echo "swiftlint: new violations (above). Fix them; where a rule is wrong for a line, disable it on that line with" >&2
         echo "  the reason: // swiftlint:disable:next <rule> - <why>. Only renamed a file? Scripts/swiftlint.sh --write-baseline" >&2
         exit 1

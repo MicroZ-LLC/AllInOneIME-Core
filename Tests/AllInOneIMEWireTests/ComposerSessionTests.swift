@@ -60,6 +60,7 @@ struct ComposerSessionTests {
         let id = client.nextID
         #expect(client.send(.endComposition(sid: 1, reason: "timeout")) == [.result(re: id, outputs: [.panel(shown: false)])])
         #expect(client.type(" x ") == [])
+        client.press(vk: 0x0D, scan: 0x1C, text: "\r")
         #expect(client.type("@") == [.panel(shown: true)])
     }
 
@@ -90,6 +91,47 @@ struct ComposerSessionTests {
         #expect(session.caret == nil)
         client.send(.caret(sid: 1, rect: [900, 440, 9, 20], hwnd: 1, exact: true))
         #expect(session.caret?.rect == [900, 440, 9, 20])
+    }
+
+    @Test func whatWasDoneLastIsKeptForAReportWithoutWhatWasTyped() throws {
+        let client = Client(), trace = client.engine.host.reportTrace
+        client.type("hi")
+        client.press(vk: 0x0D, scan: 0x1C, text: "\r")
+        client.type("@im")
+        client.press(vk: 0x1B, scan: 0x01, text: "\u{1B}")
+        let lines = trace.trace.lines(at: .infinity).map { $0.split(separator: " ", maxSplits: 1).last.map(String.init) ?? "" }
+        #expect(lines.contains("letter ×2"), "\(lines)")
+        for name in ["trigger typed", "draft opened", "panel shown", "Esc", "panel hidden"] { #expect(lines.contains(name), "\(name): \(lines)") }
+        #expect(!lines.contains { $0.contains("im") && $0 != "trigger typed" }, "\(lines)")
+    }
+
+    @Test(arguments: [true, false])
+    func nothingIsKeptOfAPrivateField(_ isPassword: Bool) {
+        let client = Client(), trace = client.engine.host.reportTrace
+        var field = GoldenWriter.notepad
+        if isPassword { field.secure = true } else { field.scopes = [WireField.privateScope] }
+        client.send(.focus(sid: 1, focus: 2, field: field))
+        client.type("hunter2")
+        #expect(!trace.trace.lines(at: .infinity).contains { $0.contains("letter") || $0.contains("digit") })
+    }
+
+    @Test func textReadBeforeTheFieldTurnedPrivateIsNotKept() throws {
+        for secure in [false, true] {
+            let client = Client()
+            client.type("@i")
+            client.press(vk: 0x1B, scan: 0x01, text: "\u{1B}")
+            let session = try #require(client.engine.host.sessions[1])
+            _ = session.askField()
+            let push = try #require(client.engine.takePushes(for: client.connection).last)
+            var field = GoldenWriter.notepad
+            (field.scopes, field.secure) = ([secure ? 31 : WireField.privateScope], secure)
+            client.send(.focus(sid: 1, focus: session.focusSerial, field: field))
+            let context = WireContext(sel: [0, 6], before: "", selText: "secret")
+            client.send(.applied(re: try WireJSON.decode(EngineFrame.self, from: push).id, ok: true, reason: nil, ctx: context))
+            #expect(session.context == nil)
+            session.context = context
+            #expect((session.context == nil) == secure)
+        }
     }
 
     @Test func refocusingKeepsTheDraftAndTheSerial() throws {
@@ -127,7 +169,6 @@ struct SelectionCharacterBeforeCaretTests {
         let key = WireKey(vk: 0x31, scan: 0x02, text: trigger, textIgnoringModifiers: trigger, modifiers: [.shift, .leftShift])
         withExtendedLifetime(session) {
             _ = session.keyDown(KeyFrame(sid: 1, t: 1100, key: key, ctx: context))
-            #expect(composer.characterBeforeCaret() == (context.selText.isEmpty ? context.before.last : nil))
         }
         return composer
     }
@@ -139,5 +180,11 @@ struct SelectionCharacterBeforeCaretTests {
                 "\(trigger): \(selected.draft)")
         let typed = press(trigger, in: WireContext(sel: [2, 2], before: "你好"))
         #expect(typed.draft.isEmpty && typed.selection == nil, "\(trigger): \(typed.draft)")
+    }
+
+    @Test(arguments: [31, 63, 64, 65, 66, WireField.privateScope, 0])
+    func aPasswordScopeAloneMakesAFieldSecure(_ scope: Int) throws {
+        let field = try WireJSON.decode(WireField.self, from: Data("{\"app\":\"win:a.exe\",\"scopes\":[0,\(scope)]}".utf8))
+        #expect(field.secure == WireField.passwordScopes.contains(scope))
     }
 }

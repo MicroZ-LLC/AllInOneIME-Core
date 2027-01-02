@@ -47,8 +47,8 @@ extension SettingsSchema {
                 field.status = tr(
                     "建议关着，这些补全不会出现：在「命令」→「脚本、来源和建议」里打开。",
                     "Suggestions are off, so these completions don't show: turn them on in Commands → Scripts, Sources and Suggestions.")
-            } else if holds, let status = suggestionStatuses.first(where: { $0.plugin == plugin.name && $0.source == source.name }) {
-                field.status = status.summary()
+            } else if holds {
+                listState(of: source, CompletionSourceKey(plugin: plugin.name, source: source.name), on: &field)
             }
             add(field, to: &fields) { store.config.setCompletionSource(source, of: plugin, enabled: Self.bool($0)) }
         }
@@ -98,6 +98,23 @@ extension SettingsSchema {
         return fields
     }
 
+    mutating func listState(of source: CompletionSource, _ key: CompletionSourceKey, on field: inout Field) {
+        if let status = suggestionStatuses.first(where: { $0.plugin == key.plugin && $0.source == key.source }) {
+            field.status = status.summary()
+        } else if source.list, refreshSuggestions != nil {
+            field.status = tr("还没加载过：第一次用到时加载。", "Not loaded yet: it loads the first time you use it.")
+        }
+        guard source.list, let refreshSuggestions else { return }
+        field.actions = [SettingsAction.reload]
+        handlers[field.id] = { action in
+            guard action.name == SettingsAction.reload else {
+                return .failure(SettingsProblem(.notChangeable, field: action.field, message: SettingsService.notChangeable))
+            }
+            refreshSuggestions(key)
+            return .success(SettingsActionOutcome())
+        }
+    }
+
     mutating func commandListSwitch(_ fieldID: String, id: String, to fields: inout [Field]) {
         let store = store
         add(
@@ -116,17 +133,15 @@ extension SettingsSchema {
         let enter = terms.enter
         var code = choice(
             "codingLanguage", tr("代码", "Code"),
-            platform == .windows
-                ? tr("Windows 上还不能切到代码输入：这里的设置先保存着。", "Windows doesn't type in Code yet: what you set here is kept for when it does.")
-                : config.switchKey == .capsLock
-                    ? tr(
-                        "排在输入语言后面，按大写锁定键切到它：打字母，光标下面列出这种编程语言的关键字、代码片段和输入框里已有的词，\(enter) 或 Tab 插入。",
-                        "An input after the languages, a press of Caps Lock away: you type letters, and the rows under the caret offer this coding language's keywords and snippets and the words already in the field; \(enter) or Tab inserts."
-                    )
-                    : tr(
-                        "排在输入语言后面，单按 Shift 切到它：打字母，光标下面列出这种编程语言的关键字、代码片段和输入框里已有的词，\(enter) 或 Tab 插入。",
-                        "An input after the languages, a tap of Shift away: you type letters, and the rows under the caret offer this coding language's keywords and snippets and the words already in the field; \(enter) or Tab inserts."
-                    ),
+            config.switchKey == .capsLock
+                ? tr(
+                    "排在输入语言后面，按大写锁定键切到它：打字母，光标下面列出这种编程语言的关键字、代码片段和输入框里已有的词，\(enter) 或 Tab 插入。",
+                    "An input after the languages, a press of Caps Lock away: you type letters, and the rows under the caret offer this coding language's keywords and snippets and the words already in the field; \(enter) or Tab inserts."
+                )
+                : tr(
+                    "排在输入语言后面，单按 Shift 切到它：打字母，光标下面列出这种编程语言的关键字、代码片段和输入框里已有的词，\(enter) 或 Tab 插入。",
+                    "An input after the languages, a tap of Shift away: you type letters, and the rows under the caret offer this coding language's keywords and snippets and the words already in the field; \(enter) or Tab inserts."
+                ),
             value: config.codingLanguage.map(JSON.string) ?? .null,
             choices: [(Choice(nil, tr("不用", "Not added")), nil)]
                 + CodingLanguagePack.choices(config, installed: packs).map { choice in

@@ -116,6 +116,15 @@ struct SessionTextTests {
         }
     }
 
+    @Test func theNamesOneTestSetsAreNotAnothers() {
+        let first = UIText.ScopedInterface(choice: "en"), second = UIText.ScopedInterface(choice: "en")
+        let names = { (UIText.noteDestinationName, UIText.agentName) }
+        UIText.$scopedInterface.withValue(first) { (UIText.noteDestinationName, UIText.agentName) = ("First", "One") }
+        UIText.$scopedInterface.withValue(second) { (UIText.noteDestinationName, UIText.agentName) = ("Second", "Two") }
+        #expect(UIText.$scopedInterface.withValue(first, operation: names) == ("First", "One"))
+        #expect(UIText.$scopedInterface.withValue(second, operation: names) == ("Second", "Two"))
+    }
+
     @Test func menuAndSettingsRules() {
         #expect(SessionText.toggled("口语", in: ["正式", "润色"]).last == "口语")
         #expect(!SessionText.toggled("润色", in: ["正式", "润色"]).contains("润色"))

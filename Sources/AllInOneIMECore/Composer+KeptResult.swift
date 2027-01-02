@@ -1,11 +1,15 @@
 import Foundation
 
 struct KeptLinks {
+    let showing = KeptResultStore.Showing()
     var summary: () -> KeptResult.Summary? = { nil }
     var take: () -> Composer.ResultState? = { nil }
     var reopened: Composer.ResultState?
     var ticket: FieldTicket?
     var shown: (result: KeptResult, clears: Int)?
+    var picked: Command?
+    var isPrivate = false
+    var inserted: InsertedResult?
 }
 
 extension Composer {
@@ -27,6 +31,17 @@ extension Composer {
     public var lastResult: () -> KeptResult.Summary? {
         get { replyState.kept.summary }
         set { replyState.kept.summary = newValue }
+    }
+
+    private var countedCommand: Command? {
+        guard let command = activeCommand, command.kind == .convert || command.kind == .generate, recalled == nil, !modeTranslating
+        else { return nil }
+        return command
+    }
+
+    func putIn(_ text: String, isResult: Bool) -> [Effect] {
+        replyState.kept.picked = isResult ? countedCommand : nil
+        return typesResults ? finish(committing: "", selection: .replaced) + [.typeOut(text)] : finish(committing: text)
     }
 
     public var showsReopenedResult: Bool { replyState.kept.reopened != nil && isLevelTwo }

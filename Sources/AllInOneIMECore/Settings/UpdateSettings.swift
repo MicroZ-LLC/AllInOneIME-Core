@@ -42,7 +42,9 @@ extension SettingsSchema {
                     ),
                     config.installsUpdates, platforms: [.windows]), to: &fields
             ) { store.config.installsUpdates = Self.bool($0) }
+            notifiesUpdates(&fields)
         }
+        betaUpdates(&fields)
         add(
             toggle(
                 "sendsInstallID", tr("每日检查更新时附带匿名安装 ID", "Send an anonymous install ID with the daily update check"),

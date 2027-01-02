@@ -7,8 +7,8 @@ struct InlineAnswerLine: Sendable {
 
     static let chineseNumerals: Set<Character> = Set("零〇一二两兩三四五六七八九十百千万萬点點")
     private static let ordinals: Set<Character> = Set("第几幾数數")
-    private static let joinsNumber: Set<Character> = Set("+-−–/.'$€£¥￥#_@&=^*×÷%\\")
-    private static let longestNumber = 12
+    static let joinsNumber: Set<Character> = Set("+-－−–/.'$€£¥￥#_@&=^*×÷%\\")
+    static let longestNumber = 12
 
     init(_ line: some StringProtocol, startsLine: Bool = true) {
         characters = Array(line)
@@ -50,7 +50,7 @@ struct InlineAnswerLine: Sendable {
         return Int(String(characters[(end - digits)..<end]))
     }
 
-    mutating func takeNumber() -> Double? {
+    mutating func takeNumber(longest: Int = longestNumber, after signs: Set<Character> = []) -> Double? {
         guard let last else { return nil }
         let isArabic = last.isASCII && last.isNumber
         guard isArabic || Self.chineseNumerals.contains(last) else { return nil }
@@ -59,9 +59,9 @@ struct InlineAnswerLine: Sendable {
                 isArabic ? $0.isASCII && $0.isNumber || $0 == "." || $0 == "," : Self.chineseNumerals.contains($0)
             }.reversed())
         if written.first == "," { written.removeFirst() }
-        guard written.count <= Self.longestNumber, let value = isArabic ? Self.arabic(written) : Self.chinese(written) else { return nil }
+        guard written.count <= longest, let value = isArabic ? Self.arabic(written) : Self.chinese(written) else { return nil }
         end -= written.count
-        return startsNumber ? value : nil
+        return startsNumber || self.last.map(signs.contains) == true ? value : nil
     }
 
     mutating func takeWhole(_ range: ClosedRange<Int>) -> Int? {

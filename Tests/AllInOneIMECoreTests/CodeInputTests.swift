@@ -275,7 +275,7 @@ struct CodeInputTests {
 
             let windows = SettingsService(store: SettingsStore(configURL: url), platform: .windows, library: PluginLibrary(directory: plugins),
                                           secrets: .inMemory())
-            #expect(windows.document().field("codingLanguage")?.help == "Windows doesn't type in Code yet: what you set here is kept for when it does.")
+            #expect(windows.document().field("codingLanguage")?.help == service.document().field("codingLanguage")?.help?.replacing("⏎", with: "Enter"))
         }
     }
 
@@ -286,10 +286,10 @@ struct CodeInputTests {
             let before = field.host.outputs.count
             field.host.modifiers(ModifierChange(key: .modifier(.shift, .left), modifiers: [.shift, .leftShift], timestamp: world.clock.timestamp))
             field.noteTimers()
-            world.clock.advance(0.6)
+            world.clock.advance(1.1)
             field.fireTimers()
             #expect(Self.said(field, since: before) == ["Keep holding"] && !world.translateAsYouType, "\(Self.said(field, since: before))")
-            world.clock.advance(0.6)
+            world.clock.advance(1.1)
             field.fireTimers()
             field.host.modifiers(ModifierChange(key: .modifier(.shift, .left), modifiers: [], timestamp: world.clock.timestamp))
             #expect(world.translateAsYouType, "on")
@@ -312,9 +312,9 @@ struct CodeInputTests {
             let before = field.host.outputs.count
             field.host.modifiers(ModifierChange(key: .modifier(.shift, .left), modifiers: [.shift, .leftShift], timestamp: world.clock.timestamp))
             field.noteTimers()
-            world.clock.advance(0.6)
+            world.clock.advance(1.1)
             field.fireTimers()
-            world.clock.advance(0.6)
+            world.clock.advance(1.1)
             field.fireTimers()
             field.host.modifiers(ModifierChange(key: .modifier(.shift, .left), modifiers: [], timestamp: world.clock.timestamp))
             let said = Self.said(field, since: before)

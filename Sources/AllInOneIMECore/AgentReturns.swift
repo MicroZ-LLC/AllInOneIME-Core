@@ -14,6 +14,8 @@ public struct AgentPlace: Equatable, Sendable {
         self.pane = pane
     }
 
+    public static var apps: Set<String> { FieldPlace.chatAppsWhoseFieldNamesTheChat }
+
     static let request = """
         This was asked from the message box of a chat. Your last message is put in that box as a draft, for the person \
         to read and send themselves; you never send it. So make your last message the text of that chat message and \
@@ -28,13 +30,13 @@ public struct AgentPlace: Equatable, Sendable {
 
     public static func asked(_ prompt: String) -> String { prompt + "\n\n" + request }
 
-    static func askedAnywhere(_ prompt: String) -> String { prompt + "\n\n" + requestAnywhere }
+    public static func askedAnywhere(_ prompt: String) -> String { prompt + "\n\n" + requestAnywhere }
 
     public static func question(in prompt: String) -> String {
         [request, requestAnywhere].first { prompt.hasSuffix("\n\n" + $0) }.map { String(prompt.dropLast($0.count + 2)) } ?? prompt
     }
 
-    static var started: String { tr("已交给 Claude，做完会放回这个输入框", "Claude is on it; the result comes back to this box") }
+    public static var started: String { tr("已交给 Claude，做完会放回这个输入框", "Claude is on it; the result comes back to this box") }
 
     func holds(_ field: AgentField) -> Bool { isSame(app: field.app, place: field.place, pane: field.pane) }
 

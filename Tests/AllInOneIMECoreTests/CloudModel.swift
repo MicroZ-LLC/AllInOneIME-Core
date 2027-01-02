@@ -85,12 +85,14 @@ final class CloudModel: @unchecked Sendable {
         return true
     }
 
-    func release(_ text: String) {
+    func release(_ text: String) { release(CloudAutocomplete.answers(text)) }
+
+    func release(_ response: StubURLProtocol.Response) {
         let waiting = lock.withLock {
             defer { held = [] }
             return held
         }
-        for loading in waiting { loading.load(CloudAutocomplete.answers(text)) }
+        for loading in waiting { loading.load(response) }
     }
 
     private func key(of provider: Provider, signedIn: Bool) -> String? { provider == .hosted && signedIn ? Self.session : nil }

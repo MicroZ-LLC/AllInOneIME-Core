@@ -66,6 +66,19 @@ struct AutoLanguageSwitchTests {
         }
     }
 
+    @Test(arguments: [false, true]) func aSwitchBeforeTheFirstReadIsItsConversationsToo(_ typesToo: Bool) async {
+        await withInterfaceLanguage("en") {
+            let learned = rig.newLearned()
+            let host = rig.host(learned: learned)
+            rig.tapShift(host)
+            if typesToo { host.type("ok ") }
+            #expect(learned.conversationLanguage(rig.key("general - Acme")) == nil, "the title isn't read yet")
+            rig.answer(host)
+            #expect(host.composer.inputLanguage == .english)
+            #expect(learned.conversationLanguage(rig.key("general - Acme")) == .english)
+        }
+    }
+
     @Test func aSwitchWithNoReadOnItsWayIsKeptAtOnce() async {
         await withInterfaceLanguage("en") {
             let learned = rig.newLearned()

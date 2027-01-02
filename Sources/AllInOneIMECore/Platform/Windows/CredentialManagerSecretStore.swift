@@ -3,8 +3,11 @@ import Foundation
 import WinSDK
 
 extension APIKeys.Keychain {
-    public static let credentialManager = credentialManager(
-        service: APIKeys.service, folder: CorePaths.dataDir.appendingPathComponent("Secrets", isDirectory: true))
+    public static let credentialManager = credentialManager(service: APIKeys.service)
+
+    public static func credentialManager(service: String) -> APIKeys.Keychain {
+        credentialManager(service: service, folder: CorePaths.dataDir.appendingPathComponent("Secrets", isDirectory: true))
+    }
 
     static func credentialManager(service: String, folder: URL) -> APIKeys.Keychain {
         let store = CredentialStore(service: service, folder: folder)

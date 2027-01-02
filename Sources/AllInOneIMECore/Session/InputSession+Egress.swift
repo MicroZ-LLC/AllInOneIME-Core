@@ -99,6 +99,7 @@ extension InputSession {
     }
 
     func launch(_ command: CustomCommand, on input: String) {
+        guard !takesEffect(.launchInTerminal(argv: command.argv ?? [])) else { return }
         leaving(command.substituted(input), from: fieldSession, withheld: composer.messages.secureInputCommand) {
             [weak self] sent, verdict in
             guard let self, self.launchInTerminal(command.arguments(for: sent)) else { return }

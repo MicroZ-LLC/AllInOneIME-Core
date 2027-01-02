@@ -504,7 +504,7 @@ struct IconTokenTests {
 
     @Test func eachBuiltInCommandHasItsOwn() {
         let builtins = [Command.improve, .translate, .question, .reply, .agent, .open, .note, .reminder, .js, .tasks,
-                        .settings, .imessage, .reportIssue]
+                        .settings, .imessage, .reportIssue, .stats, .lockKeyboard]
         let glyphs = builtins.map { IconToken.command($0).glyph }
         #expect(Set(glyphs.map { "\($0)" }).count == builtins.count, "one each")
         #expect(glyphs.allSatisfy { if case let .builtin(builtin) = $0 { return builtin != .command } else { return false } })
@@ -514,7 +514,7 @@ struct IconTokenTests {
     @Test func theBuiltInsAreTheListAShellMaps() {
         #expect(IconToken.Builtin.allCases.map(\.rawValue) == [
             "improve", "translate", "question", "reply", "agent", "open", "note", "reminder", "javascript",
-            "tasks", "settings", "message", "reportIssue", "stats", "command", "plugin", "link", "prompt", "run",
+            "tasks", "settings", "message", "reportIssue", "stats", "lockKeyboard", "command", "plugin", "link", "prompt", "run",
             "terminal", "snippet", "scriptInsert", "scriptShow", "scriptList", "scriptSilent", "scriptBackground",
             "scriptStatus", "done", "working", "needsYou", "image",
         ])

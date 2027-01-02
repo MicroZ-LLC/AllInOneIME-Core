@@ -4,128 +4,191 @@ import Foundation
 public final class ComposerSession: @unchecked Sendable {
     public let sid: UInt32
     public let peer: WirePeer
-    public let composer: Composer
+    var thread = WireThread.unknown
+    public let input: InputSession
     public private(set) var field: WireField
     public private(set) var focusSerial: UInt32 = 0
     public private(set) var isFocused = false
-    public private(set) var context: WireContext?
-    public private(set) var caret: (rect: [Int], hwnd: UInt64?, exact: Bool)?
+    public internal(set) var context: WireContext? { didSet { if field.secure, context != nil { context = nil } } }
+    public private(set) var caret: WireCaret?
     public let allowsForeground: Bool
 
     let host: WireHost
     let enqueue: @Sendable (@escaping @Sendable () -> Void) -> Void
     var pushOutputs: ([Output]) -> Void = { _ in }
     var askField: () -> UInt32? = { nil }
+    var onEvent: ((SessionEvent) -> Void)?
+    var lastPush: UInt32?
     let log: @Sendable (String) -> Void
 
-    public var makeClipboardList: ((ComposerSession) -> ClipboardList?)?
-    var clipboardList: ClipboardList?
-    var clipboardNow: String?
-    var clipboardAsked: (id: Int, version: UInt32?)?
-    var clipboardVersion: UInt32?
-    var imagePaste: (number: Int, focus: UInt32) = (0, 0)
-    var pastePassesUntil: TimeInterval = 0
-
-    public var makeAutocomplete: ((ComposerSession) -> AutocompleteLine?)?
-    var suggesting = Suggesting()
-
-    private var panelShown = false
-    private var secureNoticeShown = false
-    private var alive = true
+    var origin = Origin.async
+    var givesForeground = false
+    var pasting = ClipboardPasting()
+    var ghostShowing = GhostShowing()
+    var typedNow = ""
+    var deadKey: String?
+    private(set) var panelShown = false
+    var capsLockGoesOff = false
+    private(set) var leaving = false, privacyTurn = 0
+    var holding = KeyHolding()
+    private(set) var holdsKey = false
+    var inputMode = InputModeTelling()
+    public private(set) var keysTyped = 0
+    var drafts: DraftKeeper?
+    var draftPlace: DraftPlace?, draftsKept = 0
+    var typingOut: TypingOut?, restSent: TypingOut?, typedOut = 0, typingUnsure: TypingUnsure?
+    var puttingIn: [UInt32: @Sendable (Bool) -> Void] = [:]
+    var fieldReads: [UInt32: (WireContext?) -> Void] = [:]
+    public internal(set) var alive = true
+    private var lingering: ComposerSession?
     private var keyInForeground: Bool?
 
+    public var composer: Composer { input.composer }
+
     public init(
-        sid: UInt32, field: WireField, peer: WirePeer, composer: Composer, host: WireHost, allowsForeground: Bool,
-        enqueue: @escaping @Sendable (@escaping @Sendable () -> Void) -> Void,
+        sid: UInt32, field: WireField, peer: WirePeer, composer: Composer, keepsComposer: Bool = true, host: WireHost,
+        allowsForeground: Bool, enqueue: @escaping @Sendable (@escaping @Sendable () -> Void) -> Void,
         log: @escaping @Sendable (String) -> Void = { _ in }
     ) {
         self.sid = sid
         self.peer = peer
-        self.composer = composer
         self.host = host
         self.allowsForeground = allowsForeground
         self.enqueue = enqueue
         self.log = log
         self.field = field
         composer.modifierRoles = .windows
-        composer.readSelection = { [unowned self] in
-            guard !self.textStaysHere, let context = self.context, !context.selText.isEmpty, self.host.usesSelection(self) else {
-                return nil
-            }
-            return Composer.Selection(text: context.selText, range: context.selection)
+        let mailbox = Mailbox()
+        input = InputSession(composer: composer, keepsComposer: keepsComposer, services: SessionServices()) { event in
+            mailbox.session?.receive(event)
         }
-        composer.characterBeforeCaret = { [weak self] in
-            guard let context = self?.context, context.selText.isEmpty else { return nil }
-            return context.before.last
-        }
-        composer.tellsBeforeCaret = { [weak self] in self?.context != nil }
-        composer.secureInputActive = { [unowned self] in self.field.secure }
+        mailbox.session = self
         applyIdentity()
+        input.services = host.services(for: self)
+        watchField()
+        watchHeldKeys()
+        watchClipboard()
+        input.takesEffect = { [weak self] in self?.takes($0) ?? false }
+        input.followsTyping = { [weak self] in self?.followsTyping ?? false }
+    }
+
+    private final class Mailbox: @unchecked Sendable {
+        weak var session: ComposerSession?
     }
 
     func focus(serial: UInt32, field newField: WireField?) -> [Output] {
         var outputs: [Output] = []
+        let old = field
         if let newField {
-            let wasSecure = field.secure
             field = newField
-            if newField.keepsNothing { context = nil }
-            applyIdentity()
-            if isFocused { outputs += autocompleteFocused() }
-            if newField.secure, !wasSecure, isFocused {
-                outputs += clipboardLeft()
-                if composer.isComposing { outputs += map(composer.passwordFieldTakesOver(), from: .async) }
+            let leavesPrivate = old.keepsNothing && !newField.keepsNothing
+            if newField.keepsNothing || leavesPrivate {
+                context = nil
+                if newField != old { (typingUnsure, privacyTurn) = (nil, privacyTurn + 1) }
             }
-            if isFocused { host.fieldChanged(in: self) }
+            if newField.keepsNothing != old.keepsNothing { typingForgotten() }
+            if newField.keepsNothing != old.keepsNothing || newField.layout != old.layout { deadKey = nil }
+            applyIdentity()
+            if isFocused, newField.secure && !old.secure || leavesPrivate { outputs += typedGoesIn() }
         }
-        if serial != focusSerial { context = nil }
+        if serial != focusSerial {
+            context = nil
+            if isFocused { (typingOut, restSent) = (nil, nil) }
+        }
         focusSerial = serial
         if !isFocused {
             isFocused = true
-            secureNoticeShown = false
             context = nil
             host.sessionFocused(self)
-            outputs += autocompleteFocused()
+            return outputs + fieldFocused()
         }
-        return outputs
+        guard newField != nil else { return outputs }
+        host.fieldChanged(in: self)
+        guard field != old else { return outputs }
+        typingUnsure = nil
+        return outputs + fieldFocused(again: true)
     }
 
-    func blur() -> [Output] {
+    private func fieldFocused(again: Bool = false) -> [Output] {
+        (fieldReads, inputMode.told) = ([:], nil)
+        if typingOut?.settles == true { typingForgotten() }
+        ghostShowing.left()
+        typingUnsureFocused()
+        if draftPlace.map({ $0.field != field }) ?? false { dropDraft() }
+        let info = fieldInfo
+        var outputs = outputs { again ? input.fieldChanged(info) : input.handle(.focus(info)).outputs }
+        if let kept = host.inputKept(for: self), kept.language.map(composer.inputLanguages.contains) ?? composer.hasCode {
+            composer.setInput(kept)
+        }
+        if textStaysHere {
+            _ = input.fieldTold(nil)
+            outputs += self.outputs { input.hideAgentResult() }
+        }
+        outputs += self.outputs { input.apply(composer.setTranslateMode(host.translateSession(in: self))) }
+        draftFocused()
+        if panelShown { outputs += panelNow() }
+        return outputs + translateChipBack()
+    }
+
+    private func typedGoesIn() -> [Output] {
+        typingForgotten()
+        dropDraft()
+        holding.ends()
+        return outputs { input.apply(composer.passwordFieldTakesOver()) }
+    }
+
+    func blur(toAnotherField: Bool = false, told: WireContext? = nil) -> [Output] {
         guard isFocused else { return [] }
-        let outputs = clipboardLeft() + autocompleteLeft() + map(composer.leaveField(), from: .async) + hidePanel()
-        (isFocused, context) = (false, nil)
+        leaving = true
+        defer { leaving = false }
+        capsLockUp()
+        holding.ends()
+        deadKey = nil
+        let typed = typingLeaves(told)
+        if let told { context = told }
+        input.onLeaving = leaving(toAnotherField: toAnotherField)
+        if toAnotherField, draftWaitsInAnEmptyField() { dropDraft() }
+        let left = outputs { input.handle(.blur).outputs }
+        draftWaits()
+        ghostShowing.left()
+        let outputs = typed + left + hidePanel()
+        (isFocused, context, fieldReads) = (false, nil, [:])
         host.fieldLeft(in: self)
         return outputs
     }
 
     func close() {
         guard alive else { return }
-        for effect in composer.appTookMarkedText() {
-            switch effect {
-            case .hidePanel: host.panel(shown: false, in: self)
-            default: host.perform(effect, in: self)
-            }
-        }
-        autocompleteClosed()
+        capsLockUp()
+        _ = outputs { input.handle(.cancel).outputs + input.handle(.close).outputs }
+        if ghostShowing.up { host.ghostChanged(in: self) }
+        ghostShowing = GhostShowing()
+        putInFails()
         alive = false
+        lingering = input.waitsForPage ? self : nil
         (isFocused, context) = (false, nil)
         host.sessionClosed(self)
     }
 
+    func startsWhatWaited(_ event: SessionEvent) {
+        guard lingering != nil, case .task = event else { return }
+        _ = input.handle(event)
+        if !input.waitsForPage { lingering = nil }
+    }
+
     func endComposition(reason: String) -> [Output] {
-        let effects = reason == "timeout" ? composer.appTookMarkedText() : composer.leaveField()
-        return clipboardLeft() + autocompleteLeft() + map(effects, from: .async) + hidePanel()
+        dropDraft()
+        leaving = true
+        let outputs = outputs { input.handle(reason == "timeout" ? .cancel : .commit).outputs } + hidePanel()
+        leaving = false
+        return outputs + translateChipBack()
     }
 
-    func applied(context: WireContext?, focus: UInt32, read: UInt32? = nil) {
-        guard isFocused, focus == focusSerial else { return }
-        if let context { self.context = context }
-        if let read { autocompleteRead(context, answering: read) }
-    }
-
-    func caretReported(rect: [Int], hwnd: UInt64?, exact: Bool) {
-        caret = (rect, hwnd, exact)
+    func caretReported(rect: [Int], hwnd: UInt64?, exact: Bool, font: String?) {
+        caret = WireCaret(rect: rect, hwnd: hwnd, exact: exact, font: font)
+        input.terminalTold(host.runsWhatIsTyped(self))
         host.caretMoved(in: self)
-        autocompleteCaretMoved()
+        ghostCaretMoved()
     }
 
     func keyDown(_ frame: KeyFrame) -> (handled: Bool, outputs: [Output]) {
@@ -133,133 +196,71 @@ public final class ComposerSession: @unchecked Sendable {
         keyInForeground = nil
         defer { keyInForeground = nil }
         guard let key = Self.read(frame.key) else { return (false, []) }
+        if key.key == .capsLock { return (false, capsLockDown(key, t: frame.t)) }
         if case .modifier = key.key {
-            if frame.key.isRepeat { return (false, []) }
-            return (false, flagsChanged(key, t: frame.t))
+            return (false, frame.key.isRepeat ? [] : modifiersChanged(key, frame))
         }
-        var gate: [Output] = []
-        if field.secure {
-            gate = clipboardLeft()
-            if composer.isComposing { gate += map(composer.passwordFieldTakesOver(), from: .key) }
-            if !secureNoticeShown, !key.text.isEmpty {
-                secureNoticeShown = true
-                host.perform(.notice(Self.secureNotice), in: self)
-            }
-            return (false, gate)
+        let ended = outputs { input.shiftHoldEnds() }, typed = typingOutBeforeKey(key, frame.ctx)
+        if typed.handled { return (true, ended + typed.outputs) }
+        drafts?.typedIn(self)
+        let before = ended + typed.outputs + settleDraft(frame.ctx)
+        let (handled, outputs) = typedOnLayout(frame, key)
+        return (handled, before + outputs)
+    }
+
+    func keyPressed(_ frame: KeyFrame, _ key: ReadKey) -> (handled: Bool, outputs: [Output]) {
+        keysTyped += 1
+        if !field.secure, composer.translateMode != nil { host.typedWhileTranslating(in: self) }
+        var event = key.event(modifiers: key.modifiers.subtracting(.sides))
+        if isOwnPaste(event) { return (false, []) }
+        if event.isRepeat, input.isPasteAnywhere(event) { return (clipboardActive, []) }
+        if clipboardActive { event = Self.withoutHeldControl(event) }
+        clipboardMayOpen(event)
+        if frame.ctx == nil { clickedUnseen() }
+        let gone = ghostBeforeKey(event, frame.ctx)
+        var response = SessionResponse()
+        pasting.keysFollow = input.clipboardPutsOnFound
+        defer { pasting.keysFollow = false }
+        let listed = clipboardShown, composing = composer.isComposing
+        _ = acting(from: .key) {
+            response = input.handle(.key(event, told(frame.ctx)))
+            if !composing, composer.isComposing { response.outputs += input.fieldTold(ticket) }
+            return []
         }
-        secureNoticeShown = false
-        if let written = composer.selection?.range, let now = frame.ctx?.selection, now != written {
-            log("session \(sid): the selection moved under a command: given up")
-            gate += map(composer.selectionMoved(), from: .key)
-        }
-        let event = key.event(modifiers: key.modifiers.subtracting(.sides))
-        let list = clipboardKey(event)
-        gate += list.outputs
-        if let handled = list.handled { return (handled, gate + autocompleteLeft()) }
-        let suggestion = autocompleteBeforeKey(event)
-        gate += suggestion.outputs
-        if suggestion.handled { return (true, gate) }
-        let response = composer.handleKeyDown(event)
-        gate += map(response.effects, from: .key)
-        return (response.handled, gate + autocompleteAfterKey(event, response))
+        typedNow = response.handled || !event.modifiers.isDisjoint(with: [.command, .control]) ? "" : event.printableText ?? ""
+        ghostAfterKey(event, response, typed: typedNow)
+        let outputs = gone + outputs(from: .key, listed: listed) { response.outputs }
+        typedNow = ""
+        let passedOn = pasting.takePassedOn()
+        return (response.handled && !passedOn, outputs + translateChipBack())
     }
 
     func keyUp(_ frame: KeyFrame) -> (handled: Bool, outputs: [Output]) {
+        keyInForeground = nil
         if let context = frame.ctx { self.context = context }
-        guard let key = Self.read(frame.key), case .modifier = key.key, !field.secure else { return (false, []) }
-        return (false, flagsChanged(key, t: frame.t))
+        let key = Self.read(frame.key)
+        if key?.key == .capsLock { capsLockUp() }
+        guard let key, case .modifier = key.key else { return (false, []) }
+        return (false, modifiersChanged(key, frame))
     }
 
-    private func flagsChanged(_ key: ReadKey, t: UInt64) -> [Output] {
-        guard !field.secure else { return [] }
-        let change = ModifierChange(key: key.key, modifiers: key.modifiers, timestamp: Double(t) / 1000)
-        if let outputs = clipboardModifiers(change) { return outputs }
-        return map(composer.handleFlagsChanged(key: change.key, modifiers: change.modifiers, timestamp: change.timestamp), from: .key)
-    }
-
-    public enum Origin: Sendable { case key, click, async }
-
-    public func feed(from origin: Origin = .async, _ body: @escaping @Sendable (Composer) -> [Composer.Effect]) {
-        enqueue { [self] in
-            guard alive else { return }
-            run(from: origin, body)
-        }
-    }
-
-    public func look(_ body: @escaping @Sendable (Composer?) -> Void) {
-        enqueue { [self] in body(alive ? composer : nil) }
-    }
-
-    func run(from origin: Origin, _ body: (Composer) -> [Composer.Effect]) {
-        let outputs = map(body(composer), from: origin)
-        guard !outputs.isEmpty else { return }
-        guard isFocused else {
-            log("session \(sid): \(outputs.count) outputs for a field no longer focused: dropped")
-            return
-        }
-        pushOutputs(outputs)
-    }
-
-    public func choose(row: Int) {
-        enqueue { [self] in
-            guard alive else { return }
-            if !clipboardPicked(row) { run(from: .click) { $0.pickClicked(row) } }
-        }
-    }
-
-    func map(_ effects: [Composer.Effect], from origin: Origin) -> [Output] {
-        var outputs: [Output] = []
-        for effect in effects {
-            switch effect {
-            case .updateMarkedText:
-                if !effects.contains(.showPanel), !effects.contains(.hidePanel) { outputs += panelNow() }
-            case let .commit(text), let .replaceSelection(text, _), let .typeOut(text):
-                outputs.append(.commit(text: intoField(text)))
-            case let .commitAfterKey(text):
-                outputs.append(.commit(text: intoField(text), afterKey: true))
-            case .showPanel:
-                outputs += panel(shown: true)
-            case .hidePanel:
-                outputs += panel(shown: composing || clipboardShown)
-            default:
-                if let refusal = refusal(of: effect, from: origin) {
-                    outputs += refuse(effect, refusal, from: origin)
-                } else {
-                    if allowsForeground, Self.takesForeground(effect), !outputs.contains(.allowForeground) {
-                        outputs.append(.allowForeground)
-                    }
-                    host.perform(effect, in: self)
-                }
-            }
-        }
+    private func modifiersChanged(_ key: ReadKey, _ frame: KeyFrame) -> [Output] {
+        guard !input.keepsDraft else { return [] }
+        let change = ModifierChange(key: key.key, modifiers: key.modifiers, timestamp: Double(frame.t) / 1000)
+        heldKeyMoves(change)
+        holdsKey = true
+        defer { holdsKey = false }
+        let outputs = outputs(from: .key) { input.handle(.modifiers(change, told(frame.ctx))).outputs }
+        heldKeyMoved(change)
         return outputs
     }
 
-    func panelNow() -> [Output] { panel(shown: composer.wantsPanel || composing || clipboardShown) }
-
-    func send(_ outputs: [Output]) {
-        guard !outputs.isEmpty, isFocused else { return }
-        pushOutputs(outputs)
-    }
-
-    func whenAlive(_ body: @escaping @Sendable () -> Void) {
-        enqueue { [self] in
-            if alive { body() }
-        }
-    }
-
-    private func hidePanel() -> [Output] {
+    func hidePanel() -> [Output] {
         guard panelShown else { return [] }
         panelShown = false
         caret = nil
         host.panel(shown: false, in: self)
         return [.panel(shown: false)]
-    }
-
-    private func panel(shown: Bool) -> [Output] {
-        host.panel(shown: shown, in: self)
-        waitForOneAtList()
-        return tellPanel(shown || suggesting.up)
     }
 
     func tellPanel(_ shown: Bool) -> [Output] {
@@ -269,139 +270,18 @@ public final class ComposerSession: @unchecked Sendable {
         return [.panel(shown: shown)]
     }
 
-    private var composing: Bool { SessionText.panelInput(composer) != nil }
-
-    private func refusal(of effect: Composer.Effect, from origin: Origin) -> String? {
-        guard Self.isPrivileged(effect) else { return nil }
-        if !peer.trusted { return Self.untrustedNotice }
-        if origin == .key {
-            if keyInForeground == nil { keyInForeground = host.ownsForeground(peer) }
-            if keyInForeground == false { return Self.backgroundNotice }
-        } else if case .readFrontContext = effect, !host.ownsForeground(peer) {
-            return Self.backgroundNotice
-        }
-        return nil
+    var typedInForeground: Bool {
+        if let keyInForeground { return keyInForeground }
+        let owns = host.ownsForeground(peer)
+        keyInForeground = owns
+        return owns
     }
 
-    private func refuse(_ effect: Composer.Effect, _ notice: String, from origin: Origin) -> [Output] {
-        log("session \(sid): refused \(Self.kind(of: effect)) (\(peer.trusted ? "not in the foreground" : "untrusted client"))")
-        host.perform(.notice(notice), in: self)
-        switch effect {
-        case let .startCommand(_, _, id), let .search(_, id), let .listAgents(id), let .previewReminder(_, id),
-            let .startRun(_, _, id), let .startScript(_, _, _, id, _), let .reask(_, _, id), let .startPlan(_, _, id),
-            let .startRefine(_, id):
-            return map(composer.fail(notice, id: id), from: origin)
-        case let .readClipboard(id):
-            return map(composer.pasted(nil, id: id), from: origin)
-        case let .readFrontContext(id):
-            return map(composer.frontContextFailed(notice, id: id), from: origin)
-        case let .recognizeText(_, id):
-            return map(composer.recognitionFailed(notice, id: id), from: origin)
-        case let .startVoice(id, _):
-            return map(composer.voiceFailed(notice, id: id), from: origin)
-        case let .report(.send(report, id)):
-            return map(composer.reportRefused(report, id: id), from: origin)
-        default:
-            return []
-        }
-    }
-
-    static func isPrivileged(_ effect: Composer.Effect) -> Bool {
-        switch effect {
-        case let .startRefine(refinement, _):
-            return isConversationRound(refinement)
-        case .startCommand, .search, .open, .openLink, .runInTerminal, .continueInClaudeCode, .continueInAgent, .continueInCodex,
-            .continueClaudeSession, .launchInTerminal, .startBackgroundAgent, .listAgents, .openSettings, .openSettingsAt, .saveNote,
-            .previewReminder, .addReminder, .startRun, .startScript, .startBackgroundScript, .sendMessage,
-            .rememberQuestion, .reask, .startPlan, .copy, .copyWeekStatsImage, .readClipboard, .readFrontContext,
-            .recognizeText, .startVoice, .armVoice, .report:
-            return true
-        case .updateMarkedText, .commit, .commitAfterKey, .replaceSelection, .typeOut, .startConversion,
-            .detachScript, .refreshList, .commandUsed, .candidateRemoved, .frontPause, .cancelConversion, .showPanel,
-            .hidePanel, .notice, .inputLanguageChanged, .stopVoice, .cancelVoice, .startTranslateMode, .moveCaret:
-            return false
-        }
-    }
-
-    static func isConversationRound(_ refinement: Refinement) -> Bool {
-        switch refinement.request {
-        case .writing: return true
-        case let .command(command, _): return command == .question || command.isAICommand
-        }
-    }
-
-    static func takesForeground(_ effect: Composer.Effect) -> Bool {
-        switch effect {
-        case .open, .openLink, .runInTerminal, .continueInClaudeCode, .continueInAgent, .continueInCodex, .continueClaudeSession,
-            .launchInTerminal, .openSettings, .openSettingsAt:
-            return true
-        default:
-            return false
-        }
-    }
-
-    public static func kind(of effect: Composer.Effect) -> String {
-        String(String(describing: effect).prefix { $0 != "(" })
-    }
-
-    static let secureNotice = "Secure input: the input method is paused, keys go straight in"
-    static let untrustedNotice = "Not available in this app (it runs sandboxed)"
-    static let backgroundNotice = "Not run: the app isn't in the foreground"
+    public static let untrustedNotice = "Not available in this app (it runs sandboxed)"
+    public static let backgroundNotice = "Not run: the app isn't in the foreground"
 
     private func applyIdentity() {
         if let app = peer.app { field.app = app }
         if let process = peer.process { field.process = process }
-        let terminal = Self.isTerminal(field.process)
-        composer.appTakesKeysAfterInsert = !terminal
-        composer.pastesIntoDraft = !terminal
-    }
-
-    static let terminals: Set<String> = [
-        "windowsterminal.exe", "wt.exe", "openconsole.exe", "conhost.exe", "cmd.exe", "powershell.exe", "pwsh.exe",
-        "mintty.exe", "alacritty.exe", "wezterm-gui.exe", "putty.exe", "kitty.exe", "tabby.exe", "hyper.exe",
-        "conemu.exe", "conemu64.exe", "windterm.exe", "mobaxterm.exe", "warp.exe",
-    ]
-
-    public static func isTerminal(_ process: String) -> Bool { terminals.contains(process.lowercased()) }
-
-    public var textStaysHere: Bool {
-        FieldInfo(app: field.app, terminal: Self.isTerminal(field.process)).textStaysHere
-            || PasswordManagers.contains("win:" + field.process)
-    }
-
-    struct ReadKey {
-        var key: Key
-        var usage: UInt16
-        var text: String
-        var textIgnoringModifiers: String
-        var modifiers: Modifiers
-        var isRepeat: Bool
-        var isDeadKey: Bool
-
-        func event(modifiers: Modifiers) -> KeyEvent {
-            var event = KeyEvent(
-                key: key, usage: usage, characters: text, charactersIgnoringModifiers: textIgnoringModifiers,
-                modifiers: modifiers, isRepeat: isRepeat)
-            event.isDeadKey = isDeadKey
-            return event
-        }
-    }
-
-    static func read(_ wire: WireKey) -> ReadKey? {
-        var modifiers = wire.modifiers
-        let key: Key, usage: UInt16
-        if let vk = wire.vk {
-            let scan = UInt8(truncatingIfNeeded: wire.scan ?? 0)
-            if [0x10, 0xA0, 0xA1].contains(vk), WindowsKeyCodes.isFakeShift(scanCode: scan, extended: wire.extended) { return nil }
-            usage = wire.scan == nil ? 0 : WindowsKeyCodes.usage(scanCode: scan, extended: wire.extended)
-            key = WindowsKeyCodes.key(virtualKey: vk, usage: usage)
-            modifiers = WindowsKeyCodes.markingAltGraph(modifiers, rightAltDown: modifiers.contains(.rightOption))
-        } else {
-            usage = wire.usage ?? 0
-            key = wire.key ?? .other
-        }
-        return ReadKey(
-            key: key, usage: usage, text: wire.text, textIgnoringModifiers: wire.textIgnoringModifiers ?? wire.text,
-            modifiers: modifiers, isRepeat: wire.isRepeat, isDeadKey: wire.isDeadKey)
     }
 }

@@ -79,7 +79,7 @@ public enum AutoLanguage {
 
     static let unreadMarks: Set<Character> = ["•", "●", "◦", "*"]
 
-    static func conversationTitle(_ title: String) -> String {
+    public static func conversationTitle(_ title: String) -> String {
         var title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         while let first = title.first, unreadMarks.contains(first) {
             title = title.dropFirst().trimmingCharacters(in: .whitespaces)

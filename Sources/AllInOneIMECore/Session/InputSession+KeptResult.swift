@@ -34,9 +34,10 @@ extension InputSession {
         if !nothingLeavesDevice(), let ticket = composer.replyState.kept.ticket, let shown = composer.shownResult {
             keep(shown.summary, shown.state, ticket: ticket)
         } else if composer.replyState.kept.shown != nil, !composer.isLevelTwo {
-            store.left(session: ObjectIdentifier(self), at: services.uptime(), inserted: Self.insertedLength(outputs))
+            store.left(session: ObjectIdentifier(self), at: services.uptime(), inserted: Self.inserted(outputs)?.utf16.count)
             composer.replyState.kept.shown = nil
         }
+        followCountedResult(outputs)
         if !composer.isComposing { composer.replyState.kept.ticket = nil }
     }
 
@@ -48,12 +49,10 @@ extension InputSession {
         let result = KeptResult(summary: summary, state: state, said: said)
         if let before = composer.replyState.kept.shown, before.clears != store.clears, before.result.state == state { return }
         composer.replyState.kept.shown = (result, store.clears)
-        store.keep(result, ticket: ticket, app: app, session: ObjectIdentifier(self)) { [weak self] in
-            self?.composer.isLevelTwo ?? false
-        }
+        store.keep(result, ticket: ticket, app: app, session: ObjectIdentifier(self), showing: composer.replyState.kept.showing)
     }
 
-    private static func insertedLength(_ outputs: [SessionOutput]) -> Int? {
+    static func inserted(_ outputs: [SessionOutput]) -> String? {
         let inserted = outputs.compactMap { output -> String? in
             switch output {
             case let .commit(text), let .commitAfterKey(text), let .typeOut(text): return text
@@ -61,6 +60,6 @@ extension InputSession {
             default: return nil
             }
         }
-        return inserted.isEmpty ? nil : inserted.joined().utf16.count
+        return inserted.isEmpty ? nil : inserted.joined()
     }
 }

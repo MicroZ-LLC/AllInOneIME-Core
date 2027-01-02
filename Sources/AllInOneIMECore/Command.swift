@@ -71,9 +71,9 @@ public struct Command: Hashable, Sendable {
 
     public static let edit = Command(name: "edit", kind: .generate)
 
-    public static let builtins: [Command] = [
+    static let builtinsOfAllPlatforms: [Command] = [
         .improve, .translate, .question, .agent, .open, .reply, .note, .reminder,
-        .js, .tasks, .settings, .imessage, .reportIssue, .stats,
+        .js, .tasks, .settings, .imessage, .reportIssue, .stats, .lockKeyboard,
     ]
 
     public static let off: [Command] = []
@@ -159,8 +159,7 @@ public struct Command: Hashable, Sendable {
         return Platform.current.processes.canLaunch ? all : all.filter { !$0.needsChildProcess }
     }
 
-    static let builtinNames = Set(builtins.map(\.name))
-    static let offeredBuiltins = builtins.filter { !off.contains($0) }
+    static var offeredBuiltins: [Command] { builtins.filter { !off.contains($0) } }
 
     private enum Extension {
         case script(ScriptCommand)
@@ -207,7 +206,7 @@ public struct Command: Hashable, Sendable {
         )
     {
         var owners: [String: ScriptCommand.Owner] = [:]
-        for command in builtins where !absent.contains(command.name) { owners[command.name] = .builtIn }
+        for name in builtinNames.subtracting(absent) { owners[name] = .builtIn }
         for plugin in plugins where owners[plugin.name] == nil { owners[plugin.name] = .plugin }
         for definition in custom where definition.isValid && owners[definition.name.lowercased()] == nil {
             owners[definition.name.lowercased()] = .custom

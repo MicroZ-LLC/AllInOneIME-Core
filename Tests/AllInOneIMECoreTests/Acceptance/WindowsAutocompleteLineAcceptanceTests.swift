@@ -10,7 +10,7 @@ struct WindowsAutocompleteLineAcceptanceTests {
         let rig = Rig(cloud)
         rig.focus()
         rig.type("3+5=")
-        #expect(rig.ghost == "8" && rig.line.shown == "8" && rig.before == "3+5=", "\(rig.actions)")
+        #expect(rig.ghost == "8" && rig.shown == "8" && rig.before == "3+5=", "\(rig.actions)")
         return rig
     }
 
@@ -18,9 +18,9 @@ struct WindowsAutocompleteLineAcceptanceTests {
         let rig = Rig()
         rig.focus()
         rig.type("3+5")
-        #expect(rig.ghost == nil && rig.line.shown == nil)
+        #expect(rig.ghost == nil && rig.shown == nil)
         rig.type("=")
-        #expect(rig.ghost == "8" && rig.line.shown == "8" && rig.http.allRequests.isEmpty)
+        #expect(rig.ghost == "8" && rig.shown == "8" && rig.http.allRequests.isEmpty)
     }
 
     @Test(arguments: ["", "\nthe next line"])
@@ -51,7 +51,7 @@ struct WindowsAutocompleteLineAcceptanceTests {
 
     @Test func tabPutsItInAndControlZIsTheApps() {
         let rig = withASum()
-        #expect(rig.pressTab() && rig.before == "3+5=8" && rig.ghost == nil && rig.line.shown == nil)
+        #expect(rig.pressTab() && rig.before == "3+5=8" && rig.ghost == nil && rig.shown == nil)
         #expect(rig.actions.filter { $0 == .put("8") }.count == 1, "\(rig.actions)")
         rig.pass(0.5)
         #expect(!rig.press(Rig.undo) && rig.actions.last != .put("8"))
@@ -65,18 +65,32 @@ struct WindowsAutocompleteLineAcceptanceTests {
 
     @Test func escapeRemovesItAndTheNextTabIsTheApps() {
         let rig = withASum()
-        #expect(rig.press(Rig.escape) && rig.ghost == nil && rig.line.shown == nil && rig.before == "3+5=")
+        #expect(rig.press(Rig.escape) && rig.ghost == nil && rig.shown == nil && rig.before == "3+5=")
         #expect(!rig.pressTab() && rig.before == "3+5=", "\(rig.actions)")
         rig.pass(0.5)
         #expect(!rig.press(Rig.escape), "the next Escape too")
     }
 
-    @Test(arguments: ["8", " ", "7", "x"])
+    @Test(arguments: ["8", "  ", " x", "7", "x"])
     func typingOnRemovesIt(typed: String) {
         let rig = withASum()
         rig.type(typed)
-        #expect(rig.ghost == nil && rig.line.shown == nil && rig.before == "3+5=" + typed)
+        #expect(rig.ghost == nil && rig.shown == nil && rig.before == "3+5=" + typed)
         #expect(!rig.pressTab() && rig.before == "3+5=" + typed, "\(rig.actions)")
+    }
+
+    @Test func oneSpaceKeepsItAndASecondRemovesIt() {
+        let rig = withASum()
+        rig.type(" ")
+        #expect(rig.ghost == "8" && rig.shown == "8" && rig.before == "3+5= ", "\(rig.actions)")
+        #expect(rig.pressTab() && rig.before == "3+5= 8" && rig.ghost == nil && rig.shown == nil)
+        #expect(rig.actions.filter { $0 == .put("8") }.count == 1, "\(rig.actions)")
+        let twice = withASum()
+        twice.type(" ")
+        #expect(twice.ghost == "8")
+        twice.type(" ")
+        #expect(twice.ghost == nil && twice.shown == nil)
+        #expect(!twice.pressTab() && twice.before == "3+5=  " && !twice.actions.contains(.put("8")), "\(twice.actions)")
     }
 
     enum Elsewhere: CaseIterable { case earlierInTheLine, otherText, selected }
@@ -84,13 +98,13 @@ struct WindowsAutocompleteLineAcceptanceTests {
     @Test(arguments: Elsewhere.allCases)
     func theCaretElsewhereRemovesItAndTabIsTheApps(place: Elsewhere) {
         let rig = withASum()
-        #expect(rig.line.standing(in: rig.field) == .here)
+        #expect(rig.standing(in: rig.field) == .here)
         switch place {
         case .earlierInTheLine: (rig.before, rig.after) = ("3+", "5=")
         case .otherText: rig.before = "Dear all"
         case .selected: rig.selects = true
         }
-        #expect(rig.line.standing(in: rig.field) == .elsewhere)
+        #expect(rig.standing(in: rig.field) == .elsewhere)
         #expect(!rig.pressTab() && rig.ghost == nil && !rig.actions.contains(.put("8")), "\(rig.actions)")
     }
 
@@ -102,8 +116,8 @@ struct WindowsAutocompleteLineAcceptanceTests {
 
     @Test func aFieldWithoutTheLastCharacterHasNotTakenItYet() {
         let rig = withASum()
-        let earlier = AutocompleteLine.Field(before: "3+5", after: "", selection: 3..<3)
-        #expect(rig.line.standing(in: earlier) == .notYet && rig.line.standing(in: rig.field) == .here)
+        let earlier = Rig.Field(before: "3+5", after: "", selection: 3..<3)
+        #expect(rig.standing(in: earlier) == .notYet && rig.standing(in: rig.field) == .here)
         #expect(rig.ghost == "8", "asking changes nothing")
     }
 
@@ -111,7 +125,7 @@ struct WindowsAutocompleteLineAcceptanceTests {
         for leaves in [true, false] {
             let rig = withASum()
             if leaves { rig.leave() } else { rig.focus() }
-            #expect(rig.ghost == nil && rig.line.shown == nil && !rig.pressTab(), "leaves: \(leaves)")
+            #expect(rig.ghost == nil && rig.shown == nil && !rig.pressTab(), "leaves: \(leaves)")
         }
     }
 
@@ -154,7 +168,7 @@ struct WindowsAutocompleteLineAcceptanceTests {
             rig.config.withLock { $0.setOrder([Language.chinese, Language.english]) }
             rig.type(promise)
             for _ in 0..<3 { rig.pauseEnds() }
-            #expect(rig.ghost == nil && rig.line.shown == nil && !rig.pressTab() && rig.before == promise, "\(rig.actions)")
+            #expect(rig.ghost == nil && rig.shown == nil && !rig.pressTab() && rig.before == promise, "\(rig.actions)")
         }
     }
 

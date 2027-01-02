@@ -111,29 +111,6 @@ public struct ExtensionSourceStatus: Codable, Equatable, Sendable {
 
     public var shortCommit: String? { commit.map { String($0.prefix(7)) } }
 
-    public static func load(from file: URL) -> [String: ExtensionSourceStatus] {
-        guard let data = try? Data(contentsOf: file) else { return [:] }
-        guard let object = try? OutsideJSON.object(with: data) as? [String: Any] else {
-            let formatter = DateFormatter()
-            formatter.locale = Locale(identifier: "en_US_POSIX")
-            formatter.dateFormat = "yyyyMMdd-HHmmss"
-            let aside = file.deletingLastPathComponent()
-                .appendingPathComponent(file.lastPathComponent + ".bad-" + formatter.string(from: Platform.current.clock.now))
-            try? FileManager.default.moveItem(at: file, to: aside)
-            return [:]
-        }
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        var statuses: [String: ExtensionSourceStatus] = [:]
-        for (url, entry) in object {
-            guard JSONSerialization.isValidJSONObject(entry), let entryData = try? JSONSerialization.data(withJSONObject: entry),
-                let status = try? decoder.decode(ExtensionSourceStatus.self, from: entryData)
-            else { continue }
-            statuses[url] = status
-        }
-        return statuses
-    }
-
     public static func save(_ statuses: [String: ExtensionSourceStatus], to file: URL) throws {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
@@ -209,7 +186,7 @@ public enum ExtensionSources {
     public static let firstCheckDelay: TimeInterval = 30
     public static let checkInterval: TimeInterval = 24 * 3600
     public static let fetchDepth = 100
-    public static let noHooks = ["-c", "core.hooksPath=/dev/null"]
+    public static let noHooks = ["core.hooksPath=/dev/null", "merge.autostash=false"].flatMap { ["-c", $0] }
 
     public static func validate(_ text: String) throws -> String {
         let url = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -378,7 +355,7 @@ public enum ExtensionSources {
     }
 
     public static func fetchArguments(_ ref: String, depth: Int) -> [String] {
-        noHooks + ["fetch", "--depth", String(depth), "--no-tags", "--end-of-options", "origin", ref]
+        noHooks + ["fetch", "--depth", String(depth), "--no-tags", "--no-recurse-submodules", "--end-of-options", "origin", ref]
     }
 
     public static func logArguments(_ range: String, limit: Int = 100) -> [String] {
@@ -511,7 +488,7 @@ public enum ExtensionSources {
         _ config: Config, found: [String], statuses: [String: ExtensionSourceStatus],
         root: URL = directory
     ) -> [ExtensionStore.Folder] {
-        Platform.current.files.recoverInterruptedSwaps(in: root)
+        ExtensionSourceManager.recoverInterruptedSwaps(in: root)
         let base = comparable(root.path)
         let untrusted = Set(untrustedFolders(in: config, statuses: statuses, root: root).map(comparable))
         let outside = config.extensionSources.filter { leavesClone($0, root: root) }.map { bundleFolder(for: $0, root: root).path }
@@ -763,9 +740,9 @@ public struct ExtensionSourceManager: Sendable {
 
     public func discard(_ staged: Clone) {
         guard ExtensionSources.isInside(staged.folder, stagingFolder),
-            staged.folder.standardizedFileURL != stagingFolder.standardizedFileURL
+            staged.folder.standardizedFileURL != stagingFolder.standardizedFileURL, !Self.isKept(staged.folder)
         else { return }
-        try? FileManager.default.removeItem(at: staged.folder)
+        Self.removeAll(at: staged.folder)
         removeStagingIfEmpty()
     }
 
@@ -781,7 +758,7 @@ public struct ExtensionSourceManager: Sendable {
         }
         for name in (try? fm.contentsOfDirectory(atPath: stagingFolder.path)) ?? [] {
             let staged = stagingFolder.appendingPathComponent(name)
-            if old(staged) { try? fm.removeItem(at: staged) }
+            if old(staged), !Self.isKept(staged) { Self.removeAll(at: staged) }
         }
         removeStagingIfEmpty()
         for name in (try? fm.contentsOfDirectory(atPath: root.path)) ?? []
@@ -826,7 +803,7 @@ public struct ExtensionSourceManager: Sendable {
                 status.fastForward = false
                 throw ExtensionSourceError.notFastForward
             }
-            try await call(ExtensionSources.noHooks + ["reset", "-q", "--hard", "--end-of-options", remote], in: folder)
+            try await move(["merge", "-q", "--ff-only", "--no-overwrite-ignore"], to: remote, in: folder)
         }
         (status.commit, status.commitDate) = try await currentCommit(of: folder)
         status.updates = []
@@ -891,19 +868,6 @@ public struct ExtensionSourceManager: Sendable {
         return (remote, head)
     }
 
-    private func checkout(_ ref: String, in folder: URL) async throws {
-        try await checkRef(ref)
-        do {
-            try await call(ExtensionSources.fetchArguments(ref, depth: 1), in: folder)
-            try await call(
-                ExtensionSources.noHooks + ["checkout", "-q", "--detach", "--end-of-options", "FETCH_HEAD^{commit}"], in: folder)
-        } catch let error as ExtensionSourceError where ref.count >= 7 && ref.allSatisfy(\.isHexDigit) {
-            guard case .git = error else { throw error }
-            try await call(ExtensionSources.noHooks + ["fetch", "--unshallow", "--no-tags", "--end-of-options", "origin"], in: folder)
-            try await call(ExtensionSources.noHooks + ["checkout", "-q", "--detach", "--end-of-options", ref + "^{commit}"], in: folder)
-        }
-    }
-
     private func currentCommit(of folder: URL) async throws -> (String, Date?) {
         let line = try await call(ExtensionSources.noHooks + ["show", "-s", "--format=%H%x1f%cI", "HEAD"], in: folder).output
             .trimmingCharacters(in: .whitespacesAndNewlines)
@@ -916,14 +880,8 @@ public struct ExtensionSourceManager: Sendable {
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private func isAncestor(_ commit: String, of descendant: String, in folder: URL) async throws -> Bool {
-        let result = try await git.run(
-            ExtensionSources.noHooks + ["merge-base", "--is-ancestor", "--end-of-options", commit, descendant], in: folder)
-        return result.status == 0
-    }
-
     @discardableResult
-    private func call(_ arguments: [String], in folder: URL) async throws -> GitResult {
+    func call(_ arguments: [String], in folder: URL) async throws -> GitResult {
         let result = try await git.run(arguments, in: folder)
         guard result.status == 0 else { throw ExtensionSourceError.git(ExtensionSources.gitMessage(result)) }
         return result

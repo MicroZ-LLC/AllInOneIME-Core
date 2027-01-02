@@ -30,6 +30,11 @@ extension InputSession {
         return text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
     }
 
+    static func caretBack(_ back: Int, in text: (given: String, put: String)) -> Int {
+        guard text.put != text.given, !Composer.actsInTerminal(text.put) else { return back }
+        return Composer.oneLine("|" + String(decoding: text.given.utf16.suffix(back), as: UTF16.self)).utf16.count - 1
+    }
+
     func caretTextWants(for key: KeyEvent, given context: FieldContext, mayRead: Bool) -> FieldContext.Parts {
         guard composer.input == .language(.chinese), !composer.isComposing, let typed = key.printableText,
             services.learned.mixedSpacingUnderWay, mixedSpacingApplies
@@ -53,6 +58,7 @@ extension InputSession {
         prepareKeyField(context, keepsText: !readsTextOnlyForSpacing(event, context))
         lastTypedBeforeKey(context)
         followFieldBeforeKey(context)
+        countResultTakenBack(by: event)
     }
 
     func followFieldBeforeKey(_ context: FieldContext) {

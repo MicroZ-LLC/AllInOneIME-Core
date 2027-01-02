@@ -32,10 +32,12 @@ extension InputSession {
         return panel
     }
 
+    public func panelUp() -> PanelModel? { withPreedit(shownPanel()) }
+
     func withPreedit(_ panel: PanelModel?) -> PanelModel? {
         guard keptDraft == nil else { return nil }
         guard let input = SessionText.panelInput(composer), !clipboard.shown else { return panel }
-        var panel = panel ?? PanelModel(detail: notice)
+        var panel = panel ?? (composer.allWordsPicked ? panelPresenter().model(for: composer) : PanelModel(detail: notice))
         if panel.input == nil { panel.input = input }
         return panel
     }

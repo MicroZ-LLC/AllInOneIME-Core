@@ -12,6 +12,7 @@ public enum LanguagePackAutoUpdate {
         case waiting
         case upToDate
         case installed(LanguagePackRecord)
+        case prepared(LanguagePackRecord)
         case failed
     }
 
@@ -65,6 +66,11 @@ public enum LanguagePackAutoUpdate {
         defer { prepared.discard() }
         return try await LanguagePackTurn.take(pack, in: store) {
             guard shell.hasRoom(toSwitchTo: prepared, in: store.directory) else { throw CocoaError(.fileWriteOutOfSpace) }
+            if shell.atNextStart, store.installed(pack) != nil {
+                store.keepAutoUpdate(pack, nil)
+                try store.keepForNextStart(prepared, pack: pack)
+                return prepared.record
+            }
             return try await LanguagePackSwitch(pack: pack, store: store, shell: shell)
                 .putInPlace(prepared, asUpgrade: choice.isUpgrade, now: Date())
         }

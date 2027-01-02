@@ -75,12 +75,12 @@ struct SettingsUpdateButtonTests {
     }
 
     @Test func windowsHasTheUpdateFieldsOnlyFromAnEngineThatUpdatesItself() throws {
-        let fields: Set = ["update", "checkForUpdates", "installsUpdates", "sendsInstallID"]
+        let fields: Set = ["update", "checkForUpdates", "installsUpdates", "sendsInstallID", "notifiesUpdates", "betaUpdates"]
         let rig = try SettingsRig()
         #expect(rig.ids.isDisjoint(with: fields))
         #expect(rig.set("checkForUpdates", .bool(false))?.code == .unknownField)
         rig.service.updates = updates(.unknown)
-        #expect(fields.isSubset(of: rig.ids) && !rig.ids.contains("notifiesUpdates"))
+        #expect(fields.isSubset(of: rig.ids))
         #expect(rig.field("update")?.kind == .button)
         rig.service.updates = nil
         #expect(rig.ids.isDisjoint(with: fields))

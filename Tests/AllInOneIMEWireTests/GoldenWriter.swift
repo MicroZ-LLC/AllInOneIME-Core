@@ -40,7 +40,7 @@ struct Document {
                 composition = range.lowerBound..<range.lowerBound + units.count
                 self.caret(range.lowerBound + min(max(caret, 0), units.count))
             }
-        case .panel, .allowForeground, .unknown:
+        case .panel, .allowForeground, .inputMode, .unknown:
             break
         }
     }

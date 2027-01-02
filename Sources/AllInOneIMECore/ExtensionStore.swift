@@ -412,7 +412,7 @@ public enum ExtensionStore {
     }
 
     static func foundProblem(_ file: ExtensionCache.File, at url: URL) -> ScriptCommand.Problem? {
-        if !file.executable { return .notExecutable }
+        if !file.executable, Platform.current.terms.device == .mac { return .notExecutable }
         if Platform.current.files.isQuarantined(url) { return .quarantined }
         return nil
     }
@@ -522,7 +522,7 @@ public enum ExtensionStore {
         return folders.sorted()
     }
 
-    @usableFromInline static func isScript(_ file: URL) -> Bool {
+    public static func isScript(_ file: URL) -> Bool {
         guard let read = ExtensionCache().read(file), read.metadata?.front == .raycast,
             case .success? = ScriptCommand.read(read.metadata, firstLine: read.firstLine, file: file, executable: read.executable),
             foundProblem(read, at: file) == nil

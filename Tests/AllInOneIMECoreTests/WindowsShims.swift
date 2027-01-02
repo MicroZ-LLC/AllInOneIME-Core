@@ -1,5 +1,9 @@
 #if os(Windows)
+import ucrt
 import WinSDK
+
+@discardableResult
+func setenv(_ name: String, _ value: String, _ overwrite: Int32) -> Int32 { _putenv_s(name, value) }
 
 func getuid() -> UInt32 { 1000 }
 

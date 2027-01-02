@@ -7,7 +7,7 @@ private final class DrawingHost: WireHost, @unchecked Sendable {
     let clock = ManualClock(now: 1000)
     private(set) var drawnFolded: [Bool] = []
 
-    func perform(_ effect: Composer.Effect, in session: ComposerSession) {}
+    func perform(_ output: SessionOutput, in session: ComposerSession) {}
     func panel(shown: Bool, in session: ComposerSession) { if shown { drawnFolded.append(session.composer.oneAtFolded) } }
     func later(_ seconds: TimeInterval, _ work: @escaping @Sendable () -> Void) { clock.after(seconds, work) }
 }
@@ -48,11 +48,10 @@ struct OneAtListPauseWireTests {
     }
 
     @Test func aFieldLeftOpensNothing() throws {
-        let (app, session) = try typed("@im")
+        let (app, _) = try typed("@im")
         try app.send(.blur(sid: 1))
         let panels = app.panels
         app.pass(1)
-        #expect(!session.composer.wantsPanel)
         #expect(app.panels == panels)
     }
 

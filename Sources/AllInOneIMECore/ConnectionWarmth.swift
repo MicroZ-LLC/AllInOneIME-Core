@@ -187,7 +187,7 @@ public final class WarmHead: Sendable {
     }
 
     @discardableResult
-    func start() -> Bool {
+    public func start() -> Bool {
         guard warmth.due(url) else { return false }
         request.start()
         let request = request

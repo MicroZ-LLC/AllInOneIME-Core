@@ -5,9 +5,14 @@ public struct MarkdownFolderDestination: NoteDestination {
     public typealias Write = @Sendable (_ data: Data, _ file: URL) throws -> Void
     private let write: Write
     private let roots: VaultRoots
+    private let makesFolder: Bool
 
-    public init(folder: URL, roots: VaultRoots = .shared, write: @escaping Write = MarkdownFolderDestination.writeNew) {
+    public init(
+        folder: URL, makesFolder: Bool = false, roots: VaultRoots = .shared,
+        write: @escaping Write = MarkdownFolderDestination.writeNew
+    ) {
         self.folder = folder
+        self.makesFolder = makesFolder
         self.roots = roots
         self.write = write
     }
@@ -18,6 +23,8 @@ public struct MarkdownFolderDestination: NoteDestination {
         Self.name(of: folder, Thread.isMainThread ? roots.cached(folder) : roots.lookUp(folder))
     }
 
+    var nameAtOnce: String { Self.name(of: folder, roots.cached(folder)) }
+
     static func name(of folder: URL, _ answer: VaultRoots.Answer) -> String {
         answer.isVault ? "Obsidian" : "“" + folder.lastPathComponent + "”"
     }
@@ -25,6 +32,7 @@ public struct MarkdownFolderDestination: NoteDestination {
     public var leavesDevice: Bool { false }
 
     public func save(_ draft: NoteDraft) async throws -> SavedNoteRef {
+        if makesFolder { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
         guard Self.isFolder(folder) else { throw NoteError.folderMissing(path: folder.path) }
         let data = Data(Self.document(for: draft).utf8)
         var existing = Set((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [])
@@ -215,4 +223,8 @@ public struct MarkdownFolderDestination: NoteDestination {
         func two(_ n: Int?) -> String { n.map { $0 < 10 ? "0\($0)" : "\($0)" } ?? "00" }
         return "Note \(c.year ?? 0)-\(two(c.month))-\(two(c.day)) \(two(c.hour))\(two(c.minute))"
     }
+}
+
+extension NoteDestination {
+    var nameAtOnce: String { (self as? MarkdownFolderDestination)?.nameAtOnce ?? name }
 }

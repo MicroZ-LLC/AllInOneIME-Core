@@ -178,7 +178,7 @@ public final class ReportTraceRecorder: Sendable {
 
     private let state = Locked(initialState: State())
 
-    let unsent = UnsentReport()
+    public let unsent = UnsentReport()
 
     public static let shared = ReportTraceRecorder()
 
@@ -195,7 +195,7 @@ public final class ReportTraceRecorder: Sendable {
         unsent.drop()
     }
 
-    func panel(shown: Bool, at time: TimeInterval, paused: Bool) {
+    public func panel(shown: Bool, at time: TimeInterval, paused: Bool) {
         state.withLock { state in
             guard state.panelShown != shown else { return }
             state.panelShown = shown
@@ -203,7 +203,7 @@ public final class ReportTraceRecorder: Sendable {
         }
     }
 
-    func focused(_ app: String?, at time: TimeInterval, paused: Bool) {
+    public func focused(_ app: String?, at time: TimeInterval, paused: Bool) {
         state.withLock { state in
             defer { state.app = app }
             guard let last = state.app, last != app, !paused else { return }
@@ -211,7 +211,7 @@ public final class ReportTraceRecorder: Sendable {
         }
     }
 
-    func modifiers(_ key: Key, down: Modifiers, at time: TimeInterval, paused: Bool) {
+    public func modifiers(_ key: Key, down: Modifiers, at time: TimeInterval, paused: Bool) {
         state.withLock { state in
             let held = down.intersection([.shift, .control, .option, .command])
             let tapped = state.modifierDown
@@ -235,7 +235,7 @@ public final class ReportTraceRecorder: Sendable {
 
     var pictureKept: Bool { state.withLock(\.pictureKept) }
 
-    func keyDown() { state.withLock { $0.modifierDown = nil } }
+    public func keyDown() { state.withLock { $0.modifierDown = nil } }
 
     private static func modifier(_ kind: Key.ModifierKind) -> Modifiers {
         switch kind {

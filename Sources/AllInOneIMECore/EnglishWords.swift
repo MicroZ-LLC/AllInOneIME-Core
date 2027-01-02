@@ -132,35 +132,20 @@ public enum EnglishWords {
 
     public final class TypedOnce: @unchecked Sendable {
         public static let limit = 200
-        private var keys: [String] = []
+        private let keys = Locked<[String]>(initialState: [])
 
         public init() {}
 
         public func again(_ typed: String) -> Bool {
             let k = EnglishWords.key(typed)
-            if let i = keys.firstIndex(of: k) {
-                keys.remove(at: i)
-                return true
+            return keys.withLock { keys in
+                if let i = keys.firstIndex(of: k) {
+                    keys.remove(at: i)
+                    return true
+                }
+                keys.append(k, keepingLast: Self.limit)
+                return false
             }
-            keys.append(k, keepingLast: Self.limit)
-            return false
-        }
-    }
-
-    public final class Held: @unchecked Sendable {
-        private var words: [(typed: String, app: String?)] = []
-
-        public init() {}
-
-        var isEmpty: Bool { words.isEmpty }
-
-        func hold(_ typed: String, in app: String?) {
-            words.append((typed, app), keepingLast: TypedOnce.limit)
-        }
-
-        func take() -> [(typed: String, app: String?)] {
-            defer { words = [] }
-            return words
         }
     }
 

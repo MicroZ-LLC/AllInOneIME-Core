@@ -135,7 +135,7 @@ public enum AIConfigPrompt {
     }
 
     static func settings(_ context: Context, compact: Bool, scope: Scope = .everything) -> [String] {
-        lines(context, compact: compact, apps: scope.apps).filter { scope.has($0.part) }.map(\.text)
+        lines(context, compact: compact, apps: scope.apps).filter { scope.has($0.part) && $0.part.isHere }.map(\.text)
     }
 
     static func lines(_ context: Context, compact: Bool, apps: Set<String>? = nil) -> [(part: Part, text: String)] {

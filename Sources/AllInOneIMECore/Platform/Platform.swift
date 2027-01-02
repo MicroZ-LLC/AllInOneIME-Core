@@ -95,7 +95,7 @@ extension Platform {
         #if canImport(Darwin)
         return DataDetectorDates()
         #else
-        return RulesOnlyDateDetector()
+        return WrittenDates()
         #endif
     }
 

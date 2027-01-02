@@ -114,6 +114,7 @@ public enum PlatformAction: Equatable, Sendable {
     case passPasteKey
     case pasteImage(id: String)
     case copyWeekStatsImage
+    case lockKeyboard
     case reportPicture(ReportPicture)
     case setCapsLock(Bool)
 }
@@ -169,6 +170,9 @@ public struct FieldInfo: Equatable, Sendable {
     public var app: String?
     public var terminal: Bool
     public var secure: Bool
+    public var keepsNothing = false
+    public var holdsPasswords = false
+    public var offersText = true
 
     public init(app: String? = nil, terminal: Bool = false, secure: Bool = false) {
         self.app = app
@@ -176,7 +180,9 @@ public struct FieldInfo: Equatable, Sendable {
         self.secure = secure
     }
 
-    public var textStaysHere: Bool { terminal || PasswordManagers.contains(app) }
+    public var textStaysHere: Bool { staysUnread || keepsNothing }
+
+    public var staysUnread: Bool { terminal || holdsPasswords || PasswordManagers.contains(app) }
 
     public var tellsNoField: Bool { app.map { Self.appsTellingNoField.contains($0.lowercased()) } ?? false }
 

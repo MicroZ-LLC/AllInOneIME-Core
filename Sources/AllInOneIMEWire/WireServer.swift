@@ -3,33 +3,6 @@ import Foundation
 
 public typealias ConnectionID = UInt64
 
-public struct WireEnvironment: Sendable {
-    public var host: WireHost
-    public var clock: WireClock
-    public var makeQueue: @Sendable (_ label: String) -> WireQueue
-    public var makeComposer: @Sendable (_ field: WireField, _ peer: WirePeer) -> Composer
-    public var log: @Sendable (String) -> Void
-
-    public init(
-        host: WireHost, clock: WireClock = SystemClock(),
-        makeQueue: @escaping @Sendable (String) -> WireQueue = { DispatchWireQueue(label: $0) },
-        makeComposer: @escaping @Sendable (WireField, WirePeer) -> Composer = WireEnvironment.latinComposer,
-        log: @escaping @Sendable (String) -> Void = { _ in }
-    ) {
-        self.host = host
-        self.clock = clock
-        self.makeQueue = makeQueue
-        self.makeComposer = makeComposer
-        self.log = log
-    }
-
-    public static let latinComposer: @Sendable (WireField, WirePeer) -> Composer = { _, _ in
-        let composer = Composer(engine: LatinEngine())
-        composer.setInputMode(.english)
-        return composer
-    }
-}
-
 public final class WireServer: @unchecked Sendable {
     public struct Configuration: Sendable {
         public var engineVersion = AppVersion.string
@@ -63,6 +36,14 @@ public final class WireServer: @unchecked Sendable {
     private var testSettingsFolder: RemovedWhenReleased?
     private var settingsQueueMade: WireQueue?
     private var settingsCheckQueued = false
+    private var panelShown: (any WirePanel)?
+
+    public var panel: (any WirePanel)? {
+        get { lock.guarded { panelShown } }
+        set { lock.guarded { panelShown = newValue } }
+    }
+
+    var openConnections: [Connection] { lock.guarded { Array(connections.values) } }
 
     public var settings: SettingsService? {
         get { lock.guarded { settingsService } }
@@ -210,6 +191,7 @@ public final class WireServer: @unchecked Sendable {
             }
             if let problem = Self.check(hello) { return closing(connection, re: id, .badMessage, problem) }
             connection.version = common
+            if let tid = hello.tid, tid != 0 { connection.thread = .system(tid) }
             connection.capabilities = Set(hello.capabilities)
             connection.settings = hello.capabilities.contains(Hello.settings) && connection.peer.trusted && settings != nil
             environment.log(
@@ -239,7 +221,7 @@ public final class WireServer: @unchecked Sendable {
         case let .open(sid, field):
             if let problem = Self.check(field) { return error(.badMessage, problem) }
             if let record = connection.sessions[sid] {
-                record.field = field
+                openedAgain(sid, record, as: field, on: connection)
                 return []
             }
             guard connection.sessions.count < configuration.sessionsPerConnection else {
@@ -249,28 +231,13 @@ public final class WireServer: @unchecked Sendable {
             return []
 
         case let .focus(sid, serial, field):
-            guard let record = connection.sessions[sid] else { return error(.noSession, "no session \(sid)") }
-            if let field {
-                if let problem = Self.check(field) { return error(.badMessage, problem) }
-                record.field = field
-            }
-            if let other = connection.focused, other != sid, let session = connection.sessions[other]?.session {
-                environment.log("connection \(connection.id): session \(sid) focused without a blur of \(other)")
-                _ = session.blur()
-                connection.held[other] = nil
-            }
-            let session = record.session ?? makeSession(sid, record, on: connection)
-            record.session = session
-            connection.focused = sid
-            let outputs = session.focus(serial: serial, field: field)
-            if !outputs.isEmpty { pushApply(outputs, for: session, on: connection) }
-            return []
+            return focused(sid, serial, field, on: connection).map { error($0.0, $0.1) } ?? []
 
-        case let .blur(sid):
+        case let .blur(sid, reason, ctx):
             guard let record = connection.sessions[sid] else { return error(.noSession, "no session \(sid)") }
             if connection.focused == sid { connection.focused = nil }
-            let held = connection.held.removeValue(forKey: sid) ?? []
-            return result(false, held + (record.session?.blur() ?? []))
+            let (held, told) = (connection.held.removeValue(forKey: sid) ?? [], ctx.flatMap { check($0) == nil ? $0 : nil })
+            return result(false, held + (record.session?.blur(toAnotherField: reason == "anotherField", told: told) ?? []))
 
         case let .close(sid):
             guard let record = connection.sessions.removeValue(forKey: sid) else { return error(.noSession, "no session \(sid)") }
@@ -294,36 +261,28 @@ public final class WireServer: @unchecked Sendable {
             let held = connection.held.removeValue(forKey: frame.sid) ?? []
             let answer: (handled: Bool, outputs: [Output])
             if case .keyDown = message { answer = session.keyDown(frame) } else { answer = session.keyUp(frame) }
-            return result(answer.handled, held + answer.outputs)
+            return result(answer.handled, session.tellingInputMode(held + answer.outputs))
 
         case let .endComposition(sid, reason):
             guard let record = connection.sessions[sid] else { return error(.noSession, "no session \(sid)") }
             let held = connection.held.removeValue(forKey: sid) ?? []
             return result(false, held + (record.session?.endComposition(reason: reason) ?? []))
 
+        case .secureField:
+            passwordFieldFocused()
+            return []
+
         case .ping:
             return [connection.frame(.pong(re: id))]
 
-        case let .caret(sid, rect, hwnd, exact):
+        case let .caret(sid, rect, hwnd, exact, font):
             guard rect.count == 4 else { return error(.badMessage, "rect isn't [x, y, width, height]") }
             guard let record = connection.sessions[sid] else { return error(.noSession, "no session \(sid)") }
-            record.session?.caretReported(rect: rect, hwnd: hwnd, exact: exact)
+            record.session?.caretReported(rect: rect, hwnd: hwnd, exact: exact, font: font)
             return []
 
         case let .applied(re, ok, reason, ctx):
-            let sent = connection.unacked.removeValue(forKey: re)
-            connection.unackedBytes -= sent?.bytes ?? 0
-            if let ctx, let problem = check(ctx, read: sent?.read == true) { return error(.badMessage, problem) }
-            guard let sent else { return [] }
-            if !ok { environment.log("connection \(connection.id): apply \(re) refused: \((reason ?? "-").prefix(16))") }
-            guard let session = connection.sessions[sent.sid]?.session else { return [] }
-            session.applied(context: ctx, focus: sent.focus, read: sent.read ? re : nil)
-            if !connection.unacked.values.contains(where: { $0.sid == sent.sid }),
-                let held = connection.held.removeValue(forKey: sent.sid)
-            {
-                send(held, for: session, on: connection)
-            }
-            return []
+            return applied(re, ok: ok, reason: reason, ctx, on: connection).map { error(.badMessage, $0) } ?? []
 
         case .settingsGet, .settingsSet, .settingsAction:
             guard connection.settings, let service = settings else {
@@ -331,6 +290,9 @@ public final class WireServer: @unchecked Sendable {
                 return error(.notAllowed, "the settings are for a trusted client only")
             }
             return settingsAnswers(message, id: id, service: service, on: connection).map(connection.frame)
+
+        case .panelGet: return panelAnswer(nil, re: id, on: connection).map(connection.frame)
+        case let .panelAction(action): return panelAnswer(action, re: id, on: connection).map(connection.frame)
 
         case let .unknown(type):
             environment.log("connection \(connection.id): unknown type (\(type.count) chars)")
@@ -393,10 +355,7 @@ public final class WireServer: @unchecked Sendable {
                     case let .success(outcome): message = Self.settingsAnswer(service, re: id, message: outcome.message)
                     case let .failure(problem): message = Self.settingsAnswer(service, re: id, problem: problem)
                     }
-                    connection.queue.async {
-                        guard connection.isOpen, let data = self.encode(connection.frame(message)) else { return }
-                        self.push(connection.id, data)
-                    }
+                    self.push(message, to: connection)
                 }
             }
             return []
@@ -416,12 +375,7 @@ public final class WireServer: @unchecked Sendable {
     private func settingsChanged(_ revision: UInt64) {
         settingsQueue.async { [weak self] in
             guard let self else { return }
-            for connection in lock.guarded({ Array(connections.values) }) where connection.settings {
-                connection.queue.async {
-                    guard connection.isOpen, let data = self.encode(connection.frame(.settingsChanged(revision: revision))) else { return }
-                    self.push(connection.id, data)
-                }
-            }
+            for connection in openConnections where connection.settings { push(.settingsChanged(revision: revision), to: connection) }
         }
     }
 
@@ -463,15 +417,18 @@ public final class WireServer: @unchecked Sendable {
         }
     }
 
-    private func makeSession(_ sid: UInt32, _ record: SessionRecord, on connection: Connection) -> ComposerSession {
+    func makeSession(_ sid: UInt32, _ record: SessionRecord, on connection: Connection) -> ComposerSession {
         let composer = environment.makeComposer(record.field, connection.peer)
         let queue = connection.queue
         let session = ComposerSession(
-            sid: sid, field: record.field, peer: connection.peer, composer: composer, host: environment.host,
+            sid: sid, field: record.field, peer: connection.peer, composer: composer, keepsComposer: environment.keepsComposers,
+            host: environment.host,
             allowsForeground: connection.capabilities.contains(Hello.allowForeground),
             enqueue: { queue.async($0) }, log: environment.log)
-        session.pushOutputs = { [unowned self, unowned session, unowned connection] outputs in
-            self.pushApply(outputs, for: session, on: connection)
+        (session.thread, session.drafts) = (connection.thread, environment.drafts)
+        session.pushOutputs = { [weak self, weak session, weak connection] outputs in
+            guard let self, let session, let connection else { return }
+            session.lastPush = self.pushApply(outputs, for: session, on: connection)
         }
         session.askField = { [weak self, weak session, weak connection] in
             guard let self, let session, let connection, connection.focused == session.sid, session.isFocused else { return nil }
@@ -480,22 +437,12 @@ public final class WireServer: @unchecked Sendable {
         return session
     }
 
-    private func pushApply(_ outputs: [Output], for session: ComposerSession, on connection: Connection) {
-        guard connection.isOpen, connection.focused == session.sid, session.isFocused else { return }
-        let compositionsOnly = outputs.allSatisfy { if case .composition = $0 { return true } else { return false } }
-        if compositionsOnly, connection.unacked.values.contains(where: { $0.sid == session.sid }) {
-            connection.held[session.sid] = outputs
-            return
-        }
-        if let held = connection.held.removeValue(forKey: session.sid) { send(held, for: session, on: connection) }
-        send(outputs, for: session, on: connection)
-    }
-
-    @discardableResult private func send(_ outputs: [Output], for session: ComposerSession, on connection: Connection) -> UInt32? {
+    @discardableResult func send(_ outputs: [Output], for session: ComposerSession, on connection: Connection) -> UInt32? {
         guard connection.isOpen else { return nil }
         let frame = connection.frame(.apply(sid: session.sid, focus: session.focusSerial, outputs: outputs))
         guard let data = encode(frame) else { return nil }
-        connection.unacked[frame.id] = SentPush(sid: session.sid, bytes: data.count, read: outputs.isEmpty, focus: session.focusSerial)
+        connection.unacked[frame.id] = SentPush(
+            sid: session.sid, bytes: data.count, read: outputs.isEmpty, focus: session.focusSerial, privacyTurn: session.privacyTurn)
         connection.unackedBytes += data.count
         guard connection.unacked.count <= configuration.unackedFrames, connection.unackedBytes <= configuration.unackedBytes else {
             environment.log("connection \(connection.id): \(connection.unacked.count) pushes unacknowledged: dropped")
@@ -515,26 +462,11 @@ public final class WireServer: @unchecked Sendable {
         connection.held = [:]
     }
 
-    static func describe(_ error: DecodingError) -> String {
-        func path(_ context: DecodingError.Context) -> String {
-            context.codingPath.map { $0.intValue.map(String.init) ?? $0.stringValue }.joined(separator: ".")
-        }
-        switch error {
-        case let .keyNotFound(key, context):
-            let at = path(context)
-            return "missing \(at.isEmpty ? "" : at + ".")\(key.stringValue)"
-        case let .typeMismatch(_, context), let .valueNotFound(_, context), let .dataCorrupted(context):
-            return "wrong type or value at \(path(context))"
-        @unknown default:
-            return "bad message"
-        }
-    }
-
     private func encodeAll(_ connection: Connection, _ frames: [EngineFrame]) -> [Data] {
         frames.compactMap(encode)
     }
 
-    private func encode(_ frame: EngineFrame) -> Data? {
+    func encode(_ frame: EngineFrame) -> Data? {
         do {
             let data = try WireJSON.encode(frame)
             guard data.count <= WireFrame.engineLimit else {
@@ -580,7 +512,7 @@ public final class WireServer: @unchecked Sendable {
             guard let row = Int(words[2]), let connection = lock.guarded({ connections[id] }) else { return false }
             connection.queue.sync {
                 guard let sid = connection.focused, let session = connection.sessions[sid]?.session else { return }
-                session.run(from: .click) { $0.pickClicked(row) }
+                session.choose(row)
             }
             drainAll()
             return true
@@ -639,53 +571,4 @@ public struct TestFrame: Codable, Sendable {
 
 struct Envelope: Decodable {
     var id: UInt32?
-}
-
-final class SessionRecord {
-    var field: WireField
-    var session: ComposerSession?
-
-    init(field: WireField) { self.field = field }
-}
-
-final class Connection: @unchecked Sendable {
-    let id: ConnectionID
-    let peer: WirePeer
-    let queue: WireQueue
-    var version: Int?
-    var capabilities: Set<String> = []
-    var settings: Bool {
-        get { lock.guarded { hasSettings } }
-        set { lock.guarded { hasSettings = newValue } }
-    }
-    var sessions: [UInt32: SessionRecord] = [:]
-    var focused: UInt32?
-    var keyTimes: [Double] = []
-    var unacked: [UInt32: SentPush] = [:]
-    var unackedBytes = 0
-    var held: [UInt32: [Output]] = [:]
-    private var lastID: UInt32 = 0
-    private let lock = NSLock()
-    private var open = true
-    private var hasSettings = false
-
-    init(id: ConnectionID, peer: WirePeer, queue: WireQueue) {
-        self.id = id
-        self.peer = peer
-        self.queue = queue
-    }
-
-    var isOpen: Bool {
-        get { lock.guarded { open } }
-        set { lock.guarded { open = newValue } }
-    }
-
-    func frame(_ message: EngineMessage) -> EngineFrame {
-        lastID += 1
-        return EngineFrame(v: version ?? WireVersion.current, id: lastID, message)
-    }
-
-    func error(re: UInt32?, _ code: WireErrorCode, _ message: String, versions: [Int]? = nil) -> EngineFrame {
-        frame(.error(re: re, code: code, message: message, versions: versions))
-    }
 }

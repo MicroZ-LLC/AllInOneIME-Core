@@ -1,8 +1,19 @@
 import Foundation
 
 extension SettingsSchema {
+    mutating func translateAsYouType(_ fields: inout [Field]) {
+        let store = store
+        add(
+            toggle(
+                "translateAsYouType", UIText.translateAsYouTypeLabel, UIText.translateAsYouTypeHelp(terms: terms),
+                config.translateAsYouType),
+            to: &fields
+        ) { store.config.translateAsYouType = Self.bool($0) }
+    }
+
     mutating func panel(_ fields: inout [Field]) {
         let store = store
+        translateAsYouType(&fields)
         add(
             choice(
                 "candidateLayout", tr("候选排列", "Candidate layout"),

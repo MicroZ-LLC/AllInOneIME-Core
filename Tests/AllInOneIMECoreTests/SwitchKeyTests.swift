@@ -71,7 +71,7 @@ struct SwitchKeyTests {
         #expect(a.sync(at: t(8)).applied.isEmpty && b.sync(at: t(9)).uploaded.isEmpty)
     }
 
-    @Test func underTheInputLanguagesOnTheMacOnly() throws {
+    @Test func underTheInputLanguagesOnEveryPlatform() throws {
         let folder = TestScratch.temporary("switch-key-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -81,7 +81,8 @@ struct SwitchKeyTests {
         let mac = SettingsService(store: SettingsStore(configURL: url), platform: .mac, library: library)
         let input = try #require(mac.document().sections.first { $0.id == "input" })
         let ids = input.fields.map(\.id)
-        #expect(ids.firstIndex(of: "switchKey").map { $0 + 1 } == ids.firstIndex(of: "candidateLayout"), "\(ids)")
+        #expect(ids.firstIndex(of: "switchKey").map { $0 + 1 } == ids.firstIndex(of: "translateAsYouType"), "\(ids)")
+        #expect(ids.firstIndex(of: "switchKey").map { $0 + 2 } == ids.firstIndex(of: "candidateLayout"), "\(ids)")
         #expect(ids.firstIndex(of: "inputLanguages").map { $0 < (ids.firstIndex(of: "switchKey") ?? 0) } == true, "\(ids)")
         let field = try #require(input.fields.first { $0.id == "switchKey" })
         #expect(field.kind == .choice && field.value == .string("shift") && field.label == inItsLanguage(mac) { UIText.switchKeyLabel } && field.help == nil)
@@ -99,7 +100,7 @@ struct SwitchKeyTests {
         #expect(after.fields.first { $0.id == "inputLanguages" }?.help
                 == inItsLanguage(mac) { UIText.inputLanguagesHelp(.capsLock, switches: true) })
         let windows = SettingsService(store: SettingsStore(configURL: url), platform: .windows, library: library)
-        #expect(windows.document().field("switchKey") == nil)
+        #expect(windows.document().field("switchKey")?.choices?.map(\.value) == [.string("shift"), .string("capsLock")])
     }
 
     @Test func theInterfaceNamesTheKeyChosen() {

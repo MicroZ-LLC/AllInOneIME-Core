@@ -17,7 +17,13 @@ struct Rig {
     }
 
     func map(_ effects: [Composer.Effect], from origin: ComposerSession.Origin) -> [Output] {
-        session.map(effects, from: origin)
+        if effects == [.showPanel] { opensSomethingToShow() }
+        return session.map(effects, from: origin)
+    }
+
+    private func opensSomethingToShow() {
+        _ = composer.typeKeys("@")
+        #expect(composer.wantsPanel, "the premise: there is something to show")
     }
 
     var performed: [String] {
@@ -49,7 +55,14 @@ final class RigHost: WireHost, @unchecked Sendable {
     private(set) var delivered: [Composer.Effect] = []
     private(set) var askedForeground = 0
 
-    func perform(_ effect: Composer.Effect, in session: ComposerSession) { delivered.append(effect) }
+    func takes(_ effect: Composer.Effect, in session: ComposerSession) -> Bool {
+        delivered.append(effect)
+        return true
+    }
+
+    func perform(_ output: SessionOutput, in session: ComposerSession) {
+        if case let .moveCaret(back, _) = output { delivered.append(.moveCaret(back: back)) }
+    }
 
     func panel(shown: Bool, in session: ComposerSession) {}
 

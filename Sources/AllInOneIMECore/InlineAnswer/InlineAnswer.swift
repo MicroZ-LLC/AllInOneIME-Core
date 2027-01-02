@@ -1,7 +1,9 @@
 import Foundation
 
 public enum InlineAnswer {
-    public enum Kind: String, CaseIterable, Sendable { case sum, date, timeZone, unit, timestamp }
+    public enum Kind: String, CaseIterable, Sendable {
+        case sum, date, timeZone, unit, timestamp, currency, mail, link, portion, duration, capitals
+    }
 
     public struct Place: Sendable {
         public var timeZone: TimeZone
@@ -23,6 +25,9 @@ public enum InlineAnswer {
         var region: String
         var interfaceLanguage: String
         var writesChinese: Bool
+        var rates: CurrencyRates?
+        var mail: String?
+        var link: String?
 
         public init(now: Date, timeZone: TimeZone, region: String, interfaceLanguage: String, writesChinese: Bool) {
             self.now = now
@@ -63,7 +68,11 @@ public enum InlineAnswer {
 
     static let finders = finders(inAnyLanguage: true) + finders(inAnyLanguage: false)
 
-    private static func finders(inAnyLanguage: Bool) -> [Finder] { inAnyLanguage ? [sum, timestamp] : [date, timeZone, unit] }
+    private static func finders(inAnyLanguage: Bool) -> [Finder] {
+        inAnyLanguage
+            ? [sum, timestamp]
+            : [date, timeZone, unit, currency, mail, link, portion, duration, capitals]
+    }
 
     static func finders(for line: String) -> [Finder] {
         TextLanguage.hasOwnRules(line) ? finders : finders(inAnyLanguage: true)
@@ -75,19 +84,40 @@ public enum InlineAnswer {
         found(before: before, after: after, in: setting)?.answer
     }
 
+    static func lineToAnswer(_ before: String) -> (line: String, spaced: Bool)? {
+        var line = Autocomplete.caretLine(before)
+        let spaced = line.last.map { " \u{A0}\u{3000}".contains($0) } == true
+        if spaced { line.removeLast() }
+        guard line.last?.isWhitespace == false else { return nil }
+        return (line, spaced)
+    }
+
+    private static func text(of match: Match, in whole: String, spaced: Bool, _ setting: Setting) -> String? {
+        let wording = Wording(line: whole, answering: match.length, interfaceLanguage: setting.interfaceLanguage)
+        guard let text = match.text(wording) else { return nil }
+        guard spaced else { return text }
+        return text.hasPrefix("：") ? nil : String(text.drop(while: \.isWhitespace))
+    }
+
+    static func asks(for finder: Finder, before: String, in setting: Setting) -> Bool {
+        guard let (whole, spaced) = lineToAnswer(before), TextLanguage.hasOwnRules(whole) else { return false }
+        var probe = setting
+        (probe.mail, probe.link) = ("?", "?")
+        return finder.matches(InlineAnswerLine(whole.suffix(scanned), startsLine: whole.count <= scanned), probe)
+            .contains { text(of: $0, in: whole, spaced: spaced, probe) != nil }
+    }
+
     static func found(before: String, after: String, in setting: Setting) -> Found? {
         guard Autocomplete.isBlankToTheLineEnd(after) else { return nil }
-        let whole = Autocomplete.caretLine(before)
-        guard let last = whole.last, !last.isWhitespace else { return nil }
+        guard let (whole, spaced) = lineToAnswer(before) else { return nil }
         let line = InlineAnswerLine(whole.suffix(scanned), startsLine: whole.count <= scanned)
         var longest: Found?
         for finder in finders(for: whole) {
             for match in finder.matches(line, setting) where match.length > longest?.length ?? 0 {
-                let wording = Wording(line: whole, answering: match.length, interfaceLanguage: setting.interfaceLanguage)
-                guard let text = match.text(wording) else { continue }
+                guard let text = text(of: match, in: whole, spaced: spaced, setting) else { continue }
                 longest = Found(
                     answer: Answer(kind: finder.kind, text: text), length: match.length,
-                    mayBeUnfinished: match.mayBeUnfinished)
+                    mayBeUnfinished: match.mayBeUnfinished && !spaced)
             }
         }
         return longest

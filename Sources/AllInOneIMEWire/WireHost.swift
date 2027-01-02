@@ -2,47 +2,72 @@ import AllInOneIMECore
 import Foundation
 
 public protocol WireHost: AnyObject, Sendable {
-    func perform(_ effect: Composer.Effect, in session: ComposerSession)
+    func services(for session: ComposerSession) -> SessionServices
+    func takes(_ effect: Composer.Effect, in session: ComposerSession) -> Bool
+    func perform(_ output: SessionOutput, in session: ComposerSession)
     func panel(shown: Bool, in session: ComposerSession)
+    func ghostChanged(in session: ComposerSession)
     func caretMoved(in session: ComposerSession)
     func ownsForeground(_ peer: WirePeer) -> Bool
-    func sessionClosed(_ session: ComposerSession)
     func sessionFocused(_ session: ComposerSession)
+    func inputKept(for session: ComposerSession) -> Input?
+    func sessionClosed(_ session: ComposerSession)
     func fieldChanged(in session: ComposerSession)
     func fieldLeft(in session: ComposerSession)
-    func readClipboardList(id: Int, in session: ComposerSession)
+    func passwordFieldFocused()
+    func readClipboard(id: Int, in session: ComposerSession)
     func clipboardVersion() -> UInt32?
     func pasteImage(id: String, paste: Int, in session: ComposerSession)
-    func readKeptImage(id: String, paste: Int, in session: ComposerSession)
-    func runsWhatIsTyped(_ session: ComposerSession) -> Bool
-    func usesSelection(_ session: ComposerSession) -> Bool
-    func offersClipboardList(in session: ComposerSession) -> Bool
     func pressPaste(in session: ComposerSession) -> Bool
     func pastesWithAnotherKey(_ session: ComposerSession) -> Bool
-    func ghostChanged(in session: ComposerSession)
+    func runsWhatIsTyped(_ session: ComposerSession) -> Bool
+    func pastesLines(in session: ComposerSession) -> Bool
+    func pasteLines(_ text: String, in session: ComposerSession)
+    func readConversation(
+        in session: ComposerSession, parts: ConversationRead.Parts, _ done: @escaping @Sendable (ConversationRead) -> Void)
+    func worded(_ notice: String, in session: ComposerSession) -> String
+    var heldKeys: HeldKeyProbe { get }
+    func translateSession(in session: ComposerSession) -> TranslateMode.Session?
+    func typedWhileTranslating(in session: ComposerSession)
     func later(_ seconds: TimeInterval, _ work: @escaping @Sendable () -> Void)
+    func canTurnCapsLockOff(for session: ComposerSession) -> Bool
+    func turnCapsLockOff(for session: ComposerSession)
+    func frenchLayout(in session: ComposerSession) -> TypingLayout?
 }
 
 extension WireHost {
+    public func services(for session: ComposerSession) -> SessionServices { SessionServices() }
+    public func takes(_ effect: Composer.Effect, in session: ComposerSession) -> Bool { false }
+    public func ghostChanged(in session: ComposerSession) {}
     public func caretMoved(in session: ComposerSession) {}
     public func ownsForeground(_ peer: WirePeer) -> Bool { true }
-    public func sessionClosed(_ session: ComposerSession) {}
     public func sessionFocused(_ session: ComposerSession) {}
+    public func inputKept(for session: ComposerSession) -> Input? { nil }
+    public func sessionClosed(_ session: ComposerSession) {}
     public func fieldChanged(in session: ComposerSession) {}
     public func fieldLeft(in session: ComposerSession) {}
-    public func readClipboardList(id: Int, in session: ComposerSession) {}
+    public func passwordFieldFocused() {}
+    public func readClipboard(id: Int, in session: ComposerSession) { session.clipboardRead(.none, id: id) }
     public func clipboardVersion() -> UInt32? { nil }
     public func pasteImage(id: String, paste: Int, in session: ComposerSession) {}
-    public func readKeptImage(id: String, paste: Int, in session: ComposerSession) {
-        session.feed { $0.pasted(ClipboardContent.none, id: paste) }
-    }
-    public func offersClipboardList(in session: ComposerSession) -> Bool { true }
     public func pressPaste(in session: ComposerSession) -> Bool { false }
     public func pastesWithAnotherKey(_ session: ComposerSession) -> Bool { false }
     public func runsWhatIsTyped(_ session: ComposerSession) -> Bool { ComposerSession.isTerminal(session.field.process) }
-    public func usesSelection(_ session: ComposerSession) -> Bool { true }
-    public func ghostChanged(in session: ComposerSession) {}
+    public func pastesLines(in session: ComposerSession) -> Bool { false }
+    public func pasteLines(_ text: String, in session: ComposerSession) {}
+    public func readConversation(
+        in session: ComposerSession, parts: ConversationRead.Parts, _ done: @escaping @Sendable (ConversationRead) -> Void
+    ) {
+        done(ConversationRead())
+    }
+    public func worded(_ notice: String, in session: ComposerSession) -> String { notice }
+    public var heldKeys: HeldKeyProbe { HeldKeyProbe() }
+    public func translateSession(in session: ComposerSession) -> TranslateMode.Session? { nil }
+    public func typedWhileTranslating(in session: ComposerSession) {}
     public func later(_ seconds: TimeInterval, _ work: @escaping @Sendable () -> Void) { SystemClock().after(seconds, work) }
+    public func canTurnCapsLockOff(for session: ComposerSession) -> Bool { false }
+    public func turnCapsLockOff(for session: ComposerSession) {}
+    public func frenchLayout(in session: ComposerSession) -> TypingLayout? { nil }
 }
 
 public struct WirePeer: Equatable, Sendable {

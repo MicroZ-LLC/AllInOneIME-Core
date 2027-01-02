@@ -8,6 +8,13 @@ extension PanelPresenter {
         return model
     }
 
+    func plainFooter(_ composer: Composer) -> String {
+        guard composer.wordsToPick else { return t.tr("\(terms.enter) 放进去", "\(terms.enter) puts it in") }
+        return composer.magicChord.map { MagicKeyText.pinyinFooter(chord: $0, language: language) }
+            ?? t.tr("空格 选词 · 开头打 @ 用命令", "Space picks · type @ first for commands")
+            .replacingOccurrences(of: "@", with: composer.commandTrigger)
+    }
+
     func lettersFooter(_ composer: Composer) -> String {
         composer.typesZhuyin
             ? t.tr("空格 选词 · \(terms.enter) 放进去", "Space picks · \(terms.enter) puts it in")
@@ -48,14 +55,18 @@ extension PanelPresenter {
         let row = list.highlighted.flatMap { list.rows.indices.contains($0) ? list.rows[$0] : nil }
         let does: String
         switch named {
-        case let .command(command): does = composer.commandPrefix + command.name
+        case let .command(command): does = shownName(command, composer)
         case let .insert(insert): does = [row?.action, insert.text].compactMap { $0 }.joined(separator: " ")
         default: does = row?.text ?? ""
         }
         guard let command = composer.oneAtSpelledOut else { return pickingFooter(terms.enter, does) }
-        let enter = terms.enter, spelled = composer.commandPrefix + command.name
+        let enter = terms.enter, spelled = shownName(command, composer)
         if spelled == does { return t.tr("空格 / \(enter) \(does)", "Space / \(enter) to \(does)") }
         return t.tr("空格 \(spelled) · \(enter) \(does)", "Space for \(spelled) · \(enter) to \(does)")
+    }
+
+    private func shownName(_ command: Command, _ composer: Composer) -> String {
+        command == .lockKeyboard ? t.lockKeyboard : composer.commandPrefix + command.name
     }
 
     private func oneRow(_ list: PanelModel, _ composer: Composer) -> PanelModel {

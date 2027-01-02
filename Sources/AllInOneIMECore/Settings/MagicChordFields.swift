@@ -11,6 +11,31 @@ extension SettingsSchema {
         "\(chord.modifiers.intersection(KeyShortcut.kinds).rawValue):\(chord.usage)"
     }
 
+    mutating func actionKeyField(_ fields: inout [Field]) {
+        let (store, terms) = (store, terms)
+        var keys: [(Choice, [SettingsPlatform]?)] = [
+            (Choice("enter", UIText.pickerName(.enter, terms: terms)), nil),
+            (Choice("optionTap", UIText.pickerName(.optionTap, terms: terms)), nil),
+            (Choice("optionSpace", UIText.pickerName(.optionSpace, terms: terms)), nil),
+            (Choice("space", UIText.pickerName(.space, terms: terms)), nil),
+        ]
+        let actionKey = config.actionKey.rawName ?? "shortcut"
+        if case .shortcut = config.actionKey {
+            keys.append((Choice("shortcut", UIText.pickerName(config.actionKey, terms: terms)), nil))
+        }
+        var field = choice(
+            "actionKey", tr("执行键", "Action key"), UIText.actionKeyNote(config.actionKey, terms: terms, chord: config.magicChord),
+            value: .string(actionKey), choices: keys)
+        if platform == .windows { field.records = true }
+        add(field, to: &fields) { value in
+            if let pressed = value.string.flatMap(PressedKey.init) {
+                store.config.actionKey = try pressed.actionKey("actionKey", terms: terms)
+            } else if let key = value.string.flatMap(ActionKey.named) {
+                store.config.actionKey = key
+            }
+        }
+    }
+
     mutating func magicKeyFields(_ fields: inout [Field]) {
         let store = store
         add(
@@ -39,15 +64,17 @@ extension SettingsSchema {
         let choices =
             [(Choice(off, tr("不用", "None")), [SettingsPlatform]?.none)]
             + chords.map { (Choice(Self.chordID($0), MagicChord.spokenName($0, language: UIText.language, terms: terms)), nil) }
-        add(
-            choice(
-                Self.magicChordField, tr("组合键", "Key combination"),
-                tr("在任何位置按下就打开命令列表，不用先到行首。", "Opens the commands anywhere, not only at the start of a line."),
-                value: .string(config.magicChord.map(Self.chordID) ?? off), choices: choices, platforms: [.windows]),
-            to: &fields
-        ) { value in
-            let chord = chords.first { Self.chordID($0) == value.string }
-            if let chord, let problem = MagicChord.problem(chord, actionKey: store.config.actionKey) {
+        var field = choice(
+            Self.magicChordField, tr("组合键", "Key combination"),
+            tr("在任何位置按下就打开命令列表，不用先到行首。", "Opens the commands anywhere, not only at the start of a line."),
+            value: .string(config.magicChord.map(Self.chordID) ?? off), choices: choices, platforms: [.windows])
+        field.records = true
+        add(field, to: &fields) { value in
+            let actionKey = store.config.actionKey
+            let chord =
+                try value.string.flatMap(PressedKey.init)?.magicChord(Self.magicChordField, terms: terms)
+                ?? chords.first { Self.chordID($0) == value.string }
+            if let chord, let problem = MagicChord.problem(chord, actionKey: actionKey.asShortcut(terms.roles)) {
                 throw SettingsProblem(
                     .badValue, field: Self.magicChordField, message: problem.message(chord, language: UIText.language, terms: terms))
             }

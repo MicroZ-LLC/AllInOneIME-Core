@@ -162,7 +162,7 @@ extension InputSession {
     }
 
     func suggestionsOn(_ settings: SuggestionsSettings) -> Bool {
-        guard settings.master != false else { return false }
+        guard settings.master != false, currentField.offersText else { return false }
         guard let app else { return true }
         return settings.apps.first { $0.key.caseInsensitiveCompare(app) == .orderedSame }?.value != false
     }
@@ -234,10 +234,7 @@ extension InputSession {
         suggestionsUpdate()
     }
 
-    func suggestionsSecure() {
-        suggestionsBoundary()
-        suggestionsUpdate()
-    }
+    func suggestionsSecure() { suggestionsClicked() }
 
     func suggestionsPick(_ index: Int) -> Bool {
         guard suggesting.shown, index >= 0, suggesting.rows.indices.contains(suggesting.top + index) else { return false }
@@ -288,7 +285,7 @@ extension InputSession {
                 holdHintEnds()
                 shiftHoldToggles()
             case .hint?:
-                if !composer.coding, let hint = services.suggestions.holdHint() {
+                if !composer.coding, shiftHoldTranslates, let hint = services.suggestions.holdHint() {
                     suggesting.hint = hint
                     say(hint, lasting: TranslateMode.ShiftHold.toggleAfter - TranslateMode.ShiftHold.hintAfter + 0.3)
                 }
@@ -328,7 +325,7 @@ extension InputSession {
     }
 
     func suggestionsModifiers(_ change: ModifierChange) {
-        if shiftHold.flagsChanged(key: change.key, modifiers: change.modifiers) {
+        if shiftHold.flagsChanged(key: change.key, modifiers: change.modifiers), shiftHoldTranslates {
             suggesting.shift += 1
             emit(.startTimer(.suggestions(.holdHint(suggesting.shift)), after: TranslateMode.ShiftHold.hintAfter))
             emit(.startTimer(.suggestions(.hold(suggesting.shift)), after: TranslateMode.ShiftHold.toggleAfter))
@@ -336,12 +333,6 @@ extension InputSession {
             suggesting.shift += 1
             holdHintEnds()
         }
-    }
-
-    func holdHintEnds() {
-        guard let hint = suggesting.hint else { return }
-        suggesting.hint = nil
-        _ = endNotice(hint)
     }
 
     func suggestionsModifiersMissed(shiftDown: Bool) {
@@ -387,9 +378,7 @@ extension InputSession {
     }
 
     func suggestionsBeforeKey(_ event: KeyEvent, _ context: FieldContext) -> Bool? {
-        shiftHold.keyDown()
-        suggesting.shift += 1
-        holdHintEnds()
+        endShiftHold()
         suggesting.lastKeyAt = services.uptime()
         suggesting.selected = context.read.contains(.selectedRange) ? context.selectedRange : nil
         suggesting.selectedToken = suggesting.token
@@ -881,7 +870,7 @@ extension InputSession {
     }
 
     func shiftHoldToggles() {
-        guard !secureInputActive() else { return }
+        guard !secureInputActive(), shiftHoldTranslates else { return }
         let s = services.suggestions
         guard !composer.coding else {
             log.notice("a long press of Shift in Code: Translate as You Type isn't available there")

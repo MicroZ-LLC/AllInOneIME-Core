@@ -918,7 +918,7 @@ struct InputSessionTests {
             pick("tr", in: host)
             host.type("hello there")
             host.press(FakeHost.enter)
-            let page = Platform.current.terms.device == .mac ? "AI commands" : "Translate & Rewrite"
+            let page = "AI commands"
             let notice = "No language to translate into yet: \(Platform.current.terms.enter) opens Settings → \(page) to add one"
             #expect(host.settingsOpened.isEmpty, "\(host.settingsOpened)")
             #expect(host.composer.phase == .failed(notice) && host.composer.failureFixedIn == .translationLanguages,

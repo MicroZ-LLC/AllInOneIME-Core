@@ -192,8 +192,7 @@ extension Composer {
         let picks = chatPicks
         guard let index, picks.indices.contains(index), Self.picks(picks[index]) else { return [] }
         if picks[index].kind == .original, selection != nil, !showsReopenedResult { return finish(committing: "", selection: .kept) }
-        if typesResults { return finish(committing: "", selection: .replaced) + [.typeOut(picks[index].text)] }
-        return finish(committing: picks[index].text)
+        return putIn(picks[index].text, isResult: picks[index].kind != .original)
     }
 
     func answerIn() -> [Effect] {
@@ -388,7 +387,7 @@ extension Composer {
                     rounds, followUp: followUp, selection: selected,
                     screenshot: screenshot, front: front, limit: limit,
                     undatedChat: attachedUndatedChat),
-                atAgent: pickedAgent, shown: shownPrompt)
+                atAgent: pickedAgent, shown: shownPrompt, longest: Platform.current.terms.longestLink)
         else { return [] }
         func guided(_ sent: String) -> String {
             let asked = (rounds.map(\.question) + [followUp]).map(UserGuide.question(in:)).joined(separator: "\n")

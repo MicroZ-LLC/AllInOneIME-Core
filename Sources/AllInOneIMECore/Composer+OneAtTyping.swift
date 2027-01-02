@@ -23,6 +23,8 @@ extension Composer {
         return !engineState.candidates.isEmpty || line.isEmpty || PinyinLine.Whole(line).picked != line
     }
 
+    var allWordsPicked: Bool { codeWord == nil && modeWantsPanel == nil && engineState.isComposing && !wordsToPick }
+
     public var oneAtTypesWords: Bool { oneAt != nil && wordsToPick && !oneAtListOpen }
 
     public var oneAtFolded: Bool {
@@ -48,6 +50,11 @@ extension Composer {
     public var oneAtSpelledOut: Command? {
         guard let letters = oneAt?.letters?.lowercased() else { return nil }
         return commands.first { $0.name == letters }
+    }
+
+    func oneAtSpelled(_ text: String, _ letters: String?) -> String? {
+        guard let letters else { return oneAtCache?.key.text == text ? oneAtCache?.key.spelled : nil }
+        return engineState.isComposing ? engineState.preedit.filter(\.isLetter) : letters
     }
 
     public var returnPutsLetters: Bool {

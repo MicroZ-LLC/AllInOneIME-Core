@@ -4,36 +4,58 @@ import Foundation
 
 final class ClipboardHost: WireHost, @unchecked Sendable {
     var offers = true
+    var items: [ClipboardHistoryItem] = []
+    var config = Config.default
     var foreground = true
     var takesPaste = true
     var pastesWithItsOwnKey = false
     var runsText = false
-    var readsSelection = true
+    var linesArePasted = false
+    private(set) var linesPasted: [String] = []
     var version: UInt32? = 7
     private(set) var asked: [Int] = []
     private(set) var pastesPressed = 0
     private(set) var images: [String] = []
     private(set) var imagePastes: [Int] = []
-    private(set) var imagesForCommand: [(id: String, paste: Int)] = []
+    private(set) var imagesForCommand: [String] = []
+    var imageFile: URL?
     private(set) var fieldsLeft = 0
     private(set) var panelShown = false
     private(set) var effects: [Composer.Effect] = []
 
-    func perform(_ effect: Composer.Effect, in session: ComposerSession) { effects.append(effect) }
+    func services(for session: ComposerSession) -> SessionServices {
+        var services = SessionServices(loadSettings: { [unowned self] in config })
+        services.clipboardHistory = ClipboardHistoryServices(
+            state: { [unowned self] in offers ? .recording : .unavailable }, items: { [unowned self] in items },
+            canPassPasteKey: { true }, now: { ClipboardApp.now },
+            imageFile: { [unowned self] id in
+                imagesForCommand.append(id)
+                return imageFile
+            })
+        return services
+    }
+
+    func takes(_ effect: Composer.Effect, in session: ComposerSession) -> Bool {
+        effects.append(effect)
+        switch effect {
+        case .cancelConversion, .notice, .frontPause: return false
+        default: return true
+        }
+    }
+
+    func perform(_ output: SessionOutput, in session: ComposerSession) {}
     func panel(shown: Bool, in session: ComposerSession) { panelShown = shown }
     func ownsForeground(_ peer: WirePeer) -> Bool { foreground }
     func fieldLeft(in session: ComposerSession) { fieldsLeft += 1 }
-    func readClipboardList(id: Int, in session: ComposerSession) { asked.append(id) }
+    func readClipboard(id: Int, in session: ComposerSession) { asked.append(id) }
     func clipboardVersion() -> UInt32? { version }
     func pasteImage(id: String, paste: Int, in session: ComposerSession) {
         images.append(id)
         imagePastes.append(paste)
     }
-
-    func readKeptImage(id: String, paste: Int, in session: ComposerSession) { imagesForCommand.append((id, paste)) }
     func runsWhatIsTyped(_ session: ComposerSession) -> Bool { runsText }
-    func usesSelection(_ session: ComposerSession) -> Bool { readsSelection }
-    func offersClipboardList(in session: ComposerSession) -> Bool { offers }
+    func pastesLines(in session: ComposerSession) -> Bool { linesArePasted }
+    func pasteLines(_ text: String, in session: ComposerSession) { linesPasted.append(text) }
     func pastesWithAnotherKey(_ session: ComposerSession) -> Bool { pastesWithItsOwnKey }
 
     func pressPaste(in session: ComposerSession) -> Bool {
@@ -52,16 +74,24 @@ final class ClipboardAnswers: @unchecked Sendable {
         lock.unlock()
     }
 
-    private func answer(to filter: String) -> SessionEvent? {
+    private func first(_ wanted: (SessionEvent) -> Bool) -> SessionEvent? {
         lock.lock()
         defer { lock.unlock() }
-        return events.first { if case .task(_, .clipboardFiltered(_, filter)) = $0 { true } else { false } }
+        return events.first(where: wanted)
     }
 
     func found(_ filter: String) async -> SessionEvent? {
+        await event { if case .task(_, .clipboardFiltered(_, filter)) = $0 { true } else { false } }
+    }
+
+    func image() async -> SessionEvent? {
+        await event { if case .task(_, .clipboardKeptImage) = $0 { true } else { false } }
+    }
+
+    private func event(_ wanted: (SessionEvent) -> Bool) async -> SessionEvent? {
         let deadline = Date().addingTimeInterval(60)
         while Date() < deadline {
-            if let event = answer(to: filter) { return event }
+            if let event = first(wanted) { return event }
             try? await Task.sleep(for: .milliseconds(5))
         }
         return nil
@@ -85,19 +115,13 @@ final class ClipboardApp {
     init(_ texts: [String] = ["gamma", "beta"], process: String = "notepad.exe", secure: Bool = false,
          peer: WirePeer = .trustedClient, on: Bool = true) {
         host = ClipboardHost()
+        host.runsText = ComposerSession.isTerminal(process)
         session = Self.session(host, process: process, secure: secure, peer: peer)
         var items = texts.enumerated().map { ClipboardHistoryItem(text: $1, copiedAt: Self.now - Double($0) * 60) }
         items.append(ClipboardHistoryItem(image: Self.shot, copiedAt: Self.now - 600))
-        var config = Config.default
-        config.clipboardHistory = on ? nil : false
-        var windows = Platform.current
-        windows.terms = .windows
-        session.makeClipboardList = { [items, config, windows, answers] _ in
-            let services = ClipboardHistoryServices(state: { .recording }, items: { items }, canPassPasteKey: { true }, now: { Self.now })
-            return Platform.$override.withValue(windows) {
-                ClipboardList(services: services, loadSettings: { config }, deliver: { answers.add($0) })
-            }
-        }
+        host.items = items
+        host.config.clipboardHistory = on ? nil : false
+        session.onEvent = { [answers] in answers.add($0) }
         session.pushOutputs = { [unowned self] in outputs += $0 }
         _ = session.focus(serial: 1, field: nil)
     }
@@ -151,7 +175,7 @@ final class ClipboardApp {
 
     func answer(_ clipboard: String) {
         guard let id = host.asked.last else { return }
-        session.clipboardReceived(.clipboard(.text(clipboard), id: id))
+        session.clipboardRead(.text(clipboard), id: id)
     }
 
     func open(clipboard: String = "gamma") -> Bool {

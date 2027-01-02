@@ -40,7 +40,7 @@ extension Composer {
             app: app, noAI: noAI, files: files.map(\.path), main: inputLanguages.first ?? .chinese,
             language: messages.language, screenshot: attachmentPutsAskFirst, front: front,
             pointed: front && aheadPointed, kept: kept)
-        (key.day, key.glyphsLoaded) = (calendar.startOfDay(for: now), glyphs != nil)
+        (key.day, key.glyphsLoaded, key.spelled) = (calendar.startOfDay(for: now), glyphs != nil, oneAtSpelled(text, letters))
         if let cached = oneAtCache, cached.key == key { return cached.rows }
         let named = letters.map { matches(for: $0) } ?? (text.isEmpty && selection == nil ? matches(for: "") : [])
         var input = OneAt.Input(
@@ -50,7 +50,7 @@ extension Composer {
             instant: instantResults, files: files, reminder: { [parseReminder] in parseReminder($0) },
             words: commandWords())
         (input.front, input.pointed) = (key.front, key.pointed)
-        input.language = key.language
+        (input.language, input.spelled) = (key.language, key.spelled)
         input.inserts = oneAtInserts(text, letters: letters, now: now, calendar: calendar, glyphs: glyphs)
         var rows = screenshotFirst(OneAt.actions(input))
         if rows.isEmpty, selection != nil, text.isEmpty {
@@ -91,6 +91,7 @@ extension Composer {
         var day: Date?
         var glyphsLoaded = false
         var kept: KeptResult.Summary?
+        var spelled: String?
     }
 
     func commandWords() -> (Command) -> [String] {
@@ -259,10 +260,11 @@ extension Composer {
         return rows.indices.contains(oneAtHighlighted) && rows[oneAtHighlighted].isSystemSettings ? rows[oneAtHighlighted] : nil
     }
 
-    var oneAtVoiceCommand: Command {
+    var oneAtVoiceCommand: Command? {
         let rows = oneAtRows
-        if rows.indices.contains(oneAtHighlighted), case let .command(command) = rows[oneAtHighlighted] { return command }
-        return paletteMatches[paletteHighlighted]
+        var command = paletteMatches[paletteHighlighted]
+        if rows.indices.contains(oneAtHighlighted), case let .command(highlighted) = rows[oneAtHighlighted] { command = highlighted }
+        return command == .lockKeyboard ? nil : command
     }
 
     func chooseOneAt(_ index: Int) -> [Effect] {

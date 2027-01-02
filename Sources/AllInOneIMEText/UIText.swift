@@ -81,10 +81,18 @@ public enum UIText {
     @TaskLocal public static var scopedInterface: ScopedInterface?
 
     public final class ScopedInterface: Sendable {
-        private let state: Locked<(choice: String?, commandTrigger: String?, magicChord: AnyHashable?)>
+        private struct State {
+            var choice: String?
+            var commandTrigger: String?
+            var magicChord: AnyHashable?
+            var agentName: String?
+            var noteDestinationName: String?
+        }
+
+        private let state: Locked<State>
 
         public init(choice: String?, commandTrigger: String? = nil) {
-            state = Locked(initialState: (choice, commandTrigger, nil))
+            state = Locked(initialState: State(choice: choice, commandTrigger: commandTrigger))
         }
 
         public var choice: String? {
@@ -100,6 +108,16 @@ public enum UIText {
         public var magicChord: AnyHashable? {
             get { state.withLock { $0.magicChord } }
             set { state.withLock { $0.magicChord = newValue } }
+        }
+
+        public var agentName: String? {
+            get { state.withLock { $0.agentName } }
+            set { state.withLock { $0.agentName = newValue } }
+        }
+
+        public var noteDestinationName: String? {
+            get { state.withLock { $0.noteDestinationName } }
+            set { state.withLock { $0.noteDestinationName = newValue } }
         }
 
         var language: String { UIText.language(for: choice) }

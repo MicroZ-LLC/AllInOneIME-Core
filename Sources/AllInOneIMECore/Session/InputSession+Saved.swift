@@ -25,4 +25,22 @@ extension InputSession {
             }
         }
     }
+
+    func saveToNotes(_ text: String) {
+        let destination = services.noteDestination(services.loadSettings().notes)
+        let name = destination.nameAtOnce
+        if destination.leavesDevice, nothingLeavesDevice() {
+            log.notice("@note: not sent to Notion while secure input is on")
+            if let effects = composer.restoreDraft(.note, text: text) { perform(effects) } else { emit(.copy(text)) }
+            say(composer.messages.secureInputNote)
+            return
+        }
+        log.notice("@note: saving \(text.count) chars to \(String(describing: type(of: destination)))")
+        let zhName = UIText.afterChineseWord(name)
+        let progress = tr("正在存到\(zhName)…", "Saving to \(name)…")
+        say(progress, lasting: Self.progressNoticeLimit)
+        tasks.saveNote(
+            NoteDraft(text: text), to: destination, progress: progress, fieldSession: fieldSession, saved: services.noteSaved,
+            needsTheUser: services.needsTheUser, errorKind: errorKinds)
+    }
 }

@@ -38,8 +38,8 @@ struct SettingsAppsExtensionsTests {
         #expect(item.id == "win:notepad.exe" && item.title == "notepad.exe" && item.actions == ["remove"])
         #expect(list.choices?.map(\.value) == [.string("win:slack.exe")])
         let ids = item.fields?.map(\.id) ?? []
-        #expect(ids == ["apps.win:notepad.exe.inputLanguage", "apps.win:notepad.exe.noAI",
-                        "apps.win:notepad.exe.suggestions", "apps.win:notepad.exe.suggestionsInsert"])
+        let names = ["inputLanguage", "typeOut", "noAI", "translateAlways", "suggestions", "suggestionsInsert"]
+        #expect(ids == names.map { "apps.win:notepad.exe." + $0 })
 
         #expect((try? service.set("apps.win:notepad.exe.noAI", to: .bool(true)).get()) != nil)
         #expect(try Config.load(from: url).appProfiles["win:notepad.exe"]?.noAI == true)

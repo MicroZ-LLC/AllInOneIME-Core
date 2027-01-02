@@ -88,11 +88,47 @@ extension UIText {
             "action.signIn": tr("登录", "Sign In"),
             "action.signOut": tr("退出", "Sign Out"),
             "action.refresh": tr("刷新", "Refresh"),
+            "action.reload": tr("立即刷新", "Refresh Now"),
+            "action.open": tr("打开", "Open"),
+            "action.new": tr("新建", "New"),
+            "action.ask": tr("发送", "Send"),
+            "action.apply": tr("应用", "Apply"),
+            "action.dismiss": tr("取消", "Cancel"),
+            "action.undo": tr("撤销", "Undo"),
+            "action.done": tr("完成", "Done"),
+            "action.report.send": tr("发送", "Send"),
+            "action.report.post": tr("在 GitHub 上公开提交…", "Post It Publicly on GitHub…"),
+            "action.report.copy": tr("复制报告", "Copy the Report"),
+            "action.probe": tr("刷新", "Refresh"),
+            "action.check.run": tr("检查", "Check"),
+            "action.fix.enableInputMethod": tr("重新启用输入法", "Enable Input Method"),
+            "action.fix.openPrivacy": tr("打开系统设置", "Open System Settings"),
+            "action.fix.downloadPack": tr("下载", "Download"),
+            "action.fix.repairConfig": tr("查看修改…", "Review Changes…"),
+            "action.fix.signIn": tr("登录…", "Sign In…"),
+            "action.fix.openKeyField": tr("添加密钥…", "Add Key…"),
+            "action.fix.turnOnAutocomplete": tr("打开", "Turn On"),
+            "action.fix.copyCommand": tr("复制命令", "Copy Command"),
+            "action.fix.checkForUpdates": tr("检查更新", "Check for Updates"),
+            "action.source.check": tr("立即检查", "Check Now"),
+            "action.source.update": tr("更新", "Update"),
+            "action.source.review": tr("检查并启用…", "Review…", key: "extensionSource.reviewAndEnable"),
+            "action.source.enable": tr("启用", "Enable"),
+            "action.source.reclone": tr("重新克隆…", "Re-clone…"),
+            "action.source.pin": tr("固定在当前提交", "Pin to This Commit"),
+            "action.source.reveal": tr("打开文件夹", "Open Folder"),
+            "action.source.choose": tr("选这个", "Use This One"),
+            "action.openInTerminal": tr("在终端窗口打开", "Open in a terminal"),
+            "action.retry": tr("重试", "Retry"),
+            "action.removePack": tr("移除…", "Remove…", key: "action.removeKey"),
             "action.subscribe": tr("订阅：$3/月 3000 次", "Subscribe: $3/month for 3000"),
             "action.manageSubscription": tr("管理订阅", "Manage Subscription"),
             "confirm.removeKey": tr("移除「{name}」？", "Remove “{name}”?"),
             "confirm.delete": tr("移除「{name}」？", "Remove “{name}”?"),
             "confirm.removeItem": tr("移除「{name}」？", "Remove “{name}”?", key: "confirm.removeItem"),
+            "confirm.removePack": tr(
+                "移除「{name}」？也会从输入语言里移除；以后加回来时要重新下载。",
+                "Remove “{name}”? Its language is removed from your input languages too; adding it back downloads it again."),
             "save": tr("保存", "Save"),
             "cancel": tr("取消", "Cancel"),
             "choose": tr("选择…", "Choose…"),
@@ -188,6 +224,15 @@ extension UIText {
         )
     }
 
+    public static var translateAsYouTypeLabel: String { tr("边打边译（长按 Shift 2 秒）", "Translate as You Type (hold Shift 2 seconds)") }
+
+    public static func translateAsYouTypeHelp(terms: PlatformTerms = Platform.current.terms) -> String {
+        tr(
+            "单独按住 Shift 2 秒开始，再按住 2 秒停止。打的字按 \(terms.enter) 就译好上屏，按 \(terms.shiftEnter) 上屏原文。翻译成哪些语言，在「AI 命令」的「翻译成」里选。关掉后，按住 Shift 什么都不做。",
+            "Hold Shift on its own for 2 seconds to start, and again to stop. \(terms.enter) puts in what you typed, translated; \(terms.shiftEnter) puts it in as typed. Pick the languages in AI commands → Translate to. When this is off, holding Shift does nothing."
+        )
+    }
+
     public static var voiceInputLabel: String { tr("按住 fn 说话，松开结束", "Hold fn to talk, release to stop") }
     public static var voiceInputHelp: String {
         [
@@ -198,6 +243,18 @@ extension UIText {
             tr(
                 "微信等 App 也在听 fn 时会一起录音：在那个 App 里关掉它的快捷键。",
                 "If another app also listens for fn (WeChat does by default), both record: turn its shortcut off."),
+        ].joined(separator: "\n")
+    }
+
+    public static var voiceInputLabelWindows: String { tr("按住右 Ctrl 说话，松开结束", "Hold right Ctrl to talk, release to stop") }
+    public static var voiceInputHelpWindows: String {
+        [
+            tr(
+                "或者一起按右 Ctrl 和 Alt 再松开，不用按住；再按一次结束。",
+                "Or press right Ctrl and Alt together and let go to talk hands-free; again to stop."),
+            tr(
+                "在这台电脑上识别，不上传。有些笔记本键盘没有右边的 Ctrl。",
+                "Recognized on this PC, never uploaded. Some laptop keyboards have no right Ctrl."),
         ].joined(separator: "\n")
     }
 
@@ -265,6 +322,9 @@ extension UIText {
         tr(
             "拼音后按 ` 或单击右 ⌥，再打形码，筛出想要的字",
             "After the pinyin, press ` or tap right ⌥, then type the shape code to narrow the candidates")
+    }
+    static var shapeCodeHelpWithoutTap: String {
+        tr("拼音后按 `，再打形码，筛出想要的字", "After the pinyin, press `, then type the shape code to narrow the candidates")
     }
     public static var shapeCodeOff: String { tr("关闭", "Off", key: "shapeCode.off") }
 

@@ -26,9 +26,87 @@ struct VoiceHandsFreeElsewhereAcceptanceTests {
         #expect(rig.panels(since: start).isEmpty && rig.host.panel == nil, "\(unavailable): \(rig.panels(since: start))")
     }
 
-    @Test func windowsHasNoHandsFreePairAndTheMacsIsControl() {
-        #expect(ModifierRoles.windows.voiceToggle == nil)
-        #expect(ModifierRoles.mac.voiceToggle == .control)
+    struct CtrlAlt: Sendable, CustomStringConvertible {
+        var ctrl: Key.Side
+        var alt: Key.Side
+        var altFirst: Bool
+        var altUpFirst: Bool
+
+        static func all(ctrl: Key.Side) -> [CtrlAlt] {
+            [Key.Side.left, .right].flatMap { alt in
+                [false, true].flatMap { altFirst in
+                    [false, true].map { CtrlAlt(ctrl: ctrl, alt: alt, altFirst: altFirst, altUpFirst: $0) }
+                }
+            }
+        }
+
+        var description: String {
+            let (ctrlName, altName) = ("\(ctrl) Ctrl", "\(alt) Alt")
+            let down = altFirst ? "\(altName) then \(ctrlName)" : "\(ctrlName) then \(altName)"
+            return down + ", " + (altUpFirst ? "Alt up first" : "Ctrl up first")
+        }
+
+        func tap(_ composer: Composer, at start: TimeInterval) -> [Composer.Effect] {
+            let (ctrlKey, altKey) = (ModifierKey(.control, ctrl), ModifierKey(.option, alt))
+            let downs = altFirst ? [altKey, ctrlKey] : [ctrlKey, altKey]
+            let ups = altUpFirst ? [altKey, ctrlKey] : [ctrlKey, altKey]
+            var held: Modifiers = []
+            var effects: [Composer.Effect] = []
+            for (key, time) in zip(downs + ups, [0, 0.03, 0.15, 0.18]) {
+                let bits = Modifiers.kind(key.kind).union(Modifiers.side(key.side, of: key.kind))
+                if time < 0.1 { held.formUnion(bits) } else { held.subtract(bits) }
+                let modifiers = WindowsKeyCodes.markingAltGraph(held, rightAltDown: held.contains(.rightOption))
+                effects += composer.handleFlagsChanged(key: key.key, modifiers: modifiers, timestamp: start + time)
+            }
+            return effects
+        }
+    }
+
+    private func onWindows(voice: Bool = true) -> Composer {
+        let composer = Composer(engine: FakeEngine(), voiceEnabled: voice, actionKey: .enter)
+        (composer.modifierRoles, composer.messages) = (.windows, .make(language: "en", terms: .windows))
+        return composer
+    }
+
+    private func started(_ effects: [Composer.Effect]) -> [Int] {
+        effects.compactMap { if case let .startVoice(id, _) = $0 { id } else { nil } }
+    }
+
+    @Test func thePairIsRightCtrlAndAltOnWindowsAndFnAndControlOnTheMac() {
+        #expect(ModifierRoles.windows.voiceHold == .modifier(.control, .right) && ModifierRoles.windows.voiceToggle == .option)
+        #expect(ModifierRoles.mac.voiceHold == .function && ModifierRoles.mac.voiceToggle == .control)
+    }
+
+    @Test(arguments: CtrlAlt.all(ctrl: .right))
+    func onWindowsRightCtrlAndAltTappedTogetherTalkHandsFreeUntilTappedAgain(_ pair: CtrlAlt) throws {
+        let composer = onWindows()
+        let first = pair.tap(composer, at: 1)
+        #expect(started(first).count == 1, "\(pair): \(first)")
+        let id = try #require(started(first).first, "\(pair): \(first)")
+        #expect(composer.voice == .listening(id: id, text: "") && composer.listensHandsFree, "\(pair): \(composer.voice)")
+        _ = composer.voiceText("hello", id: id)
+        let second = pair.tap(composer, at: 5)
+        #expect(second.filter { $0 == .stopVoice(id: id) }.count == 1, "\(pair): \(second)")
+        #expect(started(second).isEmpty && !second.contains(.cancelVoice(id: id)), "\(pair): \(second)")
+        #expect(composer.voice == .finishing(id: id, text: "hello") && !composer.listensHandsFree, "\(pair): \(composer.voice)")
+        let finished = composer.voiceFinished("hello world", id: id)
+        #expect(finished.contains(.commit("hello world")) && composer.voice == .off, "\(pair): \(finished)")
+    }
+
+    @Test(arguments: CtrlAlt.all(ctrl: .left))
+    func onWindowsAltGrOrTheLeftCtrlWithAltNeverStartsIt(_ pair: CtrlAlt) {
+        let composer = onWindows()
+        let effects = pair.tap(composer, at: 1) + pair.tap(composer, at: 2)
+        #expect(started(effects).isEmpty, "\(pair): \(effects)")
+        #expect(composer.voice == .off && !composer.listensHandsFree, "\(pair): \(composer.voice)")
+    }
+
+    @Test(arguments: CtrlAlt.all(ctrl: .right))
+    func onWindowsWithVoiceOffThePairDoesNothing(_ pair: CtrlAlt) {
+        let composer = onWindows(voice: false)
+        let effects = pair.tap(composer, at: 1) + pair.tap(composer, at: 2)
+        #expect(effects.isEmpty, "\(pair): \(effects)")
+        #expect(composer.voice == .off && !composer.listensHandsFree, "\(pair): \(composer.voice)")
     }
 
     @Test func onWindowsTheRightCtrlHeldStillDictatesAsBefore() {

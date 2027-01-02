@@ -17,19 +17,22 @@ struct SettingsSchema {
     let libraryEntries: [PluginIndex.Entry]?
     let library: PluginLibrary
     let config: Config
-    private(set) var setters: [String: (JSON) throws -> Void] = [:]
+    var setters: [String: (JSON) throws -> Void] = [:]
     var handlers: [String: Handler] = [:]
     var recentApps: [String] = []
     var sessionAvailability: [SessionAgent: ClaudeSession.Availability]?
     var hosted: HostedSettings?
-    var (chinesePack, updates, commandShelf): (LanguagePackSettings?, UpdateSettings?, CommandShelfSettings?),
-        (autocomplete, lettersAsTyped): (AutocompleteSettings?, LettersAsTypedSettings?)
-    var notesFolder: URL?
+    var languagePacks: [Language: LanguagePackSettings] = [:], keyboardLayouts: () -> [KeyboardLayoutChoice] = { [] }
+    var (updates, commandShelf, personalDictionaries): (UpdateSettings?, CommandShelfSettings?, PersonalDictionarySettings?),
+        (autocomplete, lettersAsTyped, voiceInput): (AutocompleteSettings?, LettersAsTypedSettings?, VoiceInputSettings?)
+    var (mcpServers, openInTerminal): (MCPServerSettings?, (@Sendable ([String]) -> String?)?), files: SettingsFiles?,
+        assistant: SettingsAssistant?, sources: SourceSettings?, report: SettingsReport?, start: StartSettings?
+    var notesFolder: URL?, commandGlyph: CommandGlyph?, agentInstalled: ((AgentKind, _ custom: [String]) -> Bool)?
     var addedApps = AddedApps()
     var extensions = ExtensionIndex.empty
     var extensionSourcesFolder = ExtensionSources.directory
     var sha256: (URL) -> String? = PluginStore.sha256(of:)
-    var suggestionStatuses: [CompletionSourceStatus] = []
+    var suggestionStatuses: [CompletionSourceStatus] = [], refreshSuggestions: (@Sendable (CompletionSourceKey) -> Void)?
     var codingPacks = CodingPackStore()
     var codingEntries: [CodingPackIndex.Entry]?
 
@@ -50,10 +53,6 @@ struct SettingsSchema {
 
     func shown(path: String) -> String { platform == .windows ? CorePaths.windowsWritten(path) : path }
 
-    var defaultJargonFile: String {
-        platform == .windows ? #"%APPDATA%\AllInOneIME\jargon.txt"# : "~/.config/allinoneime/jargon.txt"
-    }
-
     mutating func sections() -> [SettingsDocument.Section] {
         [
             SettingsDocument.Section(id: "general", title: tr("通用", "General"), fields: general() + autocompleteFields()),
@@ -65,14 +64,7 @@ struct SettingsSchema {
             SettingsDocument.Section(id: "agent", title: tr("Agent", "Agent"), fields: agent()),
             SettingsDocument.Section(id: "apps", title: tr("按 App 设置", "Apps"), fields: apps()),
             SettingsDocument.Section(id: "plugins", title: tr("插件", "Plugins"), fields: plugins()),
-            SettingsDocument.Section(
-                id: "extensions", title: tr("脚本扩展", "Script Extensions"),
-                footer: triggered(
-                    tr(
-                        "每个脚本是一个 @ 命令，名字取自文件名（convert-timestamp.sh → @converttimestamp），写法见 docs/extensions.md。",
-                        "Each script is an @ command named after its file (convert-timestamp.sh → @converttimestamp); see docs/extensions.md."
-                    )),
-                fields: scriptExtensions()),
+            extensionsSection(),
             SettingsDocument.Section(id: "notes", title: triggered(tr("笔记（@note）", "Notes (@note)")), fields: notes()),
             SettingsDocument.Section(
                 id: "commands", title: triggered(tr("自定义 @ 命令", "Custom @ Commands")),
@@ -82,6 +74,8 @@ struct SettingsSchema {
                 id: "advanced", title: tr("高级", "Advanced"),
                 footer: tr("改完立即生效，不用重启。", "Changes apply right away, with no restart."),
                 fields: advanced()),
+            troubleshoot(),
+            startSection(),
         ].filter { !$0.fields.isEmpty }
     }
 
@@ -168,33 +162,11 @@ struct SettingsSchema {
         }
     }
 
-    static func bool(_ value: JSON) -> Bool { value.bool ?? false }
-    static func int(_ value: JSON) -> Int { Int(clamping: value.number ?? 0, rounding: .towardZero) }
-    static func strings(_ value: JSON) -> [String] { value.strings ?? [] }
-
     mutating func general() -> [Field] {
         var fields: [Field] = []
         let store = store
         let terms = terms
-        var keys: [(Choice, [SettingsPlatform]?)] = [
-            (Choice("enter", UIText.pickerName(.enter, terms: terms)), nil),
-            (Choice("optionTap", UIText.pickerName(.optionTap, terms: terms)), [.mac]),
-            (Choice("optionSpace", UIText.pickerName(.optionSpace, terms: terms)), [.mac]),
-            (Choice("space", UIText.pickerName(.space, terms: terms)), nil),
-        ]
-        let actionKey = config.actionKey.rawName ?? "shortcut"
-        if case .shortcut = config.actionKey {
-            keys.append((Choice("shortcut", UIText.pickerName(config.actionKey, terms: terms)), [.mac]))
-        }
-        add(
-            choice(
-                "actionKey", tr("执行键", "Action key"), UIText.actionKeyNote(config.actionKey, terms: terms, chord: config.magicChord),
-                value: .string(actionKey),
-                choices: keys), to: &fields
-        ) { value in
-            guard let key = value.string.flatMap(ActionKey.named) else { return }
-            store.config.actionKey = key
-        }
+        actionKeyField(&fields)
         magicKeyFields(&fields)
         add(
             toggle(
@@ -233,10 +205,7 @@ struct SettingsSchema {
                     key: "useSelection.help.windows"),
                 config.useSelection, platforms: [.windows]), to: &fields
         ) { store.config.useSelection = Self.bool($0) }
-        add(
-            toggle("rememberQuestions", tr("记住最近的问题", "Remember recent questions"), nil, config.rememberQuestions),
-            to: &fields
-        ) { store.setRememberQuestions(Self.bool($0)) }
+        questions(&fields)
         add(suggestionsSwitch(), to: &fields) { store.config.suggestions = Self.bool($0) ? nil : false }
         add(suggestionsInsert(), to: &fields) { value in
             store.config.suggestionsInsert = value.string.flatMap(SuggestionsInsert.init(rawValue:))
@@ -256,12 +225,7 @@ struct SettingsSchema {
                 store.config.clipboardHistoryLimit = kept == Config.defaultClipboardHistoryLimit ? nil : kept
             }
         }
-        add(
-            toggle(
-                "menuBarIcon", tr("在菜单栏显示图标", "Show in Menu Bar"),
-                tr("笔记、提醒和后台的 Claude 任务，点一下就下拉出来", "Your notes, reminders and Claude tasks, a click away"),
-                config.menuBarIcon, platforms: [.mac]), to: &fields
-        ) { store.setMenuBarIcon(Self.bool($0)) }
+        add(iconField, to: &fields) { store.setMenuBarIcon(Self.bool($0)) }
         let shipped = UIText.shipped
         add(
             choice(
@@ -294,16 +258,11 @@ struct SettingsSchema {
         add(languages, to: &fields) { value in
             store.config.setOrder(Self.strings(value).compactMap(Language.init(rawValue:)))
         }
-        fields += chinesePackFields() + lettersAsTypedFields()
+        languagePackFields(&fields)
+        frenchKeyboardLayout(&fields)
+        fields += lettersAsTypedFields() + learnedHabitFields()
         code(&fields)
-        add(
-            choice(
-                "switchKey", UIText.switchKeyLabel, UIText.switchKeyHelp(config.switchKey), value: .string(config.switchKey.rawValue),
-                choices: SwitchKey.allCases.map { (Choice($0.rawValue, UIText.name($0)), nil) }, platforms: [.mac]),
-            to: &fields
-        ) { value in
-            store.config.switchKey = value.string.flatMap(SwitchKey.init(rawValue:)) ?? store.config.switchKey
-        }
+        switchKey(&fields)
         panel(&fields)
         if config.inputLanguages.contains(.chinese) {
             chineseTyping(&fields, characters: chinese)
@@ -386,19 +345,7 @@ struct SettingsSchema {
         }
         let improve = toggle("improveTranslates", triggered(tr("@improve 同时翻译", "@improve also translates")), nil, true)
         if config.improveTranslates { add(improve, to: &fields) { store.config.improveTranslates = Self.bool($0) } }
-        var jargon = text(
-            "jargonFile", tr("黑话库", "Jargon list"),
-            triggered(
-                tr(
-                    "@improve 用的词表，用默认提示词或提示词要黑话时会发给 AI：文本文件，每行一个词，可以加解释。",
-                    "Your terms for @improve, sent to the AI with its default prompt or one that asks for jargon: a text file, one term per line, optionally with its meaning."
-                )),
-            value: config.jargonFile, placeholder: defaultJargonFile)
-        jargon.picker = .file
-        add(jargon, to: &fields) { value in
-            let path = value.string?.trimmingCharacters(in: .whitespaces) ?? ""
-            store.config.jargonFile = path.isEmpty ? nil : path
-        }
+        jargonFile(&fields, placeholder: defaultJargonFile)
         return fields
     }
 
@@ -408,6 +355,7 @@ struct SettingsSchema {
         add(choice("provider", tr("服务", "Provider"), value: .string(config.ai.id), choices: serviceChoices()), to: &fields) { value in
             if let chosen = value.string.flatMap(AIChoice.init(id:)) { store.setAI(chosen) }
         }
+        mcpFields(&fields)
         guard config.ai.agent == nil else { return fields }
         let provider = config.provider
         switch provider {
@@ -449,15 +397,7 @@ struct SettingsSchema {
                 }
                 store.setBedrockModelId(id)
             }
-            var profiles = AWSSharedConfig.profileNames()
-            if !profiles.contains(config.awsProfile) { profiles.insert(config.awsProfile, at: 0) }
-            add(
-                choice(
-                    "bedrock.awsProfile", "AWS Profile", value: .string(config.awsProfile),
-                    choices: profiles.map { (Choice($0, $0), nil) }), to: &fields
-            ) { value in
-                store.config.awsProfile = value.string ?? store.config.awsProfile
-            }
+            awsProfileField(&fields)
             add(
                 text(
                     "bedrock.region", tr("区域", "Region"), value: config.region,
@@ -556,10 +496,7 @@ struct SettingsSchema {
                     : tr("在终端窗口里打开它，你打的字是第一句话。", "It opens in a terminal window with what you typed as its first message."),
                 value: .string(config.agent.rawValue),
                 choices: AgentKind.allCases.map { kind in
-                    (
-                        Choice(kind.rawValue, kind == .custom ? tr("自定义", "Custom") : kind.displayName(custom: config.agentCommand)),
-                        kind == .gemini || kind == .kiro ? [SettingsPlatform.mac] : nil
-                    )
+                    (Choice(kind.rawValue, kind == .custom ? tr("自定义", "Custom") : kind.displayName(custom: config.agentCommand)), nil)
                 }), to: &fields
         ) { value in
             store.config.agent = value.string.flatMap(AgentKind.init(rawValue:)) ?? store.config.agent
@@ -656,14 +593,12 @@ struct SettingsSchema {
         var fields: [Field] = []
         var list = Field(id: "commands.custom", kind: .items, label: triggered(tr("自定义 @ 命令", "Custom @ Commands")))
         list.actions = [SettingsAction.save]
-        list.schema = Self.commandSchema(terms).filter { on($0.platforms) }
+        (list.schema, list.choices) = (Self.commandSchema(terms, icon: commandGlyph).filter { on($0.platforms) }, commandExamples)
         let trials = platform == .mac
-        if trials {
-            list.textActions = [SettingsAction.test]
-            list.placeholder = tr("样例输入", "Sample input", key: "commandTrial.sample")
-        }
+        list.textActions = [SettingsAction.test]
+        list.placeholder = tr("样例输入", "Sample input", key: "commandTrial.sample")
         list.items = config.customCommands.filter { $0.type != .prompt }.map { command in
-            let value = (try? JSONEncoder().encode(command)).flatMap { try? OutsideJSON.object(with: $0) }.flatMap(JSON.init)
+            let value = Self.value(of: command)
             let key = CompletionSourceKey(command: command.name)
             let state = command.suggestionsState(
                 config, status: suggestionStatuses.first { $0.plugin == key.plugin && $0.source == key.source })
@@ -705,21 +640,6 @@ struct SettingsSchema {
         .map { Choice(value: $0, label: $1) }
         var summary = Field(id: "summary", kind: .text, label: tr("说明", "Description"))
         (summary.placeholder, summary.optional) = (tr("命令列表里显示，可以不填", "Shown in the command list (optional)"), true)
-        let byDefault = Choice(value: .null, label: tr("默认", "Default", key: "choice.default"))
-        var icon = Field(
-            id: "icon", kind: .text, label: tr("图标", "Icon", key: "commandIcon.icon"),
-            help: tr(
-                "SF Symbols 里的名字（比如 terminal、globe），或者一个 emoji；不填就是这类命令的图标。",
-                "An SF Symbols name (terminal, globe …) or one emoji; empty, the icon of its kind."))
-        (icon.optional, icon.platforms) = (true, [.mac])
-        icon.choices = [byDefault] + IconToken.commandSymbols.map { Choice(value: .string($0), label: $0) }
-        var color = Field(id: "color", kind: .choice, label: tr("颜色", "Color", key: "commandIcon.color"))
-        (color.optional, color.platforms) = (true, [.mac])
-        color.choices =
-            [byDefault]
-            + IconToken.Color.names.compactMap { name in
-                IconToken.Color.named(name).map { Choice(value: .string(name), label: UIText.name($0)) }
-            }
         var prompt = Field(
             id: "prompt", kind: .text, label: tr("AI 指令", "AI instruction"),
             help: terms.keyStyle == .symbols
@@ -779,8 +699,9 @@ struct SettingsSchema {
                         "Programs run on this PC: add only commands you wrote and trust. They run only when you press the action key, never in password fields."
                     )))
         programs.when = only("run", "terminal")
-        return [name, type, summary, icon, color, prompt, text, url] + suggestionsSchema(terms, only: only("suggestions"), first: true)
-            + [argv, stdin, timeout, ascii, programs] + suggestionsSchema(terms, only: only("suggestions"), first: false)
+        return [name, type, summary, prompt, text, url]
+            + suggestionsSchema(terms, only: only("suggestions"), first: true) + [argv, stdin, timeout, ascii, programs]
+            + suggestionsSchema(terms, only: only("suggestions"), first: false)
     }
 
     static func suggestionsSchema(_ terms: PlatformTerms, only: [String: [JSON]], first: Bool) -> [Field] {
@@ -833,19 +754,5 @@ struct SettingsSchema {
             "Run with no input, it prints every item: a line each, \"match⇥title⇥url\" (title and url optional), or the plugins' JSON.")
         program.when = only
         return [query, from, refresh, insert, program]
-    }
-
-    mutating func advanced() -> [Field] {
-        var fields: [Field] = []
-        add(
-            Field(id: "configFile", kind: .info, label: tr("配置文件", "Config file"), value: .string(shown(path: store.configURL.path))),
-            to: &fields)
-        return fields
-    }
-}
-
-extension ActionKey {
-    static func named(_ name: String) -> ActionKey? {
-        [ActionKey.enter, .optionTap, .optionSpace, .space].first { $0.rawName == name }
     }
 }
