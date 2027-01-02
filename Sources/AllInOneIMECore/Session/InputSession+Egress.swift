@@ -21,9 +21,10 @@ extension InputSession {
     func runAgent(_ prompt: String, inBackground: Bool) {
         let (focus, withheld) = (fieldSession, composer.messages.secureInputTerminal)
         if inBackground {
-            let returned = AgentPlace(app: app, place: composer.replyState.kept.ticket?.place).flatMap(services.keepAgentPlace)
+            let place = AgentPlace(app: app, place: composer.replyState.kept.ticket?.place)
+            let returned = place.flatMap { place in services.keepAgentPlace(place).map { ReturningTask(place: place, began: $0) } }
             let start = startingAgentFromHere()
-            say(returned == nil ? composer.messages.startedInBackground : AgentPlace.started)
+            say(returned?.place.started ?? composer.messages.startedInBackground)
             withPage(prompt) { [weak self] prompt, page in
                 self?.leaving(prompt, to: .handOffThatComesBack, from: focus, withheld: withheld) { [weak self] sent, verdict in
                     guard let self else { return }
@@ -83,18 +84,24 @@ extension InputSession {
         }
     }
 
+    private struct ReturningTask {
+        let place: AgentPlace
+        let began: @Sendable (String) -> Void
+    }
+
     private func runReturningAgent(
         _ sent: String, page: String?, verdict: Egress.Verdict,
         _ start: @escaping @Sendable (String) async throws -> String,
-        _ returned: @escaping @Sendable (String) -> Void
+        _ returned: ReturningTask
     ) {
-        if let page { say(AgentPlace.started + UIText.withPage(page)) }
+        if let page { say(returned.place.started + UIText.withPage(page)) }
+        let began = returned.began
         let startAndReturn: @Sendable (String) async throws -> String = { prompt in
             let id = try await start(prompt)
-            returned(id)
+            began(id)
             return id
         }
-        tasks.startAgent(AgentPlace.asked(sent), page: nil, with: keepingHidden(verdict.restore, of: startAndReturn))
+        tasks.startAgent(returned.place.asked(sent), page: nil, with: keepingHidden(verdict.restore, of: startAndReturn))
         sayHidden(verdict)
     }
 

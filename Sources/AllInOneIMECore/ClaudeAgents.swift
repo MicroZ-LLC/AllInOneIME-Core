@@ -15,7 +15,11 @@ public enum ClaudeAgents {
     }
 
     public static func sessions(from data: Data) -> [AgentSession] {
-        ((try? JSONDecoder().decode([AgentSession].self, from: data)) ?? []).filter { $0.kind == "background" }
+        ((try? JSONDecoder().decode([AgentSession].self, from: data)) ?? []).filter { $0.kind == "background" }.map { session in
+            var named = session
+            named.name = session.name.map(AgentPlace.question(inName:))
+            return named
+        }
     }
 
     public static func projectFolder(for cwd: String) -> String {

@@ -6,7 +6,7 @@ public struct AgentPlace: Equatable, Sendable {
     public var pane: AgentPane
 
     public init?(app: String?, place: FieldPlace?, pane: AgentPane = .unknown) {
-        guard let app, let place, FieldPlace.chatAppsWhoseFieldNamesTheChat.contains(app.lowercased()),
+        guard let app, let place, Self.isMail(app) || FieldPlace.chatAppsWhoseFieldNamesTheChat.contains(app.lowercased()),
             FieldPlace.tellsConversationsApart(place, app: app)
         else { return nil }
         self.app = app
@@ -28,13 +28,31 @@ public struct AgentPlace: Equatable, Sendable {
 
     public static func asked(_ prompt: String) -> String { prompt + "\n\n" + request }
 
+    func asked(_ prompt: String) -> String { isMail ? prompt + "\n\n" + Self.requestInMail : Self.asked(prompt) }
+
     static func askedAnywhere(_ prompt: String) -> String { prompt + "\n\n" + requestAnywhere }
 
     public static func question(in prompt: String) -> String {
-        [request, requestAnywhere].first { prompt.hasSuffix("\n\n" + $0) }.map { String(prompt.dropLast($0.count + 2)) } ?? prompt
+        [request, requestInMail, requestAnywhere].first { prompt.hasSuffix("\n\n" + $0) }.map { String(prompt.dropLast($0.count + 2)) }
+            ?? prompt
+    }
+
+    private static let leastOfRequestInName = 8
+
+    static func question(inName name: String) -> String {
+        var words = AgentTaskList.oneLine(name)[...]
+        while let last = words.last, " ….,".contains(last) { words.removeLast() }
+        let requests = [request, requestInMail, requestAnywhere].map(AgentTaskList.oneLine)
+        let start = words.indices.first { index in
+            let rest = words[index...].dropFirst()
+            return words[index] == " " && rest.count >= leastOfRequestInName && requests.contains { $0.hasPrefix(rest) }
+        }
+        return start.map { String(words[..<$0]) } ?? name
     }
 
     static var started: String { tr("已交给 Claude，做完会放回这个输入框", "Claude is on it; the result comes back to this box") }
+
+    var started: String { isMail ? tr("已交给 Claude，做完会放回这封邮件", "Claude is on it; the result comes back to this email") : Self.started }
 
     func holds(_ field: AgentField) -> Bool { isSame(app: field.app, place: field.place, pane: field.pane) }
 
@@ -80,6 +98,7 @@ public struct AgentField: Equatable, Sendable {
 
     public func caretMove(sincePutIn box: AgentField) -> CaretMove {
         guard !secure, AgentPlace(app: box.app, place: box.place, pane: box.pane)?.holds(self) == true else { return .stays }
+        guard !AgentPlace.isMail(app) else { return isEmpty ? .notYet : .stays }
         guard let text, let selected, !isEmpty else { return .notYet }
         guard selected == 0..<0 else { return .stays }
         return .to(Self.written(in: text).utf16.count)
@@ -138,6 +157,7 @@ public struct AgentReturns: Sendable {
         var refusals = 0
         var usedSinceDraft = false
         var mayBeSentSinceDraft = false
+        var isOnlyTold = false
 
         var unseen: String? {
             switch stage {
@@ -168,6 +188,7 @@ public struct AgentReturns: Sendable {
         if let index = entries.firstIndex(where: { $0.id == token && $0.stage == .asked }) {
             let asked = entries.remove(at: index)
             (entry.token, entry.place, entry.emptyWhenLeft) = (token, asked.place, asked.emptyWhenLeft)
+            entry.isOnlyTold = asked.isOnlyTold
         } else if token != nil {
             entry.place.pane = .unknown
         }
@@ -206,6 +227,25 @@ public struct AgentReturns: Sendable {
         if let text = entry.unseen { givenUp.append(Draft(id: entry.id, text: text)) }
     }
 
+    public mutating func giveUpIfChanged(_ mail: AgentField) {
+        guard AgentPlace.isMail(mail.app), mail.text != nil, !mail.isEmpty else { return }
+        for index in here(mail).reversed() where isReady(entries[index]) { giveUp(entries.remove(at: index)) }
+    }
+
+    public mutating func giveUp(_ id: String) {
+        guard let index = entries.firstIndex(where: { $0.id == id }), entries[index].unseen != nil else { return }
+        giveUp(entries.remove(at: index))
+    }
+
+    public mutating func onlyTell(_ asked: String) -> [String] {
+        let told = entries.filter { [$0.id, $0.token].contains(asked) }.map(\.id)
+        for index in entries.indices.reversed() where told.contains(entries[index].id) {
+            (entries[index].place.pane, entries[index].isOnlyTold) = (.unknown, true)
+            if isReady(entries[index]) { giveUp(entries.remove(at: index)) }
+        }
+        return told
+    }
+
     public mutating func takeGivenUp() -> [Draft] {
         defer { givenUp = [] }
         return givenUp
@@ -215,6 +255,12 @@ public struct AgentReturns: Sendable {
         guard let entry = entries.first(where: { $0.id == id }), case let .put(put) = entry.stage else { return false }
         return put.seen
     }
+
+    public func isReady(_ id: String) -> Bool { entries.contains { $0.id == id && isReady($0) } }
+
+    public func ids(in app: String) -> Set<String> { Set(entries.filter { $0.place.app == app }.map(\.id)) }
+
+    public func isOnlyTold(_ id: String) -> Bool { entries.first { $0.id == id }?.isOnlyTold ?? false }
 
     public func isWaiting(in app: String) -> Bool { entries.contains { $0.place.app == app && $0.unseen != nil } }
 
@@ -272,7 +318,8 @@ public struct AgentReturns: Sendable {
         guard !field.secure, !field.composing, field.text != nil else { return nil }
         let here = here(field)
         if let index = here.first(where: { isTaken(entries[$0], by: field) }) { return checked(index, in: field) }
-        guard field.isEmpty, !field.isInUse, let index = here.first(where: { isReady(entries[$0]) }), entries[index].emptyWhenLeft
+        guard field.isEmpty, !field.isInUse, let index = here.first(where: { isReady(entries[$0]) }),
+            entries[index].emptyWhenLeft || entries[index].place.isMail
         else { return nil }
         guard entries[index].refusals > 0, entries[index].mayBeSentSinceDraft else { return index }
         giveUp(entries.remove(at: index))
@@ -295,7 +342,8 @@ public struct AgentReturns: Sendable {
     private mutating func checked(_ index: Int, in field: AgentField) -> Int? {
         saw(field)
         guard field.inFront, case let .put(put) = entries[index].stage else { return nil }
-        if field.isEmpty, !put.seen, !put.again, !entries[index].usedSinceDraft { return field.isInUse ? nil : index }
+        let mayTryAgain = !put.seen && !put.again && !entries[index].usedSinceDraft && !entries[index].place.isMail
+        if field.isEmpty, mayTryAgain { return field.isInUse ? nil : index }
         giveUp(entries.remove(at: index))
         return nil
     }

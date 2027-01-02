@@ -15,6 +15,8 @@ public struct AgentPane: Equatable, Sendable {
         return within(team, id)
     }
 
+    public static func box(_ id: UUID) -> AgentPane { AgentPane(conversation: id.uuidString) }
+
     private static func within(_ team: String, _ id: String) -> AgentPane {
         isID(team, startingWith: teamLetters) ? AgentPane(conversation: "\(team)/\(id)") : .unknown
     }
