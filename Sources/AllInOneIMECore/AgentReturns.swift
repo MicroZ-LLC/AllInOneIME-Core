@@ -37,6 +37,18 @@ public struct AgentPlace: Equatable, Sendable {
             ?? prompt
     }
 
+    private static let leastOfRequestInName = 8
+
+    static func question(inName name: String) -> String {
+        let words = AgentTaskList.oneLine(name).trimmingCharacters(in: CharacterSet(charactersIn: " ….,"))
+        let requests = [request, requestInMail, requestAnywhere].map(AgentTaskList.oneLine)
+        let start = words.indices.first { index in
+            let rest = words[index...].dropFirst()
+            return words[index] == " " && rest.count >= leastOfRequestInName && requests.contains { $0.hasPrefix(rest) }
+        }
+        return start.map { String(words[..<$0]) } ?? name
+    }
+
     static var started: String { tr("已交给 Claude，做完会放回这个输入框", "Claude is on it; the result comes back to this box") }
 
     var started: String { isMail ? tr("已交给 Claude，做完会放回这封邮件", "Claude is on it; the result comes back to this email") : Self.started }
