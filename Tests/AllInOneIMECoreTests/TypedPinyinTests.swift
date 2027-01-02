@@ -98,6 +98,26 @@ import Testing
         #expect(typed.standing(in: "Hiwo mingtian dao ") == nil)
     }
 
+    @Test(arguments: [
+        ("women mingtian kai meetinzhege bug wo lai xiu", "zhege bug wo lai xiu", "zhege bug wo lai xiu"),
+        ("teh zhege bug wo lai xiu", "the zhege bug wo lai xiu", "the zhege bug wo lai xiu"),
+        ("women mingtain kai meeting ba", "Sure. Women mingtian kai meeting ba", "women mingtian kai meeting ba"),
+        ("lai xiu", "ask Wang Lei lai xiu", "ask Wang Lei lai xiu"), ("womingtiandao", "你好womingtiandao", "womingtiandao"),
+        ("womingtiandao ba", "elsewhere.iandao ba", "ba"), ("womingtiandao", "elsewhere", nil),
+    ])
+    func theFieldsOwnTextIsRead(text: String, field: String, letters: String?) {
+        var typed = TypedPinyin()
+        typed.typed(text)
+        #expect(typed.standing(in: field)?.letters == letters)
+    }
+
+    @Test func aWordCutOffWhereTheReadTextBeginsIsLeftOut() {
+        var typed = TypedPinyin()
+        typed.typed("lai xiu")
+        #expect(typed.standing(in: "你好lai xiu", isAllOfIt: false)?.letters == "lai xiu")
+        #expect(typed.standing(in: "ommen zhege bug wo lai xiu", isAllOfIt: false)?.letters == "zhege bug wo lai xiu")
+    }
+
     @Test func backspaceAndMoving() {
         #expect(found("womingtiandaoo", backspaces: 1) == "womingtiandao")
         #expect(found("womingtiandao", backspaces: 20) == nil)

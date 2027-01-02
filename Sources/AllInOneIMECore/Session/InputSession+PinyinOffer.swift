@@ -19,7 +19,8 @@ struct PinyinOfferField {
     var convert: (TypedPinyin) -> (letters: String, chinese: String)? = { _ in nil }
 
     var runs: [TypedPinyin] {
-        [typed, typed.sinceEnglish, sinceDeletion, sinceDeletion.sinceEnglish].reduce(into: []) { runs, run in
+        let typedOver = [typed.sinceFirstPinyin, typed.sinceOtherText ?? typed]
+        return ([typed, typed.sinceEnglish] + typedOver + [sinceDeletion, sinceDeletion.sinceEnglish]).reduce(into: []) { runs, run in
             if run.letters.count > TypedPinyin.fewestSyllables, !runs.contains(run) { runs.append(run) }
         }
     }
@@ -108,7 +109,9 @@ extension InputSession {
         pinyinOffer.reading = nil
         guard context.read.contains(.secure), !context.secure, !fieldMayNotBeRead(), pinyinOfferMayShow(),
             context.selectedRange?.isEmpty == true, let text = context.text, text.after.first.map({ $0.isLetter || $0.isNumber }) != true,
-            let found = pinyinOffer.runs.lazy.compactMap({ $0.standing(in: text.before).flatMap(self.pinyinOfferFound) }).first
+            let standing = pinyinOffer.typed.standing(
+                in: text.before, isAllOfIt: context.selectedRange?.lowerBound == text.before.utf16.count),
+            let found = pinyinOfferFound(standing)
         else { return }
         autocompleteLeft(.unseen, keepingPinyin: true)
         pinyinOffer.offer = .init(

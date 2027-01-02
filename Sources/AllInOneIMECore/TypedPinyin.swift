@@ -22,11 +22,24 @@ public struct TypedPinyin: Equatable, Sendable {
 
     public mutating func moved() { self = TypedPinyin() }
 
-    public func standing(in textBefore: String) -> TypedPinyin? {
-        guard !letters.isEmpty, Self.plain(textBefore.suffix(letters.count)).lowercased() == letters.lowercased() else { return nil }
-        var standing = self
-        standing.before = Self.kind(of: textBefore.dropLast(letters.count).last)
-        return standing.before == .text ? nil : standing
+    public func standing(in textBefore: String, isAllOfIt: Bool = true) -> TypedPinyin? {
+        let text = Self.plain(textBefore.suffix(PinyinSelection.maxLetters + 1))
+        let typed = zip(text.reversed(), letters.reversed()).prefix { $0.lowercased() == $1.lowercased() }.count
+        guard typed > 0, typed < letters.count || Self.kind(of: text.dropLast(typed).last) != .text else { return nil }
+        var read = Self.withoutCapitals(atStartsOf: text.dropLast(typed)) + letters.suffix(typed)
+        if !isAllOfIt || text.count < textBefore.count { read = String(read.drop { Self.isOfAWord($0) || $0 == "'" }) }
+        var standing = TypedPinyin()
+        standing.typed(read)
+        return standing.letters.isEmpty ? nil : standing
+    }
+
+    private static func withoutCapitals(atStartsOf text: Substring) -> String {
+        var written = "", starts = true
+        for character in text {
+            written += starts ? character.lowercased() : String(character)
+            if character != " " { starts = ".!?".contains(character) || character.isNewline }
+        }
+        return written
     }
 
     static func plain(_ text: some StringProtocol) -> String { String(text.map { $0 == "\u{A0}" ? " " : $0 }) }
@@ -39,8 +52,30 @@ public struct TypedPinyin: Equatable, Sendable {
     public var sinceEnglish: TypedPinyin {
         let pinyin = words.reversed().prefix { Self.syllables(in: $0) != nil }.count
         guard pinyin < words.count else { return self }
+        return lastWords(pinyin)
+    }
+
+    public var sinceFirstPinyin: TypedPinyin {
+        let english = words.prefix { Self.syllables(in: $0) == nil || PinyinSelection.isEnglish($0, dictionary: nil) }.count
+        return english == 0 ? self : lastWords(words.count - english)
+    }
+
+    private func lastWords(_ count: Int) -> TypedPinyin {
         var run = TypedPinyin()
-        (run.letters, run.before) = (words.suffix(pinyin).joined(separator: " ") + (pinyin > 0 ? blank : ""), .blank)
+        (run.letters, run.before) = (words.suffix(count).joined(separator: " ") + (count > 0 ? blank : ""), .blank)
+        return run
+    }
+
+    public var sinceOtherText: TypedPinyin? {
+        guard let last = words.last, last.first?.isLowercase == true, Self.syllables(in: last) == nil,
+            !PinyinSelection.isEnglish(last, dictionary: nil)
+        else { return nil }
+        let pinyin = last.indices.lazy.dropFirst().map { String(last[$0...]) }.first {
+            (Self.syllables(in: $0)?.lowerBound ?? 0) >= Self.fewestSyllables
+        }
+        guard let pinyin else { return nil }
+        var run = TypedPinyin()
+        (run.letters, run.before) = (pinyin + blank, .blank)
         return run
     }
 

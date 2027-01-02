@@ -46,7 +46,8 @@ struct PinyinOfferSessionTests {
         services.levelOne = {
             let engine = FakeEngine()
             engine.dictionary.merge([Self.letters: [Self.chinese], "womenmingtiandao": ["我们明天到"],
-                                     "womenmingtiankai": ["我们明天开"], "women": ["我们"], "ba": ["吧"]]) { $1 }
+                                     "womenmingtiankai": ["我们明天开"], "women": ["我们"], "kai": ["开"], "mingtiankai": ["明天开"],
+                                     "zhege": ["这个"], "wolaixiu": ["我来修"], "ba": ["吧"]]) { $1 }
             return .engine(engine)
         }
         services.uptime = { clock.now }
@@ -235,6 +236,68 @@ struct PinyinOfferSessionTests {
         }
     }
 
+    @Test(arguments: ["women mingtian kai meeting", "please send the report", "ni"])
+    func theWholeNextSentenceAfterAllWasSelectedAndDeleted(before: String) async {
+        await inEnglish {
+            let r = rig()
+            r.write(before)
+            if r.host.offer != nil {
+                r.clock.advance(0.5)
+                #expect(r.host.press(Keys.escape))
+            }
+            for cleared in ["", "zq"] {
+                r.host.type(cleared)
+                r.host.press(Self.delete)
+                r.host.document = ""
+            }
+            r.write("zhege bug wo lai xiu")
+            #expect(r.host.offer?.text == "Turn into Chinese: 这个 bug 我来修")
+            #expect(r.take() && r.host.document == "这个 bug 我来修")
+        }
+    }
+
+    @Test func typedOverASelectionOnlyTheAppSaw() async {
+        await inEnglish {
+            let r = rig()
+            r.write("please send the report")
+            r.host.document = ""
+            r.write("women mingtian kai meeting")
+            #expect(r.host.offer?.text == "Turn into Chinese: 我们明天开 meeting")
+            #expect(r.take() && r.host.document == "我们明天开 meeting")
+        }
+    }
+
+    @Test func oneWordTypedOverASelectionOnlyTheAppSaw() async {
+        await inEnglish {
+            let r = rig()
+            r.write("please send the report")
+            r.host.document = ""
+            r.write(Self.letters)
+            #expect(r.host.offer != nil && r.take() && r.host.document == Self.chinese)
+        }
+    }
+
+    @Test func aWordCorrectedByClickingIntoIt() async {
+        await inEnglish {
+            let r = rig()
+            r.write("women mingtain kai meeting")
+            r.host.document = "Women mingtian kai meeting"
+            r.write(" ba")
+            #expect(r.host.offer?.text == "Turn into Chinese: 我们明天开 meeting 吧")
+            #expect(r.take() && r.host.document == "我们明天开 meeting 吧")
+        }
+    }
+
+    @Test func typedElsewhereAfterAClick() async {
+        await inEnglish {
+            let r = rig()
+            r.write("women mingtian kai meeting")
+            r.host.document = "thanks for the report"
+            r.write(" ba")
+            #expect(r.host.offer == nil && !r.take() && r.host.document == "thanks for the report ba")
+        }
+    }
+
     @Test func aLetterCorrectedInTheMiddleKeepsTheWhole() async {
         await inEnglish {
             let r = rig("Sure. ")
@@ -343,6 +406,7 @@ struct PinyinOfferSessionTests {
             r.write(Self.letters)
             #expect(r.host.offer == nil && !r.take(), "it may be a password")
             r.host.cannotTellPasswordField = false
+            r.host.document = ""
             r.write(" " + Self.letters)
             #expect(r.host.offer != nil)
             r.host.cannotTellPasswordField = true
