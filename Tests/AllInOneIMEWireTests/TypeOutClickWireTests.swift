@@ -143,14 +143,62 @@ import Testing
         field.run { $0.text == "so: Hel" }
         field.clicked.withLock { $0 = true }
         field.behind = min(behind, 7)
-        #expect(settled(field) == (behind < 9 ? "so: Hello there" : "so: Hel"))
+        #expect(settled(field) == "so: Hello there")
     }
 
-    @Test(arguments: [("ab", "", 7), ("a", "b", 7), ("x", "ab", 7), ("x", "a", nil), ("aba", "", nil), ("abxab", "", nil),
-                      ("xab", "ab", nil), ("ab", "ab", nil)] as [(String, String, Int?)])
+    @Test(arguments: [("ab", "", 7), ("a", "b", 7), ("x", "ab", 7), ("x", "a", nil), ("aba", "", nil), ("aba", "b", nil),
+                      ("abxab", "", nil), ("xab", "ab", nil), ("ab", "ab", nil)] as [(String, String, Int?)])
     func whereTheTypedTextEndsIsReadAroundTheCaret(_ before: String, _ after: String, _ end: Int?) {
         let caret = end.map { $0 - after.utf16.count } ?? 5
         #expect(TypedBeforeClick.end(of: "ab", in: WireContext(sel: [caret, caret], before: before, after: after)) == end)
+    }
+
+    @Test(arguments: [0, 3, 5, 7])
+    func aClickInWhatFollowsInAnOlderProgramsBoxPutsTheRestAtTheTypedEnd(_ behind: Int) {
+        let field = Field("other")
+        (field.isOldBox, field.behind) = (true, 5)
+        field.typeOut("Hello there")
+        field.run { $0.text == "Helother" }
+        field.clicked.withLock { $0 = true }
+        field.behind = behind
+        #expect(settled(field) == "Hello thereother")
+    }
+
+    @Test func theTypedTextIsFoundBeforeTheCaretWhereItStandsOnce() {
+        #expect(TypedBeforeClick.end(of: "ab", in: WireContext(sel: [7, 7], before: "x ab so", after: " on")) == 4)
+        #expect(TypedBeforeClick.end(of: "ab", in: WireContext(sel: [7, 7], before: "x ab so", after: " ab")) == nil)
+    }
+
+    @Test func aFewLettersAwayFromTheCaretAreNotTrustedWhereOnlyAPartOfTheTextIsTold() {
+        let long = "The quick brown fox jumps", rest = String(repeating: "-", count: 200)
+        #expect(TypedBeforeClick.end(of: "ab", in: WireContext(sel: [9, 9], before: "x ab so", after: " on")) == nil)
+        #expect(TypedBeforeClick.end(of: "ab", in: WireContext(sel: [7, 7], before: "x ab so", after: rest)) == nil)
+        #expect(TypedBeforeClick.end(of: "ab", in: WireContext(sel: [9, 9], before: "so x ab", after: " on")) == 9)
+        #expect(TypedBeforeClick.end(of: long, in: WireContext(sel: [28, 28], before: long + " so", after: rest)) == nil)
+    }
+
+    @Test(arguments: [0, 5])
+    func leavingAnOlderProgramsBoxWhereTheSameWordStandsPutsTheRestInUnlessTheCaretMoved(_ behind: Int) throws {
+        let field = Field("Hello. ")
+        field.isOldBox = true
+        field.typeOut("Hello there")
+        field.run { $0.text.count > 7 }
+        let (_, sent) = try #require(held(field)), typed = field.text
+        field.behind = behind
+        let rest = outputs(field.base.send(.blur(sid: 1, ctx: field.context)))
+        #expect(rest.isEmpty == (behind != 0), "\(typed) then \(sent)")
+        guard behind == 0 else { return }
+        field.apply(sent + rest)
+        #expect(field.text == "Hello. Hello there")
+    }
+
+    @Test func leavingAnOlderProgramsBoxBeforeTheFirstLetterIsInPutsTheWholeTextIn() throws {
+        let field = Field("Hi there. ")
+        field.isOldBox = true
+        field.typeOut("Hello")
+        let (_, sent) = try #require(held(field))
+        field.apply(sent + outputs(field.base.send(.blur(sid: 1, ctx: field.context))))
+        #expect(field.text == "Hi there. Hello")
     }
 
     @Test func aRowOfTheSameCharacterIsReadToItsEnd() {

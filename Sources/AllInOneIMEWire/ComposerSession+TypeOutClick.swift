@@ -25,22 +25,36 @@ struct TypedBeforeClick {
     static func end(of typed: String, in context: WireContext) -> Int? {
         guard let caret = context.selection?.lowerBound, let after = context.after.map({ Array($0.utf16) }) else { return nil }
         let (before, typed) = (Array(context.before.utf16), Array(typed.utf16))
-        let places = (0...typed.count).reversed().filter { passed in
-            (passed <= before.count || caret > before.count) && after.starts(with: typed[passed...])
-                && before.suffix(passed).elementsEqual(typed[..<passed].suffix(before.count))
+        guard !typed.isEmpty else { return nil }
+        let places = starts(of: typed, in: before + after)
+        if let place = places.first {
+            let isAtTheCaret = (place...place + typed.count).contains(before.count)
+            let isAllTold = caret == before.count && after.count < FieldLimits.after
+            guard places.count == 1, isAtTheCaret || isAllTold else { return nil }
+            return caret - before.count + place + typed.count
         }
-        guard !typed.isEmpty, let place = places.first, place == typed.count || places.count == 1, !repeats(typed, in: before + after)
-        else {
-            return nil
+        let passed = (0...typed.count).filter { passed in
+            passed > before.count && caret > before.count && after.starts(with: typed[passed...])
+                && before.elementsEqual(typed[..<passed].suffix(before.count))
         }
-        return caret + typed.count - place
+        return passed.count == 1 ? caret + typed.count - passed[0] : nil
     }
 
-    private static func repeats(_ typed: [UInt16], in text: [UInt16]) -> Bool {
-        text.count > typed.count && text.indices.dropLast(typed.count - 1).count { text[$0...].starts(with: typed) } > 1
+    static func stands(_ typed: String, rightBeforeTheCaretIn context: WireContext) -> Bool {
+        context.before.withPlainNewlines.hasSuffix(typed.withPlainNewlines)
+    }
+
+    private static func starts(of typed: [UInt16], in text: [UInt16]) -> [Int] {
+        text.indices.dropLast(typed.count - 1).filter { text[$0...].starts(with: typed) }
     }
 
     private static func spaced(_ unit: UInt16) -> UInt16 { unit == 0xA0 ? 0x20 : unit }
+}
+
+extension String {
+    fileprivate var withPlainNewlines: String {
+        replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
+    }
 }
 
 struct CaretWalk {
@@ -95,7 +109,8 @@ extension ComposerSession {
         guard let told, !host.runsWhatIsTyped(self) else { return typingStops(insertingRest: true) }
         let progress = [(out.typist, out.begun)] + (out.push == nil ? [] : [out.beforePush])
         let places = progress.compactMap { place(of: out, typed: $0, in: told) }
-        let moved = !places.isEmpty && places.allSatisfy { $0.stepsToTheEnd != 0 }
+        let stays = told.keepsNoDraft && progress.contains { TypedBeforeClick.stands(out.typed(at: $0), rightBeforeTheCaretIn: told) }
+        let moved = !stays && !places.isEmpty && places.allSatisfy { $0.stepsToTheEnd != 0 }
         return moved ? typingIsDropped() : typingStops(insertingRest: true)
     }
 

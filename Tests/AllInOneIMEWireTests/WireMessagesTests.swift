@@ -15,6 +15,15 @@ struct WireMessagesTests {
         #expect(try json(handled) == #"{"handled":true,"id":6,"outputs":[{"caret":1,"op":"composition","segments":[{"from":0,"style":"draft","to":1}],"text":"@"},{"op":"panel","shown":true}],"re":8,"type":"result","v":1}"#)
     }
 
+    @Test func aRefusalIsReadWithOkLeftOut() throws {
+        let frame = try WireJSON.decode(
+            ClientFrame.self, from: Data(#"{"v":1,"id":4,"re":3,"type":"applied","reason":"clicked"}"#.utf8))
+        guard case .applied(re: 3, ok: false, reason: "clicked", ctx: nil) = frame.message else {
+            Issue.record("read as \(frame.message)")
+            return
+        }
+    }
+
     @Test func outputsKeepWhatTheyAre() throws {
         #expect(try json(Output.composition(text: "")) == #"{"op":"composition","text":""}"#)
         #expect(try json(Output.panel(shown: false)) == #"{"op":"panel","shown":false}"#)

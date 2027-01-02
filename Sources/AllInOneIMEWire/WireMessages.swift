@@ -274,7 +274,7 @@ extension ClientFrame: Codable {
                 exact: try c.decodeIfPresent(Bool.self, forKey: .exact) ?? true, font: try c.decodeIfPresent(String.self, forKey: .font))
         case "applied":
             message = .applied(
-                re: try c.decode(UInt32.self, forKey: .re), ok: try c.decode(Bool.self, forKey: .ok),
+                re: try c.decode(UInt32.self, forKey: .re), ok: try c.decodeIfPresent(Bool.self, forKey: .ok) ?? false,
                 reason: try c.decodeIfPresent(String.self, forKey: .reason),
                 ctx: try c.decodeIfPresent(WireContext.self, forKey: .ctx))
         default:

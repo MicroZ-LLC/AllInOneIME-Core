@@ -328,7 +328,7 @@ The first frame is `hello`. Its shape, and the shape of `welcome`, never change 
   up to `limits.readBefore` units long (`limits.contextBefore` when that is more). The engine sends one after a key the
   app took itself, to see the character arrive before it shows a suggestion, and also once a field has the focus, for a
   draft kept there and the chat it shows, and to put back a character the field refused.
-- **Refusals:** it replies `ok:false` with a `reason`:
+- **Refusals:** it replies `ok:false` with a `reason` (an `applied` without `ok` is a refusal too, as older clients send it):
   - `notFocused`: the session isn't focused, or `focus` isn't the current serial;
   - `gone`: the context was popped;
   - `readOnly`;
