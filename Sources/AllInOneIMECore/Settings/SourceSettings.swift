@@ -156,6 +156,7 @@ public final class SourceSettings: Sendable {
         let why: any Error
     }
 
+    @_optimize(none)
     private func apart(
         _ source: ExtensionSource, _ status: ExtensionSourceStatus, _ manager: ExtensionSourceManager,
         _ save: @Sendable () -> (any Error)?, _ work: Work

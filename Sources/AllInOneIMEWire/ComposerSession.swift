@@ -93,7 +93,7 @@ public final class ComposerSession: @unchecked Sendable {
         }
         if serial != focusSerial {
             context = nil
-            if isFocused { (typingOut, restSent) = (nil, nil) }
+            if isFocused { (typingOut, restSent, deadKey) = (nil, nil, nil) }
         }
         focusSerial = serial
         if !isFocused {

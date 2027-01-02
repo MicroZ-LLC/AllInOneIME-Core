@@ -40,7 +40,7 @@ struct WrittenDatesTests {
     }
 
     @Test(arguments: [
-        "早上好", "晚安", "下午茶", "I sat down", "the sun is out", "you may 5 times", "1/2 cup of milk", "版本 1.2.3", "13/45", "一周年", "周一级",
+        "早上好", "晚安", "下午茶", "I sat down", "the sun is out", "you may 5 times", "1/2 cup of milk", "版本 1.2.3", "13/45", "一周年", "周一级", "一周一次", "两周三次", "每周二次", "一周一趟",
         "appeler mon médecin", "Mon rapport", "ich tue das", "guten Morgen", "por la mañana", "二月三十日", "marchand", "buy 3 apples", "24/7/365", "call the 24/7 line",
     ]) func whatIsNotADate(text: String) {
         #expect(read(text).isEmpty)
