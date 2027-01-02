@@ -146,9 +146,9 @@ struct PlatformTermsTests {
         }
         #expect(panel > 30)
         let de = try StringCatalog.table("de", from: data), windows = PlatformTerms.windows
-        let footer: UIString = "\(windows.shiftEnter) refine · \(windows.enter) insert · \(windows.backspace) delete · Esc clear · ↑↓ choose"
+        let footer: UIString = "\(windows.enter) refine · \(windows.backspace) delete · Esc clear · ↑↓ choose"
         #expect(InterfaceText.translate(footer, in: de)
-                == "Shift+Enter verfeinern · Enter einfügen · Backspace löschen · Esc leeren · ↑↓ auswählen")
+                == "Enter verfeinern · Backspace löschen · Esc leeren · ↑↓ auswählen")
     }
 
     @Test func theSystemsOwnByDefault() {

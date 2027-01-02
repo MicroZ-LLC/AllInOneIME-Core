@@ -52,12 +52,28 @@ struct DownloadSources: Sendable {
     ) async throws {
         var failures: [Int: Error] = [:]
 
+        func fetch(_ index: Int, pace: DownloadPace?, continues: Bool) async throws {
+            do {
+                try check(
+                    await Download.run(
+                        urls[index], to: file, expectedSize: expectedSize, configuration: configuration,
+                        allowsLocalHTTP: allowsLocalHTTP, allowsRedirect: allowsRedirect, pace: pace,
+                        continues: continues, progress: progress))
+            } catch  where Self.saysTheBytesAreWrong(error) {
+                try? FileManager.default.removeItem(at: file)
+                throw DownloadNotContinued(cause: error)
+            }
+        }
+
         func attempt(_ index: Int, pace: DownloadPace?) async throws {
-            let hash = try await Download.run(
-                urls[index], to: file, expectedSize: expectedSize, configuration: configuration,
-                allowsLocalHTTP: allowsLocalHTTP, allowsRedirect: allowsRedirect, pace: pace,
-                progress: progress)
-            try check(hash)
+            if PartialDownload.canContinue(file) {
+                do { return try await fetch(index, pace: pace, continues: true) } catch is DownloadNotContinued {
+                    if Task.isCancelled { throw LanguagePackError.cancelled }
+                }
+            }
+            do { try await fetch(index, pace: pace, continues: false) } catch let error as DownloadNotContinued {
+                throw error.cause ?? error
+            }
         }
 
         func gets(_ index: Int, pace: DownloadPace?) async throws -> Bool {
@@ -72,11 +88,20 @@ struct DownloadSources: Sendable {
             }
         }
 
+        try? FileManager.default.removeItem(at: file)
         guard urls.count > 1 else { return try await attempt(0, pace: nil) }
         for index in urls.indices where try await gets(index, pace: pace) { return }
         let slow = failures.compactMapValues { ($0 as? DownloadTooSlow)?.received }.sorted { ($0.value, $0.key) > ($1.value, $1.key) }
         for (index, _) in slow where try await gets(index, pace: nil) { return }
         throw failures[0] ?? LanguagePackError.unreachable(urls[0].host ?? "")
+    }
+
+    private static func saysTheBytesAreWrong(_ error: Error) -> Bool {
+        switch error {
+        case is DownloadTooSlow, is DownloadNotContinued, is CancellationError: return false
+        case LanguagePackError.hashMismatch, LanguagePackError.tooLarge: return true
+        default: return !(error is LanguagePackError)
+        }
     }
 
     private static func endsTheDownload(_ error: Error) -> Bool {
@@ -89,4 +114,8 @@ struct DownloadSources: Sendable {
 
 struct DownloadTooSlow: Error {
     var received: Int64
+}
+
+struct DownloadNotContinued: Error {
+    var cause: Error?
 }
