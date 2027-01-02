@@ -145,6 +145,7 @@ public final class ComposerSession: @unchecked Sendable {
         holding.ends()
         deadKey = nil
         let typed = typingLeaves(told)
+        restSent = nil
         if let told { context = told }
         input.onLeaving = leaving(toAnotherField: toAnotherField)
         if toAnotherField, draftWaitsInAnEmptyField() { dropDraft() }

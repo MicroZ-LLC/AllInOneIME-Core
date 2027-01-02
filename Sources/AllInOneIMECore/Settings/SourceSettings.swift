@@ -286,7 +286,7 @@ extension SourceSettings {
         guard state.withLock({ $0.busy.insert(source.url).inserted }) else { return Busy() }
         defer { _ = state.withLock { $0.busy.remove(source.url) } }
         let now = store.config.extensionSources.first { $0.url == source.url }
-        guard (now == nil) == (draft.had == nil), now?.pin == draft.had?.pin else {
+        guard [now?.url, now?.pin, now?.branch, now?.path] == [draft.had?.url, draft.had?.pin, draft.had?.branch, draft.had?.path] else {
             dismiss()
             return now == nil ? ExtensionSourceError.notAdded : ExtensionSourceManager.ApartError.changedMeanwhile
         }

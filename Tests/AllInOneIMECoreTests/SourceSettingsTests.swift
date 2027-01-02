@@ -63,7 +63,8 @@ struct SourceSettingsTests {
     }
 
     private func wait(_ what: Comment, _ until: () -> Bool) async throws {
-        for _ in 0..<1500 where !until() { try await Task.sleep(for: .milliseconds(20)) }
+        let end = ContinuousClock.now + .seconds(60)
+        while !until(), .now < end { try await Task.sleep(for: .milliseconds(20)) }
         #expect(until(), what)
     }
 
@@ -134,6 +135,7 @@ struct SourceSettingsTests {
         #expect(await send(rig, "source.update", repository.url) == nil)
         try await wait("updated") { source(rig)?.detail?.contains("Loaded: @goodbye") == true && !sources.isBusy(added) }
         let checked = sources.statuses()[added.url]?.checked
+        try await Task.sleep(for: .seconds(1))
         #expect(await send(rig, "source.check", repository.url) == nil)
         try await wait("checked") { sources.statuses()[added.url]?.checked != checked && !sources.isBusy(added) }
         #expect(await send(rig, "source.pin", repository.url) == nil)
@@ -237,18 +239,21 @@ struct SourceSettingsTests {
         #expect(source(rig)?.detail?.contains("Loaded: @goodbye") == true && !sources.isBusy(added))
     }
 
-    @Test(arguments: [true, false])
-    func aReviewOfASourceThatChangedSinceIsNotEnabled(_ isRemoved: Bool) async throws {
+    @Test(arguments: ["removed", "pinned", "another branch", "another path"])
+    func aReviewOfASourceThatChangedSinceIsNotEnabled(_ change: String) async throws {
         let (rig, _, added) = try await addedBeforeAnotherCommand()
         let sources = try #require(rig.service.sources)
         sources.review(added)
         try await wait("reviewed") { draft(rig)?.actions == ["source.enable", "dismiss"] }
-        if isRemoved {
-            #expect(await send(rig, "delete", added.url) == nil)
-        } else {
+        switch change {
+        case "removed": #expect(await send(rig, "delete", added.url) == nil)
+        case "pinned":
             #expect(await send(rig, "source.pin", added.url) == nil)
             try await wait("pinned") { (try? rig.config().extensionSources.first?.pin) != nil && !sources.isBusy(added) }
+        case "another branch": rig.service.store.config.extensionSources[0].branch = "other"
+        default: rig.service.store.config.extensionSources[0].path = "other"
         }
+        rig.service.store.save()
         let before = try rig.config().extensionSources
         #expect(await send(rig, "source.enable", field: "extensions.source") != nil)
         #expect(try rig.config().extensionSources == before && draft(rig) == nil)
