@@ -63,9 +63,7 @@ extension ExtensionSourceManager {
         let folder = ExtensionSources.cloneFolder(for: status.url, root: root)
         guard let before = apart.original, try await original(folder) == before else { throw ApartError.changedMeanwhile }
         let saving = { (status: ExtensionSourceStatus) in
-            guard !Self.isFolder(apart.folder) || (try? Self.files(in: apart.folder)) == before.files else {
-                throw ApartError.changedMeanwhile
-            }
+            guard (try? Self.files(in: apart.folder)) == before.files else { throw ApartError.changedMeanwhile }
             try save(status)
         }
         try install(Clone(folder: apart.folder, status: status, bundles: []), saving: saving) {
@@ -140,8 +138,12 @@ extension ExtensionSourceManager {
     }
 
     private func original(_ folder: URL) async throws -> Original {
+        let lock = folder.appendingPathComponent(".git").appendingPathComponent("index.lock").path
+        guard !FileManager.default.fileExists(atPath: lock) else {
+            throw ExtensionSourceError.git("Unable to create '\(lock)': File exists. Another git process seems to be running there.")
+        }
         var commits: [String] = []
-        for question in [["rev-parse", "--verify", "-q", "HEAD"], ["for-each-ref"], ["ls-files", "--stage"]] {
+        for question in [["rev-parse", "--verify", "-q", "HEAD"], ["for-each-ref"], ["ls-files", "--stage", "-v"]] {
             commits.append(try await call(ExtensionSources.noHooks + question, in: folder).output)
         }
         return Original(commits: commits, files: try Self.files(in: folder))

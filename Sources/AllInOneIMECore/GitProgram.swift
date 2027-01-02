@@ -39,7 +39,7 @@ public struct GitProgram: GitRunning {
     ) throws -> GitResult {
         let manager = FileManager.default
         let folder = manager.temporaryDirectory.appendingPathComponent("allinoneime-git-\(UUID().uuidString)", isDirectory: true)
-        try manager.createDirectory(at: folder, withIntermediateDirectories: true)
+        try manager.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         defer { try? manager.removeItem(at: folder) }
         let files = ["output", "errors"].map(folder.appendingPathComponent)
         for file in files { try Data().write(to: file) }

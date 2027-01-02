@@ -8,6 +8,7 @@ extension ExtensionSourceManager {
         files.recoverInterruptedSwaps(in: root)
         let replaces = FileManager.default.fileExists(atPath: place.path)
         try files.swap(staged.folder, into: place, exists: replaces)
+        if replaces { try bringBack(staged.folder, from: place, files, stuck: stuck) }
         do { try save(staged.status) } catch {
             let (new, old) = replaces ? (staged.folder, place) : (place, staged.folder)
             do { try files.swap(new, into: old, exists: replaces) } catch { stuck() }
@@ -17,6 +18,17 @@ extension ExtensionSourceManager {
             do { try trashItem(staged.folder) } catch { putAside(staged.folder, next: place) }
         }
         discard(staged)
+    }
+
+    private func bringBack(_ old: URL, from place: URL, _ files: any FileOps, stuck: () -> Void) throws {
+        let manager = FileManager.default
+        guard !manager.fileExists(atPath: old.path) else { return }
+        for name in try manager.contentsOfDirectory(atPath: root.path) where SystemFileOps.swappedName(name) == place.lastPathComponent {
+            if (try? manager.moveItem(at: root.appendingPathComponent(name), to: old)) != nil { return }
+        }
+        do { try manager.moveItem(at: place, to: old) } catch { stuck() }
+        files.recoverInterruptedSwaps(in: root)
+        throw FileInUseError(path: place.path, code: 0)
     }
 
     func isAncestor(_ commit: String, of descendant: String, in folder: URL) async throws -> Bool {

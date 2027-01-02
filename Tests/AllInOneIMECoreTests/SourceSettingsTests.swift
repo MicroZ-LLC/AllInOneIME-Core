@@ -410,6 +410,23 @@ struct SourceSettingsTests {
         #expect(!FileManager.default.fileExists(atPath: sources.manager().stagingFolder.path))
     }
 
+    @Test(arguments: [false, true])
+    func anUpdateWaitsForAGitThatWorksInTheCheckoutAndACheckDoesNot(_ startsLater: Bool) async throws {
+        let (rig, _, added) = try await addedBeforeAnotherCommand()
+        let root = rig.service.extensionSourcesFolder, clone = ExtensionSources.cloneFolder(for: added.url, root: root)
+        let lock = clone.appendingPathComponent(".git/index.lock"), locks = { @Sendable in try Data().write(to: lock) }
+        if !startsLater { try locks() }
+        let sources = SourceSettings(root: root, git: { _ in GitAndThen { try locks() } }, reveal: { _ in nil })
+        rig.service.sources = sources
+        let before = sources.statuses()[added.url]?.commit
+        sources.update(added)
+        try await wait("refused") { sources.statuses()[added.url]?.error?.contains("index.lock") == true && !sources.isBusy(added) }
+        #expect(sources.statuses()[added.url]?.commit == before && FileManager.default.fileExists(atPath: lock.path))
+        sources.check(added)
+        try await wait("checked") { sources.statuses()[added.url]?.updates.isEmpty == false && !sources.isBusy(added) }
+        #expect(sources.statuses()[added.url]?.error == nil)
+    }
+
     @Test func anEditOfTheSameLengthAndDateDuringAnUpdateStays() async throws {
         let (rig, _, added) = try await addedBeforeAnotherCommand()
         let file = ExtensionSources.cloneFolder(for: added.url, root: rig.service.extensionSourcesFolder).appendingPathComponent("mine.txt")
@@ -562,23 +579,74 @@ struct SourceSettingsTests {
             #expect(!FileManager.default.fileExists(atPath: sources.manager().stagingFolder.path))
         }
 
-        @Test func anOldCheckoutThatCanGoNowhereStaysWhereItIs() async throws {
+        private struct StrandingFileOps: FileOps {
+            static let hidden = ".hidden-"
+            let system = SystemFileOps(), isStuck: Bool
+
+            func swap(_ source: URL, into destination: URL, exists: Bool) throws {
+                try system.swap(source, into: destination, exists: exists)
+                let hidden = destination.deletingLastPathComponent().appendingPathComponent(Self.hidden + destination.lastPathComponent)
+                guard exists else { return }
+                try FileManager.default.moveItem(at: source, to: isStuck ? hidden : SystemFileOps.swapAside(for: destination))
+            }
+            func recoverInterruptedSwaps(in folder: URL) {
+                for name in (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [] where name.hasPrefix(Self.hidden) {
+                    let place = folder.appendingPathComponent(String(name.dropFirst(Self.hidden.count)))
+                    try? FileManager.default.moveItem(at: folder.appendingPathComponent(name), to: place)
+                }
+            }
+            func writePrivate(_ data: Data, to url: URL, stagingIn staging: URL?) throws {
+                try system.writePrivate(data, to: url, stagingIn: staging)
+            }
+            func modificationDate(atPath path: String) -> Date? { system.modificationDate(atPath: path) }
+            func trash(_ url: URL) throws { try system.trash(url) }
+            func isQuarantined(_ url: URL) -> Bool { false }
+        }
+
+        private func cloneBesideAnOldOne(_ root: URL) throws -> (ExtensionSourceManager, ExtensionSourceManager.Clone, old: URL) {
+            let manager = ExtensionSourceManager(root: root, git: GitProgram()), url = "https://git.example.com/team/extensions"
+            let (old, staged) = (ExtensionSources.cloneFolder(for: url, root: root), manager.stagingFolder.appendingPathComponent("new"))
+            for (folder, text) in [(old, "mine"), (staged, "theirs")] {
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                try Data(text.utf8).write(to: folder.appendingPathComponent("notes.txt"))
+            }
+            return (manager, .init(folder: staged, status: ExtensionSourceStatus(url: url), bundles: []), old)
+        }
+
+        private func notes(_ folder: URL) throws -> String {
+            try String(contentsOf: folder.appendingPathComponent("notes.txt"), encoding: .utf8)
+        }
+
+        @Test(arguments: [false, true])
+        func anOldCheckoutStrandedByTheSwapIsFoundAgain(_ isStuck: Bool) throws {
+            let root = TestScratch.temporary("stranded-\(UUID().uuidString)", isDirectory: true)
+            let (manager, clone, old) = try cloneBesideAnOldOne(root)
+            var platform = Platform.current, saves = 0
+            platform.files = StrandingFileOps(isStuck: isStuck)
+            let error = Platform.$override.withValue(platform) {
+                #expect(throws: (any Error).self) {
+                    try manager.install(clone, saving: { _ in
+                        saves += 1
+                        #expect(try notes(clone.folder) == "mine" && notes(old) == "theirs")
+                        throw CocoaError(.fileWriteUnknown)
+                    }, stuck: {})
+                }
+            }
+            #expect(error != nil && saves == (isStuck ? 0 : 1))
+            if isStuck { #expect(try notes(old) == "mine") }
+        }
+
+        @Test func anOldCheckoutThatCanGoNowhereStaysWhereItIs() throws {
             let root = TestScratch.temporary("kept-\(UUID().uuidString)", isDirectory: true)
-            var manager = ExtensionSourceManager(root: root, git: GitProgram())
+            var (manager, clone, _) = try cloneBesideAnOldOne(root)
             manager.trashItem = { _ in
                 try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: root.path)
                 throw CocoaError(.fileWriteNoPermission)
             }
             defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: root.path) }
-            let url = "https://git.example.com/team/extensions", staged = manager.stagingFolder.appendingPathComponent("new")
-            for (folder, text) in [(ExtensionSources.cloneFolder(for: url, root: root), "mine"), (staged, "theirs")] {
-                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                try Data(text.utf8).write(to: folder.appendingPathComponent("notes.txt"))
-            }
-            let clone = ExtensionSourceManager.Clone(folder: staged, status: ExtensionSourceStatus(url: url), bundles: [])
             try manager.install(clone, trashesOld: true, saving: { _ in }, stuck: {})
             manager.removeLeftovers(olderThan: 0)
-            #expect(try String(contentsOf: staged.appendingPathComponent("notes.txt"), encoding: .utf8) == "mine")
+            #expect(try notes(clone.folder) == "mine")
         }
 
         @Test func aBundleThatBecomesALinkOutOfItsCloneIsNotLoaded() async throws {
