@@ -100,9 +100,9 @@ import Testing
 
     @Test(arguments: [
         ("women mingtian kai meetinzhege bug wo lai xiu", "zhege bug wo lai xiu", "zhege bug wo lai xiu"),
-        ("teh zhege bug wo lai xiu", "the zhege bug wo lai xiu", "the zhege bug wo lai xiu"),
+        ("teh zhege bug wo lai xiu", "the zhege bug wo lai xiu", "zhege bug wo lai xiu"),
         ("women mingtain kai meeting ba", "Sure. Women mingtian kai meeting ba", "women mingtian kai meeting ba"),
-        ("lai xiu", "ask Wang Lei lai xiu", "ask Wang Lei lai xiu"), ("womingtiandao", "你好womingtiandao", "womingtiandao"),
+        ("lai xiu", "ask Wang Lei lai xiu", "lai xiu"), ("womingtiandao", "你好womingtiandao", "womingtiandao"),
         ("womingtiandao ba", "elsewhere.iandao ba", "ba"), ("womingtiandao", "elsewhere", nil),
     ])
     func theFieldsOwnTextIsRead(text: String, field: String, letters: String?) {
@@ -111,9 +111,29 @@ import Testing
         #expect(typed.standing(in: field)?.letters == letters)
     }
 
+    @Test(arguments: [
+        ("zhangwei he xiaoming ", "lai ba"), ("wo mingtian dao ", "ba"), ("ask zhangwei about mingming ", "haode ma"),
+        ("> zhangwei shuo mingtian lai ", "xing"), ("On Monday Zhang Wei wrote: nihao women mingtian jian ", "hao"),
+        ("https://example.com/wo/mingtian/dao ", "kan yixia"), ("let womingtiandao = nihaoma ", "dui ma"), ("womingtiandao ", "xiexie ni"),
+    ])
+    func whatWasInTheFieldBeforeIsNotTaken(there: String, text: String) {
+        for earlier in ["", "women jintian kai meeting ", "please send the report "] {
+            var typed = TypedPinyin()
+            typed.typed(earlier + text)
+            let standing = typed.standing(in: there + text)
+            #expect(standing?.letters == text && standing?.before == .blank, "\(earlier)\(there)\(text)")
+        }
+    }
+
+    @Test func aPastedWordEndsWhatIsTaken() {
+        var typed = TypedPinyin()
+        typed.typed("wo yao qing  lai kai meeting".replacingOccurrences(of: "  ", with: " "))
+        #expect(typed.standing(in: "wo yao qing zhangwei lai kai meeting")?.letters == "lai kai meeting")
+    }
+
     @Test func aWordCutOffWhereTheReadTextBeginsIsLeftOut() {
         var typed = TypedPinyin()
-        typed.typed("lai xiu")
+        typed.typed("meeting zhege bug wo lai xiu")
         #expect(typed.standing(in: "你好lai xiu", isAllOfIt: false)?.letters == "lai xiu")
         #expect(typed.standing(in: "ommen zhege bug wo lai xiu", isAllOfIt: false)?.letters == "zhege bug wo lai xiu")
     }

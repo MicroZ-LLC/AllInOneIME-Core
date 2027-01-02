@@ -11,6 +11,10 @@ public struct TypedPinyin: Equatable, Sendable {
 
     public init() {}
 
+    init(words: [String], blank: String, before: Before) {
+        (letters, self.before) = (words.joined(separator: " ") + blank, before)
+    }
+
     public mutating func typed(_ text: String) {
         for character in text { add(character) }
     }
@@ -22,29 +26,9 @@ public struct TypedPinyin: Equatable, Sendable {
 
     public mutating func moved() { self = TypedPinyin() }
 
-    public func standing(in textBefore: String, isAllOfIt: Bool = true) -> TypedPinyin? {
-        let text = Self.plain(textBefore.suffix(PinyinSelection.maxLetters + 1))
-        let typed = zip(text.reversed(), letters.reversed()).prefix { $0.lowercased() == $1.lowercased() }.count
-        guard typed > 0, typed < letters.count || Self.kind(of: text.dropLast(typed).last) != .text else { return nil }
-        var read = Self.withoutCapitals(atStartsOf: text.dropLast(typed)) + letters.suffix(typed)
-        if !isAllOfIt || text.count < textBefore.count { read = String(read.drop { Self.isOfAWord($0) || $0 == "'" }) }
-        var standing = TypedPinyin()
-        standing.typed(read)
-        return standing.letters.isEmpty ? nil : standing
-    }
-
-    private static func withoutCapitals(atStartsOf text: Substring) -> String {
-        var written = "", starts = true
-        for character in text {
-            written += starts ? character.lowercased() : String(character)
-            if character != " " { starts = ".!?".contains(character) || character.isNewline }
-        }
-        return written
-    }
-
     static func plain(_ text: some StringProtocol) -> String { String(text.map { $0 == "\u{A0}" ? " " : $0 }) }
 
-    private static func kind(of last: Character?) -> Before {
+    static func kind(of last: Character?) -> Before {
         guard let last, !last.isNewline else { return .nothing }
         return last.isWhitespace || Composer.isCJK(last) ? .blank : .text
     }
@@ -61,9 +45,7 @@ public struct TypedPinyin: Equatable, Sendable {
     }
 
     private func lastWords(_ count: Int) -> TypedPinyin {
-        var run = TypedPinyin()
-        (run.letters, run.before) = (words.suffix(count).joined(separator: " ") + (count > 0 ? blank : ""), .blank)
-        return run
+        TypedPinyin(words: words.suffix(count), blank: count > 0 ? blank : "", before: .blank)
     }
 
     public var sinceOtherText: TypedPinyin? {
@@ -74,9 +56,7 @@ public struct TypedPinyin: Equatable, Sendable {
             (Self.syllables(in: $0)?.lowerBound ?? 0) >= Self.fewestSyllables
         }
         guard let pinyin else { return nil }
-        var run = TypedPinyin()
-        (run.letters, run.before) = (pinyin + blank, .blank)
-        return run
+        return TypedPinyin(words: [pinyin], blank: blank, before: .blank)
     }
 
     var blank: String { letters.last == " " ? " " : "" }
@@ -150,7 +130,7 @@ public struct TypedPinyin: Equatable, Sendable {
         }
     }
 
-    private static func isOfAWord(_ character: Character) -> Bool {
+    static func isOfAWord(_ character: Character) -> Bool {
         character.isASCII && (character.isLetter || character.isNumber)
     }
 

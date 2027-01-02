@@ -288,6 +288,21 @@ struct PinyinOfferSessionTests {
         }
     }
 
+    @Test(arguments: ["zhangwei shuo womingtiandao ", "ask zhangwei about mingming. Women mingtian kai meeting ", "womingtiandao "])
+    func onlyWhatWasTypedIsReplaced(there: String) async {
+        await inEnglish {
+            let r = rig()
+            r.write("women mingtian kai meeting")
+            r.host.document = there
+            r.write("ba")
+            #expect(r.host.offer == nil && !r.take() && r.host.document == there + "ba")
+            r.host.document = there
+            r.write(" " + Self.letters)
+            #expect(r.host.offer?.text == "Turn into Chinese: \(Self.chinese)")
+            #expect(r.take() && r.host.document == there + " " + Self.chinese)
+        }
+    }
+
     @Test func typedElsewhereAfterAClick() async {
         await inEnglish {
             let r = rig()
