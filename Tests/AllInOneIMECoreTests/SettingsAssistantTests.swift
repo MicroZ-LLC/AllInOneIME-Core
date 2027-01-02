@@ -61,6 +61,15 @@ struct SettingsAssistantTests {
         return value[key]?.string
     }
 
+    @Test func aSentenceBeforeTheFirstSaveIsAppliedToo() async throws {
+        let (rig, _) = try rig()
+        try FileManager.default.removeItem(at: rig.url)
+        #expect(await send(rig, "assistant.ask", "ask", "candidates in a column") == nil)
+        try await wait { rig.field("assistant.changes") != nil }
+        #expect(await send(rig, "assistant.changes", "apply") == nil)
+        #expect(try rig.config().candidateLayout == .vertical)
+    }
+
     @Test func aSentenceIsShownAsChangesBeforeAnythingIsSaved() async throws {
         let (rig, model) = try rig()
         let before = try rig.config().candidateLayout

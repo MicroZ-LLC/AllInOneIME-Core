@@ -11,5 +11,5 @@ extension Data {
 }
 
 extension Config {
-    static func orNew(from url: URL) throws -> Config { try Data.ifThere(at: url) == nil ? .default : load(from: url) }
+    static func orNew(from url: URL) throws -> Config { try Data.ifThere(at: url) == nil ? .fresh : load(from: url) }
 }
