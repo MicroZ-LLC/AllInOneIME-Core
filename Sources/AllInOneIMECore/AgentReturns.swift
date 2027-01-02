@@ -40,7 +40,8 @@ public struct AgentPlace: Equatable, Sendable {
     private static let leastOfRequestInName = 8
 
     static func question(inName name: String) -> String {
-        let words = AgentTaskList.oneLine(name).trimmingCharacters(in: CharacterSet(charactersIn: " ….,"))
+        var words = AgentTaskList.oneLine(name)[...]
+        while let last = words.last, " ….,".contains(last) { words.removeLast() }
         let requests = [request, requestInMail, requestAnywhere].map(AgentTaskList.oneLine)
         let start = words.indices.first { index in
             let rest = words[index...].dropFirst()

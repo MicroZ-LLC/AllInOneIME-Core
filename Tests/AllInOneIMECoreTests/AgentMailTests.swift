@@ -142,10 +142,10 @@ struct AgentMailTests {
             let listed = try JSONSerialization.data(withJSONObject: [["sessionId": "a", "kind": "background", "name": told]])
             return ClaudeAgents.sessions(from: listed).first?.name
         }
-        let whole = ("Tell Bob.\nThis was late.\n\n" + request).split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        let cuts = [whole, String(whole.dropLast(40)), whole.prefix(60) + "…", whole.prefix(60) + "...", String(whole.prefix(34))]
+        let whole = ("...tell Bob.\nThis was late.\n\n" + request).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        let cuts = [whole, String(whole.dropLast(40)), whole.prefix(60) + "…", whole.prefix(60) + "...", String(whole.prefix(37))]
         for cut in cuts {
-            #expect(try name(of: cut) == "Tell Bob. This was late.", "\(cut)")
+            #expect(try name(of: cut) == "...tell Bob. This was late.", "\(cut)")
         }
         #expect(try name(of: "Tell Bob. This was late.") == "Tell Bob. This was late.")
         #expect(try name(of: "Numbers for Bob") == "Numbers for Bob")
