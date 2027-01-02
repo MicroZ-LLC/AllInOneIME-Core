@@ -6,7 +6,7 @@ public struct AgentPlace: Equatable, Sendable {
     public var pane: AgentPane
 
     public init?(app: String?, place: FieldPlace?, pane: AgentPane = .unknown) {
-        guard let app, let place, FieldPlace.chatAppsWhoseFieldNamesTheChat.contains(app.lowercased()),
+        guard let app, let place, Self.isMail(app) || FieldPlace.chatAppsWhoseFieldNamesTheChat.contains(app.lowercased()),
             FieldPlace.tellsConversationsApart(place, app: app)
         else { return nil }
         self.app = app
@@ -28,13 +28,18 @@ public struct AgentPlace: Equatable, Sendable {
 
     public static func asked(_ prompt: String) -> String { prompt + "\n\n" + request }
 
+    func asked(_ prompt: String) -> String { isMail ? prompt + "\n\n" + Self.requestInMail : Self.asked(prompt) }
+
     static func askedAnywhere(_ prompt: String) -> String { prompt + "\n\n" + requestAnywhere }
 
     public static func question(in prompt: String) -> String {
-        [request, requestAnywhere].first { prompt.hasSuffix("\n\n" + $0) }.map { String(prompt.dropLast($0.count + 2)) } ?? prompt
+        [request, requestInMail, requestAnywhere].first { prompt.hasSuffix("\n\n" + $0) }.map { String(prompt.dropLast($0.count + 2)) }
+            ?? prompt
     }
 
     static var started: String { tr("已交给 Claude，做完会放回这个输入框", "Claude is on it; the result comes back to this box") }
+
+    var started: String { isMail ? tr("已交给 Claude，做完会放回这封邮件", "Claude is on it; the result comes back to this email") : Self.started }
 
     func holds(_ field: AgentField) -> Bool { isSame(app: field.app, place: field.place, pane: field.pane) }
 
@@ -80,6 +85,7 @@ public struct AgentField: Equatable, Sendable {
 
     public func caretMove(sincePutIn box: AgentField) -> CaretMove {
         guard !secure, AgentPlace(app: box.app, place: box.place, pane: box.pane)?.holds(self) == true else { return .stays }
+        guard !AgentPlace.isMail(app) else { return isEmpty ? .notYet : .stays }
         guard let text, let selected, !isEmpty else { return .notYet }
         guard selected == 0..<0 else { return .stays }
         return .to(Self.written(in: text).utf16.count)

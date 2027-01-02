@@ -4,17 +4,37 @@ public struct AgentTaskReturn: Equatable, Sendable {
     public enum Stage: Equatable, Sendable { case working, waiting, putIn }
 
     private let chat: String?
-    public let stage: Stage
+    private var isMail = false
+    public private(set) var stage: Stage
 
     private init(chat: String?, stage: Stage) { (self.chat, self.stage) = (chat, stage) }
 
-    public init(to place: AgentPlace) { self.init(chat: place.chat, stage: .working) }
+    public init(to place: AgentPlace) {
+        self.init(chat: place.isMail ? nil : place.chat, stage: .working)
+        isMail = place.isMail
+    }
 
-    public var waiting: AgentTaskReturn { AgentTaskReturn(chat: chat, stage: .waiting) }
-    public var putIn: AgentTaskReturn { AgentTaskReturn(chat: chat, stage: .putIn) }
+    public var waiting: AgentTaskReturn { at(.waiting) }
+    public var putIn: AgentTaskReturn { at(.putIn) }
     public static let putIn = AgentTaskReturn(chat: nil, stage: .putIn)
 
-    public var line: String {
+    private func at(_ stage: Stage) -> AgentTaskReturn {
+        var now = self
+        now.stage = stage
+        return now
+    }
+
+    private var lineInMail: String {
+        switch stage {
+        case .putIn: return tr("已放回原来的邮件", "Back in its email")
+        case .working: return tr("做完放回原来的邮件", "Comes back to its email")
+        case .waiting: return tr("做完了，等你回到原来的邮件", "Done; waits for you at its email")
+        }
+    }
+
+    public var line: String { isMail ? lineInMail : lineInChat }
+
+    private var lineInChat: String {
         switch (stage, chat) {
         case let (.putIn, chat?): return tr("已放回「\(chat)」", "Back in \u{201C}\(chat)\u{201D}")
         case (.putIn, nil): return tr("已放回原来的输入框", "Back in its message box")
@@ -69,7 +89,9 @@ extension AgentTaskList {
 
         public func emptyLine(agentRunsInBackground: Bool) -> String {
             kind == .returning && agentRunsInBackground
-                ? tr("在 Slack 的输入框里用 @agent，结果会放回那个输入框", "Use @agent in a Slack message box, and its result goes back there")
+                ? tr(
+                    "在 Slack 的输入框或 Outlook 的邮件里用 @agent，结果会放回那里",
+                    "Use @agent in a Slack message box or an Outlook email, and its result goes back there")
                 : tr("现在没有", "None right now")
         }
     }

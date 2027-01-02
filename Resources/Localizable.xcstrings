@@ -1787,6 +1787,53 @@
         }
       }
     },
+    "Back in its email" : {
+      "comment" : "已放回原来的邮件",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wieder in seiner E-Mail"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De vuelta en su correo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De retour dans son e-mail"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "元のメールに戻しました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "원래 메일에 다시 넣었습니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De volta ao seu e-mail"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已放回原來的郵件"
+          }
+        }
+      }
+    },
     "Back in its message box" : {
       "comment" : "已放回原来的输入框",
       "localizations" : {
@@ -2065,6 +2112,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已交給 Claude，做完會放回這個輸入框"
+          }
+        }
+      }
+    },
+    "Claude is on it; the result comes back to this email" : {
+      "comment" : "已交给 Claude，做完会放回这封邮件",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude ist dran; das Ergebnis kommt in diese E-Mail zurück"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude está en ello; el resultado vuelve a este correo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude s’en occupe ; le résultat reviendra dans cet e-mail"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude に任せました。結果はこのメールに戻ります"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude에게 맡겼습니다. 결과는 이 메일에 다시 들어옵니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude está cuidando disso; o resultado volta para este e-mail"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已交給 Claude，做完會放回這封郵件"
           }
         }
       }
@@ -20071,6 +20165,53 @@
         }
       }
     },
+    "Comes back to its email" : {
+      "comment" : "做完放回原来的邮件",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kommt in seine E-Mail zurück"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vuelve a su correo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revient dans son e-mail"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "終わったら元のメールに戻します"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "끝나면 원래 메일로 돌아갑니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volta para o seu e-mail"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "做完放回原來的郵件"
+          }
+        }
+      }
+    },
     "Comes back to its message box" : {
       "comment" : "做完放回原来的输入框",
       "localizations" : {
@@ -23387,6 +23528,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "別在這裡輸入金鑰：它沒有送出，⏎ 會打開金鑰欄位。"
+          }
+        }
+      }
+    },
+    "Done; waits for you at its email" : {
+      "comment" : "做完了，等你回到原来的邮件",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fertig; wartet in seiner E-Mail auf dich"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listo; te espera en su correo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminé ; vous attend dans son e-mail"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完了。元のメールに戻るのを待っています"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "완료. 원래 메일로 돌아오기를 기다립니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pronto; espera por você no seu e-mail"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "做完了，等你回到原來的郵件"
           }
         }
       }
@@ -63026,49 +63214,49 @@
         }
       }
     },
-    "Use @agent in a Slack message box, and its result goes back there" : {
-      "comment" : "在 Slack 的输入框里用 @agent，结果会放回那个输入框",
+    "Use @agent in a Slack message box or an Outlook email, and its result goes back there" : {
+      "comment" : "在 Slack 的输入框或 Outlook 的邮件里用 @agent，结果会放回那里",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mit @agent in einem Slack-Nachrichtenfeld kommt das Ergebnis dorthin zurück"
+            "value" : "Mit @agent in einem Slack-Nachrichtenfeld oder einer Outlook-E-Mail kommt das Ergebnis dorthin zurück"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Usa @agent en un cuadro de mensaje de Slack y el resultado volverá ahí"
+            "value" : "Usa @agent en un cuadro de mensaje de Slack o en un correo de Outlook y el resultado volverá ahí"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Utilisez @agent dans un champ de message Slack et le résultat y reviendra"
+            "value" : "Utilisez @agent dans un champ de message Slack ou un e-mail Outlook et le résultat y reviendra"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Slackの入力欄で@agentを使うと、結果がその入力欄に戻ります"
+            "value" : "Slackの入力欄やOutlookのメールで@agentを使うと、結果がそこに戻ります"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Slack 입력란에서 @agent를 쓰면 결과가 그 입력란으로 돌아갑니다"
+            "value" : "Slack 입력란이나 Outlook 메일에서 @agent를 쓰면 결과가 그곳으로 돌아갑니다"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Use @agent em uma caixa de mensagem do Slack e o resultado volta para lá"
+            "value" : "Use @agent em uma caixa de mensagem do Slack ou em um e-mail do Outlook e o resultado volta para lá"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在 Slack 的輸入框裡用 @agent，結果會放回那個輸入框"
+            "value" : "在 Slack 的輸入框或 Outlook 的郵件裡用 @agent，結果會放回那裡"
           }
         }
       }

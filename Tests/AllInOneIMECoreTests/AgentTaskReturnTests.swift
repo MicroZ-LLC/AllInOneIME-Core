@@ -111,7 +111,7 @@ struct AgentTaskReturnTests {
             #expect(plain.map(\.title) == ["Back to the message box", "Other background tasks"])
             #expect(plain.map(\.rows.count) == [0, 6])
             #expect(plain.map(\.heading) == ["Back to the message box", "Other background tasks · 6"], "one row is out of sight")
-            #expect(plain.first?.emptyLine(agentRunsInBackground: true) == "Use @agent in a Slack message box, and its result goes back there")
+            #expect(plain.first?.emptyLine(agentRunsInBackground: true) == "Use @agent in a Slack message box or an Outlook email, and its result goes back there")
             #expect(plain.first?.emptyLine(agentRunsInBackground: false) == "None right now", "opened in Terminal, no result comes back")
             let allReturn = AgentTaskList.groups(Self.rows(returning: 2, others: 0))
             #expect(allReturn.map(\.rows.count) == [2, 0] && allReturn.last?.emptyLine(agentRunsInBackground: true) == "None right now")
