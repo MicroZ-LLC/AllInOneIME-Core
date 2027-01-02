@@ -61,9 +61,12 @@ extension ExtensionSourceManager {
         _ apart: Apart, _ status: ExtensionSourceStatus, saving save: (ExtensionSourceStatus) throws -> Void, stuck: () -> Bool
     ) async throws {
         let folder = ExtensionSources.cloneFolder(for: status.url, root: root)
+        let index = try Self.index(of: folder)
         guard let before = apart.original, try await original(folder) == before else { throw ApartError.changedMeanwhile }
         let saving = { (status: ExtensionSourceStatus) in
-            guard (try? Self.files(in: apart.folder)) == before.files else { throw ApartError.changedMeanwhile }
+            guard (try? Self.files(in: apart.folder)) == before.files, (try? Self.index(of: apart.folder)) == index,
+                !Self.isLocked(apart.folder)
+            else { throw ApartError.changedMeanwhile }
             try save(status)
         }
         try install(Clone(folder: apart.folder, status: status, bundles: []), saving: saving) {
@@ -137,9 +140,18 @@ extension ExtensionSourceManager {
         }
     }
 
+    private static func lock(of folder: URL) -> URL { folder.appendingPathComponent(".git").appendingPathComponent("index.lock") }
+
+    private static func index(of folder: URL) throws -> String? {
+        let index = folder.appendingPathComponent(".git").appendingPathComponent("index")
+        return FileManager.default.fileExists(atPath: index.path) ? try content(of: index, .typeRegular) : nil
+    }
+
+    private static func isLocked(_ folder: URL) -> Bool { FileManager.default.fileExists(atPath: lock(of: folder).path) }
+
     private func original(_ folder: URL) async throws -> Original {
-        let lock = folder.appendingPathComponent(".git").appendingPathComponent("index.lock").path
-        guard !FileManager.default.fileExists(atPath: lock) else {
+        guard !Self.isLocked(folder) else {
+            let lock = Self.lock(of: folder).path
             throw ExtensionSourceError.git("Unable to create '\(lock)': File exists. Another git process seems to be running there.")
         }
         var commits: [String] = []

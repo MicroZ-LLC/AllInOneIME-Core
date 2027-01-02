@@ -488,7 +488,7 @@ public enum ExtensionSources {
         _ config: Config, found: [String], statuses: [String: ExtensionSourceStatus],
         root: URL = directory
     ) -> [ExtensionStore.Folder] {
-        Platform.current.files.recoverInterruptedSwaps(in: root)
+        ExtensionSourceManager.recoverInterruptedSwaps(in: root)
         let base = comparable(root.path)
         let untrusted = Set(untrustedFolders(in: config, statuses: statuses, root: root).map(comparable))
         let outside = config.extensionSources.filter { leavesClone($0, root: root) }.map { bundleFolder(for: $0, root: root).path }

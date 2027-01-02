@@ -327,13 +327,13 @@ public final class SettingsService: @unchecked Sendable {
     private func check(_ action: SettingsAction) -> SettingsProblem? {
         let found = changing { () -> Result<SettingsDocument.Field, SettingsProblem> in
             store.reloadIfChanged()
-            let document = build().document
-            guard let field = document.field(action.field) else { return .failure(Self.unknown(action.field)) }
-            let actions = (field.actions ?? []) + (field.items ?? []).flatMap { $0.actions ?? [] }
+            guard let field = build().document.field(action.field) else { return .failure(Self.unknown(action.field)) }
+            let named = (field.items ?? []).filter { $0.id == action.item }, items = named.isEmpty ? field.items ?? [] : named
+            let actions = (field.actions ?? []) + items.flatMap { $0.actions ?? [] }
             if action.name == SettingsAction.cancel, actions.contains(where: Self.longActions.contains) { return .success(field) }
             guard
                 field.actions?.contains(action.name) == true || field.textActions?.contains(action.name) == true
-                    || (action.item != nil && field.items?.contains { $0.actions?.contains(action.name) == true } == true)
+                    || (action.item != nil && items.contains { $0.actions?.contains(action.name) == true })
             else {
                 return .failure(Self.problem(.notChangeable, action.field))
             }

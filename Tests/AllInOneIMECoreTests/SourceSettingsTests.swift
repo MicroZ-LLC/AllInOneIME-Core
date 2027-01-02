@@ -143,6 +143,18 @@ struct SourceSettingsTests {
         #expect(rig.field("extensions.sources")?.status == nil)
     }
 
+    @Test func aPinnedSourceIsNotUpdatedBecauseAnotherOneCanBe() async throws {
+        let (rig, repository, added) = try await addedBeforeAnotherCommand()
+        let sources = try #require(rig.service.sources), other = ExtensionSource(url: added.url + "-other", pin: "abc")
+        sources.check(added)
+        try await wait("checked") { sources.statuses()[added.url]?.updates.isEmpty == false && !sources.isBusy(added) }
+        rig.service.store.config.extensionSources.append(other)
+        rig.service.store.save()
+        #expect(source(rig)?.actions?.contains("source.update") == true)
+        #expect(await send(rig, "source.update", other.url)?.code == .notChangeable)
+        #expect(!sources.isBusy(other) && repository.url == added.url)
+    }
+
     @Test func oneOfSeveralBundlesIsPicked() async throws {
         let (rig, repository) = try await rig(["one", "two"])
         #expect(await add(rig, ["url": .string(repository.url)]) == nil)
@@ -427,6 +439,30 @@ struct SourceSettingsTests {
         #expect(sources.statuses()[added.url]?.error == nil)
     }
 
+    private struct GitUsedAfterTheLastLook: GitRunning {
+        let clone: URL, looks = Locked(initialState: 0)
+
+        func run(_ arguments: [String], in directory: URL?) async throws -> GitResult {
+            let result = try await GitProgram().run(arguments, in: directory)
+            guard arguments.contains("ls-files"), directory?.standardizedFileURL == clone.standardizedFileURL else { return result }
+            guard looks.withLock({ $0 += 1; return $0 }) == 2 else { return result }
+            let marks = ["update-index", "--assume-unchanged", ExtensionBundle.manifestName]
+            return try await GitProgram().run(marks, in: clone).status == 0 ? result : GitResult(status: 1, errors: "not marked")
+        }
+    }
+
+    @Test func aMarkInTheIndexMadeJustBeforeTheSwapStays() async throws {
+        let (rig, _, added) = try await addedBeforeAnotherCommand()
+        let root = rig.service.extensionSourcesFolder, clone = ExtensionSources.cloneFolder(for: added.url, root: root)
+        let git = GitUsedAfterTheLastLook(clone: clone)
+        let sources = SourceSettings(root: root, git: { _ in git }, reveal: { _ in nil })
+        rig.service.sources = sources
+        sources.update(added)
+        try await wait("refused") { sources.statuses()[added.url]?.error?.contains("meanwhile") == true && !sources.isBusy(added) }
+        let marks = try await GitProgram().run(["ls-files", "-v", ExtensionBundle.manifestName], in: clone).output
+        #expect(marks.hasPrefix("h ") && git.looks.withLock { $0 } == 2)
+    }
+
     @Test func anEditOfTheSameLengthAndDateDuringAnUpdateStays() async throws {
         let (rig, _, added) = try await addedBeforeAnotherCommand()
         let file = ExtensionSources.cloneFolder(for: added.url, root: rig.service.extensionSourcesFolder).appendingPathComponent("mine.txt")
@@ -634,6 +670,15 @@ struct SourceSettingsTests {
             }
             #expect(error != nil && saves == (isStuck ? 0 : 1))
             if isStuck { #expect(try notes(old) == "mine") }
+        }
+
+        @Test func aCheckoutThatIsARelativeLinkIsClonedAgain() throws {
+            let root = TestScratch.temporary("linked-\(UUID().uuidString)", isDirectory: true)
+            let (manager, clone, old) = try cloneBesideAnOldOne(root)
+            try FileManager.default.moveItem(at: old, to: root.appendingPathComponent("elsewhere"))
+            try FileManager.default.createSymbolicLink(atPath: old.path, withDestinationPath: "elsewhere")
+            try manager.install(clone, saving: { _ in }, stuck: {})
+            #expect(try notes(old) == "theirs" && notes(root.appendingPathComponent("elsewhere")) == "mine")
         }
 
         @Test func anOldCheckoutThatCanGoNowhereStaysWhereItIs() throws {
