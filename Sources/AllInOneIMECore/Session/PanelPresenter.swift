@@ -109,7 +109,7 @@ public struct PanelPresenter {
         typealias Row = PanelModel.Row
         var model = PanelModel()
         let config = config
-        let copy = terms.copy, paste = terms.paste, enter = terms.enter, shiftEnter = terms.shiftEnter, backspace = terms.backspace
+        let copy = terms.copy, paste = terms.paste, enter = terms.enter, backspace = terms.backspace
         let insert = PanelModel.Hint(enter, t.tr("上屏", "insert")), copyHint = PanelModel.Hint(copy, t.tr("复制", "copy"))
         if composer.isQuestionChat { return chatModel(for: composer) }
         var pagedFrom: Int?
@@ -242,8 +242,8 @@ public struct PanelPresenter {
                 model.footer = t.tr("\(enter) 发送 · Esc 返回修改", "\(enter) send · Esc back to edit")
             case .choosing where composer.offersMoreReplies && composer.refineLine == nil && composer.refineError == nil:
                 model.footer = t.tr(
-                    "\(terms.again) 再写三条 · 打字后 \(shiftEnter) 修改 · 空格 / \(enter) 上屏 · 数字选择 · Esc 返回",
-                    "\(terms.again) three more · Type, \(shiftEnter) refine · Space / \(enter) insert · digits pick · Esc back")
+                    "\(terms.again) 再写三条 · 打字后 \(enter) 修改 · 空格 / \(enter) 上屏 · 数字选择 · Esc 返回",
+                    "\(terms.again) three more · Type, \(enter) refine · Space / \(enter) insert · digits pick · Esc back")
                 model.hints = [
                     insert, PanelModel.Hint(terms.again, t.tr("再写三条", "three more")), PanelModel.Hint("Esc", t.tr("返回", "back")),
                 ]
@@ -277,17 +277,17 @@ public struct PanelPresenter {
                             "\(enter) / Space add to Reminders · Esc back to edit · \(copy) copy")
                         : composer.refineLine != nil
                             ? t.tr(
-                                "\(shiftEnter) 修改 · \(enter) 上屏 · \(backspace) 删字 · Esc 清除 · ↑↓ 选择",
-                                "\(shiftEnter) refine · \(enter) insert · \(backspace) delete · Esc clear · ↑↓ choose")
+                                "\(enter) 修改 · \(backspace) 删字 · Esc 清除 · ↑↓ 选择",
+                                "\(enter) refine · \(backspace) delete · Esc clear · ↑↓ choose")
                             : composer.canRefine
                                 ? (composer.refineHistory.isEmpty
                                     ? t.tr(
-                                        "打字后 \(shiftEnter) 修改 · 空格 / \(enter) 上屏 · 数字选择 · 0 原文 · \(copy) 复制 · Esc 返回",
-                                        "Type, \(shiftEnter) refine · Space / \(enter) insert · digits pick · 0 original · \(copy) copy · Esc back"
+                                        "打字后 \(enter) 修改 · 空格 / \(enter) 上屏 · 数字选择 · 0 原文 · \(copy) 复制 · Esc 返回",
+                                        "Type, \(enter) refine · Space / \(enter) insert · digits pick · 0 original · \(copy) copy · Esc back"
                                     )
                                     : t.tr(
-                                        "打字后 \(shiftEnter) 再改 · 空格 / \(enter) 上屏 · 数字选择 · 0 原文 · Esc 上一版",
-                                        "Type, \(shiftEnter) refine · Space / \(enter) insert · digits pick · 0 original · Esc previous"))
+                                        "打字后 \(enter) 再改 · 空格 / \(enter) 上屏 · 数字选择 · 0 原文 · Esc 上一版",
+                                        "Type, \(enter) refine · Space / \(enter) insert · digits pick · 0 original · Esc previous"))
                                 : t.tr(
                                     "空格 / \(enter) 上屏 · 数字选择 · 0 原文 · \(copy) 复制 · Esc 返回",
                                     "Space / \(enter) insert · digits pick · 0 original · \(copy) copy · Esc back")
@@ -297,7 +297,7 @@ public struct PanelPresenter {
                     : command == .reminder
                         ? [PanelModel.Hint(enter, t.tr("加到提醒事项", "add to Reminders")), copyHint]
                         : composer.refineLine != nil
-                            ? [PanelModel.Hint(shiftEnter, t.tr("修改", "refine")), insert]
+                            ? [PanelModel.Hint(enter, t.tr("修改", "refine")), PanelModel.Hint("Esc", t.tr("清除", "clear"))]
                             : composer.canRefine && !composer.refineHistory.isEmpty
                                 ? [insert, PanelModel.Hint("Esc", t.tr("上一版", "previous"))]
                                 : [insert, copyHint]

@@ -147,6 +147,84 @@ struct ReplyTests {
         #expect(!idle.handleKeyDown(commandR).handled)
     }
 
+    static let replies = ConversionResult(versions: [CandidateLine("Sure"), CandidateLine("OK"), CandidateLine("No")])
+
+    func instruction(_ effects: [Composer.Effect]) -> String? {
+        effects.lazy.compactMap { if case let .startRefine(refinement, _) = $0 { refinement.turns.last?.instruction } else { nil } }.first
+    }
+
+    func withReplies() throws -> Composer {
+        let c = draft("reply")
+        type("say yes", c)
+        let started = c.handleKeyDown(enterKey).effects
+        let id = try #require(started.lazy.compactMap { if case let .startCommand(_, _, id) = $0 { id } else { nil } }.first)
+        _ = c.receive(Self.replies, isFinal: true, id: id)
+        return c
+    }
+
+    @Test(arguments: [enterKey, KeyEvent(keyCode: VirtualKey.keypadEnter, characters: "\u{3}"), shiftEnterKey])
+    func returnSendsWhatWasTypedUnderTheReplies(_ key: KeyEvent) throws {
+        let c = try withReplies()
+        type("more polite", c)
+        let effects = c.handleKeyDown(key).effects
+        #expect(instruction(effects) == "more polite" && commits(effects).isEmpty && c.isRefining, "\(effects)")
+    }
+
+    @Test(arguments: [ActionKey.enter, .optionSpace, .optionTap]) func returnSendsItWhateverTheActionKey(_ actionKey: ActionKey) throws {
+        let c = try withReplies()
+        c.actionKey = actionKey
+        type("more polite", c)
+        #expect(instruction(c.handleKeyDown(enterKey).effects) == "more polite")
+        let untouched = try withReplies()
+        untouched.actionKey = actionKey
+        #expect(commits(untouched.handleKeyDown(enterKey).effects) == ["Sure"])
+    }
+
+    @Test func returnWithNothingTypedStillInsertsTheReply() throws {
+        let plain = try withReplies()
+        #expect(commits(plain.handleKeyDown(enterKey).effects) == ["Sure"])
+        let cleared = try withReplies()
+        type("more", cleared)
+        _ = cleared.handleKeyDown(escKey)
+        #expect(commits(cleared.handleKeyDown(enterKey).effects) == ["Sure"])
+        let blank = try withReplies()
+        blank.refineText = " "
+        #expect(commits(blank.handleKeyDown(enterKey).effects) == ["Sure"])
+    }
+
+    @Test func returnPutsInPinyinAsTypedAndTheNextOneSendsIt() throws {
+        let c = try withReplies()
+        c.setInputMode(.chinese)
+        type("nihao", c)
+        let first = c.handleKeyDown(enterKey).effects
+        #expect(instruction(first) == nil && commits(first).isEmpty && c.refineText == "nihao", "\(first)")
+        #expect(instruction(c.handleKeyDown(enterKey).effects) == "nihao")
+    }
+
+    @Test func returnWhileTheRepliesAreRevisedKeepsTheNextInstruction() throws {
+        let c = try withReplies()
+        type("more polite", c)
+        let sent = c.handleKeyDown(enterKey).effects
+        let id = try #require(sent.lazy.compactMap { if case let .startRefine(_, id) = $0 { id } else { nil } }.first)
+        _ = c.receive(ConversionResult(versions: [CandidateLine("Gladly"), CandidateLine("O", isComplete: false)]), isFinal: false, id: id)
+        type("shorter", c)
+        let early = c.handleKeyDown(enterKey).effects
+        #expect(commits(early).isEmpty && instruction(early) == nil && c.refineText == "shorter", "\(early)")
+        _ = c.receive(Self.replies, isFinal: true, id: id)
+        #expect(instruction(c.handleKeyDown(enterKey).effects) == "shorter")
+    }
+
+    @Test func thePanelSaysReturnSendsWhatWasTyped() throws {
+        let c = try withReplies()
+        let en = PanelPresenter(config: .default, language: "en"), zh = PanelPresenter(config: .default, language: "zh-Hans")
+        #expect(en.model(for: c).footer == "⌘R three more · Type, ⏎ refine · Space / ⏎ insert · digits pick · Esc back")
+        #expect(en.model(for: c).hints.first == PanelModel.Hint("⏎", "insert"))
+        type("more polite", c)
+        #expect(en.model(for: c).footer == "⏎ refine · ⌫ delete · Esc clear · ↑↓ choose")
+        #expect(zh.model(for: c).footer == "⏎ 修改 · ⌫ 删字 · Esc 清除 · ↑↓ 选择")
+        #expect(en.model(for: c).hints == [PanelModel.Hint("⏎", "refine"), PanelModel.Hint("Esc", "clear")])
+    }
+
     @Test func anImageTooLargeIsSaidAndNothingIsRead() {
         let c = draft("reply")
         let out = paste(.image(Data(count: Composer.maxImageBytes + 1)), c)

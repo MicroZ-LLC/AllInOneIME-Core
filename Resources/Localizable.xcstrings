@@ -2069,6 +2069,53 @@
         }
       }
     },
+    "clear" : {
+      "comment" : "清除",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "leeren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "limpiar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "effacer"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "クリア"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지우기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "limpar"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除"
+          }
+        }
+      }
+    },
     "“%@” can't be used any more. Type another symbol, for example %@." : {
       "comment" : "「%@」不能再用了。请输入别的符号，如 %@。",
       "localizations" : {
@@ -7474,49 +7521,49 @@
         }
       }
     },
-    "%@ refine · %@ insert · %@ delete · Esc clear · ↑↓ choose" : {
-      "comment" : "%@ 修改 · %@ 上屏 · %@ 删字 · Esc 清除 · ↑↓ 选择",
+    "%@ refine · %@ delete · Esc clear · ↑↓ choose" : {
+      "comment" : "%@ 修改 · %@ 删字 · Esc 清除 · ↑↓ 选择",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ verfeinern · %2$@ einfügen · %3$@ löschen · Esc leeren · ↑↓ auswählen"
+            "value" : "%1$@ verfeinern · %2$@ löschen · Esc leeren · ↑↓ auswählen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ refinar · %2$@ insertar · %3$@ borrar · Esc limpiar · ↑↓ seleccionar"
+            "value" : "%1$@ refinar · %2$@ borrar · Esc limpiar · ↑↓ seleccionar"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ affiner · %2$@ insérer · %3$@ supprimer · Esc effacer · ↑↓ sélectionner"
+            "value" : "%1$@ affiner · %2$@ supprimer · Esc effacer · ↑↓ sélectionner"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ 手直し · %2$@ 挿入 · %3$@ 削除 · Esc クリア · ↑↓ 移動"
+            "value" : "%1$@ 手直し · %2$@ 削除 · Esc クリア · ↑↓ 移動"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ 수정 · %2$@ 입력 · %3$@ 삭제 · Esc 지우기 · ↑↓ 이동"
+            "value" : "%1$@ 수정 · %2$@ 삭제 · Esc 지우기 · ↑↓ 이동"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ refinar · %2$@ inserir · %3$@ apagar · Esc limpar · ↑↓ selecionar"
+            "value" : "%1$@ refinar · %2$@ apagar · Esc limpar · ↑↓ selecionar"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ 修改 · %2$@ 插入 · %3$@ 刪除 · Esc 清除 · ↑↓ 選擇"
+            "value" : "%1$@ 修改 · %2$@ 刪除 · Esc 清除 · ↑↓ 選擇"
           }
         }
       }

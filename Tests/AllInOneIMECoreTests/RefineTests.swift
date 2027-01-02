@@ -29,7 +29,7 @@ struct RefineTests {
         #expect(composer.phase == .drafting && composer.draft == "@open notesx")
     }
 
-    @Test func editOnASelectionKeepsItsShiftReturnRefineLine() {
+    @Test(arguments: [enterKey, shiftEnterKey]) func editOnASelectionSendsItsRefineLineWithReturn(_ key: KeyEvent) {
         let selected = "First paragraph here.\n\nsecond one, it have errors"
         let composer = Composer(engine: FakeEngine(), actionKey: .enter)
         composer.setInputMode(.english)
@@ -43,7 +43,7 @@ struct RefineTests {
         _ = composer.receive(ConversionResult(versions: [CandidateLine("The second paragraph has errors.")]),
                              isFinal: true, id: 1)
         _ = type("warmer", composer)
-        let refine = started(composer.handleKeyDown(shiftEnterKey).effects)?.0
+        let refine = started(composer.handleKeyDown(key).effects)?.0
         #expect(refine?.request == .command(.edit, input: input))
         #expect(refine?.turns.last?.instruction == "warmer")
     }

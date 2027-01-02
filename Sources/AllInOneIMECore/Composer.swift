@@ -2530,7 +2530,7 @@ public final class Composer {
     }
 
     private func acceptInLevelTwo() -> [Effect] {
-        if typesRefine, actionKey != .enter, refineLine != nil { return runRefine() }
+        if hasInstruction { return runRefine() }
         if case .failed = phase {
             if let place = failureFixedIn { return openFailureFix(place) }
             return activeCommand?.kind == .reminder ? backToDraft() : startAction().effects

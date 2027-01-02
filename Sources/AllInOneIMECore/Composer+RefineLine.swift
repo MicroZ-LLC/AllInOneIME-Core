@@ -3,13 +3,15 @@ import Foundation
 extension Composer {
     public var canRefine: Bool { phase == .choosing && refineRequest != nil }
 
+    var hasInstruction: Bool { refineLine?.contains { !$0.isWhitespace } ?? false }
+
     func handleRefineKey(_ event: KeyEvent) -> Response? {
         guard typesRefine else { return nil }
         let modifiers = event.modifiers.subtracting(.capsLock)
         let optionTyped = modifiers.contains(.option) && modifiers.isSubset(of: [.option, .shift]) && event.printableText != nil
         guard modifiers.isSubset(of: .shift) || optionTyped else { return nil }
         let isReturn = event.key == .enter || event.key == .keypadEnter
-        if isReturn, modifiers != .shift { return nil }
+        if isReturn, modifiers != .shift, !hasInstruction { return nil }
         if isRefining, event.key == .escape { return nil }
         if let typed = typeHangulIntoRefine(event) { return .consumed(typed) }
         if let engine, engine.snapshot().isComposing {
