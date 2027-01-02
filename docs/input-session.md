@@ -288,54 +288,21 @@ recording itself, typing out, drawing the panel, the input menu.
 
 ## The Windows engine
 
-The engine (merged in 0.6.6/integration) drives a `Composer` through `AllInOneIMEWire`'s `ComposerSession` and
-`EngineHost`, which repeat what the Mac's controller did before the session. To drive an `InputSession` instead:
+The engine drives the same `InputSession` as the Mac's controller, through `AllInOneIMEWire`'s `ComposerSession` and
+`EngineHost`. Neither decides anything about typing of its own; a difference Windows needs is a rule of the pipe, the
+field or the keyboard, and lives there:
 
-1. **The names it shared with the session are settled** (done): its panel is the core's `PanelModel`, made by the
-   core's `PanelPresenter` (`EngineHost.model(for:)`, in the interface language `EngineSettings.interfaceLanguage`
-   picks and with `PlatformTerms.windows`; the composer's `modifierRoles` are `.windows`); the engine's own
-   `PanelModel` and `PanelBuilder` are gone, and its drawing protocol is `PanelWindow` (`CandidateWindow`, `NoPanel`,
-   the tests' `RecordingPanel`). A click on a row picks the row's `choice` (the last model's, kept with the session).
-   The wire's `FieldInfo` and `FieldContext` are `WireField` and `WireContext` (§4 and §5.1 keep their names; the
-   DLL's C++ `wire::FieldInfo` too).
-2. **`ComposerSession` wraps an `InputSession`** and loses its own policy (the secure check, `MarkedTextWatch`, the
-   selection-moved check, `applyIdentity`):
-   - `keyDown` → `.key(event, context)`, the context from the frame's `ctx` with `read: .all`: `secure` = the field's,
-     `markedTextTaken` = the composition no longer in the document (`ctx.comp` 0 where it was set: the watch the
-     session no longer has), `selectedRange` = `ctx.selection`, `selection` = `ctx.selText` with it, `beforeCaret` =
-     the last character of `ctx.before`, `text` = `FieldText(before: ctx.before, after: "")`; a modifier's key-down or
-     key-up → `.modifiers(ModifierChange(key:modifiers:timestamp: t / 1000), context)`.
-   - `focus` → `.focus(FieldInfo(app: field.app, terminal: isTerminal(field.process), secure: field.secure))`, then
-     `tellBuiltinRenames()` (in place of `sessionFocused` and `applyIdentity`); `blur` → `.blur`; `endComposition`
-     "terminated" → `.commit`, "timeout" → `apply(composer.appTookMarkedText())`; `close` → `.close`; a row clicked →
-     `.pick`, scrolled → `.scroll`.
-   - Outputs → the wire's: `commit` and `replace` → `commit(text:)` (a range once the wire carries one),
-     `commitAfterKey` → `commit(text:afterKey: true)`, `marked` → `composition` (the caret, a `draft` or `converted`
-     segment, `typed` from `composer.textAsTyped`), `typeOut` → `commit` (in one go, as now), `panel` → the engine's
-     window and `panel(shown:)`, `notice` → its notice, `open`/`openAgent`/`openSettings`/`copy` → `SystemActions` with
-     `allowForeground`, `readClipboard` → read on the queue after the key → `.clipboard`, `startTimer` → the queue after
-     the delay → `.timer`, `platform(.startVoice)` → `.voice(.failed(notOnWindows, id:))`, `keyboardLayout` → nothing.
-   - `deliver` enqueues on the connection's queue (the session's thread) and pushes the outputs while it has the focus.
-   - The trust gate (§8: an untrusted client, a key not from the foreground) moves from effects to the services and
-     outputs it guards: an untrusted session's services refuse to run, search, read the clipboard or send (their
-     error is the notice), and its outputs that open or copy are dropped with the notice; a key's are held to the
-     foreground the same way.
-3. **`EngineHost` becomes the engine's `SessionServices`**: `converter` and `loadSettings` (`EngineSettings.current`),
-   `levelOne` (`EngineRime.makeEngine`, `.starting` while it deploys, `.none` without it), `englishDictionary`
-   (`RimeService.shared.englishDictionary`: with it the session puts English words among librime's candidates,
-   `EnglishWordsEngine`), `learnEnglishWord` (`EnglishWords.learn` into the engine's `config.json`) and `englishTypedOnce` (one for
-   all the engine's sessions, as the Mac's: a word is learned the second time, in any field; the engine does all three
-   already, on the Composer: `EngineHost.levelOne` and `learn`, by the session's rule, `EnglishWords.learns`, with the
-   field's `terminal` its own: a terminal's program or window, PowerShell ISE; the words typed in English mode the
-   session follows itself, from the keys it is handed and what it puts in: `EnglishModeWords`, learned by
-   `EnglishWords.learnsTypedInEnglish`, which the engine's Composer doesn't do yet), `runProgram` and `runPlugin`
-   (this program as a child, `--run-js`, `--run-plugin`), `loadExtensions`, `searchFiles` (`SystemActions.search`),
-   `runInTerminal`, `continueInAgent` and `launchInTerminal` (`SystemActions.launchInTerminal`), `noteDestination` (a
-   folder or Notion; Apple Notes refuses), `addReminder`, `messageSender`, `startAgent`, `listAgents` and
-   `recognizeText` refusing with "not on Windows yet", `secureInputActive` false (the field's own is `FieldInfo.secure`),
-   `pastesInTerminal` false, `keyTranslator` nil (the DLL sends the dead key's text). Its `startConversion`, `consume`,
-   `startScript`, `scriptEnvironment`, `oneLine` and `errorKind` go: they are `SessionTasks`'. Test mode's
-   `ScriptedProvider` answers through a `converter` and `runProgram` of its own.
+1. **The names** are the core's: the panel is `PanelModel`, made by `PanelPresenter` in the words of
+   `PlatformTerms.windows`; `composer.modifierRoles` are `.windows`; the drawing protocol is `PanelWindow`. A click on a
+   row picks the row's `choice`. The wire's field and context are `WireField` and `WireContext`.
+2. **`ComposerSession`** turns what the client sends into `SessionEvent`s (`FieldInfo` and `FieldContext` from the frame's
+   field and `ctx`) and `SessionOutput`s into the wire's. A field told anew within one focus keeps the input the user
+   chose (`fieldChanged`). What an untrusted client, or one not in the foreground, may not do is refused before the
+   session does it (`takesEffect`), and nothing typed there starts a search, a script or a request ahead
+   (`followsTyping`).
+3. **`EngineHost` gives the `SessionServices`** (`EngineHost+Services.swift`). Each service is `@Wired`: one neither given
+   nor named in `EngineHost.absent`, with why Windows has none, fails `ServicesTests` (`ServiceList.unwired`). So a part
+   added to the Mac's typing can't be missing on Windows unseen.
 4. **The candidate window** (done; `CandidateWindow.swift`, `PanelIcons.swift`, `CAllInOneIMEPanel`) draws the
    core's `PanelModel` as it is meant, through its flat copy `AioPanelModel`:
    - `input` as its prompt (dimmed), text and caret (`inputPrompt`, `inputText`, `inputCaret` in UTF-16, from the

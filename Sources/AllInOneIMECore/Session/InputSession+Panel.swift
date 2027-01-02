@@ -18,16 +18,22 @@ extension InputSession {
     }
 
     func handleKeyDownDrawingChatSelection(_ key: KeyEvent) -> Composer.Response {
-        let selected = composer.chatSelected
-        var response = composer.handleKeyDown(key)
-        guard composer.chatSelected != selected, !response.effects.contains(where: \.drawsPanel) else { return response }
-        response.effects.append(.showPanel)
-        return response
+        composer.handleKeyDownDrawingChatSelection(key)
     }
 
     func dropStaleChatSelection() {
         guard composer.chatSelection != nil, panelModel().chat?.selection == nil else { return }
         _ = composer.clearChatSelection()
+    }
+}
+
+extension Composer {
+    public func handleKeyDownDrawingChatSelection(_ key: KeyEvent) -> Response {
+        let selected = chatSelected
+        var response = handleKeyDown(key)
+        guard chatSelected != selected, !response.effects.contains(where: \.drawsPanel) else { return response }
+        response.effects.append(.showPanel)
+        return response
     }
 }
 

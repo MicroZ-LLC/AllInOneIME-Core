@@ -30,8 +30,9 @@ extension Composer {
         let usage = used(command)
         if let custom = command.custom {
             if let launch = launchesChecked {
+                let finished = finish(committing: "")
                 launch(custom, input)
-                return .consumed(finish(committing: "") + [usage])
+                return .consumed(finished + [usage])
             }
             let text = custom.substituted(input)
             let verdict = sending([text], to: .handOff)

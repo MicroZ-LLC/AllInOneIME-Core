@@ -40,7 +40,8 @@ struct SettingsMagicChordTests {
     }
 
     @Test func aCombinationThatIsTheActionKeyIsRefused() throws {
-        let free = try SettingsRig(), taken = try SettingsRig(#""actionKey": "optionSpace""#)
+        let key = String(decoding: try JSONEncoder().encode(ActionKey.shortcut(MagicChord.recommended)), as: UTF8.self)
+        let free = try SettingsRig(), taken = try SettingsRig(#""actionKey": "# + key)
         var refused: [KeyShortcut] = []
         for id in free.offered("magicChord").dropFirst() {
             let wanted = try #require(try chord(free, id))
@@ -141,17 +142,38 @@ struct SettingsWindowsInputTests {
         #expect(asked.withLock { $0 } == 1)
     }
 
+    @Test func theLettersRememberedAreForgottenAtOnce() async throws {
+        let store = LettersAsTypedTests.store()
+        let rig = try SettingsRig(#""inputLanguages": ["en", "zh"], "uiLanguage": "en""#)
+        rig.service.lettersAsTyped = LettersAsTypedSettings(store)
+        #expect(!rig.ids.contains("lettersAsTyped"))
+        store.typedAsLetters("xswl")
+        store.typedAsLetters("wsm")
+        let row = try #require(rig.field("lettersAsTyped"))
+        #expect(row.kind == .button && row.actions == ["remove"] && row.label.contains("2"), "\(row.label)")
+        #expect(await rig.perform("lettersAsTyped", "remove") == nil)
+        #expect(store.lettersAsTypedCount == 0 && !rig.ids.contains("lettersAsTyped"))
+    }
+
+    @Test func theWeekCountedIsForgottenWhereWhatIsLearnedIs() async throws {
+        let rig = try SettingsRig(), counted = Locked(initialState: true)
+        var letters = LettersAsTypedSettings(LettersAsTypedTests.store())
+        letters.countsWeek = { counted.withLock { $0 } }
+        letters.forgetWeek = { counted.withLock { $0 = false } }
+        rig.service.lettersAsTyped = letters
+        #expect(rig.field("learnedHabit.week")?.actions == ["remove"])
+        #expect(await rig.perform("learnedHabit.week", "remove") == nil)
+        #expect(!rig.ids.contains("learnedHabit.week"))
+    }
+
     @Test(arguments: [SettingsPlatform.windows, .mac])
-    func windowsHasThePinyinSchemesOnly(platform: SettingsPlatform) throws {
+    func everyPinyinSchemeIsOffered(platform: SettingsPlatform) throws {
         let rig = try SettingsRig(#""inputLanguages": ["zh"]"#, platform: platform)
-        let schemes = PinyinScheme.allCases.filter { platform == .mac || $0.isPinyin }
-        #expect(rig.offered("pinyinScheme") == schemes.map(\.rawValue))
-        #expect(rig.set("pinyinScheme", .string(PinyinScheme.xiaohe.rawValue)) == nil)
-        #expect(try rig.config().typedPinyin == .xiaohe)
-        for scheme in PinyinScheme.allCases where !schemes.contains(scheme) {
-            #expect(rig.set("pinyinScheme", .string(scheme.rawValue))?.code == .badValue, "\(scheme)")
+        #expect(rig.offered("pinyinScheme") == PinyinScheme.allCases.map(\.rawValue))
+        for scheme in PinyinScheme.allCases {
+            #expect(rig.set("pinyinScheme", .string(scheme.rawValue)) == nil)
+            #expect(try rig.config().typedPinyin == scheme)
         }
-        #expect(try rig.config().typedPinyin == .xiaohe)
     }
 
     @Test(arguments: [("  Alex Chen, alexc \t", "Alex Chen, alexc"), ("张伟\n", "张伟"), ("   ", "")])

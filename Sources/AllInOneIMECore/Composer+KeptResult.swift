@@ -1,6 +1,7 @@
 import Foundation
 
 struct KeptLinks {
+    let showing = KeptResultStore.Showing()
     var summary: () -> KeptResult.Summary? = { nil }
     var take: () -> Composer.ResultState? = { nil }
     var reopened: Composer.ResultState?

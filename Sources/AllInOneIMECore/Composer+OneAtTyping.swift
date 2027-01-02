@@ -1,7 +1,7 @@
 import Foundation
 
-struct OneAtList {
-    static let pause: TimeInterval = 0.5
+package struct OneAtList {
+    package static let pause: TimeInterval = 0.5
 
     var top = 0
     var open: String?
@@ -22,6 +22,8 @@ extension Composer {
         let line = engineState.preedit
         return !engineState.candidates.isEmpty || line.isEmpty || PinyinLine.Whole(line).picked != line
     }
+
+    var allWordsPicked: Bool { codeWord == nil && modeWantsPanel == nil && engineState.isComposing && !wordsToPick }
 
     public var oneAtTypesWords: Bool { oneAt != nil && wordsToPick && !oneAtListOpen }
 
@@ -89,7 +91,7 @@ extension Composer {
 
     func openOneAtList() { (oneAtList.open, oneAtList.waiting) = (oneAtListText, nil) }
 
-    func waitToOpenOneAtList() -> Int? {
+    package func waitToOpenOneAtList() -> Int? {
         guard oneAtFolded, !wordsToPick else {
             oneAtList.waiting = nil
             return nil
@@ -101,7 +103,7 @@ extension Composer {
         return oneAtList.waits
     }
 
-    func oneAtPaused(id: Int) -> [Effect] {
+    package func oneAtPaused(id: Int) -> [Effect] {
         guard oneAtList.waiting?.id == id, oneAtList.waiting?.text == oneAtListText, oneAtFolded, !wordsToPick else { return [] }
         openOneAtList()
         return [.showPanel]

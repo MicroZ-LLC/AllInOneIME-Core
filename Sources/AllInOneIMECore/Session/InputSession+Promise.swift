@@ -75,7 +75,7 @@ extension InputSession {
     }
 
     private func promiseFound(in text: FieldText) -> PromiseReminder.Found? {
-        guard !services.autocomplete.learning.promisesStopped(in: app),
+        guard services.takesReminders, !services.autocomplete.learning.promisesStopped(in: app),
             let found = PromiseReminder.found(
                 before: text.before, after: text.after, now: Platform.current.clock.now,
                 calendar: ReminderParser.localCalendar, parse: services.parseReminder),

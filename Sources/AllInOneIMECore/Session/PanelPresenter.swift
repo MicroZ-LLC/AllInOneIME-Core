@@ -352,9 +352,7 @@ public struct PanelPresenter {
             } else {
                 model.footer =
                     SessionText.translateModeFooter(composer, language: language, terms: terms)
-                    ?? composer.magicChord.map { MagicKeyText.pinyinFooter(chord: $0, language: language) }
-                    ?? t.tr("空格 选词 · 开头打 @ 用命令", "Space picks · type @ first for commands")
-                    .replacingOccurrences(of: "@", with: composer.commandTrigger)
+                    ?? plainFooter(composer)
             }
             if state.pageNumber > 0 || !state.isLastPage {
                 model.detail = t.tr("第 \(state.pageNumber + 1) 页", "page \(state.pageNumber + 1)")

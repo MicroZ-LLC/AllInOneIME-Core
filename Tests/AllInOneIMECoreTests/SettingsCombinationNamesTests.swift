@@ -96,7 +96,8 @@ struct SettingsCombinationNamesTests {
 
     @Test(arguments: systems)
     func theRefusalNamesTheKeysAsWindowsWritesThem(system: PlatformTerms) throws {
-        let rig = try SettingsRig(#""actionKey": "optionSpace""#)
+        let key = String(decoding: try JSONEncoder().encode(MagicChord.recommended), as: UTF8.self)
+        let rig = try SettingsRig(#""actionKey": \#(key)"#)
         let messages = Self.running(system) { rig.offered("magicChord").compactMap { rig.set("magicChord", .string($0))?.message } }
         #expect(messages == ["Alt+Space is your action key."])
     }

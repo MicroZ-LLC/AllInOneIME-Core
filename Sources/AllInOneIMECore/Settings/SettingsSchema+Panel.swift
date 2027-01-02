@@ -6,7 +6,7 @@ extension SettingsSchema {
         add(
             toggle(
                 "translateAsYouType", UIText.translateAsYouTypeLabel, UIText.translateAsYouTypeHelp(terms: terms),
-                config.translateAsYouType, platforms: [.mac]),
+                config.translateAsYouType),
             to: &fields
         ) { store.config.translateAsYouType = Self.bool($0) }
     }

@@ -15,6 +15,15 @@ struct WireMessagesTests {
         #expect(try json(handled) == #"{"handled":true,"id":6,"outputs":[{"caret":1,"op":"composition","segments":[{"from":0,"style":"draft","to":1}],"text":"@"},{"op":"panel","shown":true}],"re":8,"type":"result","v":1}"#)
     }
 
+    @Test func aRefusalIsReadWithOkLeftOut() throws {
+        let frame = try WireJSON.decode(
+            ClientFrame.self, from: Data(#"{"v":1,"id":4,"re":3,"type":"applied","reason":"clicked"}"#.utf8))
+        guard case .applied(re: 3, ok: false, reason: "clicked", ctx: nil) = frame.message else {
+            Issue.record("read as \(frame.message)")
+            return
+        }
+    }
+
     @Test func outputsKeepWhatTheyAre() throws {
         #expect(try json(Output.composition(text: "")) == #"{"op":"composition","text":""}"#)
         #expect(try json(Output.panel(shown: false)) == #"{"op":"panel","shown":false}"#)
@@ -65,12 +74,12 @@ struct WireMessagesTests {
             .open(sid: 1, field: WireField(app: "win:notepad.exe", process: "notepad.exe", secure: true, scopes: [31], layout: "00000409")),
             .focus(sid: 1, focus: 2, field: nil),
             .focus(sid: 1, focus: 3, field: WireField(readOnly: true)),
-            .blur(sid: 1), .close(sid: 1), .ping,
+            .blur(sid: 1), .close(sid: 1), .secureField, .ping,
             .keyDown(KeyFrame(sid: 1, t: 9, key: WireKey(vk: 0x41, scan: 0x1E, extended: true, text: "a", isDeadKey: true, isRepeat: true),
                               ctx: WireContext(sel: [1, 4], before: "x", selText: "abc", selTruncated: true, comp: 2))),
             .keyUp(KeyFrame(sid: 1, t: 10, key: WireKey(key: .modifier(.shift, .left), usage: 0xE1))),
             .endComposition(sid: 1, reason: "terminated"),
-            .caret(sid: 1, rect: [1, 2, 3, 4], hwnd: 7, exact: true),
+            .caret(sid: 1, rect: [1, 2, 3, 4], hwnd: 7, exact: true), .caret(sid: 1, rect: [1, 2, 3, 4], hwnd: 7, exact: true, font: "Consolas"),
             .applied(re: 3, ok: true, reason: nil, ctx: WireContext(sel: [9, 9], before: "hi Hello.")),
         ]
         for (i, message) in frames.enumerated() {

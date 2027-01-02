@@ -9,13 +9,27 @@ extension SettingsService {
         var keySource: @Sendable (Provider) -> APIKeys.Source = { APIKeys.source($0) }
         var pluginsChanged: @Sendable () -> Void = {}
         var suggestionStatuses: @Sendable () -> [CompletionSourceStatus] = { [] }
+        var refreshSuggestions: (@Sendable (CompletionSourceKey) -> Void)?
         var recentApps: @Sendable () -> [String] = { [] }
         var hosted: HostedSettings?
-        var chinesePack: LanguagePackSettings?
+        var languagePacks: [Language: LanguagePackSettings] = [:]
+        var personalDictionaries: PersonalDictionarySettings?
+        var keyboardLayouts: @Sendable () -> [KeyboardLayoutChoice] = { [] }
         var updates: UpdateSettings?
+        var lettersAsTyped: LettersAsTypedSettings?
         var notesFolder: URL?
         var commandShelf: CommandShelfSettings?
         var autocomplete: AutocompleteSettings?
+        var voiceInput: VoiceInputSettings?
+        var mcpServers: MCPServerSettings?
+        var files: SettingsFiles?
+        var sources: SourceSettings?
+        var assistant: SettingsAssistant?
+        var report: SettingsReport?
+        var start: StartSettings?
+        var commandGlyph: CommandGlyph?
+        var openInTerminal: (@Sendable ([String]) -> String?)?
+        var agentInstalled: (@Sendable (AgentKind, _ custom: [String]) -> Bool)?
         var trial: Running?
         var sessionAvailability: @Sendable () -> [SessionAgent: ClaudeSession.Availability]? = { nil }
         var loadCredentials: Converter.CredentialLoader = {
@@ -35,13 +49,33 @@ extension SettingsService {
         get { hooks.withLock { $0.sessionAvailability } }
         set { hooks.withLock { $0.sessionAvailability = newValue } }
     }
+    public var refreshSuggestions: (@Sendable (CompletionSourceKey) -> Void)? {
+        get { hooks.withLock { $0.refreshSuggestions } }
+        set { hooks.withLock { $0.refreshSuggestions = newValue } }
+    }
+    public var languagePacks: [Language: LanguagePackSettings] {
+        get { hooks.withLock { $0.languagePacks } }
+        set { hooks.withLock { $0.languagePacks = newValue } }
+    }
     public var chinesePack: LanguagePackSettings? {
-        get { hooks.withLock { $0.chinesePack } }
-        set { hooks.withLock { $0.chinesePack = newValue } }
+        get { languagePacks[.chinese] }
+        set { languagePacks[.chinese] = newValue }
+    }
+    public var personalDictionaries: PersonalDictionarySettings? {
+        get { hooks.withLock { $0.personalDictionaries } }
+        set { hooks.withLock { $0.personalDictionaries = newValue } }
+    }
+    public var keyboardLayouts: @Sendable () -> [KeyboardLayoutChoice] {
+        get { hooks.withLock { $0.keyboardLayouts } }
+        set { hooks.withLock { $0.keyboardLayouts = newValue } }
     }
     public var updates: UpdateSettings? {
         get { hooks.withLock { $0.updates } }
         set { hooks.withLock { $0.updates = newValue } }
+    }
+    public var lettersAsTyped: LettersAsTypedSettings? {
+        get { hooks.withLock { $0.lettersAsTyped } }
+        set { hooks.withLock { $0.lettersAsTyped = newValue } }
     }
     public var hosted: HostedSettings? {
         get { hooks.withLock { $0.hosted } }
@@ -57,16 +91,42 @@ extension SettingsService {
         set { hooks.withLock { $0.commandShelf = newValue } }
     }
 
+    public var openInTerminal: (@Sendable ([String]) -> String?)? {
+        get { hooks.withLock { $0.openInTerminal } }
+        set { hooks.withLock { $0.openInTerminal = newValue } }
+    }
+    public var voiceInput: VoiceInputSettings? {
+        get { hooks.withLock { $0.voiceInput } }
+        set { hooks.withLock { $0.voiceInput = newValue } }
+    }
+
+    public var agentInstalled: (@Sendable (AgentKind, _ custom: [String]) -> Bool)? {
+        get { hooks.withLock { $0.agentInstalled } }
+        set { hooks.withLock { $0.agentInstalled = newValue } }
+    }
+
     public func statusesChanged() { changing { revisionValue += 1 } }
 
     func downloadAction(_ action: SettingsAction) async -> Result<SettingsActionOutcome, SettingsProblem>? {
         let failure: String?
         switch action.field {
-        case SettingsSchema.chinesePackField: failure = await chinesePack?.install() ?? nil
+        case let field where SettingsSchema.packFields.contains { $0.1 == field }:
+            let language = SettingsSchema.packFields.first { $0.1 == action.field }?.0
+            failure = await language.flatMap { languagePacks[$0] }?.install() ?? nil
+        case SettingsSchema.startChineseField: failure = await languagePacks[.chinese]?.install() ?? nil
+        case SettingsSchema.voiceModelField: failure = await voiceInput?.model.install() ?? nil
         case SettingsSchema.updateField: failure = await updates?.perform(action.name) ?? nil
         default: return nil
         }
         return Task.isCancelled ? .failure(Self.cancelled(action.field)) : Self.done(action, failure: failure)
+    }
+
+    func stopsRun(_ action: SettingsAction) -> Bool {
+        changing {
+            let stopped = stopTrial(action.field) || stop(field: action.field, where: { action.item == nil || $0 == action.item })
+            if stopped { revisionValue += 1 }
+            return stopped
+        }
     }
 
     func commandTryOut(_ action: SettingsAction) async -> Result<SettingsActionOutcome, SettingsProblem>? {

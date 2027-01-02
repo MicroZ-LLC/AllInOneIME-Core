@@ -98,6 +98,7 @@ public struct SettingsDocument: Codable, Equatable, Sendable {
         public var textActions: [String]?
         public var schema: [Field]?
         public var when: [String: [AIConfig.JSONValue]]?
+        public var records: Bool?
 
         public init(id: String, kind: Kind, label: String, help: String? = nil, value: AIConfig.JSONValue? = nil) {
             self.id = id
@@ -203,10 +204,20 @@ public struct SettingsAction: Equatable, Sendable {
     public static let save = "save"
     public static let delete = "delete"
     public static let add = "add"
+    public static let reload = "reload"
+    public static let retry = "retry"
+    public static let removePack = "removePack"
+    public static let open = "open"
+    public static let new = "new"
+    public static let openInTerminal = "openInTerminal"
     public static let restore = "restore"
     public static let hide = "hide"
     public static let show = "show"
     public static let cancel = "cancel"
+    public static let typeExample = "start.type"
+    public static let sendReport = "report.send"
+    public static let postReport = "report.post"
+    public static let copyReport = "report.copy"
 }
 
 public struct SettingsActionOutcome: Equatable, Sendable {

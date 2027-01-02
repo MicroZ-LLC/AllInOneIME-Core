@@ -49,9 +49,7 @@ extension InputSession {
         let result = KeptResult(summary: summary, state: state, said: said)
         if let before = composer.replyState.kept.shown, before.clears != store.clears, before.result.state == state { return }
         composer.replyState.kept.shown = (result, store.clears)
-        store.keep(result, ticket: ticket, app: app, session: ObjectIdentifier(self)) { [weak self] in
-            self?.composer.isLevelTwo ?? false
-        }
+        store.keep(result, ticket: ticket, app: app, session: ObjectIdentifier(self), showing: composer.replyState.kept.showing)
     }
 
     static func inserted(_ outputs: [SessionOutput]) -> String? {

@@ -80,7 +80,7 @@ The first frame is `hello`. Its shape, and the shape of `welcome`, never change 
 - **Limits:** the engine may raise `contextBefore` (up to 256) and `selection` here. Two more are there only when the
   engine offers autocomplete: `contextAfter` (up to 200: how much of the text after the caret `ctx.after` has) and
   `readBefore` (how much `ctx.before` has in the answer to a read, §7). Without them the DLL sends no `after`, and the
-  engine asks for no read.
+  answer to a read has no more than a key's `ctx`.
 
 ### 2.5 Keepalive, restart, reconnect
 
@@ -174,7 +174,10 @@ The first frame is `hello`. Its shape, and the shape of `welcome`, never change 
 - **`blur`:**
   - Sent before focusing the next context.
   - It is a request: the DLL waits for the answer (within the budget) and applies the result's outputs to the *old* context.
+  - It may carry the field's `ctx` as it was left. A text being typed out after a click goes in only where that `ctx` still has the caret at its end; without a `ctx`, or with the caret where it was, the rest goes in. Where there is one, it also decides whether what is half typed is kept, as the last text told does otherwise.
+  - What is being typed in the panel (pinyin, a command not run yet) is kept for 10 minutes when the field tells its text (`ctx.after`): `panel shown:false`, and no text. Once the field has the focus again the engine reads it (an `apply` with no outputs); with the same text before and after the caret and the same selection, `panel shown:true` brings it back, else it is given up. So do typing in another field, another field of the same process that still has the focus after 0.3 s (a browser focuses others for a moment on the way back), a password field and `endComposition`. Nothing is kept for an empty field whose `blur` carries `reason: "anotherField"` (the focus went to another field of the same browser window, which may have the same context): two empty fields look alike. What was kept for an empty field goes with a later `blur` of that reason too. A field that tells no text keeps nothing: letters of pinyin half typed there go in as typed, unless `reason` is `"anotherField"`.
   - Today the core's policy there is `Composer.commitAll`: pending text goes in and running requests are cancelled; a command not run yet (`@improve helo` before ⏎), or one that ran, leaves nothing instead, nothing committed.
+- **`secureField`** (no `sid`, no field): the focus is in a password or another secure field. The engine drops the last result it keeps for 10 minutes; nothing else about the field is sent.
 - **`close`:** on `OnPopContext`, `OnUninitDocumentMgr` or `Deactivate`.
 
 ### Disconnects
@@ -216,10 +219,11 @@ The first frame is `hello`. Its shape, and the shape of `welcome`, never change 
 |---|---|
 | `sel` | the document selection `[start, end]` in absolute ACP; omitted when unknown |
 | `before` | up to `limits.contextBefore` UTF-16 units before the selection start, or before our composition if one exists. The core needs only the last grapheme (the start-of-line check for the Magic key; while a key combination, `magicChord`, is set it is the only Magic key and needs no `before`); 32 units covers the longest common clusters. |
-| `after` | up to `limits.contextAfter` UTF-16 units after the selection's end. Empty (`""`): nothing follows. Omitted when the document can't say (a transitory context, a failed read) or the engine gave no `contextAfter`: the engine then doesn't know what follows. |
+| `after` | up to `limits.contextAfter` UTF-16 units after the selection's end. Empty (`""`): nothing follows. Omitted when the document can't say (a transitory context, but for an empty box of a browser or an app built on one, where it is `""`; a failed read) or the engine gave no `contextAfter`: the engine then doesn't know what follows. |
 | `selText` | sent only for a non-empty selection, capped at `limits.selection` |
 | `selTruncated` | true if `selText` was cut off |
 | `comp` | the length of our composition as the document has it now; omitted with no composition |
+| `keepsNoDraft` | true for a field that tells its text but can't keep what is half typed for later (an older program's Edit box behind Windows' bridge): a `blur` there puts letters in, as where no `after` is told |
 
 - **What the engine uses `comp` for:** it compares `comp` with what it set. A mismatch means the app took the text, which triggers `appTookMarkedText`.
 - **Where `ctx` comes from:** the DLL caches it in `ITfTextEditSink::OnEndEdit` (a read cookie on every edit) and after its own edit sessions. In a secure field the DLL sends **no keys at all**.
@@ -227,7 +231,7 @@ The first frame is `hello`. Its shape, and the shape of `welcome`, never change 
 ### 5.2 Which keys are sent
 
 - **Key-downs:** every key-down.
-- **Key-ups:** only those of modifier keys (VK 0x10–0x12, 0x5B, 0x5C, 0xA0–0xA5). These are enough for Shift-tap and Ctrl-tap detection. The engine routes modifier downs and ups to `handleFlagsChanged` (the modifiers after the change), and everything else to `handleKeyDown`.
+- **Key-ups:** only those of modifier keys (VK 0x10–0x12, 0x5B, 0x5C, 0xA0–0xA5) and of Caps Lock (0x14). These are enough for Shift-tap and Ctrl-tap detection, and to turn Caps Lock's light off where it switches languages. The engine routes modifier downs and ups to `handleFlagsChanged` (the modifiers after the change), and everything else to `handleKeyDown`.
 - **All key-ups:** if `welcome.capabilities` contains `keyUps`, the DLL sends every key-up.
 
 ### 5.3 Result
@@ -268,6 +272,7 @@ The first frame is `hello`. Its shape, and the shape of `welcome`, never change 
 - **Reasons:** `"terminated"` comes from `ITfCompositionSink::OnCompositionTerminated`; `"timeout"` comes from §5.4.
 - **Applying the result:** the DLL applies the result's outputs with the write cookie it was given. A `commit` there replaces the range the composition covered.
 - **Engine side:** `leaveField` for `terminated`, as for `blur`: pinyin not yet confirmed and a command not run yet go, the rest of what is pending is committed. For `timeout`, the engine resets its draft and returns `panel shown:false` with **no** `composition`: the DLL has already ended the composition (keeping the draft as typed) and the app has had the key, so an empty `composition` would only remove text the document should keep. The two sides are back in step.
+- **The panel after it:** usually `panel shown:false`; with Translate as You Type on, `panel shown:true` with its chip, and no draft in it.
 
 ## 6. Outputs
 
@@ -279,6 +284,7 @@ The first frame is `hello`. Its shape, and the shape of `welcome`, never change 
 | `composition` | `text`, `caret`, `segments: [{from,to,style}]`, `typed` | Start the composition if needed, set its text, and set the selection to start + `caret`. Map each segment's `style` to a registered display attribute: `raw`, `draft`, `converted` or `target`. Parts not covered, and unknown styles, are `raw`. Empty `text` removes the text and ends the composition. `typed` (optional) is the draft as the user typed it, present only when that differs from the shown `text` (the Composer shows a command without its "@": "@improve helo" shows `improve › helo`). The DLL keeps `text` while composing; if it ends the composition on its own — a key timeout (§5.4) or a lost engine (§2.5) — it leaves `typed` in the document instead, so the user keeps what they typed, "@" and all. |
 | `panel` | `shown` | The engine is or isn't showing UI anchored at the caret. While `shown`, report `caret` (below). |
 | `allowForeground` | none | `AllowSetForegroundWindow(enginePid)`, before the engine opens a URL, path or terminal. Only for clients that announced `allowForeground`. |
+| `inputMode` | `input` | The input the next key is typed in, `zh`, `en`, `fr`, `ko`, `hi` or `code`: the DLL shows it in the taskbar (中/英). Sent when a field takes the focus and when the input changes, never in a secure field. Changes no text. Only for clients that announced `inputMode`. |
 
 **Caret reports (DLL → engine notification):**
 
@@ -302,7 +308,9 @@ The first frame is `hello`. Its shape, and the shape of `welcome`, never change 
 - drawing candidates and notices (in its own window);
 - reading and writing the clipboard;
 - opening URLs and paths, terminals and agents, notes, reminders and messages;
-- AI, scripts and search (and voice, off for now: `Features.voiceInput`);
+- AI, scripts and search;
+- voice: the DLL sends right Ctrl's and Alt's key-downs and key-ups as any modifier's, and what was said comes back as
+  one `apply` with a `commit`;
 - **type out:** the engine pushes a series of `apply` frames, one `commit` per step, and fixes typos with `deleteBefore`. Each step waits for the previous `applied`. No `SendInput`.
 
 ## 7. Async pushes
@@ -317,13 +325,16 @@ The first frame is `hello`. Its shape, and the shape of `welcome`, never change 
 - The reader thread posts each `apply` to the TSF thread. That thread calls `RequestEditSession(tid, s, TF_ES_ASYNCDONTCARE | TF_ES_READWRITE)` on the session's context.
 - After `DoEditSession`, it replies `applied` with the new `ctx`.
 - **A read:** an `apply` without `outputs` changes nothing and asks what the field holds now. Its `applied` has `before`
-  up to `limits.readBefore` units long. The engine sends one after a key the app took itself, to see the character
-  arrive before it shows a suggestion, and sends none unless `welcome` had `readBefore`.
-- **Refusals:** it replies `ok:false` with a `reason`:
+  up to `limits.readBefore` units long (`limits.contextBefore` when that is more). The engine sends one after a key the
+  app took itself, to see the character arrive before it shows a suggestion, and also once a field has the focus, for a
+  draft kept there and the chat it shows, and to put back a character the field refused.
+- **Refusals:** it replies `ok:false` with a `reason` (an `applied` without `ok` is a refusal too, as older clients send it):
   - `notFocused`: the session isn't focused, or `focus` isn't the current serial;
   - `gone`: the context was popped;
   - `readOnly`;
-  - `denied`: `RequestEditSession` failed.
+  - `denied`: `RequestEditSession` failed;
+  - `clicked`: a mouse button was pressed in the app since the last text put in by an `apply`, moments ago. The engine
+    stops typing a text out, asks what the field holds, and puts the rest in where it belongs or not at all.
 
 **Ordering:**
 
@@ -351,7 +362,7 @@ The first frame is `hello`. Its shape, and the shape of `welcome`, never change 
 - **No secrets over the pipe:**
   - API keys, tokens and credentials never travel, with one exception: a key a settings client saves goes once, from
     the client to the engine, and never comes back (§12.8).
-  - Secure fields send neither keys nor context.
+  - Secure fields send neither keys nor context, only that one has the focus (`secureField`, §4).
   - Logs record sizes and types, never payloads.
 - **What a malicious low-integrity or AppContainer process could do, and the bound on each:**
 
@@ -375,7 +386,7 @@ The first frame is `hello`. Its shape, and the shape of `welcome`, never change 
   - an unknown type from the DLL gets `error unknownType`;
   - the DLL silently ignores unknown types from the engine.
 - **v1 capabilities:**
-  - client: `allowForeground`, `settings` (§12);
+  - client: `allowForeground`, `inputMode`, `settings` (§12);
   - engine: `keyUps`, `limits.contextBefore`, `limits.selection`, `limits.contextAfter`, `limits.readBefore`, `settings` (§12).
 - **v2:** breaking changes only. The client sends `versions:[1,2]`. The engine keeps one decoder and encoder per version, both mapping to the same internal model, and speaks the current version and the one before it: a DLL left in a long-running app after an update still connects.
 
@@ -459,18 +470,14 @@ The first frame is `hello`. Its shape, and the shape of `welcome`, never change 
   - API: `receive(_ body: Data, on: ConnectionID) -> [Data]`, plus a `push` closure.
   - It owns the connections, the sessions, trust, the rate limits and one serial queue per connection.
   - Errors are listed in §3.
-- `ComposerSession+Autocomplete.swift`: suggestions after the caret (`AutocompleteLine`, the core's). The gray text is the
-  engine's own window, so it never crosses the pipe: `panel` `shown` asks for the caret, Tab's text is a `commit`.
 - `WireHost.swift`: `WireHost`, what the engine does for a session, and `WirePeer`, who the client is.
-- `ComposerSession.swift`: the adapter used until `InputSession` (plan step 8) exists.
-  - Builds a `KeyEvent(key:usage:…)` from `WindowsKeyCodes`.
-  - Sets `readSelection` and `characterBeforeCaret` from `ctx`, `secureInputActive` from `field.secure`, and `appTakesKeysAfterInsert` from a list of terminals.
-  - Maps Effects:
-    - `updateMarkedText` → `composition` (UTF-16 caret; style `draft`, or `converted` at level two; empty when `draftInPanel`);
-    - `commit` / `commitAfterKey` / `replaceSelection` → `commit`;
-    - `showPanel` / `hidePanel` → the engine panel plus `panel` (on change only);
-    - everything else → a `WireHost` protocol, the engine's equivalent of `perform`.
-  - Later `InputSession` replaces it, and `SessionOutput` maps one-to-one.
+- `ComposerSession.swift`: a client's `sid` on top of the core's `InputSession`, which decides everything the Mac's typing
+  decides too. What is only here is what a client over the pipe needs:
+  - `ComposerSession+Field.swift` and `+Keys.swift`: the field and each key as `SessionEvent`s (`WindowsKeyCodes`, `ctx`).
+  - `ComposerSession+Outputs.swift`: `SessionOutput`s as `commit`, `panel` and pushes; the rest goes to the `WireHost`.
+  - `ComposerSession+Privileges.swift`: what an untrusted client, or one not in the foreground, is refused (§8).
+  - `ComposerSession+Ghost.swift`: the gray text after the caret is the engine's own window, so it never crosses the pipe:
+    `panel` `shown` asks for the caret, Tab's text is a `commit`.
 - **Pipe listener:** `PipeListener` lives in `AllInOneIMEWindows` (Windows only).
 - **Golden tests:** `AllInOneIMEWireTests` replays `Core/Tests/AllInOneIMEWireTests/WireGoldens/*.jsonl` with a scripted provider, a manual clock and a task runner that runs until idle after each `>` line.
 - **Real pipe (M2):** `allinoneime-cli wire-replay` replays the same files over the real pipe.
@@ -556,6 +563,21 @@ given and sends back what the user did. It opens no sessions.
 - An `error` frame instead of `settings` means the frame itself is wrong: `badMessage` (a field missing, `value`
   missing: null is a value, no value isn't), `notAllowed`, `unknownType`.
 
+**The panel.** The same client can also show what the icon in the taskbar's corner opens (the Mac's menu bar panel):
+
+| Client → engine (request) | Fields | Engine → client |
+|---|---|---|
+| `panelGet` | — | `panel` |
+| `panelAction` | `action`; optional: `item`, `value` | `panel`, once the action is done |
+
+| Engine → client (notification) | Fields |
+|---|---|
+| `panelChanged` | — |
+
+- **`panel`:** `document`, all there is to draw, with its text in the interface language; `message`, what went wrong, for
+  the user. `document` is the engine's own (Windows' `PanelDocument`): this protocol only carries it.
+- Without the `settings` capability, or from an engine without a panel: `error`, as for the settings (§12.1).
+
 ### 12.3 The document
 
 ```json
@@ -591,7 +613,11 @@ given and sends back what the user did. It opens no sessions.
   open panel; `jargonFile`, `notes.folder`; on an `items` field, the path its `add` takes: `extensions.folders`),
   `textActions` (its actions that take a text the user types, sent as the action's `value`: `notes.notion`'s `test`
   takes the link, `add` the app or the folder; `placeholder` the box's hint), `schema` (what its items' `value` is,
-  below), `when` (in a `schema`).
+  below), `when` (in a `schema`), `records`.
+  - `records` (`choice`: `actionKey`, `magicChord`): the field also takes a key or combination the user presses, as
+    `press:<modifiers>:<usage>:<character>`: the modifiers held, as the keyboard has them (1 Shift, 2 Ctrl, 4 Alt, 8 Win),
+    the key's HID usage and the character its key cap shows (may be empty). One that can't be used is a `badValue` whose
+    message says why; one that can becomes a choice of its own, the one picked. A tap of Ctrl is the choice `optionTap`.
   - `items[].fields`: an item's own settings (an app's, an extension's switch and preferences), fields as any other:
     set and acted on by their `id`, which is unique in the document.
   - `text` (`words`): the list as the one line the field shows (", " between the words, or a command line); `settingsSet`
@@ -636,10 +662,11 @@ given and sends back what the user did. It opens no sessions.
   in use, the typing speed while typing out is on, fuzzy pinyin and the English words with Chinese among the input
   languages. After a change, draw the new document: fields come and go.
 - **Which platform:** a document is made for the client's platform (the engine's: `windows`). The Mac's own fields
-  aren't in Windows' document: `iCloudSync`, `menuBarIcon`, `notifiesUpdates`, `voiceInput` (while voice input is
-  on: off for now, `Features.voiceInput`, so in neither). What only an engine can do is there once it says so
-  (`SettingsService`): updates (`update`, `checkForUpdates`, `installsUpdates`, `sendsInstallID`), the sign-in to
-  AllInOneIME Cloud (`hosted.*`), the Chinese pack's download (`chinesePack`). Nor are the Mac's choices: the action keys `optionTap` and `optionSpace`, Apple Notes
+  aren't in Windows' document: `iCloudSync`. What only an engine can do is there once it says so
+  (`SettingsService`): updates (`update`, `checkForUpdates`, `installsUpdates`, `notifiesUpdates`, `betaUpdates`, `sendsInstallID`), the sign-in to
+  AllInOneIME Cloud (`hosted.*`), the language packs (`chinesePack`, `koreanPack`, `hindiPack`), the user's own
+  pinyin dictionaries (`personalDictionaries`), French's keyboard layout (`keyboardLayout.fr`), voice
+  input (`voiceInput`, `voiceModel`, `voiceLimitMinutes`). Nor are the Mac's choices: Apple Notes
   (`notes.destination` `notes`), the provider `apple` (Apple Intelligence), and
   `hosted` for an engine without its sign-in. A choice only the other platform has is shown, `disabled`, when it is the value now (Apple Notes, a new user's
   default). Messages (`@imessage`) has no setting. A field's `platforms`, when present, says where it applies. Its
@@ -653,14 +680,14 @@ given and sends back what the user did. It opens no sessions.
 
 | Section | Fields |
 |---|---|
-| `general` | `actionKey`, `commandTrigger` (the magic key), `typeOut`, `typeOutRate`, `typeOutVaries`, `typeOutMistakes`, `useSelection`, `rememberQuestions`, `clipboardHistory` (what was copied lately, listed by the paste keys), `clipboardHistoryLimit` (how many, while it is on), `suggestions`, `suggestionsInsert` (what a suggestion row inserts, under the Suggestions switch), `uiLanguage`, `checkForUpdates`, `installsUpdates` (install a new version by itself, while `checkForUpdates` is on); the Mac's: `menuBarIcon`, `iCloudSync`, `notifiesUpdates` (reminders of a new version that isn't installed automatically, while `checkForUpdates` is on); Windows': `magicChord` (a key combination as the magic key: `off`, or one of its `choices`), `update` (the version, and a newer one: `check`, `update`), `sendsInstallID` |
-| `input` | `inputLanguages`, `codingLanguage` (Code), `code.installed`, `code.library` (the coding packs), `candidateLayout`, `chineseCharacters`, `pinyinScheme`, `fuzzyPinyin`, `learnsEnglishWords`, `englishWords`; the Mac's: `voiceInput` (while voice input is on); Windows': `chinesePack` (while Chinese is typed and its data isn't there: `install`) |
+| `general` | `actionKey`, `commandTrigger` (the magic key), `typeOut`, `typeOutRate`, `typeOutVaries`, `typeOutMistakes`, `useSelection`, `rememberQuestions`, `clipboardHistory` (what was copied lately, listed by the paste keys), `clipboardHistoryLimit` (how many, while it is on), `suggestions`, `suggestionsInsert` (what a suggestion row inserts, under the Suggestions switch), `menuBarIcon` (the icon in the menu bar; on Windows, by the clock), `uiLanguage`, `checkForUpdates`, `installsUpdates` (install a new version by itself, while `checkForUpdates` is on), `notifiesUpdates` (reminders of a new version that isn't installed automatically, while `checkForUpdates` is on), `betaUpdates` (beta versions too); the Mac's: `iCloudSync`; Windows': `magicChord` (a key combination as the magic key: `off`, or one of its `choices`), `update` (the version, and a newer one: `check`, `update`), `sendsInstallID` |
+| `input` | `inputLanguages`, `codingLanguage` (Code), `code.installed`, `code.library` (the coding packs), `candidateLayout`, `chineseCharacters`, `pinyinScheme`, `shapeCode`, `fuzzyPinyin`, `learnsEnglishWords`, `englishWords`; `voiceInput` (on Windows its `status` says why it can't hear), `voiceLimitMinutes`; Windows': `chinesePack`, `koreanPack`, `hindiPack` (while the language is typed: `install` while its pack isn't there; then its version and size, `update` when it needs one, `removePack`; `retry` while Chinese is off), `voiceModel` (while voice input is on: `install`, or its version and size and `removePack`), `personalDictionaries` (an item each: `add` with a file's path, `remove`), `keyboardLayout.fr` (while French is typed: the layout it is typed on) |
 | `writing` | `ai.commands` (the AI commands: an item per preset, `preset:improve` and `preset:translate`, marked Preset, then per prompt command by its name; each item's `value` is `{"name", "summary", "prompt"}`, the list's `schema` those three fields; `save` and `delete` on an item, `restore` on an edited preset, `add` on a deleted preset to add it back, or on the list with a `value` for a new prompt command), `outputLanguages`, `improveTranslates`, `jargonFile` |
 | `provider` | `provider`; `<p>.model`, `<p>.key`, `<p>.baseURL`, `<p>.effort` for `anthropic`, `gemini`, `openai`; `bedrock.modelId`, `bedrock.awsProfile`, `bedrock.region`; `hosted.account` (`signIn`, `signOut`), `hosted.usage` (`refresh`), `hosted.subscription`; `provider.test` |
 | `request` | `maxTokens`, `temperature` (Bedrock), `timeoutSeconds` |
 | `privacy` | `redaction.enabled`, `redaction.emails`, `.phones`, `.cards`, `.keys`, `.ips`, `redaction.customWords` |
 | `agent` | `agent`, `agentCommand` (a custom agent), `claudeInBackground` (Claude Code), `agentPageContext` (a question may take what the window in front shows); Windows': `yourName` (which messages there are the user's) |
-| `apps` | `apps.profiles`: an item per app with settings of its own (`win:notepad.exe`), its fields `apps.<app>.inputLanguage`, `.noAI`, `.suggestions`, `.suggestionsInsert`; the Mac's: `.typeOut`, `.translateAlways` |
+| `apps` | `apps.profiles`: an item per app with settings of its own (`win:notepad.exe`), its fields `apps.<app>.inputLanguage`, `.noAI`, `.suggestions`, `.suggestionsInsert`, `.typeOut`, `.translateAlways` |
 | `plugins` | `plugins.installed`: an item per plugin, its fields `plugins.completion.<plugin>.<source>` (a completion source's switch), `plugins.refused.<plugin>` (its completions not used, and why) and `plugins.preference.<plugin>.<name>` (a password is a `secret`); `plugins.suggestionsInsert` (where what a row inserts is chosen: General), `plugins.library` |
 | `extensions` | `extensions.folders` (an item per folder), `extensions.installed`: an item per bundle (`bundle:<name>`) or script, its fields `extensions.on.<id>` (its switch; a bundle's commands' too, `<bundle>/<command>`) and a bundle's preferences `extensions.preference.<bundle>.<name>` (a password is a `secret`) |
 | `search` | `search.key` |
@@ -736,7 +763,11 @@ given and sends back what the user did. It opens no sessions.
 | `test` | `provider.test`, `search.key`, `notes.notion` | `value`: the link, for `notes.notion` (none: the page kept) | Test Connection, a web search, the Notion link (found: @note saves there) |
 | `browse` | `plugins.library` | — | downloads the library's signed index; the field's `items` are then what it offers |
 | `install` | `plugins.library` | `item` (a plugin's name) | installs or updates it |
-| `install` | `chinesePack` | — | downloads the data Chinese is typed with |
+| `install`, `update` | `chinesePack`, `koreanPack`, `hindiPack` | — | downloads the language's pack, or a newer one |
+| `retry` | `chinesePack` | — | starts Chinese again after it didn't start |
+| `removePack` | `chinesePack`, `koreanPack`, `hindiPack` | — | deletes the pack and takes its language out of `inputLanguages` |
+| `add`, `remove` | `personalDictionaries` | `value`: a `.dict.yaml` file's path; `item`: a dictionary's name | copies the dictionary in, or deletes the copy; pinyin's dictionary is then compiled again, its state the field's `status` |
+| `reload` | a completion source's switch (`plugins.completion.…`, `extensions.completion.…`) | — | its list asked for again |
 | `signIn`, `refresh` | `hosted.account`, `hosted.usage` | — | signs in to AllInOneIME Cloud in the browser; asks it for the account and what is used |
 | `signIn` | `autocomplete`, while it needs the sign-in (its `status` says so; `settingsSet` to `true` is then `failed`) | — | signs in as `hosted.account`'s does, then switches autocomplete on |
 | `signOut` | `hosted.account` | — | signs out |
@@ -745,7 +776,7 @@ given and sends back what the user did. It opens no sessions.
 | `save` | `commands.custom` | `value` (the command's definition, as `config.json` has it and the field's `schema` describes; `argv` may be the command line as typed), `item` (its name before; none for a new one) | saves it with the command editor's rules: a name taken, an empty prompt … are `badValue` |
 | `delete` | `commands.custom` | `item` | deletes the command |
 | `test` | `commands.shelf`'s items that name it (an engine that draws the Commands page itself) | `item`; `value`: what is typed after the command | runs the plugin once, opening and inserting nothing: what it gives is the `message`. A later one, on any item, stops it, and so does `cancel`; the document doesn't show it as running |
-| `test` | `commands.custom`'s items (the Mac's document) | `item`; `value`: the sample (the text after the command, or the selection), or `{"sample": …, "confirmed": true}` | runs the command once on the sample as the action key would, with its limits, inserting and opening nothing: what it gives (a program's output, a link's address, a snippet's text, the AI's answer) is the `message` ("✓ …") and the item's `detail`; an AI instruction without `confirmed` is answered `confirm`, nothing sent |
+| `test` | `commands.custom`'s items (the Mac's document), and a definition being edited (both) | `item`; `value`: the sample (the text after the command, or the selection), or `{"sample": …, "confirmed": true}`; with `"definition"`, a `value` as `save` takes it, that one is run instead of a saved one, and its outcome isn't kept | runs the command once on the sample as the action key would, with its limits, inserting and opening nothing: what it gives (a program's output, a link's address, a snippet's text, the AI's answer) is the `message` ("✓ …") and the item's `detail`; an AI instruction without `confirmed` is answered `confirm`, nothing sent |
 | `add` | `apps.profiles`, `extensions.folders`, `ai.commands` | `value`: the app (its program, "notepad.exe", or its id), the folder's path, a new prompt command's `{"name", "summary", "prompt"}`; or `item`: a deleted preset | an app listed with its own fields (saved once one is set), a folder read for extensions, a prompt command, a preset added back |
 | `restore` | `ai.commands` | `item`: an edited preset (`preset:improve`) | its entry of `presetCommands` removed: the default again |
 | `remove` | `apps.profiles`, `extensions.folders` | `item` | the app's settings, the folder |
@@ -754,8 +785,8 @@ given and sends back what the user did. It opens no sessions.
 
 - An action must be in the field's `actions` (or its item's).
 - **Done at once:** `setKey`, `removeKey`, `remove`, `save`, `delete`, `add`, `restore`, `hide`, `show`,
-  `signOut`, `cancel`: the answer comes as any other.
-- **Takes a while:** `test`, `browse`, `install`, `signIn`, `refresh`, `check`, `update` (a request to an AI provider, a download): the answer comes when it is
+  `removePack`, `reload`, `signOut`, `cancel`: the answer comes as any other.
+- **Takes a while:** `test`, `browse`, `install`, `signIn`, `refresh`, `check`, `update`, `retry` (a request to an AI provider, a download): the answer comes when it is
   done, perhaps after other frames; match it by `re`. The connection goes on meanwhile. A failed test is a `problem`
   (`failed`, "✗ …"); a test that passed says so in `message` ("✓ …"). Either is also the field's `status` from then on.
   - **While it runs** the document says so: the field (an install: its item) has `running: true` and `cancel` among
@@ -823,7 +854,7 @@ given and sends back what the user did. It opens no sessions.
 
 ## Open questions
 
-1. **Adapter or InputSession first?** `InputSession` (plan step 8) doesn't exist yet. Until it does, `ComposerSession` has to copy the gate in `InputController.handleKeyDown` (807–900): secure input, `MarkedTextWatch`, `selectionMoved`, catalog reload. We need to decide what goes into the adapter and what waits for step 8.
+1. **Adapter or InputSession first?** Settled: `ComposerSession` is on `InputSession`. The question was: until it exists, `ComposerSession` has to copy the gate in `InputController.handleKeyDown` (807–900): secure input, `MarkedTextWatch`, `selectionMoved`, catalog reload. We need to decide what goes into the adapter and what waits for step 8.
 2. **Dead keys.** The Mac composes dead keys in the shell (`DeadKeyComposer` plus a `KeyTranslator`). On Windows, the engine would need a `KeyTranslator` built from the reported KLID (`LoadKeyboardLayout` inside the engine). That translator isn't written, so it's unproven.
 3. **Alt combinations.** It isn't confirmed whether `WM_SYSKEYDOWN` (Alt combinations, F10) reaches `ITfKeyEventSink`. The Ctrl-tap action key doesn't depend on it, but an `isSystem` field may be needed.
 4. **Rime and threads.** Running one serial queue per connection assumes librime is safe to use from several threads at once. If it isn't, everything goes on one engine queue, and a slow session delays every app's keys.
@@ -875,7 +906,7 @@ What the Swift side (`AllInOneIMEWire`, the Windows engine) found while building
 - **Order on a focus move.** TSF terminates a live composition before it moves the focus, so the DLL sends `endComposition {terminated}` (pinyin not yet confirmed and a command not run yet dropped, the rest committed) and *then* `blur`, which finds nothing left to commit (`focus-moves`).
 - **Caret reports** are sent only while the panel is shown (§6). The engine forgets the last caret when the panel hides, so a panel shown again waits for a fresh report rather than anchoring at the stale rectangle.
 - **A field that turns secure** (`focus` re-sent with `secure:true`) while a draft is pending gets the draft committed as typed (a command not run yet, `@note` aside, or one that ran is dropped instead: nothing committed), pushed as `apply` (`focus` has no result), with `panel shown:false`. A key from a secure field, if one comes anyway, is `handled:false`, with a notice in the engine and no composition.
-- **`blur` and `endComposition terminated`** commit the draft *as typed*, with its "@" (`@john`), not as shown, and hide the panel. A command not run yet (`@improve helo` before ⏎) is dropped instead: an empty `composition`, nothing committed (`terminated`, `focus-moves`); one that ran (its versions shown or still streaming) leaves nothing either, its request cancelled (`blur-mid-stream`).
+- **`blur` and `endComposition terminated`** (a draft kept for its field aside, §4) commit the draft *as typed*, with its "@" (`@john`), not as shown, and hide the panel. A command not run yet (`@improve helo` before ⏎) is dropped instead: an empty `composition`, nothing committed (`terminated`, `focus-moves`); one that ran (its versions shown or still streaming) leaves nothing either, its request cancelled (`blur-mid-stream`).
 - **`endComposition timeout`** returns `panel shown:false` and **no** `composition` (reconciled with the DLL; the earlier draft said `composition ""`). The DLL ended the composition itself before passing the key, keeping the draft *as typed* (`composition.typed`), so the text is not lost: in `timeout-resync`, "@im" + "p" (the engine shows "im") leaves "@imp" plus the passed-through key. An empty `composition` from the engine would wrongly delete that kept text.
 - **A lost engine** (§2.5): the client keeps its composition's text *as typed* (`composition.typed`), not as shown. After a broken pipe during "@imp" the document keeps "@im" (the engine showed "im"), with the "@" (`reconnect`). (The earlier draft kept the shown text, "imp"; the DLL and engine now agree the user's typed text is what survives.)
 - **Esc during a stream:** the first Esc cancels and returns the draft (style `draft`) with the panel still shown. A second Esc gives the draft up (`composition ""`, `panel shown:false`).
@@ -887,7 +918,16 @@ What the Swift side (`AllInOneIMEWire`, the Windows engine) found while building
 - **The key rate** (§8) counts every `keyDown` and `keyUp`, including those refused with `badMessage`. Over 200 in a second they get `error limit` (no work done), which the DLL treats as `handled:false` (§3).
 - **The engine's `app` and `process`** (§4) are the executable's file name in lower case (`win:notepad.exe`; Windows names aren't case-sensitive), or `win:<AUMID>` for packaged apps.
 - **Untrusted clients** (§8, Open question 5): until `Command` has a classification, the engine refuses for untrusted clients, and for a key from a process that doesn't own the foreground, every effect that runs, opens, searches, reads the clipboard, records, keeps or sends. That includes `@question` and `@agent` (`startCommand`), and a conversation's next round (`startRefine` of an AI command's or `@question`'s conversation: since 0.7.8 it goes where `@question` goes, the CLI's session with the web and its MCP servers). Typing and AI rewriting and translating (`startConversion`, a command's `startRefine`, `startTranslateMode`) are allowed.
-- **Type-out** (§6): `typeOut` is committed in one `commit` for now. The step-by-step `apply` series isn't built.
+- **Type-out** (§6): with `typeOut` on, a result goes in as a series of `apply` pushes, a few characters each as a `commit`
+  (with `deleteBefore` where a typing mistake is put right). The next goes out once the last one is `applied`; one that is
+  refused is tried again a few times, then waits for the next key. A key or `blur` puts the rest in at once; Esc or a
+  field that turned secure stops it there. A click stops it too; 0.3 s later the engine reads the field (an `apply` with
+  no outputs). If the text typed is still there and the caret is at its end, the rest goes in as one `commit`. If the
+  caret is elsewhere in the text, or up to 200 characters away from its end, the host presses ← or → (at most 40 at a
+  time) until it is there; these keys reach the engine as any others do. 0.6 s later the field is read again, and the
+  rest goes in only if the caret is now at the end. What is already there is never written again. The rest is dropped in
+  any other field, where the field doesn't tell or the caret didn't walk, and when another key or a `blur` with a `ctx`
+  comes while the caret is away from the end. A terminal gets it unread.
 - **The panel and the foreground** (§6, §8, the Windows engine): the engine draws its panel and notices only while the
   client's process is the app in front: the foreground window is its own, or the focus window of that window's thread
   is, or a window inside the foreground window is (a WebView2's, whose client is msedgewebview2.exe; a UWP app's in its

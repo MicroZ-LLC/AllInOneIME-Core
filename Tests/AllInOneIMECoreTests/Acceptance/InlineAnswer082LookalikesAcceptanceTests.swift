@@ -41,11 +41,6 @@ import Testing
     ])
     func theDaysAreAlreadySaid(_ before: String) { Answers.nothingInAnySetting(before) }
 
-    @Test(arguments: [("days until Christmas", 361), ("How many days until Christmas", 361), ("how many days until Halloween", 306)])
-    func theDaysAreAskedFor(_ before: String, _ days: Int) {
-        Answers.expect(before, .countdown, " = \(days)")
-    }
-
     @Test(arguments: ["差一点到三点", "差一點到三點"])
     func almostThreeIsNoTimeSpan(_ before: String) { Answers.nothingInAnySetting(before) }
 

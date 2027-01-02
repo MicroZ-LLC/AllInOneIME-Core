@@ -64,11 +64,7 @@ public enum MCPToolList {
         timeout: Duration
     ) async throws -> [MCPTool] {
         let environment = processes.environment.merging(processes.loginEnvironment) { $1 }.merging(env) { $1 }
-        let executable =
-            command.contains("/")
-            ? URL(fileURLWithPath: (command as NSString).expandingTildeInPath)
-            : CommandRunner.resolve(command, path: environment["PATH"])
-        guard let executable, FileManager.default.isExecutableFile(atPath: executable.path) else {
+        guard let executable = CommandRunner.resolve(command, path: CommandRunner.searchPath(environment)) else {
             throw MCPToolListError.notFound(command)
         }
         let input = Pipe(), output = Pipe()

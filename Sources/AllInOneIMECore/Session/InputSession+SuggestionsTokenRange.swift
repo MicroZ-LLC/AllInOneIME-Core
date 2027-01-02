@@ -1,6 +1,21 @@
 import Foundation
 
 extension InputSession {
+    package var tokenInField: String {
+        let (token, word) = (suggesting.token, composer.codeWord ?? "")
+        return token.hasSuffix(word) ? String(token.dropLast(word.count)) : token
+    }
+
+    package var suggestionsShown: Bool { suggesting.shown }
+
+    public func caretLeft() -> [SessionOutput] {
+        collect {
+            autocompleteLeft(.unseen)
+            agentResultHide()
+            suggestionsClicked()
+        }
+    }
+
     var suggestionsReplace: Bool { suggesting.ranges && !terminal }
 
     func suggestionsTokenRange() -> Range<Int>? {

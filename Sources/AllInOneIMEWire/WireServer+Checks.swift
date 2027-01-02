@@ -37,4 +37,19 @@ extension WireServer {
         if let sel = ctx.sel, sel.count != 2 { return "ctx.sel isn't [start, end]" }
         return nil
     }
+
+    static func describe(_ error: DecodingError) -> String {
+        func path(_ context: DecodingError.Context) -> String {
+            context.codingPath.map { $0.intValue.map(String.init) ?? $0.stringValue }.joined(separator: ".")
+        }
+        switch error {
+        case let .keyNotFound(key, context):
+            let at = path(context)
+            return "missing \(at.isEmpty ? "" : at + ".")\(key.stringValue)"
+        case let .typeMismatch(_, context), let .valueNotFound(_, context), let .dataCorrupted(context):
+            return "wrong type or value at \(path(context))"
+        @unknown default:
+            return "bad message"
+        }
+    }
 }

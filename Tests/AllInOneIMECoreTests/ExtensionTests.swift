@@ -577,6 +577,11 @@ struct FoundScriptsTests {
         #expect(found.commands.isEmpty)
         #expect(found.skipped == [.init(file: file, problem: .notExecutable)])
         #expect(!ExtensionStore.isScript(file) && ExtensionStore.folders(fromSpotlight: file.path, home: "/nowhere").isEmpty)
+        var windows = Platform.current
+        windows.terms = .windows
+        Platform.$override.withValue(windows) {
+            #expect(ExtensionStore.isScript(file) && ExtensionStore.load([.init(path: folder.url.path, found: true)]).skipped.isEmpty)
+        }
         let other = ScriptFolder()
         other.add("translatezh.sh", payload)
         let both = ExtensionStore.load([.init(path: folder.url.path, found: true), .init(path: other.url.path, found: true)])

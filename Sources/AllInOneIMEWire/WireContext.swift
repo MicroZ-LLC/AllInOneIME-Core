@@ -7,6 +7,7 @@ public struct WireContext: Codable, Equatable, Sendable {
     public var selText: String
     public var selTruncated: Bool
     public var comp: Int?
+    public var keepsNoDraft = false
 
     public init(
         sel: [Int]? = nil, before: String = "", after: String? = nil, selText: String = "", selTruncated: Bool = false,
@@ -20,12 +21,14 @@ public struct WireContext: Codable, Equatable, Sendable {
         self.comp = comp
     }
 
+    private static let longestText = Int(Int32.max)
+
     public var selection: Range<Int>? {
-        guard let sel, sel.count == 2, sel[0] >= 0, sel[1] >= sel[0] else { return nil }
+        guard let sel, sel.count == 2, sel[0] >= 0, sel[1] >= sel[0], sel[1] <= Self.longestText else { return nil }
         return sel[0]..<sel[1]
     }
 
-    enum CodingKeys: String, CodingKey { case sel, before, after, selText, selTruncated, comp }
+    enum CodingKeys: String, CodingKey { case sel, before, after, selText, selTruncated, comp, keepsNoDraft }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -35,6 +38,7 @@ public struct WireContext: Codable, Equatable, Sendable {
         selText = try c.decodeIfPresent(String.self, forKey: .selText) ?? ""
         selTruncated = try c.decodeIfPresent(Bool.self, forKey: .selTruncated) ?? false
         comp = try c.decodeIfPresent(Int.self, forKey: .comp)
+        keepsNoDraft = try c.decodeIfPresent(Bool.self, forKey: .keepsNoDraft) ?? false
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -45,6 +49,7 @@ public struct WireContext: Codable, Equatable, Sendable {
         try c.encodeUnlessDefault(selText, forKey: .selText)
         try c.encodeUnlessDefault(selTruncated, forKey: .selTruncated)
         if let comp, comp != 0 { try c.encode(comp, forKey: .comp) }
+        try c.encodeUnlessDefault(keepsNoDraft, forKey: .keepsNoDraft)
     }
 }
 

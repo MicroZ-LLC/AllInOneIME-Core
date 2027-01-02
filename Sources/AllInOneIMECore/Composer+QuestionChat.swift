@@ -387,7 +387,7 @@ extension Composer {
                     rounds, followUp: followUp, selection: selected,
                     screenshot: screenshot, front: front, limit: limit,
                     undatedChat: attachedUndatedChat),
-                atAgent: pickedAgent, shown: shownPrompt)
+                atAgent: pickedAgent, shown: shownPrompt, longest: Platform.current.terms.longestLink)
         else { return [] }
         func guided(_ sent: String) -> String {
             let asked = (rounds.map(\.question) + [followUp]).map(UserGuide.question(in:)).joined(separator: "\n")

@@ -6,6 +6,7 @@ public struct LanguagePackShell: Sendable {
     public var types: (@Sendable () async -> Bool)?
     public var reload: @Sendable () async -> Void
     public var freeBytes: @Sendable (URL) -> Int64?
+    public var atNextStart = false
 
     public init(
         config: @escaping @Sendable () async -> Config?, untilQuiet: @escaping @Sendable () async throws -> Bool,

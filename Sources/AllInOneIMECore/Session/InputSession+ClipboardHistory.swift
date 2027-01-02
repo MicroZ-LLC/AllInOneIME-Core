@@ -3,7 +3,7 @@ import Foundation
 extension InputSession {
 
     public func isPasteAnywhere(_ event: KeyEvent) -> Bool {
-        guard let paste = composer.modifierRoles.pasteAnywhere else { return false }
+        let paste = composer.modifierRoles.pasteAnywhere ?? composer.modifierRoles.primary
         return event.modifiers.subtracting(.capsLock).subtracting(.sides) == Modifiers.kind(paste)
             && event.charactersIgnoringModifiers.lowercased() == "v"
     }
@@ -39,6 +39,11 @@ extension InputSession {
         }
         guard isPasteAnywhere(event), let command = clipboardOpensIn() else { return nil }
         clipboardTookKey()
+        clipboardOpens(command: command)
+        return true
+    }
+
+    private func clipboardOpens(command: Bool) {
         autocompleteLeft(.ignored)
         if !command {
             if let word = composer.codeWord {
@@ -52,7 +57,11 @@ extension InputSession {
         clipboard.reads += 1
         clipboard.reading = (-clipboard.reads, command)
         emit(.readClipboard(id: -clipboard.reads))
-        return true
+    }
+
+    private func clipboardOpensAnew() {
+        emit(.panel(composer.wantsPanel ? panelModel() : nil))
+        if let command = clipboardOpensIn() { clipboardOpens(command: command) }
     }
 
     func clipboardRead(_ content: ClipboardContent, id: Int) {
@@ -98,6 +107,9 @@ extension InputSession {
     }
 
     public var clipboardShown: Bool { clipboard.shown }
+    public var clipboardReading: Bool { clipboard.reading != nil }
+    public var clipboardPutsOnFound: Bool { clipboard.putOnFound }
+    public var clipboardHoldsKeys: Bool { !clipboard.held.isEmpty }
 
     func clipboardTookKey() {
         shiftHold.keyDown()
@@ -219,7 +231,7 @@ extension InputSession {
         clipboardHandOn(held)
     }
 
-    func clipboardFoundNow() {
+    private func clipboardFoundNow() {
         let filter = clipboard.filter
         guard let found = clipboard.index.map({ $0.rowsNow(filter) }) ?? [] else { return clipboardNotFoundInTime() }
         tasks.cancel(.clipboardFilter)
@@ -237,7 +249,6 @@ extension InputSession {
     private func clipboardHandOn(_ held: [(event: KeyEvent, context: FieldContext)]) {
         guard !held.isEmpty else { return }
         log.notice("clipboard history: \(held.count) keys typed after ⏎ handed on")
-        if !clipboard.shown, let take = services.clipboardHistory.takesHeldKeys { return take(held.map(\.event)) }
         for (event, context) in held {
             let told = FieldContext(read: context.read.intersection([.secure]), field: context.field, secure: context.secure)
             if !keyHandedOn(event, told), let text = event.printableText { emit(.commit(text)) }
@@ -327,6 +338,9 @@ extension InputSession {
                 countClipboardPaste()
                 emit(.platform(.pasteImage(id: image.id)))
                 if services.clipboardHistory.canPassPasteKey() { lastTyped.pasted(at: ProcessInfo.processInfo.systemUptime) }
+            case .image? where !services.clipboardHistory.clipboardIsAsShown():
+                log.notice("clipboard history: the clipboard changed since it was shown, shown anew")
+                clipboardOpensAnew()
             case .image? where command:
                 log.notice("clipboard history: the image, as ⌃V in a command")
                 countClipboardPaste()

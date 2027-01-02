@@ -50,6 +50,14 @@ extension InputSession {
         }
     }
 
+    public func fieldChanged(_ info: FieldInfo) -> [SessionOutput] {
+        let (typed, userSwitched) = (autoLanguage.typed, autoLanguage.userSwitched && !field.keepsNothing)
+        return collect {
+            _ = handle(.focus(info))
+            (autoLanguage.typed, autoLanguage.userSwitched) = (typed, userSwitched)
+        }
+    }
+
     func autoLanguagePasswordTold() {
         guard autoLanguage.asked != fieldSession, autoLanguageApplies, !field.textStaysHere, !field.tellsNoField else { return }
         switch passwordField {
@@ -81,6 +89,7 @@ extension InputSession {
         } else if autoLanguage.typed {
             autoLanguage.read = true
             takeConversation(key, titleKey: titleKey, read: read)
+            if autoLanguage.userSwitched { rememberConversationLanguage() }
             return
         }
         autoLanguage.read = true
@@ -91,7 +100,8 @@ extension InputSession {
             autoLanguage.caretText.started(after: before)
             followBefore()
         }
-        guard !autoLanguage.userSwitched, !composer.isComposing else { return }
+        if autoLanguage.userSwitched { return rememberConversationLanguage() }
+        guard !composer.isComposing else { return }
         let remembered = autoLanguage.remembers ? services.learned.conversationLanguage(key) : nil
         let messages = parts.contains(.messages) && !read.inToolbar ? read.messages : nil
         let decision = AutoLanguage.decision(
@@ -188,7 +198,7 @@ extension InputSession {
         rememberOrHold()
     }
 
-    static func movesInField(_ key: KeyEvent) -> Bool {
+    public static func movesInField(_ key: KeyEvent) -> Bool {
         guard key.modifiers.isDisjoint(with: [.command, .option, .control]) else { return false }
         switch key.key {
         case .backspace, .forwardDelete, .arrow: return true

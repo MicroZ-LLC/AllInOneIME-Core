@@ -1,7 +1,9 @@
 import Foundation
 
 extension Composer {
-    func voicePairChanged(key: Key, modifiers: Modifiers, timestamp: TimeInterval) -> [Effect]? {
+    func voicePairChanged(key: Key, modifiers held: Modifiers, timestamp: TimeInterval) -> [Effect]? {
+        if isAltGraphsOwnControl(key) { return nil }
+        let modifiers = voiceKeys.pair != nil || holdsVoiceSide(held) ? held.subtracting(.altGraph) : held
         guard let kind = modifierRoles.voiceToggle, key == modifierRoles.voiceHold || key.modifierKind == kind else {
             voiceKeys.pair = nil
             return nil
@@ -33,6 +35,15 @@ extension Composer {
             voiceKeys.pair = pairKeyDown(key, modifiers, kind: kind, voiceDown: voiceDown) ? voiceKeys.pair ?? (timestamp, false) : nil
             return nil
         }
+    }
+
+    private func holdsVoiceSide(_ modifiers: Modifiers) -> Bool {
+        guard case let .modifier(kind, side) = modifierRoles.voiceHold else { return false }
+        return modifiers.contains(Modifiers.side(side, of: kind))
+    }
+
+    private func isAltGraphsOwnControl(_ key: Key) -> Bool {
+        voiceKeys.pair != nil && key == .modifier(.control, .left) && modifierRoles.voiceHold == .modifier(.control, .right)
     }
 
     private func pairKeyDown(_ key: Key, _ modifiers: Modifiers, kind: Key.ModifierKind, voiceDown: Bool) -> Bool {

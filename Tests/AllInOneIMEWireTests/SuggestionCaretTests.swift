@@ -20,7 +20,7 @@ final class HeldAnswers: @unchecked Sendable {
             return !holds
         }
         guard now else { return }
-        session?.autocompleteReceived(event)
+        session?.told(event)
         lock.withLock { passed += 1 }
     }
 
@@ -29,7 +29,7 @@ final class HeldAnswers: @unchecked Sendable {
             holds = false
             return events
         }
-        for event in waiting { session?.autocompleteReceived(event) }
+        for event in waiting { session?.told(event) }
     }
 }
 
@@ -45,10 +45,8 @@ struct SuggestionCaretTests {
         config.autocomplete = true
         config.cloudAutocompleteMac = ScriptedCloud.pc
         let (made, clock, store) = (config, app.host.clock, app.host.store), converter = ScriptedCloud.converter(cloud, made)
-        session.makeAutocomplete = { _ in
-            AutocompleteLine(store: store, converter: converter, loadSettings: { made }, uptime: { clock.now },
-                             deliver: { [weak session] event in answers.add(event, to: session) })
-        }
+        session.uses(.forTests(converter, { made }, store: store, clock: clock))
+        session.onEvent = { [weak session] event in answers.add(event, to: session) }
         app.before = String(repeating: Self.sentence, count: 30)
         try app.send(.blur(sid: 1))
         try app.focus()

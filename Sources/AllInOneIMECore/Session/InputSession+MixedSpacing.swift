@@ -39,7 +39,7 @@ extension InputSession {
         let seen = autoLanguage.mixed.put(
             inserted, picked: commit?.picked ?? false, spaceAdded: commit?.spaced ?? false,
             before: before)
-        guard before != nil, let seen, let change = services.learned.mixedSpacing(seen) else { return }
+        guard before != nil, !field.keepsNothing, let seen, let change = services.learned.mixedSpacing(seen) else { return }
         perform([.notice(MixedSpacingMessages(language: UIText.language).told(change))])
     }
 }

@@ -98,7 +98,7 @@ extension InputSession {
     }
 
     private func countsResults(in app: String?) -> Bool {
-        services.resultCounts.isOn && !nothingLeavesDevice() && services.loadSettings().allowsAI(in: app)
+        services.resultCounts.isOn && !nothingLeavesDevice() && !currentField.keepsNothing && services.loadSettings().allowsAI(in: app)
     }
 
     func countResultTakenBack(by event: KeyEvent) {

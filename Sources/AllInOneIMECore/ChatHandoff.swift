@@ -214,29 +214,32 @@ public enum ChatHandoff {
 
     public static func action(
         _ destination: Destination, prompt: String, copied: String, atAgent: AgentKind? = nil,
-        shown: String? = nil
+        shown: String? = nil, longest: Int = maxURLLength
     ) -> Action? {
+        func web(_ base: String, parameter: String = "q") -> Action {
+            page(base, prompt, parameter: parameter, shown: shown, longest: longest)
+        }
         switch destination {
         case .atAgent: return atAgent.map { .agent($0, prompt: prompt) }
         case .claudeCode: return .agent(.claude, prompt: prompt)
         case .geminiCLI: return .agent(.gemini, prompt: prompt)
         case .kiroCLI: return .agent(.kiro, prompt: prompt)
         case .customAgent: return .agent(.custom, prompt: prompt)
-        case .claudeWeb: return web("https://claude.ai/new", prompt, shown: shown)
-        case .chatgpt: return web("https://chatgpt.com/", prompt, shown: shown)
+        case .claudeWeb: return web("https://claude.ai/new")
+        case .chatgpt: return web("https://chatgpt.com/")
         case .gemini: return .open(URL(string: "https://gemini.google.com/app")!, clipboard: prompt)
         case .copy: return .copy(copied)
         case .claudeSession: return nil
         case .codexCLI: return .codex(prompt: prompt)
-        case .claudeApp: return web("claude://code/new", prompt, shown: shown)
-        case .codexApp: return web("codex://threads/new", prompt, parameter: "prompt", shown: shown)
+        case .claudeApp: return web("claude://code/new")
+        case .codexApp: return web("codex://threads/new", parameter: "prompt")
         }
     }
 
-    static func web(_ base: String, _ text: String, parameter: String = "q", shown: String? = nil) -> Action {
+    static func page(_ base: String, _ text: String, parameter: String, shown: String?, longest: Int) -> Action {
         let query = "?\(parameter)="
         func fits(_ text: String) -> Bool {
-            text.addingPercentEncoding(withAllowedCharacters: queryAllowed).map { base.count + query.count + $0.count <= maxURLLength }
+            text.addingPercentEncoding(withAllowedCharacters: queryAllowed).map { base.count + query.count + $0.count <= longest }
                 ?? false
         }
         if fits(text), shown.map(fits) ?? true, let encoded = text.addingPercentEncoding(withAllowedCharacters: queryAllowed),

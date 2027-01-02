@@ -89,6 +89,19 @@ struct WindowsPlatformTests {
         #expect(WindowsPrograms.folders(inPath: #"C:\a;;"C:\b c";C:/d:C:/e"#) == [#"C:\a"#, #"C:\b c"#, "C:/d", "C:/e"])
     }
 
+    @Test func pythonIsTheInstalledOneNotTheStoresAlias() throws {
+        let folder = try Folder()
+        func add(_ name: String) throws -> String {
+            let file = folder.url.appendingPathComponent(name)
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data("MZ".utf8).write(to: file)
+            return WindowsPrograms.windowsPath(file.deletingLastPathComponent())
+        }
+        let store = try add("Microsoft/WindowsApps/python3.exe"), installed = try add("Python313/python.exe")
+        #expect(WindowsPrograms.find("python3", path: store + ";" + installed)?.lastPathComponent == "python.exe")
+        #expect(WindowsPrograms.find("python3", path: store) != nil)
+    }
+
     @Test func onlyFullyQualifiedPathFolders() throws {
         #expect(WindowsPrograms.folders(inPath: #".;bin;..\bin;C:bin;C:;\bin;/usr/bin;C:\a;C:/b;\\server\share\c;\\?\C:\d;"C:\e f";C:/g:/h"#)
                 == [#"C:\a"#, "C:/b", #"\\server\share\c"#, #"\\?\C:\d"#, #"C:\e f"#, "C:/g"])

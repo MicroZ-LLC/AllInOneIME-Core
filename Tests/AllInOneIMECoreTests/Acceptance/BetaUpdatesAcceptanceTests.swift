@@ -157,7 +157,7 @@ extension SettingsServiceTests {
         #expect(try !Config.load(from: url).betaUpdates)
     }
 
-    @Test func theBetaSwitchHasItsNameInBothLanguagesOnTheMacsGeneralPageAlone() throws {
+    @Test func theBetaSwitchHasItsNameInBothLanguagesOnTheMacsGeneralPage() throws {
         for (language, label) in [("en", "Get beta updates"), ("zh", "接收 beta 更新")] {
             let file = #"{"provider": "anthropic", "checkForUpdates": false, "uiLanguage": "\#(language)"}"#
             let (mac, url) = try service(file, platform: .mac)
@@ -168,14 +168,51 @@ extension SettingsServiceTests {
             #expect(field.kind == .toggle && field.label == label && field.value == .bool(false) && field.platforms == [.mac])
             #expect(field.help?.isEmpty == false)
         }
-        let (windows, folder) = try service(#"{"provider": "anthropic", "betaUpdates": true}"#)
-        defer { try? FileManager.default.removeItem(at: folder.deletingLastPathComponent()) }
+    }
+
+    @Test func theBetaSwitchHasTheSameNamesOnWindowsWhenTheEngineUpdatesItself() throws {
+        for (language, label) in [("en", "Get beta updates"), ("zh", "接收 beta 更新")] {
+            for (member, on) in [("", false), (#", "betaUpdates": false"#, false), (#", "betaUpdates": true"#, true)] {
+                let file = #"{"provider": "anthropic", "checkForUpdates": false, "uiLanguage": "\#(language)"\#(member)}"#
+                let (windows, url) = try service(file)
+                defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+                windows.updates = UpdateSettings(version: "0.8.0", state: { .unknown }, perform: { _ in nil })
+                let document = windows.document()
+                let fields = document.sections.flatMap(\.fields).filter { $0.id == "betaUpdates" }
+                let field = try #require(fields.first)
+                #expect(document.platform == .windows && fields.count == 1)
+                #expect(field.kind == .toggle && field.label == label && field.value == .bool(on) && field.platforms == [.windows])
+                #expect(field.help?.isEmpty == false)
+            }
+        }
+    }
+
+    @Test func theBetaSwitchOnWindowsIsInTheConfigFileOnlyWhileItIsOn() throws {
+        let (windows, url) = try service(#"{"provider": "anthropic"}"#)
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
         windows.updates = UpdateSettings(version: "0.8.0", state: { .unknown }, perform: { _ in nil })
+        func file() throws -> [String: Any] {
+            try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        }
+        #expect((try? windows.set("betaUpdates", to: .bool(true)).get()) != nil)
+        #expect(try file()["betaUpdates"] as? Bool == true)
+        #expect(windows.document().field("betaUpdates")?.value == .bool(true))
+        #expect((try? windows.set("betaUpdates", to: .bool(false)).get()) != nil)
+        #expect(try !file().keys.contains("betaUpdates"))
+        #expect(windows.document().field("betaUpdates")?.value == .bool(false))
+    }
+
+    @Test(arguments: [true, false])
+    func windowsHasNoBetaSwitchWhenTheEngineDoesntUpdateItself(value: Bool) throws {
+        let (windows, url) = try service(#"{"provider": "anthropic", "betaUpdates": true}"#)
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        let before = try Data(contentsOf: url)
         #expect(!ids(windows.document()).contains("betaUpdates"))
-        guard case let .failure(problem) = windows.set("betaUpdates", to: .bool(false)) else {
+        guard case let .failure(problem) = windows.set("betaUpdates", to: .bool(value)) else {
             Issue.record("Windows took a setting it doesn't have")
             return
         }
         #expect(problem.code == .unknownField)
+        #expect(try Data(contentsOf: url) == before)
     }
 }

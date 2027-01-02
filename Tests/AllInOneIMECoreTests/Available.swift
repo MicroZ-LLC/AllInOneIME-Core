@@ -10,7 +10,7 @@ enum Available {
         let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.date.rawValue)
         return systemDates && detector?.firstMatch(in: text, range: NSRange(text.startIndex..., in: text))?.date != nil
         #else
-        return false
+        return systemDates
         #endif
     }()
     static let messagesApp = FileManager.default.fileExists(atPath: "/System/Applications/Messages.app")

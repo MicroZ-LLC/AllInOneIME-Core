@@ -31,6 +31,15 @@ extension SettingsStore {
         return try Config.loadFollowingLinks(url)
     }
 
+    func saved(_ change: (inout Config) -> Void) -> String? {
+        let failures = failedSaves
+        var changed = config
+        change(&changed)
+        config = changed
+        save()
+        return failedSaves == failures ? nil : saveError ?? ""
+    }
+
     func rollBack() {
         guard let written else { return }
         if written.rememberQuestions, !config.rememberQuestions { QuestionsSwitchOff.saveFailed(configURL) }

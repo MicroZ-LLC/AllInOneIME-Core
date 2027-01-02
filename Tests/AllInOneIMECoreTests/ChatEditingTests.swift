@@ -96,6 +96,18 @@ struct ChatEditingTests {
         #expect(!composer.handleKeyDown(shortcut("r", [.command, .shift])).handled && composer.chatSelection == nil)
     }
 
+    @Test func aKeyThatTakesTheMouseSelectionAwayDrawsThePanel() {
+        let composer = chat()
+        _ = composer.selectChatText(row: 1, range: 0..<5, text: "First")
+        let response = composer.handleKeyDownDrawingChatSelection(shortcut("r"))
+        #expect(!response.handled && composer.chatSelection == nil)
+        guard case .showPanel? = response.effects.last else {
+            Issue.record("\(response.effects)")
+            return
+        }
+        #expect(composer.handleKeyDownDrawingChatSelection(shortcut("r")).effects.isEmpty)
+    }
+
     @Test func wordAndLineDeletionWithAMouseSelectionOnlyTakeItAway() {
         for modifiers in [KeyModifiers.option, .command] {
             let composer = chat()

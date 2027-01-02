@@ -82,8 +82,7 @@ extension SettingsSchema {
                 choices: [
                     (Choice(value: .null, label: typed), nil), (Choice(value: .bool(true), label: tr("开", "On")), nil),
                     (Choice(value: .bool(false), label: tr("关", "Off")), nil),
-                ],
-                platforms: [.mac]),
+                ]),
             to: &fields, set: change { $0.typeOut = $1.bool })
         add(
             toggle(
@@ -96,8 +95,7 @@ extension SettingsSchema {
             to: &fields, set: change { $0.noAI = Self.bool($1) ? true : nil })
         add(
             toggle(
-                prefix + "translateAlways", tr("总是边打边译", "Always Translate as You Type"), nil, profile.translateAlways == true,
-                platforms: [.mac]),
+                prefix + "translateAlways", tr("总是边打边译", "Always Translate as You Type"), nil, profile.translateAlways == true),
             to: &fields, set: change { $0.translateAlways = Self.bool($1) ? true : nil })
         let suggestions =
             config.suggestions != false ? tr("跟全局一样（开）", "Same as everywhere (on)") : tr("跟全局一样（关）", "Same as everywhere (off)")
@@ -128,11 +126,11 @@ extension SettingsSchema {
             let names = RewriteStyle.resolve(styles).map(UIText.name)
             parts.append(tr("改写：", "Rewrites: ") + (names.isEmpty ? tr("无", "none") : names.joined(separator: tr("、", ", "))))
         }
-        if platform == .mac, let typeOut = profile.typeOut {
+        if let typeOut = profile.typeOut {
             parts.append(typeOut ? tr("逐字上屏", "Typed out") : tr("不逐字上屏", "Not typed out"))
         }
         if profile.noAI == true { parts.append(tr("不用 AI", "No AI")) }
-        if platform == .mac, profile.translateAlways == true { parts.append(tr("总是边打边译", "Always Translate as You Type")) }
+        if profile.translateAlways == true { parts.append(tr("总是边打边译", "Always Translate as You Type")) }
         if profile.suggestions == false {
             parts.append(tr("不显示建议", "No suggestions"))
         } else if let insert = profile.suggestionsInsert {
@@ -148,7 +146,8 @@ extension SettingsSchema {
     }
 
     static func appName(_ app: String) -> String {
-        app.lowercased().hasPrefix(windowsPrefix) ? String(app.dropFirst(windowsPrefix.count)) : app
+        guard app.lowercased().hasPrefix(windowsPrefix) else { return app }
+        return WindowsAppNames.name(of: app) ?? String(app.dropFirst(windowsPrefix.count))
     }
 
     static let windowsPrefix = "win:"

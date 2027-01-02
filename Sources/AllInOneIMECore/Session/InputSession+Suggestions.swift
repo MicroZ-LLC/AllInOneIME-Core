@@ -162,7 +162,7 @@ extension InputSession {
     }
 
     func suggestionsOn(_ settings: SuggestionsSettings) -> Bool {
-        guard settings.master != false else { return false }
+        guard settings.master != false, currentField.offersText else { return false }
         guard let app else { return true }
         return settings.apps.first { $0.key.caseInsensitiveCompare(app) == .orderedSame }?.value != false
     }
@@ -234,10 +234,7 @@ extension InputSession {
         suggestionsUpdate()
     }
 
-    func suggestionsSecure() {
-        suggestionsBoundary()
-        suggestionsUpdate()
-    }
+    func suggestionsSecure() { suggestionsClicked() }
 
     func suggestionsPick(_ index: Int) -> Bool {
         guard suggesting.shown, index >= 0, suggesting.rows.indices.contains(suggesting.top + index) else { return false }
@@ -338,12 +335,6 @@ extension InputSession {
         }
     }
 
-    func holdHintEnds() {
-        guard let hint = suggesting.hint else { return }
-        suggesting.hint = nil
-        _ = endNotice(hint)
-    }
-
     func suggestionsModifiersMissed(shiftDown: Bool) {
         shiftHold.resync(shiftDown: shiftDown)
         suggesting.shift += 1
@@ -387,9 +378,7 @@ extension InputSession {
     }
 
     func suggestionsBeforeKey(_ event: KeyEvent, _ context: FieldContext) -> Bool? {
-        shiftHold.keyDown()
-        suggesting.shift += 1
-        holdHintEnds()
+        endShiftHold()
         suggesting.lastKeyAt = services.uptime()
         suggesting.selected = context.read.contains(.selectedRange) ? context.selectedRange : nil
         suggesting.selectedToken = suggesting.token

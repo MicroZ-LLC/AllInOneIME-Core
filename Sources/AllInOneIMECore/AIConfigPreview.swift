@@ -285,7 +285,7 @@ extension AIConfig {
             let refused = check(proposal, config: config, environment: env).rows.filter(\.isRefused)
             if refused.count == 1 { return refused[0].text(language: env.language) }
         }
-        if failure == .notUnderstood, let proposal, proposal.changes.isEmpty, let note = proposal.note, note.contains(where: \.isLetter) {
+        if failure == .notUnderstood, let proposal, proposal.changes.isEmpty, let note = proposal.note, readable(note, env) {
             return maskingKeys(note)
         }
         return text.failure(failure)
@@ -415,7 +415,7 @@ extension AIConfig {
                 key: path, label: secret ? text.keyLabel(nil) : path,
                 status: .refused(secret ? text.secretRefused : path.hasPrefix("iCloudSync.") ? text.syncOnlyInSettings : text.notHere))
         case .iCloudSync:
-            return checkICloudSync(change.value, in: config, env: env, text: text)
+            return iCloudSyncRow(change.value, in: config, env: env, text: text)
         case .autocomplete:
             return checkAutocomplete(change.value, in: config, text: text)
         case .setting(.commandTrigger):

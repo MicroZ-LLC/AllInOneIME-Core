@@ -252,6 +252,9 @@ jobs:
         run: swift build --build-tests -Xcc -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH
       - name: Run the tests of what differs on Windows
         run: swift test --skip-build -Xcc -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH --filter 'PathCheckTests|SwapRecoveryTests|RedactionWordListTests|ScriptEngineTests|QuickJSEngineTests|OnQuickJSTests|PipeWriterTests|StoppablePipeReaderTests/(whatWasWritten|aWriteAndClose)|AllInOneIMEWireTests'
+      # The optimized build the Windows app ships: its compiler can fail where the debug build passes.
+      - name: Build the core for a release
+        run: swift build -c release --target AllInOneIMECore -Xcc -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH
 
   follow-up-check:
     name: "Quality gate: follow-up-check"
