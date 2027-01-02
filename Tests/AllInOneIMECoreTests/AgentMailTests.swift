@@ -12,7 +12,9 @@ struct AgentMailTests {
     static let asked = AgentMailText(mail, selected: 0..<0)
 
     static func field(_ now: String, pane: AgentPane = box, front: Bool = false, caret: Int = 0) -> AgentField {
-        AgentField(app: outlook, place: place, pane: pane, text: asked?.told(now, selected: caret..<caret), inFront: front, selected: caret..<caret)
+        AgentField(
+            app: outlook, place: place, pane: pane, text: asked?.told(now, selected: caret..<caret), inFront: front,
+            selected: caret..<caret)
     }
 
     static func finished(_ seen: String = mail) throws -> AgentReturns {
@@ -35,7 +37,9 @@ struct AgentMailTests {
         let text = try #require(Self.asked)
         #expect(text.added(in: Self.mail.replacingOccurrences(of: "Ann", with: "Bea")) == nil)
         #expect(text.told("Best,", selected: 0..<0) == "Best,", "told whole: it isn't free")
-        for emptied in ["", "\n"] { #expect(!AgentField.isEmpty(text.told(emptied, selected: 0..<0)), "an emptied mail isn't the mail it was asked in") }
+        for emptied in ["", "\n"] {
+            #expect(!AgentField.isEmpty(text.told(emptied, selected: 0..<0)), "an emptied mail isn't the mail it was asked in")
+        }
     }
 
     @Test func aCaretPutElsewhereKeepsTheResultOutOfTheQuote() throws {
@@ -76,6 +80,18 @@ struct AgentMailTests {
         working.giveUpIfChanged(Self.field("Hi" + Self.mail))
         working.giveUp("a")
         #expect(!working.isEmpty, "the words may be gone again when the task ends")
+    }
+
+    @Test func aTaskWhoseMailWentOnBeforeItsNextTaskIsOnlyTold() throws {
+        var returns = try Self.finished()
+        returns.onlyTell("a")
+        let told = returns.takeGivenUp().map(\.text)
+        #expect(told == [Self.result] && returns.isEmpty)
+        returns.asked("token", at: try #require(AgentPlace(app: Self.outlook, place: Self.place, pane: Self.box)), now: Date())
+        returns.began("b", asked: "token", at: try #require(AgentPlace(app: Self.outlook, place: Self.place)), now: Date())
+        returns.onlyTell("token")
+        let kept = returns.ended("b", reply: Self.result, succeeded: true)
+        #expect(!kept && returns.isEmpty)
     }
 
     @Test func anotherMailGetsNothing() throws {

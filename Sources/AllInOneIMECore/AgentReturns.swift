@@ -222,6 +222,13 @@ public struct AgentReturns: Sendable {
         giveUp(entries.remove(at: index))
     }
 
+    public mutating func onlyTell(_ asked: String) {
+        for index in entries.indices.reversed() where [entries[index].id, entries[index].token].contains(asked) {
+            entries[index].place.pane = .unknown
+            if isReady(entries[index]) { giveUp(entries.remove(at: index)) }
+        }
+    }
+
     public mutating func takeGivenUp() -> [Draft] {
         defer { givenUp = [] }
         return givenUp
