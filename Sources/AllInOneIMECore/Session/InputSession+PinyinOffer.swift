@@ -11,6 +11,7 @@ struct PinyinOfferField {
     static let firstReading = -(1 << 40)
     var typed = TypedPinyin()
     var sinceDeletion = TypedPinyin()
+    var earlier = TypedEarlier()
     var offer: Offer?
     var token = 0
     var reading: Int?
@@ -26,6 +27,7 @@ struct PinyinOfferField {
     }
 
     mutating func inserted(_ text: String) {
+        earlier.typed(text)
         typed.typed(text)
         sinceDeletion.typed(text)
     }
@@ -35,7 +37,12 @@ struct PinyinOfferField {
         sinceDeletion.moved()
     }
 
-    mutating func moved() { (typed, sinceDeletion) = (TypedPinyin(), TypedPinyin()) }
+    mutating func moved() {
+        earlier.keep(typed)
+        (typed, sinceDeletion) = (TypedPinyin(), TypedPinyin())
+    }
+
+    mutating func forget() { (typed, sinceDeletion, earlier) = (TypedPinyin(), TypedPinyin(), TypedEarlier()) }
 }
 
 extension InputSession {
@@ -63,17 +70,32 @@ extension InputSession {
     }
 
     func pinyinOfferAfterKey(_ key: KeyEvent, handled: Bool, inserted: String) {
-        guard pinyinOfferIsOn() else { return pinyinOfferLeft() }
+        guard pinyinOfferIsOn() else {
+            pinyinOfferLeft()
+            return pinyinOffer.forget()
+        }
+        pinyinOffer.earlier.follow(focus: fieldSession)
         let plain = key.modifiers.subtracting(.capsLock).subtracting(.sides).isDisjoint(with: [.command, .control, .option])
         if !inserted.isEmpty {
             pinyinOffer.inserted(inserted)
         } else if key.key == .backspace, plain, !handled {
             pinyinOffer.deleted()
-        } else if key.key.modifierKind == nil {
+        } else if Self.movesTheCaret(key) {
             pinyinOffer.moved()
+        } else if key.key.modifierKind == nil {
+            pinyinOffer.forget()
         }
-        guard !pinyinOffer.runs.isEmpty, pinyinOfferApplies(in: currentField) else { return }
+        guard !pinyinOffer.runs.isEmpty || pinyinOffer.earlier.goesOn(in: pinyinOffer.typed), pinyinOfferApplies(in: currentField) else {
+            return
+        }
         emit(.startTimer(.pinyinOffer(pinyinOffer.token), after: PinyinOfferField.pause))
+    }
+
+    private static func movesTheCaret(_ key: KeyEvent) -> Bool {
+        switch key.key {
+        case .arrow, .backspace, .forwardDelete, .escape: true
+        default: false
+        }
     }
 
     public static func isForTypedPinyin(reading id: Int) -> Bool { id <= PinyinOfferField.firstReading }
@@ -96,7 +118,7 @@ extension InputSession {
 
     func pinyinOfferDue(_ token: Int) {
         guard token == pinyinOffer.token, pinyinOffer.offer == nil, pinyinOfferMayShow(),
-            pinyinOffer.runs.contains(where: { pinyinOfferFound($0) != nil })
+            pinyinOffer.runs.contains(where: { pinyinOfferFound($0) != nil }) || pinyinOffer.earlier.goesOn(in: pinyinOffer.typed)
         else {
             return
         }
@@ -110,13 +132,15 @@ extension InputSession {
         guard context.read.contains(.secure), !context.secure, !fieldMayNotBeRead(), pinyinOfferMayShow(),
             context.selectedRange?.isEmpty == true, let text = context.text, text.after.first.map({ $0.isLetter || $0.isNumber }) != true,
             let standing = pinyinOffer.typed.standing(
-                in: text.before, isAllOfIt: context.selectedRange?.lowerBound == text.before.utf16.count),
+                in: text.before, isAllOfIt: context.selectedRange?.lowerBound == text.before.utf16.count,
+                earlier: pinyinOffer.earlier),
             let found = pinyinOfferFound(standing)
         else { return }
         autocompleteLeft(.unseen, keepingPinyin: true)
         pinyinOffer.offer = .init(
             letters: String(text.before.suffix(found.letters.count)), chinese: found.chinese, shownAt: services.uptime())
-        log.notice("typed pinyin: Chinese offered (\(found.letters.count) letters)")
+        let (typed, earlier) = (pinyinOffer.typed.letters.count, pinyinOffer.earlier.count)
+        log.notice("typed pinyin: Chinese offered (\(found.letters.count) letters; typed \(typed), \(earlier) before the caret moved)")
         emit(
             .offer(
                 SessionOffer(
@@ -152,7 +176,7 @@ extension InputSession {
 
     private func pinyinOfferTaken(_ offer: PinyinOfferField.Offer, _ context: FieldContext) -> Bool {
         emit(.rowByKey)
-        pinyinOffer.moved()
+        pinyinOffer.forget()
         guard let caret = context.selectedRange, caret.isEmpty, caret.lowerBound >= offer.letters.utf16.count else {
             log.notice("typed pinyin: the field told no caret; nothing replaced")
             return true
