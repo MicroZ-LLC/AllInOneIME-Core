@@ -241,6 +241,15 @@ import Testing
         #expect(settled(field) == "so: Hel")
     }
 
+    @Test(arguments: ["", "Hel"], [false, true])
+    func anotherFocusEndsTheTypingUnderWay(_ typed: String, _ tellsField: Bool) {
+        let field = Field("so: ")
+        field.typeOut("Hello there")
+        if !typed.isEmpty { field.run { $0.text == "so: " + typed } }
+        _ = field.base.send(.focus(sid: 1, focus: 2, field: tellsField ? field.session.field : nil))
+        #expect(settled(field) == "so: " + typed)
+    }
+
     @Test func aFieldThatTurnsPrivateMeanwhileTakesNothing() {
         let field = clicked()
         field.run(0.1) { _ in false }

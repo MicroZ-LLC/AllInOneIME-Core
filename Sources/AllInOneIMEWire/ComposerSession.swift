@@ -91,7 +91,10 @@ public final class ComposerSession: @unchecked Sendable {
             applyIdentity()
             if isFocused, newField.secure && !old.secure || leavesPrivate { outputs += typedGoesIn() }
         }
-        if serial != focusSerial { context = nil }
+        if serial != focusSerial {
+            context = nil
+            if isFocused { (typingOut, restSent) = (nil, nil) }
+        }
         focusSerial = serial
         if !isFocused {
             isFocused = true
