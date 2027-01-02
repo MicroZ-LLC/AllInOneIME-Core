@@ -21,6 +21,7 @@ public struct VoiceMode: Sendable {
     public private(set) var phase = Phase.ready
     public private(set) var heard = ""
     public private(set) var saved = ""
+    private var last = ""
     public private(set) var id = 0
     private var target: String?
     private var changedAt: TimeInterval = 0
@@ -30,6 +31,7 @@ public struct VoiceMode: Sendable {
 
     public var isRecording: Bool { phase == .listening || phase == .finishing }
     public var text: String { SpeechText.joined(saved, heard) }
+    public var copyable: String { isRecording ? "" : saved.isEmpty ? last : saved }
 
     public mutating func press(field: String?, now: TimeInterval) -> [Action] {
         switch phase {
@@ -39,6 +41,7 @@ public struct VoiceMode: Sendable {
         case .ready, .kept, .failed: break
         }
         id += 1
+        last = ""
         (phase, heard, target) = (.listening, "", nil)
         (startedAt, changedAt) = (now, now)
         return [.start(id: id)]
@@ -75,7 +78,7 @@ public struct VoiceMode: Sendable {
     }
 
     public mutating func placed(now: TimeInterval) {
-        if phase == .kept { show(.placed, now: now) }
+        if phase == .kept || phase == .unsure { show(.placed, now: now) }
     }
 
     public mutating func notSeen(now: TimeInterval) {
@@ -88,12 +91,13 @@ public struct VoiceMode: Sendable {
     }
 
     public mutating func copy() -> [Action] {
-        guard !isRecording, !saved.isEmpty else { return [] }
-        defer { (phase, saved) = (.ready, "") }
-        return [.copy(saved)]
+        guard !copyable.isEmpty else { return [] }
+        (phase, last, saved) = (.ready, copyable, "")
+        return [.copy(last)]
     }
 
     public mutating func discard() -> [Action] {
+        last = ""
         defer { (phase, heard, saved, target) = (saved.isEmpty || !isRecording ? .ready : .kept, "", isRecording ? saved : "", nil) }
         return isRecording ? [.cancel(id: id)] : []
     }
@@ -108,7 +112,7 @@ public struct VoiceMode: Sendable {
             let ended = id
             return [.cancel(id: ended)] + finished(heard, id: ended, field: nil, now: now, nothingHeard: nothingHeard)
         case .placed where now - changedAt >= Self.placedShows:
-            (phase, saved) = (.ready, "")
+            (phase, last, saved) = (.ready, saved, "")
         case .failed where now - changedAt >= Self.placedShows:
             phase = saved.isEmpty ? .ready : .kept
         default: break

@@ -41,6 +41,26 @@ struct VoiceModeTests {
         #expect(mode.phase == .ready && mode.text.isEmpty)
     }
 
+    @Test func theLastTextCanBeCopiedUntilTheNextRecording() {
+        var mode = unsure()
+        mode.placed(now: 4)
+        #expect(mode.phase == .placed)
+        _ = mode.tick(now: 100, limit: 600, nothingHeard: "")
+        #expect(mode.phase == .ready && mode.text.isEmpty && mode.copyable == "你好。")
+        #expect(mode.copy() == [.copy("你好。")])
+        #expect(mode.copy() == [.copy("你好。")])
+        _ = mode.press(field: "A", now: 101)
+        #expect(mode.text.isEmpty && mode.copyable.isEmpty)
+    }
+
+    @Test func discardingForgetsTheLastText() {
+        var mode = unsure()
+        mode.placed(now: 4)
+        _ = mode.tick(now: 100, limit: 600, nothingHeard: "")
+        #expect(mode.discard().isEmpty)
+        #expect(mode.phase == .ready && mode.copyable.isEmpty && mode.copy().isEmpty)
+    }
+
     @Test func textNotSeenInTheFieldCanBePutAgain() {
         var mode = unsure()
         #expect(mode.putKept() == [.put("你好。")])
