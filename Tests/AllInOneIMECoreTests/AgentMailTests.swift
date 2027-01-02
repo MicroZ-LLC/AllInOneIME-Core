@@ -94,6 +94,17 @@ struct AgentMailTests {
         #expect(!kept && returns.isEmpty)
     }
 
+    @Test func typingInAnotherMailHoldsTheResultBackOnlyWhileItGoesOn() throws {
+        var returns = try Self.finished()
+        returns.typed(in: Self.outlook)
+        var typing = Self.field(Self.mail, front: true)
+        typing.justTyped = true
+        let meanwhile = returns.draft(for: typing)
+        #expect(meanwhile == nil && returns.isReady("a"))
+        let afterwards = returns.draft(for: Self.field(Self.mail))
+        #expect(afterwards?.text == Self.result, "the text and the caret say that it's free, also from behind")
+    }
+
     @Test func anotherMailGetsNothing() throws {
         var returns = try Self.finished()
         for pane in [AgentPane.box(UUID()), .unknown] {

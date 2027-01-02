@@ -38,6 +38,7 @@ extension AgentPlace {
         This was asked from the body of an email. Your last message is put into that email as a draft, where the caret was, \
         for the person to read and send themselves; you never send it. What is already in the email, such as a signature or \
         the message replied to, stays there. So make your last message the text to add and nothing else: plain text without \
-        Markdown, in the language of the email, with no subject line, no introduction and no remarks about it.
+        Markdown, in the language of the email, with no subject line, no introduction and no remarks about it. The email may \
+        already have a greeting and a sign-off: write those only when asked for a whole email or a whole reply.
         """
 }

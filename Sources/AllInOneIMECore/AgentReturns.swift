@@ -239,6 +239,8 @@ public struct AgentReturns: Sendable {
         return put.seen
     }
 
+    public func isReady(_ id: String) -> Bool { entries.contains { $0.id == id && isReady($0) } }
+
     public func isWaiting(in app: String) -> Bool { entries.contains { $0.place.app == app && $0.unseen != nil } }
 
     public func wasEmptyWhenLeft(_ id: String) -> Bool { entries.first { $0.id == id }?.emptyWhenLeft ?? false }
@@ -295,7 +297,8 @@ public struct AgentReturns: Sendable {
         guard !field.secure, !field.composing, field.text != nil else { return nil }
         let here = here(field)
         if let index = here.first(where: { isTaken(entries[$0], by: field) }) { return checked(index, in: field) }
-        guard field.isEmpty, !field.isInUse, let index = here.first(where: { isReady(entries[$0]) }), entries[index].emptyWhenLeft
+        guard field.isEmpty, !field.isInUse, let index = here.first(where: { isReady(entries[$0]) }),
+            entries[index].emptyWhenLeft || entries[index].place.isMail
         else { return nil }
         guard entries[index].refusals > 0, entries[index].mayBeSentSinceDraft else { return index }
         giveUp(entries.remove(at: index))
