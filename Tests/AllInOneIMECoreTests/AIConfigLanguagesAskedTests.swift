@@ -291,6 +291,14 @@ struct AIConfigLanguagesAskedTests {
         #expect(try await keys(sentence, #"{"key": "defaultInput", "value": "fr"}"#).isEmpty)
     }
 
+    @Test(arguments: [
+        "keep Chinese and English in that order", "garde le chinois et l'anglais dans cet ordre", "keep Chinese and French, drop English as the default",
+        "stop using English as the default, keep Chinese", "保留中文，取消英语默认", "keep Chinese and move English down from the top",
+    ])
+    func aKeptLanguageMovesUpWhenAnotherOneGivesItsPlaceUp(_ sentence: String) async throws {
+        #expect(try await keys(sentence, #"{"key": "defaultInput", "value": "zh"}"#) == ["defaultInput"])
+    }
+
     @Test(arguments: ["keep French first", "keep French and make it the default", "keep French, but put it first", "保留法语，放在最前面"])
     func aKeptLanguageGoesFirstWhenTheSentenceAsks(_ sentence: String) async throws {
         let inUse: [Language] = [.english, .chinese, .french]
@@ -337,6 +345,16 @@ struct AIConfigLanguagesAskedTests {
     @Test(arguments: ["默认用中文", "start in Chinese", "default to pinyin", "把默认语言从英语换成中文"])
     func theDefaultLanguageChangesToTheOneNamed(_ sentence: String) async throws {
         #expect(try await keys(sentence, #"{"key": "defaultInput", "value": "zh"}"#) == ["defaultInput"])
+    }
+
+    @Test(arguments: ["use pinyin", "改成拼音", "replace English with pinyin", "I want pinyin", "change my input to pinyin", "默认用拼音"])
+    func aScriptAskedForBecomesTheDefault(_ sentence: String) async throws {
+        #expect(try await keys(sentence, #"{"key": "defaultInput", "value": "zh"}"#) == ["defaultInput"])
+    }
+
+    @Test(arguments: ["输入中文，变成法语", "convert my input to French", "加上法语，输入语言不变", "add French to both input and results"])
+    func aWordAboutInputDoesNotKeepTheTranslationLanguages(_ sentence: String) async throws {
+        #expect(try await keys(sentence, #"{"key": "outputLanguages", "value": ["en", "ja", "zh", "fr"]}"#) == ["outputLanguages"])
     }
 
     @Test(arguments: ["今日中午见", "其中意思", "hide my ID"])

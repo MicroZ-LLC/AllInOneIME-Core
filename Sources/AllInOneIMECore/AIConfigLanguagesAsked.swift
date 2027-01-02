@@ -152,7 +152,8 @@ extension AIConfig {
 
         private func putsFirst(_ language: Language) -> Bool {
             let verbs = LanguageVerbs(sentence)
-            return verbs.names(language) || !Language.allCases.contains(where: verbs.names) || says(Self.lastWords) || matches(Self.aheadOf)
+            return verbs.names(language) || !Language.allCases.contains(where: verbs.names) || says(Self.lastWords + Self.sequenceWords)
+                || matches(Self.aheadOf)
         }
 
         private var namesLanguages: Bool {
@@ -223,14 +224,18 @@ extension AIConfig {
             "no fim",
         ]
 
+        static let sequenceWords = [
+            "order", "reorder", "顺序", "順序", "排序", "順番", "순서", "reihenfolge", "ordre", "orden", "ordem",
+        ]
+
         static let sameDefault =
             #"(?i)(?:默认|默認|预设|預設)(?:的)?(?:语言|語言)?(?:不变|不變|不动|不動|别变|別變|保持)|(?:别|別|不要?)(?:改|动|動|换|換|变|變)(?:默认|默認|预设|預設)"#
             + #"|\b(?:don['’]t|do not|without) (?:chang\w*|touch\w*) the default|\bkeep the (?:current )?default\b|\bnot (?:first|(?:as )?(?:the )?default)\b"#
 
         static let aheadOf =
-            #"(?i)\b(?:before|ahead|in front|above|over|instead|rather|not|no longer|nicht|plus|ya no|remov\w*|vor|statt|anstelle)\b"#
+            #"(?i)\b(?:before|ahead|in front|above|over|instead|rather|not|no longer|nicht|plus|ya no|remov\w*|drop\w*|stop\w*|down|vor|statt|anstelle)\b"#
             + #"|(?i)n['’]t\b|\b(?:avant|devant|lieu|place d|place of|antes|delante|lugar de|vez d|frente)|从|從"#
-            + #"|在(?!最).{2,6}(?:前|上)|[别別不]|代替|取代|の前|より|代わり|(?<!맨 )(?<!맨)앞|대신|위에"#
+            + #"|在(?!最).{2,6}(?:前|上)|[别別不]|代替|取代|取消|の前|より|代わり|(?<!맨 )(?<!맨)앞|대신|위에"#
 
         static let theseLanguages = #"(?i)\b(?:these|those|them|both)\b|[这這那][两兩些几幾二三]|它们|它們"#
         static let countedThings = #"(?i)\b(?:per|a|each) page\b|每[页頁行]|[0-9一二两兩三四五六七八九十] ?[个個行条條]"#
