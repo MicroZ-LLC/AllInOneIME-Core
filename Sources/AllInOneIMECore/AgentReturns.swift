@@ -144,6 +144,7 @@ public struct AgentReturns: Sendable {
         var refusals = 0
         var usedSinceDraft = false
         var mayBeSentSinceDraft = false
+        var isOnlyTold = false
 
         var unseen: String? {
             switch stage {
@@ -174,6 +175,7 @@ public struct AgentReturns: Sendable {
         if let index = entries.firstIndex(where: { $0.id == token && $0.stage == .asked }) {
             let asked = entries.remove(at: index)
             (entry.token, entry.place, entry.emptyWhenLeft) = (token, asked.place, asked.emptyWhenLeft)
+            entry.isOnlyTold = asked.isOnlyTold
         } else if token != nil {
             entry.place.pane = .unknown
         }
@@ -213,7 +215,7 @@ public struct AgentReturns: Sendable {
     }
 
     public mutating func giveUpIfChanged(_ mail: AgentField) {
-        guard AgentPlace.isMail(mail.app), mail.text != nil, !mail.isEmpty, !mail.composing else { return }
+        guard AgentPlace.isMail(mail.app), mail.text != nil, !mail.isEmpty else { return }
         for index in here(mail).reversed() where isReady(entries[index]) { giveUp(entries.remove(at: index)) }
     }
 
@@ -222,11 +224,13 @@ public struct AgentReturns: Sendable {
         giveUp(entries.remove(at: index))
     }
 
-    public mutating func onlyTell(_ asked: String) {
-        for index in entries.indices.reversed() where [entries[index].id, entries[index].token].contains(asked) {
-            entries[index].place.pane = .unknown
+    public mutating func onlyTell(_ asked: String) -> [String] {
+        let told = entries.filter { [$0.id, $0.token].contains(asked) }.map(\.id)
+        for index in entries.indices.reversed() where told.contains(entries[index].id) {
+            (entries[index].place.pane, entries[index].isOnlyTold) = (.unknown, true)
             if isReady(entries[index]) { giveUp(entries.remove(at: index)) }
         }
+        return told
     }
 
     public mutating func takeGivenUp() -> [Draft] {
@@ -240,6 +244,10 @@ public struct AgentReturns: Sendable {
     }
 
     public func isReady(_ id: String) -> Bool { entries.contains { $0.id == id && isReady($0) } }
+
+    public func ids(in app: String) -> Set<String> { Set(entries.filter { $0.place.app == app }.map(\.id)) }
+
+    public func isOnlyTold(_ id: String) -> Bool { entries.first { $0.id == id }?.isOnlyTold ?? false }
 
     public func isWaiting(in app: String) -> Bool { entries.contains { $0.place.app == app && $0.unseen != nil } }
 
@@ -321,7 +329,8 @@ public struct AgentReturns: Sendable {
     private mutating func checked(_ index: Int, in field: AgentField) -> Int? {
         saw(field)
         guard field.inFront, case let .put(put) = entries[index].stage else { return nil }
-        if field.isEmpty, !put.seen, !put.again, !entries[index].usedSinceDraft { return field.isInUse ? nil : index }
+        let mayTryAgain = !put.seen && !put.again && !entries[index].usedSinceDraft && !entries[index].place.isMail
+        if field.isEmpty, mayTryAgain { return field.isInUse ? nil : index }
         giveUp(entries.remove(at: index))
         return nil
     }

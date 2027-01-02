@@ -84,12 +84,13 @@ struct AgentMailTests {
 
     @Test func aTaskWhoseMailWentOnBeforeItsNextTaskIsOnlyTold() throws {
         var returns = try Self.finished()
-        returns.onlyTell("a")
+        let ready = returns.onlyTell("a")
         let told = returns.takeGivenUp().map(\.text)
-        #expect(told == [Self.result] && returns.isEmpty)
+        #expect(ready == ["a"] && told == [Self.result] && returns.isEmpty)
         returns.asked("token", at: try #require(AgentPlace(app: Self.outlook, place: Self.place, pane: Self.box)), now: Date())
         returns.began("b", asked: "token", at: try #require(AgentPlace(app: Self.outlook, place: Self.place)), now: Date())
-        returns.onlyTell("token")
+        let working = returns.onlyTell("token")
+        #expect(working == ["b"] && returns.isOnlyTold("b"))
         let kept = returns.ended("b", reply: Self.result, succeeded: true)
         #expect(!kept && returns.isEmpty)
     }
@@ -100,9 +101,18 @@ struct AgentMailTests {
         var typing = Self.field(Self.mail, front: true)
         typing.justTyped = true
         let meanwhile = returns.draft(for: typing)
-        #expect(meanwhile == nil && returns.isReady("a"))
+        #expect(meanwhile == nil && returns.ids(in: Self.outlook) == ["a"])
         let afterwards = returns.draft(for: Self.field(Self.mail))
         #expect(afterwards?.text == Self.result, "the text and the caret say that it's free, also from behind")
+    }
+
+    @Test func aResultTheMailNeverShowedIsToldAndNotPutInTwice() throws {
+        var returns = try Self.finished()
+        let first = returns.draft(for: Self.field(Self.mail))
+        returns.put(try #require(first), wrote: true, seen: false)
+        let second = returns.draft(for: Self.field(Self.mail, front: true))
+        let told = returns.takeGivenUp().map(\.text)
+        #expect(second == nil && told == [Self.result])
     }
 
     @Test func anotherMailGetsNothing() throws {

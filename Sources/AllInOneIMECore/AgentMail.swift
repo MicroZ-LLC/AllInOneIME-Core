@@ -11,8 +11,10 @@ public struct AgentMailText: Equatable, Sendable {
     }
 
     public func told(_ now: String, selected: Range<Int>?) -> String {
-        guard let added = added(in: now) else { return AgentField.isEmpty(now) ? Self.noLongerThere : now }
-        return added.isEmpty && selected != caret ? Self.noLongerThere : added
+        let added = added(in: now)
+        guard added?.isEmpty != true || selected != caret else { return "" }
+        let changed = added ?? now
+        return AgentField.isEmpty(changed) ? Self.noLongerThere : changed
     }
 
     private static let noLongerThere = String(AgentBoxContent.image)
