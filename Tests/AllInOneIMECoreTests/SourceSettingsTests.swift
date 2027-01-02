@@ -410,6 +410,50 @@ struct SourceSettingsTests {
         #expect(!FileManager.default.fileExists(atPath: sources.manager().stagingFolder.path))
     }
 
+    @Test func anEditOfTheSameLengthAndDateDuringAnUpdateStays() async throws {
+        let (rig, _, added) = try await addedBeforeAnotherCommand()
+        let file = ExtensionSources.cloneFolder(for: added.url, root: rig.service.extensionSourcesFolder).appendingPathComponent("mine.txt")
+        let date = Date(timeIntervalSince1970: 1_800_000_000)
+        let write = { @Sendable (text: String) in
+            try Data(text.utf8).write(to: file)
+            try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: file.path)
+        }
+        try write("before")
+        let sources = SourceSettings(
+            root: rig.service.extensionSourcesFolder, git: { _ in GitAndThen { try write("edited") } }, reveal: { _ in nil })
+        rig.service.sources = sources
+        sources.update(added)
+        try await wait("refused") { sources.statuses()[added.url]?.error?.contains("meanwhile") == true && !sources.isBusy(added) }
+        #expect(try String(contentsOf: file, encoding: .utf8) == "edited")
+    }
+
+    @Test func aCheckFindsAnUpdateThatMovesASubmodule() async throws {
+        let (rig, repository) = try await rig()
+        try Data("[submodule \"lib\"]\n\tpath = lib\n\turl = ./lib\n".utf8).write(to: repository.folder.appendingPathComponent(".gitmodules"))
+        for (digit, adds) in [("1", true), ("2", false)] {
+            let entry = "160000," + String(repeating: digit, count: 40) + ",lib"
+            try await repository.run("add", ".gitmodules")
+            try await repository.run("update-index", "--add", "--cacheinfo", entry)
+            try await repository.run("commit", "-q", "-m", "Library \(digit)")
+            if adds { try await addTrusted(rig, repository) }
+        }
+        let sources = try #require(rig.service.sources), added = try #require(try rig.config().extensionSources.first)
+        sources.check(added)
+        try await wait("checked") { sources.statuses()[added.url]?.updates.isEmpty == false && !sources.isBusy(added) }
+        #expect(sources.statuses()[added.url]?.error == nil)
+    }
+
+    @Test func aCheckWhoseCopyFailsLeavesTheRepositoryAlone() async throws {
+        let (rig, _, added) = try await addedBeforeAnotherCommand()
+        let sources = try #require(rig.service.sources), staging = sources.manager().stagingFolder
+        let repository = ExtensionSources.cloneFolder(for: added.url, root: sources.root).appendingPathComponent(".git")
+        let before = try FileManager.default.subpathsOfDirectory(atPath: repository.path).sorted()
+        try Data().write(to: staging)
+        sources.check(added)
+        try await wait("failed") { sources.statuses()[added.url]?.error != nil && !sources.isBusy(added) }
+        #expect(try FileManager.default.subpathsOfDirectory(atPath: repository.path).sorted() == before)
+    }
+
     @Test func whatChangesInTheRepositoryDuringAnUpdateStays() async throws {
         let (rig, _, added) = try await addedBeforeAnotherCommand()
         let clone = ExtensionSources.cloneFolder(for: added.url, root: rig.service.extensionSourcesFolder)
@@ -504,6 +548,37 @@ struct SourceSettingsTests {
             sources.check(added)
             try await wait("checked") { sources.statuses()[added.url]?.updates.isEmpty == false && !sources.isBusy(added) }
             #expect(sources.statuses()[added.url]?.error == nil && !FileManager.default.fileExists(atPath: sources.manager().stagingFolder.path))
+        }
+
+        @Test(arguments: [nil, "new"])
+        func aPipeStopsAnUpdateSinceItsCopyWouldBeWithoutIt(_ pin: String?) async throws {
+            let (rig, _, added) = try await addedBeforeAnotherCommand()
+            let sources = try #require(rig.service.sources), before = sources.statuses()[added.url]?.commit
+            let pipe = ExtensionSources.cloneFolder(for: added.url, root: sources.root).appendingPathComponent("extra")
+            #expect(mkfifo(pipe.path, 0o600) == 0)
+            if let pin { sources.pin(added, to: pin) } else { sources.update(added) }
+            try await wait("refused") { sources.statuses()[added.url]?.error != nil && !sources.isBusy(added) }
+            #expect(sources.statuses()[added.url]?.commit == before && FileManager.default.fileExists(atPath: pipe.path))
+            #expect(!FileManager.default.fileExists(atPath: sources.manager().stagingFolder.path))
+        }
+
+        @Test func anOldCheckoutThatCanGoNowhereStaysWhereItIs() async throws {
+            let root = TestScratch.temporary("kept-\(UUID().uuidString)", isDirectory: true)
+            var manager = ExtensionSourceManager(root: root, git: GitProgram())
+            manager.trashItem = { _ in
+                try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: root.path)
+                throw CocoaError(.fileWriteNoPermission)
+            }
+            defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: root.path) }
+            let url = "https://git.example.com/team/extensions", staged = manager.stagingFolder.appendingPathComponent("new")
+            for (folder, text) in [(ExtensionSources.cloneFolder(for: url, root: root), "mine"), (staged, "theirs")] {
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                try Data(text.utf8).write(to: folder.appendingPathComponent("notes.txt"))
+            }
+            let clone = ExtensionSourceManager.Clone(folder: staged, status: ExtensionSourceStatus(url: url), bundles: [])
+            try manager.install(clone, trashesOld: true, saving: { _ in }, stuck: {})
+            manager.removeLeftovers(olderThan: 0)
+            #expect(try String(contentsOf: staged.appendingPathComponent("notes.txt"), encoding: .utf8) == "mine")
         }
 
         @Test func aBundleThatBecomesALinkOutOfItsCloneIsNotLoaded() async throws {

@@ -355,7 +355,7 @@ public enum ExtensionSources {
     }
 
     public static func fetchArguments(_ ref: String, depth: Int) -> [String] {
-        noHooks + ["fetch", "--depth", String(depth), "--no-tags", "--end-of-options", "origin", ref]
+        noHooks + ["fetch", "--depth", String(depth), "--no-tags", "--no-recurse-submodules", "--end-of-options", "origin", ref]
     }
 
     public static func logArguments(_ range: String, limit: Int = 100) -> [String] {
@@ -740,7 +740,7 @@ public struct ExtensionSourceManager: Sendable {
 
     public func discard(_ staged: Clone) {
         guard ExtensionSources.isInside(staged.folder, stagingFolder),
-            staged.folder.standardizedFileURL != stagingFolder.standardizedFileURL
+            staged.folder.standardizedFileURL != stagingFolder.standardizedFileURL, !Self.isKept(staged.folder)
         else { return }
         Self.removeAll(at: staged.folder)
         removeStagingIfEmpty()
@@ -758,7 +758,7 @@ public struct ExtensionSourceManager: Sendable {
         }
         for name in (try? fm.contentsOfDirectory(atPath: stagingFolder.path)) ?? [] {
             let staged = stagingFolder.appendingPathComponent(name)
-            if old(staged) { Self.removeAll(at: staged) }
+            if old(staged), !Self.isKept(staged) { Self.removeAll(at: staged) }
         }
         removeStagingIfEmpty()
         for name in (try? fm.contentsOfDirectory(atPath: root.path)) ?? []
@@ -878,12 +878,6 @@ public struct ExtensionSourceManager: Sendable {
     private func revision(_ ref: String, in folder: URL) async throws -> String {
         try await call(ExtensionSources.noHooks + ["rev-parse", "--verify", "-q", ref], in: folder).output
             .trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    private func isAncestor(_ commit: String, of descendant: String, in folder: URL) async throws -> Bool {
-        let result = try await git.run(
-            ExtensionSources.noHooks + ["merge-base", "--is-ancestor", "--end-of-options", commit, descendant], in: folder)
-        return result.status == 0
     }
 
     @discardableResult

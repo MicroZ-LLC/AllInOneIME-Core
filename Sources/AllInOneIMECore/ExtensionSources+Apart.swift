@@ -1,3 +1,4 @@
+import Crypto
 import Foundation
 
 extension ExtensionSourceManager {
@@ -13,8 +14,7 @@ extension ExtensionSourceManager {
     }
 
     fileprivate struct File: Equatable, Sendable {
-        let size: Int?
-        let changed: Date?
+        let content: String?
         let mode: Int?
     }
 
@@ -40,12 +40,21 @@ extension ExtensionSourceManager {
         do {
             try FileManager.default.createDirectory(
                 at: scratch, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-            try Self.copy(folder, to: apart.folder)
+            if onlyToLook {
+                try FileManager.default.createDirectory(at: apart.folder, withIntermediateDirectories: false)
+                try Self.copy(folder.appendingPathComponent(".git"), to: apart.folder.appendingPathComponent(".git"))
+            } else {
+                try Self.copy(folder, to: apart.folder)
+            }
         } catch {
             discard(apart)
             throw error
         }
         return apart
+    }
+
+    func apartToLook(_ source: ExtensionSource) async throws -> Apart? {
+        do { return try await apart(source, onlyToLook: true) } catch ApartError.notItsOwnClone { return nil }
     }
 
     func install(
@@ -54,12 +63,14 @@ extension ExtensionSourceManager {
         let folder = ExtensionSources.cloneFolder(for: status.url, root: root)
         guard let before = apart.original, try await original(folder) == before else { throw ApartError.changedMeanwhile }
         let saving = { (status: ExtensionSourceStatus) in
-            guard !Self.isFolder(apart.folder) || Self.files(in: apart.folder) == before.files else { throw ApartError.changedMeanwhile }
+            guard !Self.isFolder(apart.folder) || (try? Self.files(in: apart.folder)) == before.files else {
+                throw ApartError.changedMeanwhile
+            }
             try save(status)
         }
         try install(Clone(folder: apart.folder, status: status, bundles: []), saving: saving) {
-            Self.putAside(apart.folder, next: folder)
-            if !stuck() { Self.putAside(folder, next: folder) }
+            putAside(apart.folder, next: folder)
+            if !stuck() { putAside(folder, next: folder) }
         }
     }
 
@@ -68,12 +79,13 @@ extension ExtensionSourceManager {
     private static func copy(_ folder: URL, to new: URL) throws {
         let manager = FileManager.default
         try manager.createDirectory(at: new, withIntermediateDirectories: false)
-        for name in try manager.contentsOfDirectory(atPath: folder.path) {
+        let isGits = folder.lastPathComponent == ".git"
+        for name in try manager.contentsOfDirectory(atPath: folder.path) where !(isGits && name == "index.lock") {
             let (item, copied) = (folder.appendingPathComponent(name), new.appendingPathComponent(name))
-            switch try manager.attributesOfItem(atPath: item.path)[.type] as? FileAttributeType {
-            case .typeDirectory?: try copy(item, to: copied)
-            case .typeRegular?, .typeSymbolicLink?: try manager.copyItem(at: item, to: copied)
-            default: continue
+            switch try kind(of: item) {
+            case .typeDirectory: try copy(item, to: copied)
+            case .typeSocket: continue
+            default: try manager.copyItem(at: item, to: copied)
             }
         }
         if let mode = try manager.attributesOfItem(atPath: folder.path)[.posixPermissions] {
@@ -81,9 +93,35 @@ extension ExtensionSourceManager {
         }
     }
 
-    static func putAside(_ folder: URL, next place: URL) {
+    private static func kind(of item: URL) throws -> FileAttributeType {
+        let kind = try FileManager.default.attributesOfItem(atPath: item.path)[.type] as? FileAttributeType
+        let isGitsSocket = kind == .typeSocket && item.pathComponents.contains(".git")
+        guard let kind, isGitsSocket || [.typeDirectory, .typeRegular, .typeSymbolicLink].contains(kind) else {
+            throw CocoaError(.fileReadUnknown, userInfo: [NSFilePathErrorKey: item.path])
+        }
+        return kind
+    }
+
+    func putAside(_ folder: URL, next place: URL) {
         let name = place.lastPathComponent + ".kept-" + UUID().uuidString.prefix(8)
-        try? FileManager.default.moveItem(at: folder, to: place.deletingLastPathComponent().appendingPathComponent(name))
+        do {
+            try FileManager.default.moveItem(at: folder, to: place.deletingLastPathComponent().appendingPathComponent(name))
+        } catch {
+            keepsStaged(folder)
+        }
+    }
+
+    private func keepsStaged(_ folder: URL) {
+        let parts = (folder.standardizedFileURL.pathComponents, stagingFolder.standardizedFileURL.pathComponents)
+        guard Self.isFolder(folder), parts.0.starts(with: parts.1), parts.0.count > parts.1.count else { return }
+        let mark = Self.keepMark(of: stagingFolder.appendingPathComponent(parts.0[parts.1.count]))
+        try? FileManager.default.createDirectory(at: mark, withIntermediateDirectories: false)
+    }
+
+    private static func keepMark(of staged: URL) -> URL { staged.appendingPathExtension("keep") }
+
+    static func isKept(_ staged: URL) -> Bool {
+        staged.pathExtension == "keep" || FileManager.default.fileExists(atPath: keepMark(of: staged).path)
     }
 
     private static func isFolder(_ url: URL) -> Bool {
@@ -106,21 +144,35 @@ extension ExtensionSourceManager {
         for question in [["rev-parse", "--verify", "-q", "HEAD"], ["for-each-ref"], ["ls-files", "--stage"]] {
             commits.append(try await call(ExtensionSources.noHooks + question, in: folder).output)
         }
-        return Original(commits: commits, files: Self.files(in: folder))
+        return Original(commits: commits, files: try Self.files(in: folder))
     }
 
-    private static func files(in folder: URL) -> [String: File] {
-        let manager = FileManager.default, names = manager.enumerator(atPath: folder.path)
+    private static func files(in folder: URL, under path: String = "") throws -> [String: File] {
+        let manager = FileManager.default
         var files: [String: File] = [:]
-        while let name = names?.nextObject() as? String {
-            guard ![".git/index", ".git/index.lock"].contains(name.replacingOccurrences(of: "\\", with: "/")) else { continue }
-            let attributes = try? manager.attributesOfItem(atPath: folder.appendingPathComponent(name).path)
-            let isFolder = attributes?[.type] as? FileAttributeType == .typeDirectory
-            files[name] = File(
-                size: isFolder ? nil : (attributes?[.size] as? NSNumber)?.intValue,
-                changed: isFolder ? nil : attributes?[.modificationDate] as? Date,
-                mode: (attributes?[.posixPermissions] as? NSNumber)?.intValue)
+        for name in try manager.contentsOfDirectory(atPath: folder.path) {
+            let (item, name) = (folder.appendingPathComponent(name), path + name)
+            guard ![".git/index", ".git/index.lock"].contains(name) else { continue }
+            let kind = try kind(of: item)
+            guard kind != .typeSocket else { continue }
+            let mode = (try manager.attributesOfItem(atPath: item.path)[.posixPermissions] as? NSNumber)?.intValue
+            files[name] = File(content: try content(of: item, kind), mode: mode)
+            guard kind == .typeDirectory else { continue }
+            files.merge(try self.files(in: item, under: name + "/")) { _, new in new }
         }
         return files
+    }
+
+    private static func content(of item: URL, _ kind: FileAttributeType) throws -> String? {
+        switch kind {
+        case .typeDirectory: return nil
+        case .typeSymbolicLink: return "-> " + (try FileManager.default.destinationOfSymbolicLink(atPath: item.path))
+        default:
+            let file = try FileHandle(forReadingFrom: item)
+            defer { try? file.close() }
+            var hash = SHA256()
+            while let data = try file.read(upToCount: 1 << 20), !data.isEmpty { hash.update(data: data) }
+            return hash.finalize().map { String(format: "%02x", $0) }.joined()
+        }
     }
 }

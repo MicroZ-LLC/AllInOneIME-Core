@@ -130,7 +130,7 @@ public final class SourceSettings: Sendable {
             if moves {
                 try await apart(source, status, manager, save, work)
             } else {
-                let apart = try? await manager.apart(source, onlyToLook: true)
+                let apart = try await manager.apartToLook(source)
                 defer { if let apart { manager.discard(apart) } }
                 var there = manager
                 there.root = apart?.root ?? root
@@ -283,8 +283,8 @@ extension SourceSettings {
         guard state.withLock({ $0.busy.insert(source.url).inserted }) else { return Busy() }
         defer { _ = state.withLock { $0.busy.remove(source.url) } }
         do {
-            let before = statuses()[clone.status.url]
-            try manager().install(
+            let (before, manager) = (statuses()[clone.status.url], manager())
+            try manager.install(
                 clone, trashesOld: true,
                 saving: { status in
                     var status = status
@@ -294,7 +294,11 @@ extension SourceSettings {
                         try? keep(before, for: status.url)
                         throw error
                     }
-                }, stuck: { try? keep(nil, for: clone.status.url) })
+                },
+                stuck: {
+                    manager.putAside(clone.folder, next: ExtensionSources.cloneFolder(for: clone.status.url, root: root))
+                    try? keep(nil, for: clone.status.url)
+                })
         } catch { return error }
         state.withLock { ($0.draft, $0.drafts) = (nil, $0.drafts + 1) }
         return nil

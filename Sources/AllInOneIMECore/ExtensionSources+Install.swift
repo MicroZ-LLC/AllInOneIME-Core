@@ -14,9 +14,16 @@ extension ExtensionSourceManager {
             throw error
         }
         if replaces, trashesOld {
-            do { try trashItem(staged.folder) } catch { Self.putAside(staged.folder, next: place) }
+            do { try trashItem(staged.folder) } catch { putAside(staged.folder, next: place) }
         }
         discard(staged)
+    }
+
+    func isAncestor(_ commit: String, of descendant: String, in folder: URL) async throws -> Bool {
+        let result = try await git.run(
+            ExtensionSources.noHooks + ["merge-base", "--is-ancestor", commit, descendant], in: folder)
+        guard [0, 1].contains(result.status) else { throw ExtensionSourceError.git(ExtensionSources.gitMessage(result)) }
+        return result.status == 0
     }
 
     func fetchWhole(for ref: String, in folder: URL) async throws {
@@ -24,7 +31,7 @@ extension ExtensionSourceManager {
         guard known.status != 0 else { return }
         let shallow = try await call(ExtensionSources.noHooks + ["rev-parse", "--is-shallow-repository"], in: folder)
             .output.contains("true")
-        let fetch = ["fetch"] + (shallow ? ["--unshallow"] : []) + ["--no-tags", "--end-of-options", "origin"]
+        let fetch = ["fetch"] + (shallow ? ["--unshallow"] : []) + ["--no-tags", "--no-recurse-submodules", "--end-of-options", "origin"]
         try await call(ExtensionSources.noHooks + fetch, in: folder)
     }
 }
