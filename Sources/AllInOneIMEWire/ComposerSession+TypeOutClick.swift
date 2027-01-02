@@ -60,17 +60,27 @@ extension String {
 struct CaretWalk {
     static let atOnce = 40
     static let takes = 0.6
+    static let patience = 3
 
     let isForward: Bool
     private(set) var keys: Int
     let left: Int
+    private var ahead: Int, pauses = 0
 
     init(_ steps: Int) {
+        ahead = steps
         (isForward, keys) = (steps > 0, min(abs(steps), Self.atOnce))
         left = steps - (steps > 0 ? keys : -keys)
     }
 
     var back: Int { isForward ? -keys : keys }
+
+    mutating func isStillOnItsWay(_ steps: Int) -> Bool {
+        let isNearer = isForward ? steps < ahead : steps > ahead
+        pauses = isNearer ? 0 : pauses + 1
+        ahead = steps
+        return pauses < Self.patience && (isForward ? steps > left : steps < left)
+    }
 
     mutating func takes(_ key: Key, _ modifiers: Modifiers) -> Bool {
         guard keys > 0, key == .arrow(isForward ? .right : .left), modifiers.subtracting(.sides).subtracting(.capsLock).isEmpty else {
@@ -144,7 +154,11 @@ extension ComposerSession {
             guard let self, let out = typingOut, out.id == id, out.push == nil else { return }
             guard let context else { return restIsRefused(out) }
             guard !field.secure, let place = place(of: out, in: context) else { return send(typingIsDropped()) }
-            guard out.walk?.left ?? place.stepsToTheEnd == place.stepsToTheEnd else { return send(typingIsDropped()) }
+            if var walk = out.walk, walk.left != place.stepsToTheEnd {
+                guard walk.isStillOnItsWay(place.stepsToTheEnd) else { return send(typingIsDropped()) }
+                typingOut?.walk = walk
+                return typesNext(after: CaretWalk.takes)
+            }
             self.context = context
             guard place.stepsToTheEnd == 0 else { return caretWalks(place.stepsToTheEnd) }
             let outputs = typingStops(insertingRest: true)

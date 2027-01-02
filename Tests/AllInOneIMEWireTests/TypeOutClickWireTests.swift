@@ -81,6 +81,13 @@ import Testing
         #expect(settled(field) == words && field.commits == commits + 1)
     }
 
+    @Test(arguments: [0.1, 0.3, 1]) func aCaretThatWalksSlowlyIsWaitedFor(_ anArrowTakes: Double) {
+        let field = clicked(at: "Hello th") { ($0.behind, $0.anArrowTakes) = (8, anArrowTakes) }, commits = field.commits
+        field.run(15) { _ in false }
+        #expect(field.text == "so: Hello there" && field.behind == 0 && field.commits == commits + 1)
+        #expect(field.host.performed.count { $0.hasSuffix("moveCaret") } == 1)
+    }
+
     @Test func capsLockDoesNotStopTheCaretOnItsWay() {
         let field = clicked { ($0.behind, $0.capsLock) = (2, true) }
         #expect(settled(field) == "so: Hello there")
