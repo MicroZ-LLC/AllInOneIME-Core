@@ -114,3 +114,10 @@ extension StartGame.Level {
         }
     }
 }
+
+extension Composer {
+    public var wordsAfterMagicKey: String? {
+        guard isComposing, draftStartsWithTrigger else { return nil }
+        return oneAt.map { $0.letters ?? $0.text } ?? String(draft.dropFirst(commandTrigger.count))
+    }
+}
